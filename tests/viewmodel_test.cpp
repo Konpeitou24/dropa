@@ -97,6 +97,25 @@ int main() {
     check(!audio.playing, "closing project stops playback");
     viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(file)}}));
 
+    {  // 元に戻す / やり直し
+        const auto send = [&](const char* type) { viewModel.handle(command({{"type", type}})); };
+        viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(file)}}));
+        const auto count = [&] { return store.inspect(file)->tracks; };
+        viewModel.save();
+        const int before = count();
+        send("addTrack");
+        send("undo");
+        viewModel.save();
+        check(count() == before, "undo add track");
+        send("redo");
+        viewModel.save();
+        check(count() == before + 1, "redo add track");
+        send("undo");
+        send("undo");  // 開いた時より前には戻らない
+        viewModel.save();
+        check(count() == before, "undo stops at opened state");
+    }
+
     {  // MIDI: クリップとノート、保存して開き直す、仮音源で鳴る
         dropa::Project project;
         project.addInstrumentTrack();

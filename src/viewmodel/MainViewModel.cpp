@@ -38,6 +38,7 @@ void MainViewModel::createProject(const json& message) {
     project.name = name;
     project.setBpm(message.value("bpm", 120.0));
     project_ = store_.create(folder_ / fromUtf8(name + ".dropa"), project);
+    if (project_) history_.reset(*project_);
     publishState();
     if (!project_) publishError("create");
 }
@@ -45,6 +46,7 @@ void MainViewModel::createProject(const json& message) {
 void MainViewModel::openProject(const fs::path& file) {
     if (!closeProject()) return publishState();
     project_ = store_.open(file);
+    if (project_) history_.reset(*project_);
     publishState();
     if (!project_) publishError("open");
 }
@@ -93,7 +95,9 @@ void MainViewModel::removeTrack(int id) {
 }
 
 void MainViewModel::setBpm(double bpm) {
+    const double before = project_->bpm;
     project_->setBpm(bpm);
+    if (project_->bpm == before) return publishState();  // 変わらないなら履歴に残さない
     audio_.setBpm(project_->bpm);
     changed();
 }
@@ -127,6 +131,18 @@ void MainViewModel::setNotes(const json& request) {
 }
 
 void MainViewModel::changed() {
+    history_.record(*project_);
+    apply();
+}
+
+void MainViewModel::restore(std::optional<Project> project) {
+    if (!project) return;
+    project_ = std::move(project);
+    audio_.setBpm(project_->bpm);
+    apply();
+}
+
+void MainViewModel::apply() {
     dirty_ = true;
     audio_.setNotes(schedule(*project_));
     autoSaver_.schedule();
@@ -190,6 +206,7 @@ void MainViewModel::discardProject() {
     stopPlayback();
     autoSaver_.cancel();
     project_.reset();
+    history_.reset(Project{});
     dirty_ = saveFailed_ = false;
     store_.close();
 }

@@ -7,6 +7,7 @@
 
 #include "../audio/IAudioEngine.h"
 #include "../core/FolderBrowser.h"
+#include "../core/History.h"
 #include "../core/IProjectStore.h"
 #include "IAutoSaver.h"
 #include "IViewChannel.h"
@@ -45,7 +46,9 @@ private:
     void editClip(const nlohmann::json& request);
     void removeClip(const nlohmann::json& request);
     void setNotes(const nlohmann::json& request);
-    void changed();
+    void changed();  // 曲を変えた後: 履歴に残して反映する
+    void apply();    // 保存の予約、音と画面の更新
+    void restore(std::optional<Project> project);
     void togglePlay();
     void stopPlayback();
     void publishTransport();
@@ -65,6 +68,7 @@ private:
     std::vector<Place> places_;
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
     std::optional<Project> project_;
+    History history_;
     bool dirty_ = false;
     bool saveFailed_ = false;
 };

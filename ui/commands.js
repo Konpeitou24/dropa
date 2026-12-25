@@ -4,6 +4,8 @@
 // どのキーで呼ぶかは keymap.js に分けてある。
 const commands = {
   "project.save": { run: () => send({ type: "save" }) },
+  "edit.undo": { enabled: () => !!project, run: () => send({ type: "undo" }) },
+  "edit.redo": { enabled: () => !!project, run: () => send({ type: "redo" }) },
   "project.close": { run: () => send({ type: "home" }) },
   "transport.toggle": { enabled: () => !!project, run: () => send({ type: "togglePlay" }) },
   "transport.metronome": {

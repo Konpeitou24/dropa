@@ -3,10 +3,14 @@
 // キーの割り当てだけを書く。
 //   code    : 物理キー(KeyboardEvent.code)
 //   ctrl    : Ctrl を押しながら
+//   shift   : Shift の有無(書かなければ、どちらでもよい)
 //   typing  : 文字の入力中でも効かせる
 //   repeat  : 押しっぱなしで繰り返す
 const keymap = [
   { code: "KeyS", ctrl: true, command: "project.save", typing: true },
+  { code: "KeyZ", ctrl: true, shift: false, command: "edit.undo", repeat: true },
+  { code: "KeyZ", ctrl: true, shift: true, command: "edit.redo", repeat: true },
+  { code: "KeyY", ctrl: true, command: "edit.redo", repeat: true },
   { code: "Space", command: "transport.toggle" },
   { code: "Escape", command: "settings.close", typing: true },
   { code: "Escape", command: "roll.close" },
@@ -16,7 +20,7 @@ const keymap = [
 
 document.addEventListener("keydown", (event) => {
   // 同じキーが複数ある時は、今使えるものを選ぶ
-  const matches = keymap.filter((b) => b.code === event.code && !!b.ctrl === event.ctrlKey && !event.altKey);
+  const matches = keymap.filter((b) => b.code === event.code && !!b.ctrl === event.ctrlKey && (b.shift ?? event.shiftKey) === event.shiftKey && !event.altKey);
   const binding = matches.find((b) => commands[b.command].enabled?.() !== false) ?? matches[0];
   if (!binding || (!binding.typing && event.target.tagName === "INPUT")) return;
   const enabled = commands[binding.command].enabled?.() !== false;
