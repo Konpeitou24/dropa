@@ -40,9 +40,10 @@ window.LANG = {
   "error.folder": "フォルダを開けません",
   "error.newFolder": "フォルダを作れません",
 
-  "roll.bars": "{0}小節",
-  "roll.shorter": "1小節短くする",
-  "roll.longer": "1小節長くする",
+  "roll.bar": "{0}小節目",
+  "roll.bars": "{0}〜{1}小節",
+  "roll.shorter": "範囲を1小節縮める",
+  "roll.longer": "範囲を1小節広げる",
   "roll.close": "閉じる(Esc)",
 
   "status.dirty": "未保存の変更があります",

@@ -122,24 +122,21 @@ int main() {
         check(project.renameTrack(1, "ベース") && !project.renameTrack(1, "ベース") && !project.renameTrack(9, "x"), "rename track");
     }
 
-    {  // MIDI: クリップとノート、保存して開き直す、仮音源で鳴る
+    {  // MIDI: ノート、保存して開き直す、仮音源で鳴る
         dropa::Project project;
         project.addInstrumentTrack();
-        check(project.addClip(1, 4, 4), "add clip");
-        check(!project.addClip(1, 6, 4), "overlapping clip rejected");
-        check(project.addClip(1, 8, 4) && !project.moveClip(1, 2, 5, 4), "move onto another rejected");
-        check(project.setNotes(1, 1, {{69, 1.0, 1.0}, {200, 0.0, 1.0}, {60, 3.5, 2.0}}), "set notes");
+        check(project.setNotes(1, 4, 8, {{69, 5.0, 1.0}, {200, 4.0, 1.0}, {60, 9.0, 1.0}}), "set notes in focus");
+        check(project.setNotes(1, 0, 4, {{60, 0.0, 1.0}}), "set notes in another range");
         const auto notes = dropa::schedule(project);
-        check(notes.size() == 2 && notes[0].start == 5.0 && notes[1].end == 8.0, "schedule clips notes");
+        check(notes.size() == 2 && notes[0].start == 0.0 && notes[1].start == 5.0, "only the focused range changes");
 
         const auto midiFile = root / "songs" / "midi.dropa";
         dropa::ProjectStore other(root / "work2");
         project.name = "midi";
-        check(other.create(midiFile, project).has_value(), "save clips");
+        check(other.create(midiFile, project).has_value(), "save notes");
         other.close();
         const auto loaded = other.open(midiFile);
-        check(loaded && loaded->tracks()[0].clips.size() == 2 && loaded->tracks()[0].clips[0].notes.size() == 2,
-              "reload clips");
+        check(loaded && loaded->tracks()[0].notes.size() == 2, "reload notes");
         other.close();
 
         dropa::Player player;

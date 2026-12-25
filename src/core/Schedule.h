@@ -12,7 +12,7 @@ struct PlayNote {
     int pitch;
 };
 
-// 曲全体を、始まる順の音の並びにする。クリップからはみ出た部分は鳴らさない
+// 曲全体を、始まる順の音の並びにする。全トラックのノートをまとめる
 std::vector<PlayNote> schedule(const Project& project);
 
 }  // namespace dropa

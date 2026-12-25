@@ -106,32 +106,15 @@ void MainViewModel::renameTrack(int id, const std::string& name) {
     if (project_->renameTrack(id, name)) changed();
 }
 
-void MainViewModel::addClip(const json& request) {
-    if (project_->addClip(request.at("track").get<int>(), request.at("start").get<double>(),
-                          request.at("length").get<double>())) {
-        changed();
-    }
-}
-
-void MainViewModel::editClip(const json& request) {
-    if (project_->moveClip(request.at("track").get<int>(), request.at("clip").get<int>(),
-                           request.at("start").get<double>(), request.at("length").get<double>())) {
-        changed();
-    } else {
-        publishState();  // 重なるなどで動かせない時は、画面を元に戻す
-    }
-}
-
-void MainViewModel::removeClip(const json& request) {
-    if (project_->removeClip(request.at("track").get<int>(), request.at("clip").get<int>())) changed();
-}
-
 void MainViewModel::setNotes(const json& request) {
     std::vector<Note> notes;
     for (const json& item : request.at("notes")) {
         notes.push_back({item.at(0).get<int>(), item.at(1).get<double>(), item.at(2).get<double>()});
     }
-    if (project_->setNotes(request.at("track").get<int>(), request.at("clip").get<int>(), std::move(notes))) changed();
+    if (project_->setNotes(request.at("track").get<int>(), request.at("from").get<double>(),
+                           request.at("to").get<double>(), notes)) {
+        changed();
+    }
 }
 
 void MainViewModel::changed() {
@@ -220,13 +203,9 @@ void MainViewModel::publishState() {
     if (project_) {
         json tracks = json::array();
         for (const Track& track : project_->tracks()) {
-            json clips = json::array();
-            for (const Clip& clip : track.clips) {
-                json notes = json::array();
-                for (const Note& note : clip.notes) notes.push_back({note.pitch, note.start, note.length});
-                clips.push_back({{"id", clip.id}, {"start", clip.start}, {"length", clip.length}, {"notes", notes}});
-            }
-            tracks.push_back({{"id", track.id}, {"name", track.name}, {"clips", clips}});
+            json notes = json::array();
+            for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length});
+            tracks.push_back({{"id", track.id}, {"name", track.name}, {"notes", notes}});
         }
         state["project"] = {{"name", project_->name},
                             {"bpm", project_->bpm},

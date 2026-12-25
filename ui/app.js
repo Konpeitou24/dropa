@@ -224,7 +224,6 @@ function renderState(next) {
   const opened = next && next.path !== project?.path;
   if (opened) {
     selectedTrack = null;
-    selectedClip = null;
     closeRoll();
     renaming = null;
     knownIds = new Set(next.tracks.map((t) => t.id));

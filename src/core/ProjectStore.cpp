@@ -31,13 +31,10 @@ void writeInto(json& document, const Project& project) {
         item["id"] = track.id;
         item["name"] = track.name;
         item["type"] = "placeholder";
-        json clips = json::array();
-        for (const Clip& clip : track.clips) {
-            json notes = json::array();
-            for (const Note& note : clip.notes) notes.push_back({note.pitch, note.start, note.length});
-            clips.push_back({{"id", clip.id}, {"start", clip.start}, {"length", clip.length}, {"notes", notes}});
-        }
-        item["clips"] = std::move(clips);
+        json notes = json::array();
+        for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length});
+        item["notes"] = std::move(notes);
+        item.erase("clips");  // 区画方式の頃の項目
         tracks.push_back(std::move(item));
     }
     document["tracks"] = std::move(tracks);
@@ -53,12 +50,12 @@ std::optional<Project> readFrom(const json& document) {
         project.setBpm(document.at("bpm").get<double>());
         for (const json& item : document.at("tracks")) {
             Track track{item.at("id").get<int>(), item.at("name").get<std::string>()};
-            for (const json& c : item.value("clips", json::array())) {  // 以前の曲には無い
-                Clip clip{c.at("id").get<int>(), c.at("start").get<double>(), c.at("length").get<double>(), {}};
-                for (const json& n : c.at("notes")) {
-                    clip.notes.push_back({n.at(0).get<int>(), n.at(1).get<double>(), n.at(2).get<double>()});
-                }
-                track.clips.push_back(std::move(clip));
+            const auto add = [&track](const json& n, double offset) {
+                track.notes.push_back({n.at(0).get<int>(), offset + n.at(1).get<double>(), n.at(2).get<double>()});
+            };
+            for (const json& n : item.value("notes", json::array())) add(n, 0.0);
+            for (const json& clip : item.value("clips", json::array())) {  // 区画方式で保存した曲を引き継ぐ
+                for (const json& n : clip.at("notes")) add(n, clip.at("start").get<double>());
             }
             project.restoreTrack(std::move(track));
         }

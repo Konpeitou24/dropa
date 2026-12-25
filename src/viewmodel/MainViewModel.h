@@ -43,9 +43,6 @@ private:
     void removeTrack(int id);
     void setBpm(double bpm);
     void renameTrack(int id, const std::string& name);
-    void addClip(const nlohmann::json& request);
-    void editClip(const nlohmann::json& request);
-    void removeClip(const nlohmann::json& request);
     void setNotes(const nlohmann::json& request);
     void changed();  // 曲を変えた後: 履歴に残して反映する
     void apply();    // 保存の予約、音と画面の更新

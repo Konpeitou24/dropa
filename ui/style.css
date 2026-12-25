@@ -180,13 +180,12 @@ header { white-space: nowrap; }
 #arrange { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #arrange #playhead { top: 0; bottom: 0; left: calc(0.25rem + var(--head) + (100% - 0.5rem - var(--head)) * var(--at, 0)); }
 
-/* MIDI の枠 */
-.lane { position: relative; overflow: hidden; }
-.clips { position: absolute; top: 0; bottom: 0; left: 0.1rem; right: 0.25rem; }
-.clip { position: absolute; top: 1px; bottom: 1px; left: calc((var(--s) - var(--first)) / var(--count) * 100%); width: calc(var(--l) / var(--count) * 100% - 1px); border-radius: 0.3rem; border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 28%, var(--panel)); cursor: grab; touch-action: none; animation: pop 0.18s ease-out; transition: border-color 0.15s, box-shadow 0.15s; }
-.clip:hover { border-color: var(--accent); }
-.clip.selected { border-color: var(--accent2); box-shadow: 0 0 0.5rem color-mix(in srgb, var(--accent2) 60%, transparent); }
-.preview { position: absolute; inset: 0.15rem 0; width: 100%; height: calc(100% - 0.3rem); fill: var(--text); stroke: none; pointer-events: none; }
+/* タイムライン上のノートと、フォーカスした範囲。位置は拍で持ち、表示中の小節に合わせる */
+.lane { position: relative; overflow: hidden; cursor: crosshair; touch-action: none; }
+.area { position: absolute; top: 0; bottom: 0; left: 0.1rem; right: 0.25rem; }
+.focus, .mini { position: absolute; left: calc((var(--s) - var(--first)) / var(--count) * 100%); width: calc(var(--l) / var(--count) * 100% - 1px); }
+.focus { top: 0; bottom: 0; border-radius: 0.3rem; border: 2px solid var(--accent2); background: color-mix(in srgb, var(--accent2) 16%, transparent); box-shadow: 0 0 0.5rem color-mix(in srgb, var(--accent2) 45%, transparent); animation: pop 0.18s ease-out; }
+.mini { height: 0.15rem; min-width: 2px; border-radius: 0.1rem; background: var(--text); pointer-events: none; }
 .grip { position: absolute; top: 0; bottom: 0; right: 0; width: min(0.5rem, 35%); cursor: ew-resize; }
 @keyframes pop { from { opacity: 0; transform: scale(0.96); } }
 
@@ -213,5 +212,6 @@ header { white-space: nowrap; }
 .note { position: absolute; top: calc(var(--row) * var(--row-h) + 1px); height: calc(var(--row-h) - 2px); box-sizing: border-box; border-radius: 0.2rem; border: 1px solid color-mix(in srgb, #fff 55%, var(--accent)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); pointer-events: auto; cursor: grab; }
 .note.selected { background: linear-gradient(180deg, color-mix(in srgb, var(--accent2) 65%, #fff), var(--accent2)); box-shadow: 0 0 0.45rem var(--accent2); }
 #roll-head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent2); box-shadow: 0 0 0.4rem var(--accent2); pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .clip, #roll { animation: none; } }
+.note.carried { opacity: 0.35; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .focus, #roll { animation: none; } }
 .name-input { flex: 1; min-width: 0; width: 0; padding: 0 0.25rem; line-height: 1.4; }

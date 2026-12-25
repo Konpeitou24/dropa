@@ -16,15 +16,8 @@ const commands = {
     },
   },
   "track.add": { run: () => send({ type: "addTrack" }) },
-  "roll.close": { enabled: () => !!roll, run: () => closeRoll() },
-  "edit.delete": {
-    enabled: () => (roll ? selectedNote >= 0 : !!selectedClip),
-    run: () => {
-      if (roll) return deleteNote(selectedNote);
-      send({ type: "removeClip", ...selectedClip });
-      selectedClip = null;
-    },
-  },
+  "roll.close": { enabled: () => rollOpen(), run: () => closeRoll() },
+  "edit.delete": { enabled: () => rollOpen() && selectedNote >= 0, run: () => deleteNote(selectedNote) },
   "settings.close": { enabled: () => !$("settings").hidden, run: () => showSettings(false) },
 };
 
