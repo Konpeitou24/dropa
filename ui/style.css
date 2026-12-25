@@ -57,7 +57,7 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0
 #lane-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; padding-left: 0.3rem; }
 #add { transition: background-color 0.15s, transform 0.1s; }
 #add:active { transform: scale(0.9); }
-@media (max-width: 40rem) { #editor { --head: 6rem; } }
+
 #tracks { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; overflow-y: auto; min-height: 0; }
 .track { display: flex; flex-shrink: 0; height: 2rem; }
 .track-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.4rem 0.2rem 0.5rem; background: var(--panel); border-left: 0.2rem solid var(--accent); border-radius: 0.3rem; }
@@ -167,3 +167,11 @@ header { white-space: nowrap; }
 @keyframes rise { from { opacity: 0; transform: translateY(0.3rem); } }
 .row { transition: background-color 0.15s; }
 @media (prefers-reduced-motion: reduce) { #info > * { animation: none; } .row { transition: none; } }
+
+/* 右下の通知。半透明で、クリックは受け取らない */
+#toasts { position: fixed; right: 0.8rem; bottom: 0.8rem; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; max-width: calc(100% - 1.6rem); pointer-events: none; }
+.toast { padding: 0.35rem 0.8rem; border-radius: 0.4rem; border-left: 0.2rem solid var(--accent); background: color-mix(in srgb, var(--panel) 75%, transparent); backdrop-filter: blur(0.4rem); box-shadow: 0 0.2rem 0.8rem #0004; animation: toast-in 0.15s ease-out; transition: opacity 0.15s, transform 0.15s; }
+.toast.failed { border-left-color: #e5484d; }
+.toast.leave { opacity: 0; transform: translateX(0.6rem); }
+@keyframes toast-in { from { opacity: 0; transform: translateX(0.6rem); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }

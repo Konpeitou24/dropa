@@ -114,6 +114,11 @@ bool MainViewModel::save() {
     return !saveFailed_;
 }
 
+void MainViewModel::saveByUser() {
+    const bool saved = save();
+    view_.send(json{{"type", "notice"}, {"key", saved ? "notice.saved" : "error.save"}, {"failed", !saved}}.dump());
+}
+
 bool MainViewModel::closeProject() {
     if (!save()) return false;
     discardProject();

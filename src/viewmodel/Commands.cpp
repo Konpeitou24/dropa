@@ -26,7 +26,7 @@ void MainViewModel::handle(const std::string& message) {
 
     // 曲を開いている時だけ使える命令
     static const std::unordered_map<std::string, Handler> projectCommands{
-        {"save", [](MainViewModel& self, const json&) { self.save(); }},
+        {"save", [](MainViewModel& self, const json&) { self.saveByUser(); }},
         {"togglePlay", [](MainViewModel& self, const json&) { self.togglePlay(); }},
         {"addTrack", [](MainViewModel& self, const json&) { self.addTrack(); }},
         {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},

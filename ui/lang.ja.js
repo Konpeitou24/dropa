@@ -33,6 +33,13 @@ window.LANG = {
   "info.tracks": "トラック数",
   "info.size": "サイズ",
 
+  "notice.saved": "保存しました",
+  "error.save": "保存できませんでした",
+  "error.create": "作成できませんでした",
+  "error.open": "開けませんでした",
+  "error.folder": "フォルダを開けません",
+  "error.newFolder": "フォルダを作れません",
+
   "status.dirty": "未保存の変更があります",
   "status.saveFailed": "保存できませんでした",
 

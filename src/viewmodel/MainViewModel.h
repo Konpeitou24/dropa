@@ -34,6 +34,7 @@ private:
     void openProject(const std::filesystem::path& file);
     void createFolder(const std::string& name);
     void publishAll();
+    void saveByUser();  // 自分で保存した時だけ、結果を通知する
     void browse(const std::filesystem::path& target);
     void goHome();
     void setMetronome(bool on);

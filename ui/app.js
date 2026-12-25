@@ -213,6 +213,7 @@ function shake(node) {
 }
 
 function showError(where) {
+  notify(where === "audio" ? "status.audioFailed" : `error.${where}`, true);
   if (where === "audio") {
     shake($("play"));
     $("play").title = t("status.audioFailed");
@@ -318,6 +319,7 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }
   if (data.type === "info") renderInfo(data);
+  if (data.type === "notice") notify(data.key, data.failed);
   if (data.type === "error") showError(data.where);
   if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);
 });
