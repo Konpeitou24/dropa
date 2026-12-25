@@ -157,14 +157,14 @@ function showError(where) {
 // ---- テーマ ----
 function applyTheme(name) {
   document.documentElement.dataset.theme = name;
-  for (const swatch of document.querySelectorAll(".swatch")) {
+  for (const swatch of document.querySelectorAll("#settings [data-theme-name]")) {
     swatch.setAttribute("aria-pressed", String(swatch.dataset.themeName === name));
   }
   store("theme", name);
 }
 
 // ---- 操作 ----
-for (const swatch of document.querySelectorAll(".swatch")) {
+for (const swatch of document.querySelectorAll("#settings [data-theme-name]")) {
   swatch.addEventListener("click", () => applyTheme(swatch.dataset.themeName));
 }
 for (const button of document.querySelectorAll("[data-window]")) {
@@ -204,6 +204,24 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "places") { places = data.places; renderPlaces(); }
   if (data.type === "error") showError(data.where);
   if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);
+});
+
+// 設定パネル: 歯車で開閉し、外側のクリックと Esc で閉じる
+const settings = document.getElementById("settings");
+const settingsButton = document.getElementById("settings-button");
+
+function showSettings(open) {
+  settings.hidden = !open;
+  settingsButton.setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("settings-open", open);
+}
+
+settingsButton.addEventListener("click", () => showSettings(settings.hidden));
+document.addEventListener("pointerdown", (event) => {
+  if (!settings.contains(event.target) && !settingsButton.contains(event.target)) showSettings(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !settings.hidden) showSettings(false);
 });
 
 applyLanguage();

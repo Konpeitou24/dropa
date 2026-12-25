@@ -6,6 +6,8 @@ window.LANG = {
   "label.bpm": "BPM",
   "label.name": "名前",
 
+  "settings.title": "設定",
+
   "theme.group": "テーマ",
   "theme.night": "夜空",
   "theme.candy": "金平糖",

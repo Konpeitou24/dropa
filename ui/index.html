@@ -22,6 +22,7 @@
     <symbol id="i-documents" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></symbol>
     <symbol id="i-drive" viewBox="0 0 24 24"><path d="M4 13l3-7h10l3 7v5H4zM4 13h16M16 15.500h1"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M18.8 10.3 L21.7 10.5 L21.7 13.5 L18.8 13.7 L18.0 15.6 L19.9 17.8 L17.8 19.9 L15.6 18.0 L13.7 18.8 L13.5 21.7 L10.5 21.7 L10.3 18.8 L8.4 18.0 L6.2 19.9 L4.1 17.8 L6.0 15.6 L5.2 13.7 L2.3 13.5 L2.3 10.5 L5.2 10.3 L6.0 8.4 L4.1 6.2 L6.2 4.1 L8.4 6.0 L10.3 5.2 L10.5 2.3 L13.5 2.3 L13.7 5.2 L15.6 6.0 L17.8 4.1 L19.9 6.2 L18.0 8.4z"/><circle cx="12" cy="12" r="3"/></symbol>
   </svg>
 
   <div id="resize-top"></div>
@@ -35,11 +36,7 @@
       <button id="add" class="chip" data-i18n-title="toolbar.addTrack.tip"><svg><use href="#i-plus"/></svg><span data-i18n="toolbar.addTrack"></span></button>
     </div>
     <div class="tools">
-      <div class="themes" role="group" data-i18n-label="theme.group">
-        <button class="swatch" data-theme-name="night" data-i18n-title="theme.night"></button>
-        <button class="swatch" data-theme-name="candy" data-i18n-title="theme.candy"></button>
-        <button class="swatch" data-theme-name="mint" data-i18n-title="theme.mint"></button>
-      </div>
+      <button id="settings-button" data-i18n-title="settings.title" aria-expanded="false" aria-controls="settings"><svg><use href="#i-gear"/></svg></button>
       <div class="window-buttons">
         <button data-window="minimize" data-i18n-title="window.minimize"><svg><use href="#i-min"/></svg></button>
         <button data-window="toggleMaximize" data-i18n-title="window.maximize">
@@ -50,6 +47,16 @@
       </div>
     </div>
   </header>
+
+  <section id="settings" hidden>
+    <h2 data-i18n="settings.title"></h2>
+    <div role="group" data-i18n-label="theme.group">
+      <h3 data-i18n="theme.group"></h3>
+        <button class="row" data-theme-name="night"><i class="swatch"></i><span data-i18n="theme.night"></span></button>
+        <button class="row" data-theme-name="candy"><i class="swatch"></i><span data-i18n="theme.candy"></span></button>
+        <button class="row" data-theme-name="mint"><i class="swatch"></i><span data-i18n="theme.mint"></span></button>
+    </div>
+  </section>
 
   <main id="start">
     <nav id="places" data-i18n-label="start.places"></nav>
