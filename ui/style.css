@@ -86,8 +86,8 @@ input.bad, .bad { border-color: #e5484d !important; color: #e5484d; }
 .shake { animation: shake 0.3s; }
 @keyframes shake { 25% { transform: translateX(-0.3rem); } 75% { transform: translateX(0.3rem); } }
 
-/* 最初の画面: 場所 | フォルダの中身 | 作成 */
-#start { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) minmax(12rem, 20rem); grid-template-rows: minmax(0, 1fr); gap: 0.4rem; padding: 0.4rem; }
+/* 最初の画面: 左から右へ 場所 → フォルダの中身 → 詳細 → 作成 */
+#start { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) minmax(11rem, 16rem) minmax(12rem, 20rem); grid-template-rows: minmax(0, 1fr); gap: 0.4rem; padding: 0.4rem; }
 #places, .browser, .panel { min-height: 0; min-width: 0; background: var(--panel); border-radius: 0.4rem; padding: 0.4rem; }
 ul { list-style: none; }
 #places { display: flex; flex-direction: column; gap: 0.15rem; overflow-y: auto; }
@@ -102,12 +102,6 @@ ul { list-style: none; }
 #crumbs button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 #crumbs button + button::before { content: "/"; opacity: 0.4; margin-right: 0.4rem; }
 #entries { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); align-content: start; gap: 0.15rem; }
-/* 曲の詳細。高さを固定して、選んでも一覧がずれないようにする(ダブルクリックを邪魔しない) */
-#info { height: 6.5rem; flex-shrink: 0; overflow-y: auto; padding: 0.4rem 0.5rem; border-radius: 0.3rem; background: var(--bg); font-size: 0.85rem; }
-#info h3 { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#info dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: 0.1rem 1rem; }
-#info dl div { display: flex; gap: 0.5rem; white-space: nowrap; }
-#info dt, #info .hint { opacity: 0.6; }
 #folder-form { display: flex; gap: 0.3rem; }
 #folder-form input { flex: 1; }
 .panel { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -119,7 +113,28 @@ ul { list-style: none; }
 .primary:disabled { opacity: 0.35; cursor: default; }
 #recent-title { margin-top: 0.6rem; }
 #recent { overflow-y: auto; min-height: 0; flex: 1; }
-@media (max-width: 40rem) { #start { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .panel { grid-column: 1 / -1; } #recent, #recent-title { display: none; } }
+/* 曲の詳細。専用の列なので、選んでも一覧はずれない */
+#info { min-height: 0; min-width: 0; overflow-y: auto; padding: 0.6rem; border-radius: 0.4rem; background: var(--panel); }
+#info h3 { font-size: 1rem; margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+#info dl { display: flex; flex-direction: column; gap: 0.3rem; }
+#info dl div { display: grid; align-items: baseline; grid-template-columns: 5rem minmax(0, 1fr); gap: 0.5rem; }
+#info dt, #info .hint { opacity: 0.6; }
+#info .hint { font-size: 0.85rem; }
+/* 幅が狭い時は、詳細を一覧の下へ(高さは固定して一覧がずれないようにする) */
+@media (max-width: 64rem) {
+  #start { grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) minmax(12rem, 18rem); grid-template-rows: minmax(0, 1fr) 8rem; }
+  #places, .panel { grid-row: 1 / -1; }
+  .browser { grid-column: 2; grid-row: 1; }
+  #info { grid-column: 2; grid-row: 2; }
+  #info dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 0.1rem 1rem; }
+}
+@media (max-width: 40rem) {
+  #start { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 8rem auto; }
+  #places { grid-row: 1; }
+  #info { grid-column: 1 / -1; grid-row: 2; }
+  .panel { grid-column: 1 / -1; grid-row: 3; }
+  #recent, #recent-title { display: none; }
+}
 header { white-space: nowrap; }
 .icon-stop, .playing .icon-stop { display: none; }
 .playing .icon-stop { display: block; }
