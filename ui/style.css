@@ -194,10 +194,10 @@ header { white-space: nowrap; }
 .grip { position: absolute; top: 0; bottom: 0; right: 0; width: min(0.5rem, 35%); cursor: ew-resize; }
 
 /* ピアノロール */
-#roll { --row-h: 1.1rem; height: 58%; flex-shrink: 0; display: flex; flex-direction: column; margin-top: 0.3rem; border-radius: 0.4rem; background: var(--panel); border-top: 2px solid var(--accent); animation: rise 0.2s ease-out; }
+#roll { height: 58%; flex-shrink: 0; display: flex; flex-direction: column; margin-top: 0.3rem; border-radius: 0.4rem; background: var(--panel); border-top: 2px solid var(--accent); animation: rise 0.2s ease-out; }
 #roll-bar { display: flex; align-items: center; gap: 0.2rem; padding: 0.15rem 0.5rem; }
 #roll-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-#roll-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; align-items: flex-start; padding-right: 0.25rem; }
+#roll-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-right: 0.25rem; }
 #keys { width: var(--head); flex-shrink: 0; }
 .key { height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; padding-right: 0.3rem; font-size: 0.7rem; font-weight: 600; background: #eceef6; color: #333a55; }
 .key.c, .key.f { border-bottom: 1px solid #9ea4bd; }
@@ -308,3 +308,18 @@ button:active:not(:disabled) { transform: scale(0.9); }
 #tracks { scrollbar-gutter: stable; }
 #ruler-row { padding-right: 0.6rem; }
 #arrange #playhead { left: calc(0.25rem + var(--head) + (100% - 1.1rem - var(--head)) * var(--at, 0)); }
+/* ---- マウスでの打ち込み ---- */
+#lengths { display: flex; gap: 0.1rem; margin-right: 0.4rem; }
+#lengths button[aria-pressed="true"], #preview[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+#preview[aria-pressed="false"] { opacity: 0.45; }
+#preview { margin-right: 0.6rem; }
+.note .grip { width: min(0.9rem, 40%); border-radius: 0 0.2rem 0.2rem 0; }
+.note:hover .grip { background: linear-gradient(90deg, transparent, #ffffff99); }
+#hover { position: absolute; top: calc(var(--row) * var(--row-h) + 1px); height: calc(var(--row-h) - 2px); border-radius: 0.2rem; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; transition: left 0.07s var(--ease), top 0.07s var(--ease), width 0.1s var(--ease); }
+.key.hovered { box-shadow: inset 0 0 0 2rem color-mix(in srgb, var(--accent) 55%, transparent); }
+.key { cursor: pointer; }
+#grid.erasing, #grid.erasing .note { cursor: not-allowed; }
+/* 大きさの変更: 鍵盤は左に残し、横に広げた分は横へ送る */
+#keys { position: sticky; left: 0; z-index: 2; }
+#grid { flex: 0 0 auto; width: calc((100% - var(--head)) * var(--zoom-x, 1)); }
+.key { overflow: hidden; line-height: 1; font-size: min(0.7rem, calc(var(--row-h) * 0.75)); }

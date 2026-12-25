@@ -16,6 +16,7 @@ const commands = {
     },
   },
   "track.add": { run: () => send({ type: "addTrack" }) },
+  "note.length": { enabled: () => rollOpen() && !mixerOpen(), run: (digit) => setNoteLength(kLengths[digit - 1].beats) },
   "mixer.toggle": { enabled: () => !!project, run: () => showMixer(!mixerOpen()) },
   "mixer.close": { enabled: () => mixerOpen(), run: () => showMixer(false) },
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
@@ -24,9 +25,9 @@ const commands = {
 };
 
 // 実行できたら true
-function runCommand(id) {
+function runCommand(id, value) {
   const command = commands[id];
   if (!command || command.enabled?.() === false) return false;
-  command.run();
+  command.run(value);
   return true;
 }

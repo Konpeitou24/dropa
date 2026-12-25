@@ -30,6 +30,7 @@ function openRoll() {
   closing = null;
   const panel = $("roll");
   panel.hidden = false;
+  if (moved) $("roll-scroll").scrollLeft = 0;
   if (moved) $("notes").replaceChildren();  // 別の範囲の音からは、滑らせずに入れ替える
   renderRoll();
   if (moved && !wasClosed) animate($("notes"), [{ opacity: 0, transform: "translateX(0.8rem)" }, { opacity: 1, transform: "none" }], 220);
@@ -152,10 +153,7 @@ function onGridPointer(event) {
   const rowHeight = box.height / (kHighPitch - kLowPitch + 1);
   const beatWidth = box.width / length;
   let node = event.target.closest(".note:not(.carried)");
-  if (event.button === 2) {
-    if (node) deleteNote(Number(node.dataset.index));
-    return;
-  }
+  if (event.button === 2) return erase(event);
   if (event.button !== 0) return;
   event.preventDefault();
 
@@ -178,6 +176,8 @@ function onGridPointer(event) {
   const note = notes[selectedNote], [pitch, start, noteWidth] = note;
   const ghost = element("div", "note ghost");
   let changed = created;
+  preview(pitch);
+  let heard = pitch;
   drag(grid, event, (dx, dy) => {
     if (!ghost.isConnected) {
       $("notes").prepend(ghost);
@@ -197,13 +197,14 @@ function onGridPointer(event) {
       placeNote(node, [within(pitch - rows, kLowPitch, kHighPitch), within(start + beats, 0, length - kStep), noteWidth]);
     }
     placeNote(ghost, note);
+    if (note[0] !== heard) preview(heard = note[0]);  // 高さが変わるたびに鳴らす
     changed = true;
   }, () => {
     ghost.remove();
     node.classList.remove("dragging");
     placeNote(node, note);
     node.value = [...note];
-    if (resizing) noteLength = note[2];
+    if (resizing) setNoteLength(note[2]);
     if (changed) sendNotes();
   });
 }
@@ -214,6 +215,11 @@ function moveRollHead(songBeat) {
   const at = songBeat === undefined ? -1 : (songBeat - focus.from) / rollLength();
   $("roll-head").hidden = !(at >= 0 && at < 1);
   $("roll-head").style.left = `${at * 100}%`;
+  // 横に拡大している時は、再生バーが見える所へページをめくる
+  if (at >= 0 && at < 1) {
+    const scroller = $("roll-scroll"), width = $("grid").offsetWidth, seen = scroller.clientWidth - $("keys").offsetWidth;
+    if (at * width < scroller.scrollLeft || at * width > scroller.scrollLeft + seen) scroller.scrollLeft = at * width;
+  }
   // 鳴っている音と鍵盤を光らせる
   const local = songBeat === undefined ? -1 : songBeat - focus.from;
   const sounding = new Set();

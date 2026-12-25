@@ -12,6 +12,7 @@ const keymap = [
   { code: "KeyZ", ctrl: true, shift: true, command: "edit.redo", repeat: true },
   { code: "KeyY", ctrl: true, command: "edit.redo", repeat: true },
   { code: "Space", command: "transport.toggle" },
+  ...[1, 2, 3, 4, 5].map((n) => ({ code: `Digit${n}`, command: "note.length", value: n })),
   { code: "Escape", command: "settings.close", typing: true },
   { code: "Escape", command: "mixer.close" },
   { code: "Escape", command: "roll.close" },
@@ -28,5 +29,5 @@ document.addEventListener("keydown", (event) => {
   const enabled = commands[binding.command].enabled?.() !== false;
   // Ctrl の操作は、実行できない時もブラウザ標準の動きを止める
   if (enabled || binding.ctrl) event.preventDefault();
-  if (enabled && (!event.repeat || binding.repeat)) runCommand(binding.command);
+  if (enabled && (!event.repeat || binding.repeat)) runCommand(binding.command, binding.value);
 });
