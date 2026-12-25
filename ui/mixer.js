@@ -155,8 +155,8 @@ function showSettings_(strip) {
 }
 
 // ---- マス ----
-const cellWidth = () => 7.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-const visibleColumns = () => Math.max(1, Math.floor($("board").clientWidth / cellWidth()));
+// マスの幅は、表示幅をちょうど割り切る大きさにする(端に数pxのはみ出しを作らない)
+const visibleColumns = () => Math.max(1, Math.round($("board").clientWidth / (7.5 * parseFloat(getComputedStyle(document.documentElement).fontSize))));
 
 // 各トラックのマスを決める。置いてある列を先に、残りは左上から横へ詰める
 function layout() {
@@ -189,6 +189,7 @@ function placeCell(node, { column, row }) {
 }
 
 function fitBoard(places) {
+  $("cells").style.setProperty("--cell", `${Math.floor($("board").clientWidth / visibleColumns())}px`);
   const last = Math.max(-1, ...[...places.values()].map((p) => p.column));
   $("cells").style.setProperty("--columns", Math.max(visibleColumns(), last + (carrying === null ? 1 : 2)));
   $("board").style.setProperty("--rows", mixerRows);

@@ -4,7 +4,10 @@
 :root[data-theme="mint"] { --bg: #0f1a19; --panel: #172826; --text: #e4fff8; --accent: #4fe0b6; --accent2: #ffe27a; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { font-size: clamp(12px, 0.3vw + 0.9vh, 14px); }
+/* 画面の大きさに合わせ、さらに設定の「大きさ」を掛ける */
+html { --scale: 1.16; font-size: calc(clamp(12px, 0.3vw + 0.9vh, 14px) * var(--scale)); }
+:root[data-size="small"] { --scale: 1; }
+:root[data-size="large"] { --scale: 1.32; }
 body {
   height: 100vh; overflow: hidden; display: flex; flex-direction: column;
   background: var(--bg); color: var(--text);
@@ -50,7 +53,7 @@ svg { stroke-linejoin: round; }
 [data-theme-name="night"] .swatch { background: linear-gradient(135deg, #11131f 50%, #8b9bff 50%); }
 [data-theme-name="candy"] .swatch { background: linear-gradient(135deg, #fff5fb 50%, #ff7ab8 50%); }
 [data-theme-name="mint"] .swatch { background: linear-gradient(135deg, #0f1a19 50%, #4fe0b6 50%); }
-[data-theme-name][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+[data-theme-name][aria-pressed="true"], [data-size-name][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0.3rem; }
 #editor { --head: 8rem; }  /* 左はトラック名の列 */
 #ruler-row { display: flex; flex-shrink: 0; margin-bottom: 0.3rem; }
@@ -59,7 +62,7 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0
 #add:active { transform: scale(0.9); }
 
 #tracks { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; overflow-y: auto; min-height: 0; }
-.track { display: flex; flex-shrink: 0; height: 2rem; }
+.track { display: flex; flex-shrink: 0; height: 2.6rem; }
 .track-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.4rem 0.2rem 0.5rem; background: var(--panel); border-left: 0.2rem solid var(--accent); border-radius: 0.3rem; }
 .lane { flex: 1; min-width: 0; margin-left: 0.15rem; border-radius: 0.3rem; background: color-mix(in srgb, var(--panel) 40%, transparent); }
 .track-head, .lane { transition: background-color 0.15s, box-shadow 0.15s; }
@@ -248,12 +251,12 @@ button:active:not(:disabled) { transform: scale(0.9); }
 #editor.mixing > #mixer { display: flex; flex: 1; min-height: 0; gap: 0.3rem; }
 #mixer-button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
 #board { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; border-radius: 0.4rem; }
-#cells { position: relative; height: 100%; width: calc(var(--columns, 1) * 7.5rem); min-width: 100%;
+#cells { position: relative; height: 100%; width: calc(var(--columns, 1) * var(--cell, 7.5rem)); min-width: 100%;
   background-image: linear-gradient(90deg, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px),
     linear-gradient(180deg, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px);
-  background-size: 7.5rem calc(100% / var(--rows, 2)); }
-#cells > .strip, #ghost { position: absolute; width: 7.5rem; height: calc(100% / var(--rows, 2));
-  left: calc(var(--column) * 7.5rem); top: calc(var(--row) * 100% / var(--rows, 2)); }
+  background-size: var(--cell, 7.5rem) calc(100% / var(--rows, 2)); }
+#cells > .strip, #ghost { position: absolute; width: var(--cell, 7.5rem); height: calc(100% / var(--rows, 2));
+  left: calc(var(--column) * var(--cell, 7.5rem)); top: calc(var(--row) * 100% / var(--rows, 2)); }
 #cells > .strip { transition: left 0.2s var(--ease), top 0.2s var(--ease), height 0.2s var(--ease), box-shadow 0.15s, opacity 0.15s; }
 #cells > .strip.carried { transition: box-shadow 0.15s; z-index: 2; box-shadow: 0 0.6rem 1.4rem #000a; scale: 1.04; }
 #ghost { border: 1px dashed var(--accent2); border-radius: 0.4rem; background: color-mix(in srgb, var(--accent2) 12%, transparent); transition: left 0.12s var(--ease), top 0.12s var(--ease); }
@@ -293,3 +296,15 @@ button:active:not(:disabled) { transform: scale(0.9); }
 #row-tools { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
 #master { position: relative; isolation: isolate; flex: 1; }
 #master .strip-title { justify-content: center; border-top-color: var(--accent2); }
+
+/* ---- スクロールバー ---- 細い丸棒だけ。矢印と下地は出さない。触れている場所だけ少し濃くする */
+::-webkit-scrollbar { width: 0.6rem; height: 0.6rem; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 0.15rem solid transparent; border-radius: 1rem; background-clip: padding-box; background-color: color-mix(in srgb, var(--text) 16%, transparent); min-height: 2rem; min-width: 2rem; }
+*:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 0.08rem; background-color: var(--accent); }
+/* 上の一覧は棒の幅を常に空けておき、目盛りと再生バーをレーンの幅にそろえる */
+#tracks { scrollbar-gutter: stable; }
+#ruler-row { padding-right: 0.6rem; }
+#arrange #playhead { left: calc(0.25rem + var(--head) + (100% - 1.1rem - var(--head)) * var(--at, 0)); }

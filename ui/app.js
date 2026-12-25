@@ -373,7 +373,20 @@ function applyTheme(name) {
   store("theme", name);
 }
 
+function applySize(name) {
+  document.documentElement.dataset.size = name;
+  for (const button of document.querySelectorAll("#settings [data-size-name]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.sizeName === name));
+  }
+  store("size", name);
+  renderRuler();  // 1小節の幅も文字の大きさに合わせて変わる
+  window.renderMixer?.();
+}
+
 // ---- 操作 ----
+for (const button of document.querySelectorAll("#settings [data-size-name]")) {
+  button.addEventListener("click", () => applySize(button.dataset.sizeName));
+}
 for (const swatch of document.querySelectorAll("#settings [data-theme-name]")) {
   swatch.addEventListener("click", () => applyTheme(swatch.dataset.themeName));
 }
@@ -433,4 +446,5 @@ document.addEventListener("pointerdown", (event) => {
 
 applyLanguage();
 applyTheme(load("theme", "night"));
+applySize(load("size", "medium"));
 renderRecent();
