@@ -158,6 +158,50 @@ function selectTrack(id) {
   for (const item of $("tracks").children) item.classList.toggle("selected", Number(item.dataset.id) === id);
 }
 
+// 名前の変更中の状態。一覧が描き直されても入力は続けられる
+let renaming = null;  // { id, text }
+let rebuildingTracks = false;
+
+const trackName = (track) => track.name || t("track.placeholder", track.id);
+
+function nameEditor(track) {
+  const input = element("input", "name-input");
+  input.value = renaming.text;
+  input.maxLength = 60;
+  input.setAttribute("aria-label", t("track.rename"));
+  const finish = (commit) => {
+    if (renaming?.id !== track.id) return;
+    const name = renaming.text.trim();
+    renaming = null;
+    input.replaceWith(nameLabel(track, commit && name !== t("track.placeholder", track.id) ? name : track.name));
+    if (commit && name !== trackName(track)) send({ type: "renameTrack", id: track.id, name });
+  };
+  input.addEventListener("input", () => { renaming.text = input.value; });
+  input.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;  // 日本語変換の確定の Enter は無視する
+    if (event.key === "Enter" || event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      finish(event.key === "Enter");
+    }
+  });
+  input.addEventListener("blur", () => { if (!rebuildingTracks) finish(true); });
+  return input;
+}
+
+function nameLabel(track, name = track.name) {
+  const label = element("span", "name", name || t("track.placeholder", track.id));
+  label.title = t("track.rename");
+  label.addEventListener("dblclick", () => {
+    renaming = { id: track.id, text: label.textContent };
+    const input = nameEditor({ ...track, name });
+    label.replaceWith(input);
+    input.focus();
+    input.select();
+  });
+  return label;
+}
+
 function createTrackElement(track) {
   const item = element("li", knownIds.has(track.id) ? "track" : "track new");
   const remove = element("button", "remove");
@@ -166,7 +210,7 @@ function createTrackElement(track) {
   remove.addEventListener("click", () => send({ type: "removeTrack", id: track.id }));
   // 左は名前と操作、右は時間軸のレーン(MIDI などを置く場所)
   const head = element("div", "track-head");
-  head.append(element("span", "name", track.name || t("track.placeholder", track.id)), remove);
+  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.classList.toggle("selected", track.id === selectedTrack);
@@ -182,6 +226,7 @@ function renderState(next) {
     selectedTrack = null;
     selectedClip = null;
     closeRoll();
+    renaming = null;
     knownIds = new Set(next.tracks.map((t) => t.id));
     store("recent", [{ name: next.name, path: next.path },
       ...load("recent", []).filter((p) => p.path !== next.path)].slice(0, 8));
@@ -203,7 +248,10 @@ function renderState(next) {
   if (document.activeElement !== $("bpm")) $("bpm").value = project.bpm;
 
   const added = project.tracks.some((t) => !knownIds.has(t.id));
+  rebuildingTracks = true;
   $("tracks").replaceChildren(...project.tracks.map(createTrackElement));
+  rebuildingTracks = false;
+  $("tracks").querySelector(".name-input")?.focus();
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
   renderRoll();

@@ -37,6 +37,7 @@ public:
     void setBpm(double value);
     const Track& addInstrumentTrack();
     bool removeTrack(int id);
+    bool renameTrack(int id, std::string name);  // 変わらなければ false。空は既定の名前に戻す
 
     // クリップ操作。存在しない指定や、他のクリップと重なる場合は false
     bool addClip(int trackId, double start, double length);

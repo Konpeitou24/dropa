@@ -33,6 +33,13 @@ Clip* Project::findClip(int trackId, int clipId) {
     return nullptr;
 }
 
+bool Project::renameTrack(int id, std::string name) {
+    Track* track = findTrack(id);
+    if (!track || track->name == name) return false;
+    track->name = std::move(name);
+    return true;
+}
+
 bool Project::addClip(int trackId, double start, double length) {
     Track* track = findTrack(trackId);
     if (!track || !fits(*track, 0, start, length)) return false;

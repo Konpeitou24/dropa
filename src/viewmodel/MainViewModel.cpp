@@ -102,6 +102,10 @@ void MainViewModel::setBpm(double bpm) {
     changed();
 }
 
+void MainViewModel::renameTrack(int id, const std::string& name) {
+    if (project_->renameTrack(id, name)) changed();
+}
+
 void MainViewModel::addClip(const json& request) {
     if (project_->addClip(request.at("track").get<int>(), request.at("start").get<double>(),
                           request.at("length").get<double>())) {

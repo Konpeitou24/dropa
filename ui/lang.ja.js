@@ -60,6 +60,7 @@ window.LANG = {
   "place.documents": "ドキュメント",
   "place.music": "ミュージック",
 
-  "track.placeholder": "仮音源 {0}",
+  "track.placeholder": "トラック {0}",
+  "track.rename": "ダブルクリックで名前を変更",
   "track.remove": "削除",
 };

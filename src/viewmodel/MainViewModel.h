@@ -42,6 +42,7 @@ private:
     void addTrack();
     void removeTrack(int id);
     void setBpm(double bpm);
+    void renameTrack(int id, const std::string& name);
     void addClip(const nlohmann::json& request);
     void editClip(const nlohmann::json& request);
     void removeClip(const nlohmann::json& request);

@@ -116,6 +116,12 @@ int main() {
         check(count() == before, "undo stops at opened state");
     }
 
+    {  // トラック名の変更
+        dropa::Project project;
+        project.addInstrumentTrack();
+        check(project.renameTrack(1, "ベース") && !project.renameTrack(1, "ベース") && !project.renameTrack(9, "x"), "rename track");
+    }
+
     {  // MIDI: クリップとノート、保存して開き直す、仮音源で鳴る
         dropa::Project project;
         project.addInstrumentTrack();

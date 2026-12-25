@@ -214,3 +214,4 @@ header { white-space: nowrap; }
 .note.selected { background: linear-gradient(180deg, color-mix(in srgb, var(--accent2) 65%, #fff), var(--accent2)); box-shadow: 0 0 0.45rem var(--accent2); }
 #roll-head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent2); box-shadow: 0 0 0.4rem var(--accent2); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .clip, #roll { animation: none; } }
+.name-input { flex: 1; min-width: 0; width: 0; padding: 0 0.25rem; line-height: 1.4; }
