@@ -112,4 +112,5 @@ ul { list-style: none; }
 #recent { overflow-y: auto; min-height: 0; flex: 1; }
 @media (max-width: 40rem) { #start { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .panel { grid-column: 1 / -1; } #recent, #recent-title { display: none; } }
 header { white-space: nowrap; }
+.logo { align-self: center; width: 1.5rem; height: 1.5rem; flex-shrink: 0; margin-right: -0.6rem; }
 @media (max-width: 40rem) { h1 { display: none !important; } #title { max-width: 6rem; } #add span { display: none; } }
