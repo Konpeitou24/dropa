@@ -31,6 +31,13 @@ void writeInto(json& document, const Project& project) {
         item["id"] = track.id;
         item["name"] = track.name;
         item["type"] = "placeholder";
+        json clips = json::array();
+        for (const Clip& clip : track.clips) {
+            json notes = json::array();
+            for (const Note& note : clip.notes) notes.push_back({note.pitch, note.start, note.length});
+            clips.push_back({{"id", clip.id}, {"start", clip.start}, {"length", clip.length}, {"notes", notes}});
+        }
+        item["clips"] = std::move(clips);
         tracks.push_back(std::move(item));
     }
     document["tracks"] = std::move(tracks);
@@ -45,7 +52,15 @@ std::optional<Project> readFrom(const json& document) {
         project.name = document.at("name").get<std::string>();
         project.setBpm(document.at("bpm").get<double>());
         for (const json& item : document.at("tracks")) {
-            project.restoreTrack({item.at("id").get<int>(), item.at("name").get<std::string>()});
+            Track track{item.at("id").get<int>(), item.at("name").get<std::string>()};
+            for (const json& c : item.value("clips", json::array())) {  // 以前の曲には無い
+                Clip clip{c.at("id").get<int>(), c.at("start").get<double>(), c.at("length").get<double>(), {}};
+                for (const json& n : c.at("notes")) {
+                    clip.notes.push_back({n.at(0).get<int>(), n.at(1).get<double>(), n.at(2).get<double>()});
+                }
+                track.clips.push_back(std::move(clip));
+            }
+            project.restoreTrack(std::move(track));
         }
         return project;
     } catch (const json::exception&) {

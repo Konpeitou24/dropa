@@ -41,6 +41,10 @@ private:
     void addTrack();
     void removeTrack(int id);
     void setBpm(double bpm);
+    void addClip(const nlohmann::json& request);
+    void editClip(const nlohmann::json& request);
+    void removeClip(const nlohmann::json& request);
+    void setNotes(const nlohmann::json& request);
     void changed();
     void togglePlay();
     void stopPlayback();

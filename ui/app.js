@@ -167,7 +167,7 @@ function createTrackElement(track) {
   // 左は名前と操作、右は時間軸のレーン(MIDI などを置く場所)
   const head = element("div", "track-head");
   head.append(element("span", "name", track.name || t("track.placeholder", track.id)), remove);
-  item.append(head, element("div", "lane"));
+  item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.classList.toggle("selected", track.id === selectedTrack);
   item.addEventListener("pointerdown", (event) => {
@@ -180,6 +180,8 @@ function renderState(next) {
   const opened = next && next.path !== project?.path;
   if (opened) {
     selectedTrack = null;
+    selectedClip = null;
+    closeRoll();
     knownIds = new Set(next.tracks.map((t) => t.id));
     store("recent", [{ name: next.name, path: next.path },
       ...load("recent", []).filter((p) => p.path !== next.path)].slice(0, 8));
@@ -191,7 +193,7 @@ function renderState(next) {
   $("start").hidden = !!project;
   $("editor").hidden = !project;
   document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
-  if (!project) return;
+  if (!project) return closeRoll();
 
   $("title").textContent = project.name;
   $("title").title = project.path;
@@ -204,6 +206,7 @@ function renderState(next) {
   $("tracks").replaceChildren(...project.tracks.map(createTrackElement));
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
+  renderRoll();
 }
 
 function shake(node) {
@@ -245,6 +248,8 @@ function renderRuler() {
       return node;
     }));
   }
+  $("arrange").style.setProperty("--first", first * 4);
+  $("arrange").style.setProperty("--count", count * 4);
   const now = transport.playing ? transport.beat - first * 4 : -1;
   ruler.querySelectorAll("i").forEach((tick, i) => tick.classList.toggle("now", i === now));
 }
@@ -259,6 +264,7 @@ function movePlayhead() {
   const first = Number($("ruler").dataset.first ?? 0) * 4;
   const count = $("ruler").childElementCount * 4;
   if (count) $("playhead").style.setProperty("--at", (transport.beat + within - first) / count);
+  window.moveRollHead?.(transport.playing ? transport.beat + within : undefined);
   frame = transport.playing ? requestAnimationFrame(movePlayhead) : 0;
 }
 
@@ -342,6 +348,3 @@ document.addEventListener("pointerdown", (event) => {
 applyLanguage();
 applyTheme(load("theme", "night"));
 renderRecent();
-send("window ready");
-send({ type: "ready" });
-send({ type: "setMetronome", on: load("metronome", true) });

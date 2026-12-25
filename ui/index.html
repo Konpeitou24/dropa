@@ -86,6 +86,7 @@
   </main>
 
   <main id="editor" hidden>
+    <div id="arrange">
     <div id="ruler-row">
       <div id="lane-head">
         <button id="add" class="icon" data-i18n-title="toolbar.addTrack.tip" data-i18n-label="toolbar.addTrack.tip"><svg><use href="#i-add-track"/></svg></button>
@@ -94,12 +95,34 @@
     </div>
     <ul id="tracks"></ul>
     <div id="playhead" aria-hidden="true"></div>
+    </div>
+    <section id="roll" hidden>
+      <div id="roll-bar">
+        <span id="roll-name"></span>
+        <button id="roll-shorter" class="icon" data-i18n-title="roll.shorter" data-i18n-label="roll.shorter"><svg><use href="#i-min"/></svg></button>
+        <button id="roll-longer" class="icon" data-i18n-title="roll.longer" data-i18n-label="roll.longer"><svg><use href="#i-plus"/></svg></button>
+        <button id="roll-close" class="icon" data-i18n-title="roll.close" data-i18n-label="roll.close"><svg><use href="#i-cross"/></svg></button>
+      </div>
+      <div id="roll-scroll">
+        <div id="keys" aria-hidden="true"></div>
+        <div id="grid">
+          <div id="rows"></div>
+          <div id="grid-lines"></div>
+          <div id="notes"></div>
+          <div id="roll-head" hidden></div>
+        </div>
+      </div>
+    </section>
   </main>
   <script src="lang.ja.js"></script>
   <div id="toasts" role="status"></div>
   <script src="app.js"></script>
   <script src="notify.js"></script>
+  <script src="drag.js"></script>
+  <script src="clips.js"></script>
   <script src="commands.js"></script>
+  <script src="pianoroll.js"></script>
+  <script src="boot.js"></script>
   <script src="keymap.js"></script>
 </body>
 </html>

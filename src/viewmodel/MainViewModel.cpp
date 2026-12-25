@@ -98,8 +98,37 @@ void MainViewModel::setBpm(double bpm) {
     changed();
 }
 
+void MainViewModel::addClip(const json& request) {
+    if (project_->addClip(request.at("track").get<int>(), request.at("start").get<double>(),
+                          request.at("length").get<double>())) {
+        changed();
+    }
+}
+
+void MainViewModel::editClip(const json& request) {
+    if (project_->moveClip(request.at("track").get<int>(), request.at("clip").get<int>(),
+                           request.at("start").get<double>(), request.at("length").get<double>())) {
+        changed();
+    } else {
+        publishState();  // 重なるなどで動かせない時は、画面を元に戻す
+    }
+}
+
+void MainViewModel::removeClip(const json& request) {
+    if (project_->removeClip(request.at("track").get<int>(), request.at("clip").get<int>())) changed();
+}
+
+void MainViewModel::setNotes(const json& request) {
+    std::vector<Note> notes;
+    for (const json& item : request.at("notes")) {
+        notes.push_back({item.at(0).get<int>(), item.at(1).get<double>(), item.at(2).get<double>()});
+    }
+    if (project_->setNotes(request.at("track").get<int>(), request.at("clip").get<int>(), std::move(notes))) changed();
+}
+
 void MainViewModel::changed() {
     dirty_ = true;
+    audio_.setNotes(schedule(*project_));
     autoSaver_.schedule();
     publishState();
 }
@@ -129,6 +158,7 @@ void MainViewModel::togglePlay() {
     if (playing_) return stopPlayback();
     audio_.setBpm(project_->bpm);
     audio_.setClickEnabled(metronome_);
+    audio_.setNotes(schedule(*project_));
     playing_ = audio_.play();
     sentBeat_ = -1;
     publishTransport();
@@ -169,7 +199,13 @@ void MainViewModel::publishState() {
     if (project_) {
         json tracks = json::array();
         for (const Track& track : project_->tracks()) {
-            tracks.push_back({{"id", track.id}, {"name", track.name}});
+            json clips = json::array();
+            for (const Clip& clip : track.clips) {
+                json notes = json::array();
+                for (const Note& note : clip.notes) notes.push_back({note.pitch, note.start, note.length});
+                clips.push_back({{"id", clip.id}, {"start", clip.start}, {"length", clip.length}, {"notes", notes}});
+            }
+            tracks.push_back({{"id", track.id}, {"name", track.name}, {"clips", clips}});
         }
         state["project"] = {{"name", project_->name},
                             {"bpm", project_->bpm},

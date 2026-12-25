@@ -52,7 +52,7 @@ svg { stroke-linejoin: round; }
 [data-theme-name="mint"] .swatch { background: linear-gradient(135deg, #0f1a19 50%, #4fe0b6 50%); }
 [data-theme-name][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0.3rem; }
-#editor { position: relative; --head: 8rem; }  /* 左はトラック名の列 */
+#editor { --head: 8rem; }  /* 左はトラック名の列 */
 #ruler-row { display: flex; flex-shrink: 0; margin-bottom: 0.3rem; }
 #lane-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; padding-left: 0.3rem; }
 #add { transition: background-color 0.15s, transform 0.1s; }
@@ -175,3 +175,42 @@ header { white-space: nowrap; }
 .toast.leave { opacity: 0; transform: translateX(0.6rem); }
 @keyframes toast-in { from { opacity: 0; transform: translateX(0.6rem); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }
+
+/* 上: 曲の並び / 下: ピアノロール */
+#arrange { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#arrange #playhead { top: 0; bottom: 0; left: calc(0.25rem + var(--head) + (100% - 0.5rem - var(--head)) * var(--at, 0)); }
+
+/* MIDI の枠 */
+.lane { position: relative; overflow: hidden; }
+.clips { position: absolute; top: 0; bottom: 0; left: 0.1rem; right: 0.25rem; }
+.clip { position: absolute; top: 1px; bottom: 1px; left: calc((var(--s) - var(--first)) / var(--count) * 100%); width: calc(var(--l) / var(--count) * 100% - 1px); border-radius: 0.3rem; border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 28%, var(--panel)); cursor: grab; touch-action: none; animation: pop 0.18s ease-out; transition: border-color 0.15s, box-shadow 0.15s; }
+.clip:hover { border-color: var(--accent); }
+.clip.selected { border-color: var(--accent2); box-shadow: 0 0 0.5rem color-mix(in srgb, var(--accent2) 60%, transparent); }
+.preview { position: absolute; inset: 0.15rem 0; width: 100%; height: calc(100% - 0.3rem); fill: var(--text); stroke: none; pointer-events: none; }
+.grip { position: absolute; top: 0; bottom: 0; right: 0; width: min(0.5rem, 35%); cursor: ew-resize; }
+@keyframes pop { from { opacity: 0; transform: scale(0.96); } }
+
+/* ピアノロール */
+#roll { --row-h: 1.1rem; height: 58%; flex-shrink: 0; display: flex; flex-direction: column; margin-top: 0.3rem; border-radius: 0.4rem; background: var(--panel); border-top: 2px solid var(--accent); animation: rise 0.2s ease-out; }
+#roll-bar { display: flex; align-items: center; gap: 0.2rem; padding: 0.15rem 0.5rem; }
+#roll-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#roll-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; align-items: flex-start; padding-right: 0.25rem; }
+#keys { width: var(--head); flex-shrink: 0; }
+.key { height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; padding-right: 0.3rem; font-size: 0.7rem; font-weight: 600; background: #eceef6; color: #333a55; }
+.key.c, .key.f { border-bottom: 1px solid #9ea4bd; }
+/* 黒鍵の右側には、両隣の白鍵の境目を引く */
+.key.black { background: linear-gradient(90deg, #262a3d 62%, transparent 62%), linear-gradient(180deg, #eceef6 calc(50% - 0.5px), #9ea4bd 0, #9ea4bd calc(50% + 0.5px), #eceef6 0); }
+#grid { position: relative; flex: 1; min-width: 0; background: var(--bg); cursor: crosshair; touch-action: none; user-select: none; }
+.pitch-row { height: var(--row-h); border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.pitch-row.black { background: transparent; }
+.pitch-row.c { border-bottom-color: color-mix(in srgb, var(--text) 30%, transparent); }  /* オクターブの区切り */
+#grid-lines, #notes { position: absolute; inset: 0; pointer-events: none; }
+.line { position: absolute; top: 0; bottom: 0; width: 1px; }
+.step-line { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.beat-line { background: color-mix(in srgb, var(--text) 22%, transparent); }
+.bar-line { width: 2px; margin-left: -1px; background: color-mix(in srgb, var(--text) 58%, transparent); }
+.long .step-line { display: none; }
+.note { position: absolute; top: calc(var(--row) * var(--row-h) + 1px); height: calc(var(--row-h) - 2px); box-sizing: border-box; border-radius: 0.2rem; border: 1px solid color-mix(in srgb, #fff 55%, var(--accent)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); pointer-events: auto; cursor: grab; }
+.note.selected { background: linear-gradient(180deg, color-mix(in srgb, var(--accent2) 65%, #fff), var(--accent2)); box-shadow: 0 0 0.45rem var(--accent2); }
+#roll-head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent2); box-shadow: 0 0 0.4rem var(--accent2); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .clip, #roll { animation: none; } }

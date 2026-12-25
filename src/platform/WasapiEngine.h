@@ -4,7 +4,7 @@
 #include <thread>
 
 #include "../audio/IAudioEngine.h"
-#include "../core/Metronome.h"
+#include "../core/Player.h"
 
 namespace dropa::platform {
 
@@ -16,14 +16,15 @@ public:
     bool play() override;
     void stop() override;
     bool isPlaying() const override { return playing_; }
-    void setBpm(double bpm) override { metronome_.setBpm(bpm); }
-    void setClickEnabled(bool enabled) override { metronome_.setClickEnabled(enabled); }
-    long long beat() const override { return metronome_.beat(); }
+    void setBpm(double bpm) override { player_.metronome().setBpm(bpm); }
+    void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
+    long long beat() const override { return player_.metronome().beat(); }
+    void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
 
 private:
     void run(std::promise<bool> started);
 
-    Metronome metronome_;
+    Player player_;
     std::thread thread_;
     std::atomic<bool> quit_{false};
     std::atomic<bool> playing_{false};

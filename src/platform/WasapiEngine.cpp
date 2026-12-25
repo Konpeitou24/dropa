@@ -47,7 +47,7 @@ bool open(Output& out, HANDLE event) {
 }
 
 // 空いている分だけ書き込む
-bool fill(Output& out, Metronome& source) {
+bool fill(Output& out, Player& source) {
     UINT32 padding = 0;
     if (FAILED(out.client->GetCurrentPadding(&padding))) return false;
     const UINT32 frames = out.bufferFrames - padding;
@@ -63,7 +63,7 @@ bool fill(Output& out, Metronome& source) {
 bool WasapiEngine::play() {
     stop();
     quit_ = false;
-    metronome_.start(kSampleRate);
+    player_.start(kSampleRate);
     std::promise<bool> started;
     std::future<bool> result = started.get_future();
     thread_ = std::thread(&WasapiEngine::run, this, std::move(started));
@@ -83,7 +83,7 @@ void WasapiEngine::run(std::promise<bool> started) {
     const HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     {
         Output out;
-        const bool ready = event && open(out, event) && fill(out, metronome_) && SUCCEEDED(out.client->Start());
+        const bool ready = event && open(out, event) && fill(out, player_) && SUCCEEDED(out.client->Start());
         playing_ = ready;
         started.set_value(ready);
         if (ready) {
@@ -91,7 +91,7 @@ void WasapiEngine::run(std::promise<bool> started) {
             const HANDLE task = AvSetMmThreadCharacteristicsW(L"Pro Audio", &taskIndex);  // 音切れを防ぐ
             while (!quit_) {
                 WaitForSingleObject(event, 200);
-                if (!quit_ && !fill(out, metronome_)) break;
+                if (!quit_ && !fill(out, player_)) break;
             }
             out.client->Stop();
             if (task) AvRevertMmThreadCharacteristics(task);

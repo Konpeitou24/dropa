@@ -15,9 +15,10 @@ public:
     void setBpm(double bpm) { bpm_ = bpm; }                  // 再生中でも変えられる
     void setClickEnabled(bool enabled) { click_ = enabled; }
     long long beat() const { return beat_; }                 // 今の拍(0始まり)
+    double position() const { return position_; }            // 次に作る音の位置(拍)
+    float nextSample();                                      // 1サンプル進める
 
 private:
-    float nextSample();
 
     std::atomic<double> bpm_{120.0};
     std::atomic<bool> click_{true};

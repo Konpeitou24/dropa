@@ -9,10 +9,15 @@ const keymap = [
   { code: "KeyS", ctrl: true, command: "project.save", typing: true },
   { code: "Space", command: "transport.toggle" },
   { code: "Escape", command: "settings.close", typing: true },
+  { code: "Escape", command: "roll.close" },
+  { code: "Delete", command: "edit.delete" },
+  { code: "Backspace", command: "edit.delete" },
 ];
 
 document.addEventListener("keydown", (event) => {
-  const binding = keymap.find((b) => b.code === event.code && !!b.ctrl === event.ctrlKey && !event.altKey);
+  // 同じキーが複数ある時は、今使えるものを選ぶ
+  const matches = keymap.filter((b) => b.code === event.code && !!b.ctrl === event.ctrlKey && !event.altKey);
+  const binding = matches.find((b) => commands[b.command].enabled?.() !== false) ?? matches[0];
   if (!binding || (!binding.typing && event.target.tagName === "INPUT")) return;
   const enabled = commands[binding.command].enabled?.() !== false;
   // Ctrl の操作は、実行できない時もブラウザ標準の動きを止める

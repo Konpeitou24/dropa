@@ -30,6 +30,10 @@ void MainViewModel::handle(const std::string& message) {
         {"togglePlay", [](MainViewModel& self, const json&) { self.togglePlay(); }},
         {"addTrack", [](MainViewModel& self, const json&) { self.addTrack(); }},
         {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},
+        {"addClip", [](MainViewModel& self, const json& r) { self.addClip(r); }},
+        {"editClip", [](MainViewModel& self, const json& r) { self.editClip(r); }},
+        {"removeClip", [](MainViewModel& self, const json& r) { self.removeClip(r); }},
+        {"setNotes", [](MainViewModel& self, const json& r) { self.setNotes(r); }},
         {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>()); }},
     };
 
