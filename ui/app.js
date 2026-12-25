@@ -150,6 +150,14 @@ function checkName() {
 }
 
 // ---- 編集画面 ----
+// 選択は画面だけの状態なので、曲には保存しない
+let selectedTrack = null;
+
+function selectTrack(id) {
+  selectedTrack = id;
+  for (const item of $("tracks").children) item.classList.toggle("selected", Number(item.dataset.id) === id);
+}
+
 function createTrackElement(track) {
   const item = element("li", knownIds.has(track.id) ? "track" : "track new");
   const remove = element("button", "remove");
@@ -160,12 +168,18 @@ function createTrackElement(track) {
   const head = element("div", "track-head");
   head.append(element("span", "name", track.name || t("track.placeholder", track.id)), remove);
   item.append(head, element("div", "lane"));
+  item.dataset.id = track.id;
+  item.classList.toggle("selected", track.id === selectedTrack);
+  item.addEventListener("pointerdown", (event) => {
+    if (!remove.contains(event.target)) selectTrack(track.id);
+  });
   return item;
 }
 
 function renderState(next) {
   const opened = next && next.path !== project?.path;
   if (opened) {
+    selectedTrack = null;
     knownIds = new Set(next.tracks.map((t) => t.id));
     store("recent", [{ name: next.name, path: next.path },
       ...load("recent", []).filter((p) => p.path !== next.path)].slice(0, 8));
