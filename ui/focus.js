@@ -16,39 +16,58 @@ function clearFocus() {
   showFocus();
 }
 
-// レーン上の選択範囲の表示を合わせる(描き直さずに動かせる)
-function showFocus() {
-  for (const item of $("tracks").children) {
-    const box = item.querySelector(".focus");
-    box.hidden = Number(item.dataset.id) !== focus?.track;
-    if (box.hidden) continue;
-    box.style.setProperty("--s", focus.from);
-    box.style.setProperty("--l", focus.to - focus.from);
+// レーン上の選択範囲。部品は残したまま、位置と幅を滑らかに変える
+function placeFocus(box, trackId) {
+  const on = focus?.track === trackId;
+  if (on) {
+    const apply = () => {
+      box.style.setProperty("--s", focus.from);
+      box.style.setProperty("--l", focus.to - focus.from);
+    };
+    if (box.classList.contains("on")) apply();
+    else jump(box, apply);
   }
+  box.classList.toggle("on", on);
+}
+
+function showFocus() {
+  for (const item of $("tracks").children) placeFocus(item.querySelector(".focus"), Number(item.dataset.id));
+}
+
+// ノートの小さな表示。高さはそのトラックで使っている音域に合わせる
+function updateLane(lane, track) {
+  const area = lane.firstElementChild;
+  const pitches = track.notes.map((n) => n[0]);
+  const high = Math.max(...pitches) + 2, range = Math.max(12, high - Math.min(...pitches) + 2);
+  const old = [...area.querySelectorAll(".mini:not(.leaving)")];
+  const { pairs, rest } = pairNodes(old, track.notes);
+  track.notes.forEach((value, i) => {
+    let mini = pairs[i];
+    const apply = () => {
+      mini.style.setProperty("--s", value[1]);
+      mini.style.setProperty("--l", value[2]);
+      mini.style.top = `${((high - value[0]) / range) * 100}%`;
+    };
+    if (mini) apply();
+    else {
+      mini = element("i", "mini");
+      area.append(mini);
+      jump(mini, apply);
+      animate(mini, [{ opacity: 0, transform: "scaleX(0.2)" }, { opacity: 1, transform: "none" }], 200);
+    }
+    mini.value = value;
+  });
+  for (const mini of rest) leave(mini, [{ opacity: 1 }, { opacity: 0 }]);
 }
 
 function createLane(track) {
   const lane = element("div", "lane");
   const area = element("div", "area");
   const box = element("div", "focus");
-  box.hidden = focus?.track !== track.id;
-  if (!box.hidden) {
-    box.style.setProperty("--s", focus.from);
-    box.style.setProperty("--l", focus.to - focus.from);
-  }
   area.append(box);
-
-  // ノートの小さな表示。高さはそのトラックで使っている音域に合わせる
-  const pitches = track.notes.map((n) => n[0]);
-  const high = Math.max(...pitches) + 2, range = Math.max(12, high - Math.min(...pitches) + 2);
-  for (const [pitch, start, length] of track.notes) {
-    const mini = element("i", "mini");
-    mini.style.setProperty("--s", start);
-    mini.style.setProperty("--l", length);
-    mini.style.top = `${((high - pitch) / range) * 100}%`;
-    area.append(mini);
-  }
   lane.append(area);
+  placeFocus(box, track.id);
+  updateLane(lane, track);
 
   lane.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
@@ -59,11 +78,14 @@ function createLane(track) {
     const anchor = barStart(beatAt(event.clientX));
     const pick = (x) => {
       const bar = barStart(beatAt(x));
-      setFocus(track.id, Math.min(anchor, bar), Math.max(anchor, bar) + 4);
+      const from = Math.min(anchor, bar), to = Math.max(anchor, bar) + 4;
+      if (focus?.track === track.id && focus.from === from && focus.to === to && rollOpen()) return;
+      setFocus(track.id, from, to);
+      openRoll();  // 引いている間も、下の表示がついてくる
     };
     pick(event.clientX);
     const x = event.clientX;
-    drag(lane, event, (dx) => pick(x + dx), () => openRoll());
+    drag(lane, event, (dx) => pick(x + dx), () => {});
   });
   return lane;
 }

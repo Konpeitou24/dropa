@@ -213,6 +213,7 @@ function createTrackElement(track) {
   head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
+  item.dataset.name = track.name;
   item.classList.toggle("selected", track.id === selectedTrack);
   item.addEventListener("pointerdown", (event) => {
     if (!remove.contains(event.target)) selectTrack(track.id);
@@ -220,12 +221,47 @@ function createTrackElement(track) {
   return item;
 }
 
+// 残るトラックの部品はそのまま使う。消えるものは畳んでから取り除く
+function renderTracks() {
+  const list = $("tracks");
+  const old = new Map([...list.querySelectorAll(".track:not(.leaving)")].map((item) => [Number(item.dataset.id), item]));
+  rebuildingTracks = true;
+  let at = 0;
+  for (const track of project.tracks) {
+    let item = old.get(track.id);
+    old.delete(track.id);
+    if (item) {
+      updateLane(item.querySelector(".lane"), track);
+      if (item.dataset.name !== track.name && renaming?.id !== track.id) {
+        item.dataset.name = track.name;
+        const label = nameLabel(track);
+        item.querySelector(".name, .name-input").replaceWith(label);
+        animate(label, [{ opacity: 0 }, { opacity: 1 }], 220);
+      }
+    } else {
+      item = createTrackElement(track);
+    }
+    while (list.children[at]?.classList.contains("leaving")) at++;
+    if (list.children[at] !== item) list.insertBefore(item, list.children[at] ?? null);
+    at++;
+  }
+  for (const [id, item] of old) {
+    if (renaming?.id === id) renaming = null;
+    leave(item, [{ height: `${item.offsetHeight}px`, opacity: 1, transform: "none" },
+      { height: "0px", opacity: 0, transform: "translateX(-1.5rem)", marginTop: "-0.15rem" }], 220);
+  }
+  rebuildingTracks = false;
+  showFocus();
+}
+
 function renderState(next) {
   const opened = next && next.path !== project?.path;
   if (opened) {
     selectedTrack = null;
-    closeRoll();
+    closeRoll(true);
     renaming = null;
+    $("tracks").replaceChildren();
+    animate($("editor"), [{ opacity: 0, transform: "translateY(0.6rem)" }, { opacity: 1, transform: "none" }], 260);
     knownIds = new Set(next.tracks.map((t) => t.id));
     store("recent", [{ name: next.name, path: next.path },
       ...load("recent", []).filter((p) => p.path !== next.path)].slice(0, 8));
@@ -237,7 +273,7 @@ function renderState(next) {
   $("start").hidden = !!project;
   $("editor").hidden = !project;
   document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
-  if (!project) return closeRoll();
+  if (!project) return closeRoll(true);
 
   $("title").textContent = project.name;
   $("title").title = project.path;
@@ -247,10 +283,7 @@ function renderState(next) {
   if (document.activeElement !== $("bpm")) $("bpm").value = project.bpm;
 
   const added = project.tracks.some((t) => !knownIds.has(t.id));
-  rebuildingTracks = true;
-  $("tracks").replaceChildren(...project.tracks.map(createTrackElement));
-  rebuildingTracks = false;
-  $("tracks").querySelector(".name-input")?.focus();
+  renderTracks();
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
   renderRoll();
@@ -288,6 +321,7 @@ function renderRuler() {
   const bar = Math.floor(transport.beat / 4);
   const first = bar - (bar % count);
   if (ruler.childElementCount !== count || ruler.dataset.first !== String(first)) {
+    if (ruler.childElementCount && ruler.dataset.first !== String(first)) animate(ruler, [{ opacity: 0.2 }, { opacity: 1 }], 240);
     ruler.dataset.first = first;
     ruler.replaceChildren(...Array.from({ length: count }, (_, i) => {
       const node = element("div", "bar");

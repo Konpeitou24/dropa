@@ -9,30 +9,53 @@ let selectedNote = -1;
 let noteLength = 0.5;  // 次に置く長さ(最後に使った長さを引き継ぐ)
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
 
-const rollOpen = () => !$("roll").hidden;
+let closing = null;  // 閉じる動きの途中
+const rollOpen = () => !$("roll").hidden && !closing;
 const rollTrack = () => project?.tracks.find((t) => t.id === focus?.track);
 const rollLength = () => focus.to - focus.from;
 const isBlackKey = (pitch) => [1, 3, 6, 8, 10].includes(pitch % 12);
 const snap = (beat) => Math.floor(beat / kStep + 1e-6) * kStep;
 
+// 下から出てくる。高さを動かすので、上の一覧も一緒に滑らかに縮む
+const rollFrames = () => [{ height: "0px", opacity: 0, marginTop: "0px" },
+  { height: `${$("roll").offsetHeight}px`, opacity: 1, marginTop: getComputedStyle($("roll")).marginTop }];
+
 function openRoll() {
   const wasClosed = !rollOpen();
-  const key = `${focus.track}:${focus.from}:${focus.to}`;
-  if (key !== shown) selectedNote = -1;
+  const key = `${focus.track}:${focus.from}`;
+  const moved = key !== shown;
+  if (moved) selectedNote = -1;
   shown = key;
-  $("roll").hidden = false;
+  closing?.cancel();
+  closing = null;
+  const panel = $("roll");
+  panel.hidden = false;
+  if (moved) $("notes").replaceChildren();  // 別の範囲の音からは、滑らせずに入れ替える
   renderRoll();
-  $("tracks").querySelector(".track.selected")?.scrollIntoView({ block: "nearest" });
-  if (!wasClosed) return;  // 範囲を選び直しても、縦の位置はそのまま
-  const middle = notes.length ? notes.reduce((sum, n) => sum + n[0], 0) / notes.length : 60;
+  if (moved && !wasClosed) animate($("notes"), [{ opacity: 0, transform: "translateX(0.8rem)" }, { opacity: 1, transform: "none" }], 220);
+
   const scroller = $("roll-scroll");
-  scroller.scrollTop = ((kHighPitch - middle + 0.5) / (kHighPitch - kLowPitch + 1)) * scroller.scrollHeight - scroller.clientHeight / 2;
+  if (wasClosed || (moved && notes.length)) {
+    const middle = notes.length ? notes.reduce((sum, n) => sum + n[0], 0) / notes.length : 60;
+    const top = ((kHighPitch - middle + 0.5) / (kHighPitch - kLowPitch + 1)) * scroller.scrollHeight - scroller.clientHeight / 2;
+    scroller.scrollTo({ top, behavior: wasClosed || calm.matches ? "instant" : "smooth" });
+  }
+  if (wasClosed) animate(panel, rollFrames(), 240);
 }
 
-function closeRoll() {
+function closeRoll(immediately = false) {
   selectedNote = -1;
   shown = "";
-  $("roll").hidden = true;
+  const panel = $("roll");
+  const wasOpen = rollOpen();
+  if (wasOpen && !immediately) {
+    closing = animate(panel, rollFrames().reverse(), 180);
+    closing.finished.then(() => { panel.hidden = true; closing = null; }, () => {});
+  } else if (immediately) {
+    closing?.cancel();
+    closing = null;
+    panel.hidden = true;
+  }
   clearFocus();
 }
 
@@ -50,14 +73,23 @@ function renderRoll() {
   grid.style.setProperty("--beats", length);
   grid.classList.toggle("long", length > 32);  // 長い時は16分の線を省く
 
-  const lines = [];
-  for (let step = 0; step <= length / kStep; step++) {  // 両端も小節の太線
+  // 線は使い回して、範囲の長さが変わる時は滑って詰まる
+  const box = $("grid-lines");
+  const count = length / kStep + 1;  // 両端も小節の太線
+  const kept = box.querySelectorAll(".line:not(.leaving)");
+  for (let step = 0; step < count; step++) {
     const beat = step * kStep;
-    const line = element("i", beat % 4 === 0 ? "line bar-line" : beat % 1 === 0 ? "line beat-line" : "line step-line");
+    const kind = beat % 4 === 0 ? "line bar-line" : beat % 1 === 0 ? "line beat-line" : "line step-line";
+    let line = kept[step];
+    if (!line) {
+      line = element("i");
+      box.append(line);
+      animate(line, [{ opacity: 0 }, { opacity: 1 }], 220);
+    }
+    line.className = kind;
     line.style.left = `${(beat / length) * 100}%`;
-    lines.push(line);
   }
-  $("grid-lines").replaceChildren(...lines);
+  for (let step = count; step < kept.length; step++) leave(kept[step], [{ opacity: 1 }, { opacity: 0 }]);
   renderNotes();
   moveRollHead();
 }
@@ -68,20 +100,39 @@ function placeNote(node, [pitch, start, length]) {
   node.style.setProperty("--row", kHighPitch - pitch);
 }
 
+const noteNodes = () => [...$("notes").querySelectorAll(".note:not(.leaving):not(.carried)")];
+const popIn = (node) => animate(node, [{ opacity: 0, transform: "scale(0.6, 0.4)" }, { opacity: 1, transform: "none" }], 180);
+const popOut = (node) => {
+  delete node.dataset.index;
+  leave(node, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.7, 0.2)" }]);
+};
+
 function renderNotes() {
+  const layer = $("notes");
   // 範囲より前から続いている音は、薄く出して知らせる(編集はその小節をフォーカスする)
-  const carried = rollTrack().notes.filter((n) => n[1] < focus.from && n[1] + n[2] > focus.from).map(([p, s, l]) => {
+  for (const node of layer.querySelectorAll(".carried")) node.remove();
+  for (const [p, s, l] of rollTrack().notes.filter((n) => n[1] < focus.from && n[1] + n[2] > focus.from)) {
     const node = element("div", "note carried");
     placeNote(node, [p, 0, s + l - focus.from]);
-    return node;
-  });
-  $("notes").replaceChildren(...carried, ...notes.map((note, i) => {
-    const node = element("div", i === selectedNote ? "note selected" : "note");
+    layer.append(node);
+  }
+  const { pairs, rest } = pairNodes(noteNodes(), notes);
+  notes.forEach((value, i) => {
+    let node = pairs[i];
+    if (!node) {
+      node = element("div", "note");
+      node.append(element("i", "grip"));
+      layer.append(node);
+      jump(node, () => placeNote(node, value));
+      popIn(node);
+    } else {
+      placeNote(node, value);
+    }
+    node.value = [...value];
     node.dataset.index = i;
-    node.append(element("i", "grip"));
-    placeNote(node, note);
-    return node;
-  }));
+    node.classList.toggle("selected", i === selectedNote);
+  });
+  for (const node of rest) popOut(node);
 }
 
 const sendNotes = () => send({ type: "setNotes", track: focus.track, from: focus.from, to: focus.to,
@@ -123,19 +174,35 @@ function onGridPointer(event) {
   node = $("notes").querySelector(`[data-index="${selectedNote}"]`);
   if (!node) return;
 
+  // 引いている間は、ノートは指にそのままついてきて、置かれる場所を影で示す。離すと影へ滑り込む
   const note = notes[selectedNote], [pitch, start, noteWidth] = note;
+  const ghost = element("div", "note ghost");
   let changed = created;
   drag(grid, event, (dx, dy) => {
-    const steps = Math.round(dx / beatWidth / kStep) * kStep;
-    if (resizing) {
-      note[2] = Math.min(length - start, Math.max(kStep, noteWidth + steps));
-    } else {
-      note[0] = Math.min(kHighPitch, Math.max(kLowPitch, pitch - Math.round(dy / rowHeight)));
-      note[1] = Math.min(length - kStep, Math.max(0, start + steps));
+    if (!ghost.isConnected) {
+      $("notes").prepend(ghost);
+      jump(ghost, () => placeNote(ghost, note));
+      node.classList.add("dragging");
     }
-    placeNote(node, note);
+    const beats = dx / beatWidth;
+    const steps = Math.round(beats / kStep) * kStep;
+    const within = (value, low, high) => Math.min(high, Math.max(low, value));
+    if (resizing) {
+      note[2] = within(noteWidth + steps, kStep, length - start);
+      placeNote(node, [pitch, start, within(noteWidth + beats, kStep, length - start)]);
+    } else {
+      const rows = dy / rowHeight;
+      note[0] = within(pitch - Math.round(rows), kLowPitch, kHighPitch);
+      note[1] = within(start + steps, 0, length - kStep);
+      placeNote(node, [within(pitch - rows, kLowPitch, kHighPitch), within(start + beats, 0, length - kStep), noteWidth]);
+    }
+    placeNote(ghost, note);
     changed = true;
   }, () => {
+    ghost.remove();
+    node.classList.remove("dragging");
+    placeNote(node, note);
+    node.value = [...note];
     if (resizing) noteLength = note[2];
     if (changed) sendNotes();
   });
@@ -147,6 +214,16 @@ function moveRollHead(songBeat) {
   const at = songBeat === undefined ? -1 : (songBeat - focus.from) / rollLength();
   $("roll-head").hidden = !(at >= 0 && at < 1);
   $("roll-head").style.left = `${at * 100}%`;
+  // 鳴っている音と鍵盤を光らせる
+  const local = songBeat === undefined ? -1 : songBeat - focus.from;
+  const sounding = new Set();
+  for (const node of $("notes").querySelectorAll(".note:not(.leaving):not(.ghost)")) {
+    const value = node.value;
+    const on = !!value && local >= value[1] && local < value[1] + value[2];
+    node.classList.toggle("sounding", on);
+    if (on) sounding.add(kHighPitch - value[0]);
+  }
+  [...$("keys").children].forEach((key, row) => key.classList.toggle("sounding", sounding.has(row)));
 }
 
 // フォーカスの終わりを1小節ずつ動かす
