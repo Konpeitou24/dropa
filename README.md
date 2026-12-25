@@ -6,6 +6,8 @@ Drop A Wave。Windows 向けの自作 DAW(開発中)。
 Visual Studio 2022(C++ によるデスクトップ開発)が必要です。`build.bat` を実行すると、
 必要なライブラリを `third_party/` に取得してビルドし、起動します。
 
+`watch.bat` を起動しておくと、`build.request` というファイルができるたびに自動でビルドします。
+
 ## 構成
 | フォルダ | 役割 |
 |---|---|

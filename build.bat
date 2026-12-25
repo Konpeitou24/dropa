@@ -8,7 +8,7 @@ type build.log
 if not "%RESULT%"=="0" (
   echo.
   echo BUILD FAILED. Details are in build.log
-  if not "%~1"=="ci" pause
+  if "%~1"=="" pause
   exit /b 1
 )
 if not "%~1"=="ci" start "" "bin\Dropa.exe"
