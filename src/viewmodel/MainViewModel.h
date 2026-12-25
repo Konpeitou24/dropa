@@ -60,6 +60,7 @@ private:
     void publishPlaces();
     void publishInfo(const std::filesystem::path& file);
     void publishError(const char* where);
+    void recover();  // 思わぬ失敗の後: 知らせて、画面を今の状態に合わせ直す
 
     IProjectStore& store_;
     IViewChannel& view_;

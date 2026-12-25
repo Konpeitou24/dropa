@@ -1,10 +1,11 @@
 "use strict";
 
 // 動きの共通部品。画面の部品は作り直さずに使い回して、位置や大きさの変化を CSS でつなぐ。
-const kEase = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const kEase = "cubic-bezier(0.16, 1, 0.3, 1)";  // 出だしが速く、すっと止まる
+const kSpeed = 0.55;  // JS の動き全体の長さの倍率
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");  // OS で動きを減らす設定
 
-const animate = (node, frames, ms) => node.animate(frames, { duration: calm.matches ? 0 : ms, easing: kEase });
+const animate = (node, frames, ms) => node.animate(frames, { duration: calm.matches ? 0 : ms * kSpeed, easing: kEase });
 
 // 消える動きを見せてから取り除く
 function leave(node, frames, ms = 160) {

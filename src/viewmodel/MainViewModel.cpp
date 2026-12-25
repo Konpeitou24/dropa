@@ -170,7 +170,11 @@ void MainViewModel::apply() {
 bool MainViewModel::save() {
     autoSaver_.cancel();
     if (!project_ || !dirty_) return true;
-    saveFailed_ = !store_.save(*project_);
+    try {
+        saveFailed_ = !store_.save(*project_);
+    } catch (...) {
+        saveFailed_ = true;  // 落とさずに、後でもう一度試す
+    }
     dirty_ = saveFailed_;
     if (saveFailed_) autoSaver_.schedule();  // 少し後でもう一度試す
     publishState();
@@ -288,6 +292,13 @@ void MainViewModel::publishInfo(const fs::path& file) {
         message["size"] = info->size;
     }
     view_.send(message.dump(-1, ' ', false, json::error_handler_t::replace));
+}
+
+void MainViewModel::recover() {
+    if (playing_ && !audio_.isPlaying()) stopPlayback();
+    publishTransport();
+    publishState();
+    publishError("unexpected");
 }
 
 void MainViewModel::publishError(const char* where) {

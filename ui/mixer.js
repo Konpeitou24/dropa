@@ -80,7 +80,7 @@ function fallMeters() {
     if (meter.level < 0.002) meter.level = 0;
     else busy = true;
     const db = meter.level ? 20 * Math.log10(meter.level) : -60;
-    meter.bar.style.transform = `scaleY(${Math.min(1, Math.max(0, 1 + db / 48))})`;
+    meter.bar.style.setProperty("--level", Math.min(1, Math.max(0, 1 + db / 48)));  // 縦横どちらのメーターも使う
     meter.node.classList.toggle("hot", meter.level >= 0.98);
   }
   meterFrame = busy ? requestAnimationFrame(fallMeters) : 0;
@@ -91,8 +91,10 @@ function renderMeters({ tracks, master }) {
     const strip = strips.get(track.id);
     if (strip) strip.meter.target = tracks[i] ?? 0;
   });
-  masterStrip.left.target = master[0];
-  masterStrip.right.target = master[1];
+  for (const [left, right] of [[masterStrip.left, masterStrip.right], masterStrip.row]) {
+    left.target = master[0];
+    right.target = master[1];
+  }
   if (!meterFrame) meterFrame = requestAnimationFrame(fallMeters);
 }
 
@@ -222,8 +224,7 @@ function renderMixer() {
     strip.place = places.get(track.id);
   }
   for (const strip of strips.values()) showSettings_(strip);
-  masterStrip.fader.show(fromGain(project.master));
-  masterStrip.db.textContent = gainText(project.master);
+  renderMaster();
   $("row-count").textContent = t("mixer.rows", mixerRows);
 }
 
@@ -285,11 +286,26 @@ function setMixerRows(count) {
 // ---- 全体の音量 ----
 const masterStrip = {};
 
+// ミキサーの列と、トラックリストの下の行は、同じ値を出す
+function renderMaster() {
+  if (!project) return;
+  for (const fader of [masterStrip.fader, masterStrip.rowFader]) fader.show(fromGain(project.master ?? 1));
+  for (const db of [masterStrip.db, masterStrip.rowDb]) db.textContent = gainText(project.master ?? 1);
+}
+
 function buildMixer() {
   const send_ = (v, commit) => {
-    masterStrip.db.textContent = gainText(toGain(v));
+    for (const db of [masterStrip.db, masterStrip.rowDb]) db.textContent = gainText(toGain(v));
     send({ type: "setMaster", volume: toGain(v), commit });
   };
+  masterStrip.rowFader = slider("level-h", t("mixer.master"), {
+    vertical: false, reset: fromGain(1), onInput: (v) => send_(v, false), onCommit: (v) => send_(v, true),
+  });
+  masterStrip.row = [createMeter("flat"), createMeter("flat")];
+  masterStrip.rowDb = document.querySelector("#master-track .db");
+  const bars = element("div", "bars");
+  bars.append(...masterStrip.row.map((meter) => meter.node));
+  document.querySelector("#master-track .lane").append(masterStrip.rowFader.node, bars);
   masterStrip.fader = slider("fader", t("mixer.master"), {
     vertical: true, reset: fromGain(1), onInput: (v) => send_(v, false), onCommit: (v) => send_(v, true),
   });

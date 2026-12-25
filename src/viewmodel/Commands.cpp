@@ -51,6 +51,10 @@ void MainViewModel::handle(const std::string& message) {
         }
     } catch (const json::exception&) {
         // 形式の違う命令は無視する
+    } catch (const std::exception&) {
+        recover();
+    } catch (...) {
+        recover();  // 外部の部品は、標準以外の例外を投げることがある
     }
 }
 

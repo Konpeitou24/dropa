@@ -54,8 +54,14 @@ bool fill(Output& out, Player& source) {
     if (frames == 0) return true;
     BYTE* data = nullptr;
     if (FAILED(out.render->GetBuffer(frames, &data))) return false;
-    source.render(reinterpret_cast<float*>(data), static_cast<int>(frames), kChannels);
-    return SUCCEEDED(out.render->ReleaseBuffer(frames, 0));
+    // 音を作る側が失敗しても、アプリは落とさずに無音を流して再生を終える
+    bool rendered = true;
+    try {
+        source.render(reinterpret_cast<float*>(data), static_cast<int>(frames), kChannels);
+    } catch (...) {
+        rendered = false;
+    }
+    return SUCCEEDED(out.render->ReleaseBuffer(frames, rendered ? 0 : AUDCLNT_BUFFERFLAGS_SILENT)) && rendered;
 }
 
 }  // namespace
@@ -83,7 +89,11 @@ void WasapiEngine::run(std::promise<bool> started) {
     const HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     {
         Output out;
-        const bool ready = event && open(out, event) && fill(out, player_) && SUCCEEDED(out.client->Start());
+        const auto start = [&] {
+            out = Output{};
+            return event && open(out, event) && fill(out, player_) && SUCCEEDED(out.client->Start());
+        };
+        const bool ready = start();
         playing_ = ready;
         started.set_value(ready);
         if (ready) {
@@ -91,9 +101,16 @@ void WasapiEngine::run(std::promise<bool> started) {
             const HANDLE task = AvSetMmThreadCharacteristicsW(L"Pro Audio", &taskIndex);  // 音切れを防ぐ
             while (!quit_) {
                 WaitForSingleObject(event, 200);
-                if (!quit_ && !fill(out, player_)) break;
+                if (quit_ || fill(out, player_)) continue;
+                // 出力先が抜けた・切り替わった: 既定の出力先へつなぎ直す(約3秒まで)
+                bool reopened = false;
+                for (int attempt = 0; attempt < 10 && !quit_ && !reopened; ++attempt) {
+                    Sleep(300);
+                    reopened = start();
+                }
+                if (!reopened) break;
             }
-            out.client->Stop();
+            if (out.client) out.client->Stop();
             if (task) AvRevertMmThreadCharacteristics(task);
         }
     }  // COM の後始末より先に出力を解放する

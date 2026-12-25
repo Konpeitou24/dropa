@@ -287,6 +287,7 @@ function renderState(next) {
 
   const added = project.tracks.some((t) => !knownIds.has(t.id));
   renderTracks();
+  renderMaster();
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
   renderRoll();

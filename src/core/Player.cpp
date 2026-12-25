@@ -141,6 +141,9 @@ void Player::render(float* interleaved, int frames, int channels) {
         while (next_ < notes_.size() && notes_[next_].start <= position + 1e-9) startVoice(notes_[next_++]);
         float left = 0.0f, right = 0.0f;
         synthSample(position, left, right);
+        // 壊れた値(NaN や無限大)は、耳とスピーカーを守るため無音にする
+        if (!std::isfinite(left)) left = 0.0f;
+        if (!std::isfinite(right)) right = 0.0f;
         master_ += (mix_.master - master_) * smooth;
         const float click = metronome_.nextSample();
         const float l = std::clamp(click + left * master_, -1.0f, 1.0f);

@@ -36,7 +36,11 @@ struct FakeSaver : dropa::IAutoSaver {
 struct FakeAudio : dropa::IAudioEngine {
     bool playing = false;
     double bpm = 0;
-    bool play() override { return playing = true; }
+    bool broken = false;  // 外部の部品が例外を投げる状況
+    bool play() override {
+        if (broken) throw std::runtime_error("device");
+        return playing = true;
+    }
     void stop() override { playing = false; }
     bool isPlaying() const override { return playing; }
     void setBpm(double value) override { bpm = value; }
@@ -260,6 +264,15 @@ int main() {
     fs::remove_all(edit);
     check(dropa::archive::unpack(file, edit) && fs::exists(edit / "samples" / "kick.wav") &&
               json::parse(std::ifstream(edit / "project.json"))["future"] == 1, "unknown data is kept");
+
+    viewModel.handle(command({{"type", "create"}, {"name", "err"}, {"bpm", 120}}));
+    audio.broken = true;
+    viewModel.handle(command({{"type", "togglePlay"}}));
+    check(view.error == "unexpected" && !viewModel.isPlaying() && !view.state.is_null(), "survives a failing device");
+    audio.broken = false;
+    viewModel.handle(command({{"type", "togglePlay"}}));
+    check(viewModel.isPlaying(), "plays again after failure");
+    viewModel.closeProject();
 
     std::ofstream(root / "broken.dropa") << "not a zip";
     viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(root / "broken.dropa")}}));

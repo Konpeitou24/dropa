@@ -23,7 +23,7 @@ window.LANG = {
   "transport.play": "再生(Space)",
   "transport.stop": "停止(Space)",
   "transport.metronome": "メトロノーム",
-  "status.audioFailed": "音声の出力を開始できませんでした",
+  "status.audioFailed": "音声の出力先が使えません",
 
   "info.hint": "クリックで詳細、ダブルクリックで開きます",
   "info.failed": "この曲は読み込めません",
@@ -34,6 +34,7 @@ window.LANG = {
   "info.size": "サイズ",
 
   "notice.saved": "保存しました",
+  "error.unexpected": "問題が起きました。保存して開き直すと安全です",
   "error.save": "保存できませんでした",
   "error.create": "作成できませんでした",
   "error.open": "開けませんでした",
@@ -46,7 +47,7 @@ window.LANG = {
   "mixer.volume": "音量(ダブルクリックで0dB)",
   "mixer.mute": "ミュート",
   "mixer.solo": "ソロ",
-  "mixer.master": "全体",
+  "mixer.master": "マスター",
   "mixer.rows": "{0}段",
   "mixer.rowsLess": "段を減らす",
   "mixer.rowsMore": "段を増やす",

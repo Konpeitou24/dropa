@@ -19,3 +19,13 @@ function notify(key, failed = false) {
     setTimeout(() => toast.remove(), 150);  // 消える動きの分
   }, toastDuration(text));
 }
+
+// 画面側の思わぬ失敗も、黙って止まらずに知らせる(続けて起きても3秒に1回)
+let reportedAt = -Infinity;
+function reportFailure() {
+  if (performance.now() - reportedAt < 3000) return;
+  reportedAt = performance.now();
+  notify("error.unexpected", true);
+}
+window.addEventListener("error", reportFailure);
+window.addEventListener("unhandledrejection", reportFailure);
