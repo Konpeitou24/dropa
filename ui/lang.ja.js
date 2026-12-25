@@ -18,7 +18,6 @@ window.LANG = {
   "window.close": "閉じる",
 
   "toolbar.home": "保存して最初の画面へ",
-  "toolbar.addTrack": "トラック",
   "toolbar.addTrack.tip": "仮音源トラックを追加",
 
   "transport.play": "再生(Space)",
