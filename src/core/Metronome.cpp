@@ -10,6 +10,11 @@ constexpr double kAttack = 0.0005;  // 秒。立ち上がりのプツッとい�
 constexpr double kDecay = 0.006;    // 秒。短く切れるクリック音にする
 constexpr double kLength = 0.040;
 
+// 4拍子の強弱: 高い・低い・中くらい(低いより少し高い)・低い
+struct Click { double frequency, level; };
+constexpr Click kClicks[Metronome::kBeatsPerBar] = {
+    {1760.0, 0.70}, {1175.0, 0.45}, {1319.0, 0.52}, {1175.0, 0.45}};
+
 }  // namespace
 
 void Metronome::start(double sampleRate) {
@@ -23,12 +28,12 @@ void Metronome::start(double sampleRate) {
 float Metronome::nextSample() {
     // 1e-9 は足し算の誤差で拍が1サンプル遅れるのを防ぐ
     if (position_ + 1e-9 >= static_cast<double>(nextBeat_)) {
-        const bool accent = nextBeat_ % kBeatsPerBar == 0;
+        const int inBar = static_cast<int>(nextBeat_ % kBeatsPerBar);
         beat_ = nextBeat_++;
         if (click_) {
             age_ = 0;
-            frequency_ = accent ? 1760.0 : 1175.0;  // 小節の頭は高くする
-            level_ = accent ? 0.7 : 0.45;
+            frequency_ = kClicks[inBar].frequency;
+            level_ = kClicks[inBar].level;
         }
     }
     position_ += bpm_ / 60.0 / sampleRate_;
