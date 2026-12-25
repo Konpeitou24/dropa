@@ -39,11 +39,20 @@ function icon(name) {
   return svg;
 }
 
+function appIcon() {
+  const image = element("img", "app-icon");
+  image.src = "icon.svg";
+  image.alt = "";
+  return image;
+}
+
 function row(iconName, label, onClick, className = "") {
   const button = element("button", `row ${className}`);
   button.type = "button";
   button.title = label;
-  button.append(icon(iconName), element("span", "", label));
+  // Dropa のアイコンはグラデーションと影を持つので、画像として表示する
+  const mark = iconName === "dropa" || iconName === "song" ? appIcon() : icon(iconName);
+  button.append(mark, element("span", "", label));
   button.addEventListener("click", onClick);
   return button;
 }

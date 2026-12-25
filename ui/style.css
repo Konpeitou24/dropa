@@ -92,7 +92,7 @@ ul { list-style: none; }
 .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .row:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .row.current { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-.row.song svg { color: var(--accent2); }
+.app-icon { width: 1.25rem; height: 1.25rem; flex-shrink: 0; margin-inline: -0.125rem; }
 .browser { display: flex; flex-direction: column; gap: 0.4rem; }
 #crumbs { display: flex; flex-wrap: wrap; gap: 0.1rem; }
 #crumbs button { padding: 0.1rem 0.4rem; border-radius: 0.3rem; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

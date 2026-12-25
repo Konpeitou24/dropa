@@ -1,3 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-162 60 680 680">
-  <path fill="#ffaad5" d="M300 80L333 172.5L119.6 623.5A177 177 0 0 1 117 466Z"/><path fill="#e0337f" d="M311.1 256.8L421.1 565A197 197 0 0 1 165.2 565Z"/><path fill="#f95ba3" d="M157.2 581.8A215 215 0 0 0 427.5 583L438.6 614A177 177 0 0 1 129.7 640Z"/><path fill="#ff82bd" d="M340.7 194.3L443.7 482.5A177 177 0 0 1 447.7 589L321.4 235.2Z"/><path fill="#ffd0e8" d="M87.2 489.9A197 197 0 0 0 131.8 675.5A197 197 0 0 0 -53.8 720.1A197 197 0 0 0 -98.4 534.5A197 197 0 0 0 87.2 489.9Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 60 680 680">
+  <!-- 光源は左上。右下側の輪郭に影、左上側の輪郭に光を入れる -->
+  <defs>
+    <linearGradient id="star" gradientUnits="userSpaceOnUse" x1="-150.8" y1="396.29999999999995" x2="139.2" y2="736.3">
+      <stop offset="0" stop-color="#fff4fa"/>
+      <stop offset="0.5" stop-color="#ffb8dd"/>
+      <stop offset="1" stop-color="#ff5aa8"/>
+    </linearGradient>
+    <filter id="relief" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dx="-13" dy="-16"/>
+      <feGaussianBlur stdDeviation="7" result="toShade"/>
+      <feComposite in="SourceAlpha" in2="toShade" operator="out" result="shadeEdge"/>
+      <feFlood flood-color="#8a0c4e" flood-opacity="0.55"/>
+      <feComposite in2="shadeEdge" operator="in" result="shade"/>
+      <feOffset in="SourceAlpha" dx="9" dy="11"/>
+      <feGaussianBlur stdDeviation="5" result="toLight"/>
+      <feComposite in="SourceAlpha" in2="toLight" operator="out" result="lightEdge"/>
+      <feFlood flood-color="#ffffff" flood-opacity="0.7"/>
+      <feComposite in2="lightEdge" operator="in" result="light"/>
+      <feDropShadow in="SourceGraphic" dx="10" dy="13" stdDeviation="9" flood-color="#5a0633" flood-opacity="0.25" result="base"/>
+      <feMerge><feMergeNode in="base"/><feMergeNode in="shade"/><feMergeNode in="light"/></feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#relief)">
+    <path fill="url(#star)" d="M127.8 413.1A197 197 0 0 0 152.4 694.9A197 197 0 0 0 -129.4 719.5A197 197 0 0 0 -154.0 437.7A197 197 0 0 0 127.8 413.1Z"/>
+  </g>
+    <path fill="#ffaad5" filter="url(#relief)" d="M300 80L333 172.5L119.6 623.5A177 177 0 0 1 117 466Z"/>
+    <path fill="#ff82bd" filter="url(#relief)" d="M340.7 194.3L443.7 482.5A177 177 0 0 1 447.7 589L321.4 235.2Z"/>
+    <path fill="#f95ba3" filter="url(#relief)" d="M157.2 581.8A215 215 0 0 0 427.5 583L438.6 614A177 177 0 0 1 129.7 640Z"/>
+    <path fill="#e0337f" filter="url(#relief)" d="M311.1 256.8L421.1 565A197 197 0 0 1 165.2 565Z"/>
 </svg>
