@@ -1,23 +1,6 @@
 "use strict";
 
-// マウスで打ち込むための道具: 長さの選択 / 置く場所の下書き / 音の試し聞き
-const kLengths = [
-  { beats: 0.25, key: "length.16", icon: "note16" },
-  { beats: 0.5, key: "length.8", icon: "note8" },
-  { beats: 1, key: "length.4", icon: "note4" },
-  { beats: 2, key: "length.2", icon: "note2" },
-  { beats: 4, key: "length.1", icon: "note1" },
-];
-
-function setNoteLength(beats) {
-  noteLength = beats;
-  store("noteLength", beats);
-  for (const button of $("lengths").children) {
-    button.setAttribute("aria-pressed", String(Number(button.dataset.beats) === beats));
-  }
-  hideHover();
-}
-
+// マウスで打ち込むための道具: 置く場所の下書き / 音の試し聞き / 大きさの変更
 // ---- 試し聞き ----
 // 仮音源と同じ倍音の短い音。止まっている時もすぐ鳴るように画面側で作る
 let previewOn = load("preview", true);
@@ -48,7 +31,7 @@ function showPreviewButton() {
   $("preview").setAttribute("aria-pressed", String(previewOn));
 }
 
-// ---- 下書き: 押すとここに、この長さで置かれる ----
+// ---- 下書き: 押した所から置かれる(長さは引いて決める) ----
 function hideHover() {
   $("hover").hidden = true;
   for (const key of $("keys").querySelectorAll(".hovered")) key.classList.remove("hovered");
@@ -69,7 +52,7 @@ function showHover(event) {
   const { pitch, beat } = pointOnGrid(event);
   if (beat >= rollLength()) return hideHover();
   const ghost = $("hover");
-  const apply = () => placeNote(ghost, [pitch, beat, Math.min(noteLength, rollLength() - beat)]);
+  const apply = () => placeNote(ghost, [pitch, beat, kStep]);
   if (ghost.hidden) { ghost.hidden = false; jump(ghost, apply); }
   else apply();
   [...$("keys").children].forEach((key, row) => key.classList.toggle("hovered", row === kHighPitch - pitch));
@@ -86,12 +69,11 @@ function onGridWheel(event) {
   wheeled = event.timeStamp;
   const note = notes[Number(node.dataset.index)];
   const up = event.deltaY < 0;
-  const steps = kLengths.map((l) => l.beats);
+  const steps = [0.25, 0.5, 1, 2, 4];
   const next = up ? steps.find((b) => b > note[2]) : steps.findLast((b) => b < note[2]);
   if (next === undefined) return;
   note[2] = Math.min(next, rollLength() - note[1]);
   selectedNote = Number(node.dataset.index);
-  setNoteLength(next);
   renderNotes();
   sendNotes();
 }
@@ -155,17 +137,6 @@ document.addEventListener("wheel", (event) => {
 
 function buildInput() {
   applyZoom();
-  $("lengths").replaceChildren(...kLengths.map((length, i) => {
-    const button = element("button", "icon");
-    button.type = "button";
-    button.dataset.beats = length.beats;
-    button.title = `${t(length.key)} (${i + 1})`;
-    button.setAttribute("aria-label", button.title);
-    button.append(icon(length.icon));
-    button.addEventListener("click", () => setNoteLength(length.beats));
-    return button;
-  }));
-  setNoteLength(load("noteLength", 0.5));
   showPreviewButton();
   $("preview").addEventListener("click", () => {
     previewOn = !previewOn;

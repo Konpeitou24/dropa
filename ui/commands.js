@@ -16,7 +16,6 @@ const commands = {
     },
   },
   "track.add": { run: () => send({ type: "addTrack" }) },
-  "note.length": { enabled: () => rollOpen() && !mixerOpen(), run: (digit) => setNoteLength(kLengths[digit - 1].beats) },
   "mixer.toggle": { enabled: () => !!project, run: () => showMixer(!mixerOpen()) },
   "mixer.close": { enabled: () => mixerOpen(), run: () => showMixer(false) },
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },

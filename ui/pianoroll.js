@@ -1,12 +1,11 @@
 "use strict";
 
 // ピアノロール。太い線が小節、中くらいの線が拍、細い線が16分。
-//   空きを押す: ノートを置く(そのまま右へ引くと長くなる)
+//   空きを押して引く: 押した所からマウスの位置までのノートを置く(押すだけなら1マス)
 //   ノートをドラッグ: 移動 / 右端をドラッグ: 長さ / 右クリックか Delete: 消す
 const kLowPitch = 36, kHighPitch = 96, kStep = 0.25;
 let notes = [];     // 表示中の範囲で始まるノート [pitch, start(範囲の先頭から), length]
 let selectedNote = -1;
-let noteLength = 0.5;  // 次に置く長さ(最後に使った長さを引き継ぐ)
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
 
 let closing = null;  // 閉じる動きの途中
@@ -162,7 +161,7 @@ function onGridPointer(event) {
   if (created) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
     const pitch = kHighPitch - Math.floor((event.clientY - box.y) / rowHeight);
-    notes.push([pitch, start, Math.min(noteLength, length - start)]);
+    notes.push([pitch, start, kStep]);
     selectedNote = notes.length - 1;
     resizing = true;
   } else {
@@ -188,8 +187,10 @@ function onGridPointer(event) {
     const steps = Math.round(beats / kStep) * kStep;
     const within = (value, low, high) => Math.min(high, Math.max(low, value));
     if (resizing) {
-      note[2] = within(noteWidth + steps, kStep, length - start);
-      placeNote(node, [pitch, start, within(noteWidth + beats, kStep, length - start)]);
+      // 右端はマウスの位置。影は、マウスのあるマスの終わりまで(左へ行き過ぎても1マスは残る)
+      const end = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
+      note[2] = within(Math.ceil(end / kStep - 1e-6) * kStep - start, kStep, length - start);
+      placeNote(node, [pitch, start, within(end - start, kStep, length - start)]);
     } else {
       const rows = dy / rowHeight;
       note[0] = within(pitch - Math.round(rows), kLowPitch, kHighPitch);
@@ -204,7 +205,6 @@ function onGridPointer(event) {
     node.classList.remove("dragging");
     placeNote(node, note);
     node.value = [...note];
-    if (resizing) setNoteLength(note[2]);
     if (changed) sendNotes();
   });
 }
