@@ -101,4 +101,21 @@ bool unpack(const fs::path& file, const fs::path& folder) {
     return ok;
 }
 
+std::optional<std::string> readText(const fs::path& file, const char* name) {
+    std::error_code error;
+    const auto size = fs::file_size(file, error);
+    File in = openFile(file, false);
+    if (error || !in) return std::nullopt;
+
+    mz_zip_archive zip{};
+    if (!mz_zip_reader_init_cfile(&zip, in.get(), size, 0)) return std::nullopt;
+    std::size_t length = 0;
+    void* data = mz_zip_reader_extract_file_to_heap(&zip, name, &length, 0);
+    std::optional<std::string> text;
+    if (data) text.emplace(static_cast<const char*>(data), length);
+    mz_free(data);
+    mz_zip_reader_end(&zip);
+    return text;
+}
+
 }  // namespace dropa::archive

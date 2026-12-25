@@ -1,0 +1,50 @@
+// 画面から届く命令の一覧。命令を増やす時は、ここに1行足す。
+#include <unordered_map>
+
+#include "../core/PathText.h"
+#include "MainViewModel.h"
+
+namespace fs = std::filesystem;
+using nlohmann::json;
+
+namespace dropa {
+
+void MainViewModel::handle(const std::string& message) {
+    using Handler = void (*)(MainViewModel&, const json&);
+
+    // いつでも使える命令
+    static const std::unordered_map<std::string, Handler> appCommands{
+        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); }},
+        {"browse", [](MainViewModel& self, const json& r) { self.browse(fromUtf8(r.at("path").get<std::string>())); }},
+        {"newFolder", [](MainViewModel& self, const json& r) { self.createFolder(r.at("name").get<std::string>()); }},
+        {"create", [](MainViewModel& self, const json& r) { self.createProject(r); }},
+        {"open", [](MainViewModel& self, const json& r) { self.openProject(fromUtf8(r.at("path").get<std::string>())); }},
+        {"inspect", [](MainViewModel& self, const json& r) { self.publishInfo(fromUtf8(r.at("path").get<std::string>())); }},
+        {"home", [](MainViewModel& self, const json&) { self.goHome(); }},
+        {"setMetronome", [](MainViewModel& self, const json& r) { self.setMetronome(r.at("on").get<bool>()); }},
+    };
+
+    // 曲を開いている時だけ使える命令
+    static const std::unordered_map<std::string, Handler> projectCommands{
+        {"save", [](MainViewModel& self, const json&) { self.save(); }},
+        {"togglePlay", [](MainViewModel& self, const json&) { self.togglePlay(); }},
+        {"addTrack", [](MainViewModel& self, const json&) { self.addTrack(); }},
+        {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},
+        {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>()); }},
+    };
+
+    const json request = json::parse(message, nullptr, false);
+    if (!request.is_object()) return;
+    try {
+        const std::string type = request.value("type", "");
+        if (const auto found = appCommands.find(type); found != appCommands.end()) {
+            found->second(*this, request);
+        } else if (const auto inProject = projectCommands.find(type); project_ && inProject != projectCommands.end()) {
+            inProject->second(*this, request);
+        }
+    } catch (const json::exception&) {
+        // 形式の違う命令は無視する
+    }
+}
+
+}  // namespace dropa

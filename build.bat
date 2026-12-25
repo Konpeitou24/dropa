@@ -38,7 +38,7 @@ if not exist bin mkdir bin
 if not exist obj mkdir obj
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4"
-set "CORE=obj\Metronome.obj obj\Project.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\miniz.obj"
+set "CORE=obj\Metronome.obj obj\Project.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\Commands.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
@@ -48,6 +48,7 @@ call :compile 35 src\core\ProjectArchive.cpp || exit /b 1
 call :compile 40 src\core\ProjectStore.cpp || exit /b 1
 call :compile 50 src\core\FolderBrowser.cpp || exit /b 1
 call :compile 55 src\viewmodel\MainViewModel.cpp || exit /b 1
+call :compile 55 src\viewmodel\Commands.cpp || exit /b 1
 call :compile 60 tests\viewmodel_test.cpp || exit /b 1
 
 call :progress 70 "Running tests"

@@ -1,6 +1,7 @@
 #include "ProjectStore.h"
 
 #include <chrono>
+#include <ctime>
 #include <fstream>
 
 #include "ProjectArchive.h"
@@ -59,6 +60,34 @@ fs::path ProjectStore::newWorkFolder() const {
     return workRoot_ / std::to_string(stamp);
 }
 
+std::optional<ProjectInfo> ProjectStore::inspect(const fs::path& file) const {
+    const auto text = archive::readText(file, kManifest);
+    if (!text) return std::nullopt;
+    const json document = json::parse(*text, nullptr, false);
+    if (!document.is_object()) return std::nullopt;
+    const auto project = readFrom(document);
+    if (!project) return std::nullopt;
+
+    ProjectInfo info;
+    info.name = project->name;
+    info.bpm = project->bpm;
+    info.tracks = static_cast<int>(project->tracks().size());
+    const auto created = document.find("createdAt");
+    if (created != document.end() && created->is_number_integer()) info.createdAt = created->get<std::int64_t>();
+
+    std::error_code error;
+    info.size = fs::file_size(file, error);
+    if (error) return std::nullopt;
+    const auto written = fs::last_write_time(file, error);
+    if (!error) {  // ファイル時刻を通常の時刻に直す
+        using namespace std::chrono;
+        const auto time = system_clock::now() +
+                          duration_cast<system_clock::duration>(written - fs::file_time_type::clock::now());
+        info.modifiedAt = duration_cast<seconds>(time.time_since_epoch()).count();
+    }
+    return info;
+}
+
 std::optional<Project> ProjectStore::create(const fs::path& file, const Project& project) {
     std::error_code error;
     if (fs::exists(file, error) || error) return std::nullopt;
@@ -68,6 +97,7 @@ std::optional<Project> ProjectStore::create(const fs::path& file, const Project&
     fs::create_directories(workFolder_, error);
     file_ = file;
     document_ = json::object();
+    document_["createdAt"] = static_cast<std::int64_t>(std::time(nullptr));
     if (error || !save(project)) {
         close();
         return std::nullopt;

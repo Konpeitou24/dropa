@@ -57,6 +57,46 @@ function row(iconName, label, onClick, className = "") {
   return button;
 }
 
+// 曲の行: クリックで詳細、ダブルクリックで開く
+let selected = null;
+
+function projectRow(name, path) {
+  const button = row("song", name, (event) => {
+    if (event.detail === 0) return send({ type: "open", path });  // Enter キー
+    selectProject(path, button);
+  }, "song");
+  button.addEventListener("dblclick", () => send({ type: "open", path }));
+  return button;
+}
+
+function selectProject(path, button) {
+  for (const other of document.querySelectorAll(".row.song.current")) other.classList.remove("current");
+  button?.classList.add("current");
+  selected = path;
+  if (path) send({ type: "inspect", path });
+  else renderInfo(null);
+}
+
+function renderInfo(info) {
+  if (info && info.path !== selected) return;  // 後から選んだ曲を優先する
+  if (!info?.ok) {
+    $("info").replaceChildren(element("p", "hint", t(info ? "info.failed" : "info.hint")));
+    return;
+  }
+  const date = (seconds) => seconds
+    ? new Date(seconds * 1000).toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" })
+    : t("info.unknown");
+  const size = info.size < 1048576 ? `${Math.max(1, Math.round(info.size / 1024))} KB` : `${(info.size / 1048576).toFixed(1)} MB`;
+  const list = element("dl");
+  for (const [key, value] of [["info.created", date(info.createdAt)], ["info.modified", date(info.modifiedAt)],
+    ["label.bpm", info.bpm], ["info.tracks", info.tracks], ["info.size", size]]) {
+    const pair = element("div");
+    pair.append(element("dt", "", t(key)), element("dd", "", String(value)));
+    list.append(pair);
+  }
+  $("info").replaceChildren(element("h3", "", info.name), list);
+}
+
 const listItem = (child) => { const li = element("li"); li.append(child); return li; };
 
 function load(key, fallback) {
@@ -81,9 +121,10 @@ function renderFolder() {
     return button;
   }));
   $("entries").replaceChildren(
-    ...folder.projects.map((p) => listItem(row("song", p.name, () => send({ type: "open", path: p.path }), "song"))),
+    ...folder.projects.map((p) => listItem(projectRow(p.name, p.path))),
     ...folder.folders.map((f) => listItem(row("folder", f.name, () => send({ type: "browse", path: f.path })))));
   $("folder-name").value = "";
+  selectProject(null);
   renderPlaces();
   checkName();
 }
@@ -92,7 +133,7 @@ function renderRecent() {
   const recent = load("recent", []);
   $("recent-title").hidden = recent.length === 0;
   $("recent").replaceChildren(...recent.map((p) =>
-    listItem(row("song", p.name, () => send({ type: "open", path: p.path }), "song"))));
+    listItem(projectRow(p.name, p.path))));
 }
 
 // 作れない理由があればボタンを止め、保存先の表示を赤くする
@@ -233,20 +274,11 @@ for (const button of document.querySelectorAll("[data-window]")) {
 $("resize-top").addEventListener("mousedown", (event) => {
   if (event.button === 0) send("window resizeTop");
 });
-$("play").addEventListener("click", () => send({ type: "togglePlay" }));
-$("metronome").addEventListener("click", () => {
-  const on = $("metronome").getAttribute("aria-pressed") !== "true";
-  store("metronome", on);
-  send({ type: "setMetronome", on });
-});
-// Space は入力中でなければ、どのボタンを選んでいても再生/停止にする
-document.addEventListener("keydown", (event) => {
-  if (event.code !== "Space" || !project || event.target.tagName === "INPUT") return;
-  event.preventDefault();
-  if (!event.repeat) send({ type: "togglePlay" });
-});
-$("add").addEventListener("click", () => send({ type: "addTrack" }));
-$("home").addEventListener("click", () => send({ type: "home" }));
+// ボタンはコマンドを呼ぶだけ
+for (const [id, command] of [["play", "transport.toggle"], ["metronome", "transport.metronome"],
+  ["add", "track.add"], ["home", "project.close"]]) {
+  $(id).addEventListener("click", () => runCommand(command));
+}
 $("bpm").addEventListener("change", () => {
   const bpm = Number($("bpm").value);
   $("bpm").blur();
@@ -263,18 +295,12 @@ $("folder-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if ($("folder-name").value) send({ type: "newFolder", name: $("folder-name").value });
 });
-document.addEventListener("keydown", (event) => {
-  if (event.ctrlKey && event.key.toLowerCase() === "s") {
-    event.preventDefault();
-    send({ type: "save" });
-  }
-});
-
 host?.addEventListener("message", ({ data }) => {
   if (data.type === "state") renderState(data.project);
   if (data.type === "transport") renderTransport(data);
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }
+  if (data.type === "info") renderInfo(data);
   if (data.type === "error") showError(data.where);
   if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);
 });
@@ -292,9 +318,6 @@ function showSettings(open) {
 settingsButton.addEventListener("click", () => showSettings(settings.hidden));
 document.addEventListener("pointerdown", (event) => {
   if (!settings.contains(event.target) && !settingsButton.contains(event.target)) showSettings(false);
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !settings.hidden) showSettings(false);
 });
 
 applyLanguage();

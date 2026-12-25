@@ -1,0 +1,26 @@
+"use strict";
+
+// 「何ができるか」の一覧。ボタンもキー操作も、必ずここを通して実行する。
+// どのキーで呼ぶかは keymap.js に分けてある。
+const commands = {
+  "project.save": { run: () => send({ type: "save" }) },
+  "project.close": { run: () => send({ type: "home" }) },
+  "transport.toggle": { enabled: () => !!project, run: () => send({ type: "togglePlay" }) },
+  "transport.metronome": {
+    run: () => {
+      const on = $("metronome").getAttribute("aria-pressed") !== "true";
+      store("metronome", on);
+      send({ type: "setMetronome", on });
+    },
+  },
+  "track.add": { run: () => send({ type: "addTrack" }) },
+  "settings.close": { enabled: () => !$("settings").hidden, run: () => showSettings(false) },
+};
+
+// 実行できたら true
+function runCommand(id) {
+  const command = commands[id];
+  if (!command || command.enabled?.() === false) return false;
+  command.run();
+  return true;
+}

@@ -78,6 +78,13 @@ int main() {
     const fs::path file = folder / dropa::fromUtf8("テスト曲.dropa");
     check(fs::exists(file) && view.state["bpm"] == 150.0, "create project");
 
+    {
+        const auto info = store.inspect(file);
+        check(info && info->bpm == 150.0 && info->createdAt > 0 && info->modifiedAt > 0 && info->size > 0, "inspect project");
+        check(!store.inspect(root / "songs" / "none.dropa"), "inspect missing file");
+        viewModel.handle(command({{"type", "inspect"}, {"path", dropa::toUtf8(file)}}));
+    }
+
     viewModel.handle(command({{"type", "togglePlay"}}));
     check(audio.playing && audio.bpm == 150.0, "play with project bpm");
     viewModel.handle(command({{"type", "togglePlay"}}));

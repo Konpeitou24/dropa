@@ -26,6 +26,14 @@ window.LANG = {
   "transport.metronome": "メトロノーム",
   "status.audioFailed": "音声の出力を開始できませんでした",
 
+  "info.hint": "クリックで詳細、ダブルクリックで開きます",
+  "info.failed": "この曲は読み込めません",
+  "info.unknown": "記録なし",
+  "info.created": "作成日",
+  "info.modified": "更新日",
+  "info.tracks": "トラック数",
+  "info.size": "サイズ",
+
   "status.dirty": "未保存の変更があります",
   "status.saveFailed": "保存できませんでした",
 

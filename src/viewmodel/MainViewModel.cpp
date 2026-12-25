@@ -29,56 +29,6 @@ json breadcrumbs(const fs::path& folder) {
 
 }  // namespace
 
-void MainViewModel::handle(const std::string& message) {
-    const json request = json::parse(message, nullptr, false);
-    if (!request.is_object()) return;
-    try {
-        const std::string type = request.value("type", "");
-        if (type == "ready") {
-            publishPlaces();
-            publishFolder();
-            publishState();
-            publishTransport();
-        } else if (type == "browse") {
-            const fs::path target = fromUtf8(request.at("path").get<std::string>());
-            std::error_code error;
-            if (!fs::is_directory(target, error)) return publishError("folder");
-            folder_ = target;
-            publishFolder();
-        } else if (type == "setMetronome") {
-            metronome_ = request.at("on").get<bool>();
-            audio_.setClickEnabled(metronome_);
-            publishTransport();
-        } else if (type == "newFolder") {
-            createFolder(request.at("name").get<std::string>());
-        } else if (type == "create") {
-            createProject(request);
-        } else if (type == "open") {
-            openProject(fromUtf8(request.at("path").get<std::string>()));
-        } else if (type == "home") {
-            if (closeProject()) publishFolder();
-            publishState();
-        } else if (project_) {
-            if (type == "addTrack") {
-                project_->addInstrumentTrack();
-                changed();
-            } else if (type == "removeTrack") {
-                if (project_->removeTrack(request.at("id").get<int>())) changed();
-            } else if (type == "setBpm") {
-                project_->setBpm(request.at("bpm").get<double>());
-                audio_.setBpm(project_->bpm);
-                changed();
-            } else if (type == "save") {
-                save();
-            } else if (type == "togglePlay") {
-                togglePlay();
-            }
-        }
-    } catch (const json::exception&) {
-        // 形式の違う命令は無視する
-    }
-}
-
 void MainViewModel::createProject(const json& message) {
     const std::string name = message.at("name").get<std::string>();
     if (!isValidFileName(name)) return publishError("create");
@@ -106,6 +56,46 @@ void MainViewModel::createFolder(const std::string& name) {
     }
     folder_ /= fromUtf8(name);
     publishFolder();
+}
+
+void MainViewModel::publishAll() {
+    publishPlaces();
+    publishFolder();
+    publishState();
+    publishTransport();
+}
+
+void MainViewModel::browse(const fs::path& target) {
+    std::error_code error;
+    if (!fs::is_directory(target, error)) return publishError("folder");
+    folder_ = target;
+    publishFolder();
+}
+
+void MainViewModel::goHome() {
+    if (closeProject()) publishFolder();
+    publishState();
+}
+
+void MainViewModel::setMetronome(bool on) {
+    metronome_ = on;
+    audio_.setClickEnabled(on);
+    publishTransport();
+}
+
+void MainViewModel::addTrack() {
+    project_->addInstrumentTrack();
+    changed();
+}
+
+void MainViewModel::removeTrack(int id) {
+    if (project_->removeTrack(id)) changed();
+}
+
+void MainViewModel::setBpm(double bpm) {
+    project_->setBpm(bpm);
+    audio_.setBpm(project_->bpm);
+    changed();
 }
 
 void MainViewModel::changed() {
@@ -207,6 +197,20 @@ void MainViewModel::publishPlaces() {
         items.push_back(std::move(item));
     }
     view_.send(json{{"type", "places"}, {"places", items}}.dump());
+}
+
+void MainViewModel::publishInfo(const fs::path& file) {
+    json message = {{"type", "info"}, {"path", toUtf8(file)}, {"ok", false}};
+    if (const auto info = store_.inspect(file)) {
+        message["ok"] = true;
+        message["name"] = info->name;
+        message["bpm"] = info->bpm;
+        message["tracks"] = info->tracks;
+        message["createdAt"] = info->createdAt;
+        message["modifiedAt"] = info->modifiedAt;
+        message["size"] = info->size;
+    }
+    view_.send(message.dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
 void MainViewModel::publishError(const char* where) {

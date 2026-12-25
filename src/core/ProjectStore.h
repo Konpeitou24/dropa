@@ -13,6 +13,7 @@ public:
     std::optional<Project> create(const std::filesystem::path& file, const Project& project) override;
     std::optional<Project> open(const std::filesystem::path& file) override;
     bool save(const Project& project) override;
+    std::optional<ProjectInfo> inspect(const std::filesystem::path& file) const override;
     void close() override;
     std::filesystem::path currentFile() const override { return file_; }
 

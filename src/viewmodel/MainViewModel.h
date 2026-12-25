@@ -33,6 +33,13 @@ private:
     void createProject(const nlohmann::json& message);
     void openProject(const std::filesystem::path& file);
     void createFolder(const std::string& name);
+    void publishAll();
+    void browse(const std::filesystem::path& target);
+    void goHome();
+    void setMetronome(bool on);
+    void addTrack();
+    void removeTrack(int id);
+    void setBpm(double bpm);
     void changed();
     void togglePlay();
     void stopPlayback();
@@ -40,6 +47,7 @@ private:
     void publishState();
     void publishFolder();
     void publishPlaces();
+    void publishInfo(const std::filesystem::path& file);
     void publishError(const char* where);
 
     IProjectStore& store_;
