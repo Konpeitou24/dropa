@@ -6,7 +6,7 @@ namespace dropa {
 
 struct Track {
     int id;
-    std::string name;  // UTF-8
+    std::string name;  // UTF-8。空なら画面側が既定の名前を出す
 };
 
 constexpr double kMinBpm = 20.0;
@@ -15,7 +15,7 @@ constexpr double kMaxBpm = 999.0;
 // Model: 曲の中身だけを持ち、画面やファイルを知らない。
 class Project {
 public:
-    std::string name = "無題";
+    std::string name;
     double bpm = 120.0;
 
     void setBpm(double value);

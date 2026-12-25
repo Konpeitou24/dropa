@@ -6,7 +6,7 @@
 namespace dropa {
 
 struct Place {
-    std::string label;
+    std::string label;  // ドライブ名など。空なら画面側が kind から文言を引く
     std::string kind;  // 画面でアイコンを選ぶための種類
     std::filesystem::path path;
 };

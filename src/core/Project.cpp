@@ -10,7 +10,7 @@ void Project::setBpm(double value) {
 
 const Track& Project::addInstrumentTrack() {
     const int id = nextId_++;
-    tracks_.push_back({id, "仮音源 " + std::to_string(id)});
+    tracks_.push_back({id, ""});
     return tracks_.back();
 }
 

@@ -162,7 +162,9 @@ void MainViewModel::publishFolder() {
 void MainViewModel::publishPlaces() {
     json items = json::array();
     for (const Place& place : places_) {
-        items.push_back({{"label", place.label}, {"kind", place.kind}, {"path", toUtf8(place.path)}});
+        json item = {{"kind", place.kind}, {"path", toUtf8(place.path)}};
+        if (!place.label.empty()) item["label"] = place.label;
+        items.push_back(std::move(item));
     }
     view_.send(json{{"type", "places"}, {"places", items}}.dump());
 }

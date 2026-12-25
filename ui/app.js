@@ -5,6 +5,19 @@ const host = window.chrome?.webview;
 const send = (message) => host?.postMessage(typeof message === "string" ? message : JSON.stringify(message));
 const $ = (id) => document.getElementById(id);
 
+// 文言はキーで引く。見つからないキーはそのまま出して気づけるようにする
+function t(key, ...values) {
+  const text = window.LANG[key] ?? key;
+  return text.replace(/\{(\d+)\}/g, (_, i) => values[i]);
+}
+
+function applyLanguage() {
+  for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll("[data-i18n-title]")) node.title = t(node.dataset.i18nTitle);
+  for (const node of document.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = t(node.dataset.i18nPlaceholder);
+  for (const node of document.querySelectorAll("[data-i18n-label]")) node.setAttribute("aria-label", t(node.dataset.i18nLabel));
+}
+
 let project = null;
 let folder = null;
 let places = [];
@@ -47,7 +60,7 @@ function store(key, value) {
 // ---- 最初の画面 ----
 function renderPlaces() {
   $("places").replaceChildren(...places.map((place) =>
-    row(place.kind, place.label, () => send({ type: "browse", path: place.path }),
+    row(place.kind, place.label ?? t(`place.${place.kind}`), () => send({ type: "browse", path: place.path }),
       place.path === folder?.path ? "current" : "")));
 }
 
@@ -90,10 +103,10 @@ function checkName() {
 function createTrackElement(track) {
   const item = element("li", knownIds.has(track.id) ? "track" : "track new");
   const remove = element("button", "remove");
-  remove.title = "削除";
+  remove.title = t("track.remove");
   remove.append(icon("cross"));
   remove.addEventListener("click", () => send({ type: "removeTrack", id: track.id }));
-  item.append(element("span", "name", track.name), remove);
+  item.append(element("span", "name", track.name || t("track.placeholder", track.id)), remove);
   return item;
 }
 
@@ -110,14 +123,14 @@ function renderState(next) {
   document.body.classList.toggle("has-project", !!project);
   $("start").hidden = !!project;
   $("editor").hidden = !project;
-  document.title = project ? `Dropa - ${project.name}` : "Dropa";
+  document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
   if (!project) return;
 
   $("title").textContent = project.name;
   $("title").title = project.path;
   $("dirty").classList.toggle("on", project.dirty);
   $("dirty").classList.toggle("failed", project.saveFailed);
-  $("dirty").title = project.saveFailed ? "保存できませんでした" : "未保存の変更があります";
+  $("dirty").title = t(project.saveFailed ? "status.saveFailed" : "status.dirty");
   if (document.activeElement !== $("bpm")) $("bpm").value = project.bpm;
 
   const added = project.tracks.some((t) => !knownIds.has(t.id));
@@ -193,6 +206,7 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);
 });
 
+applyLanguage();
 applyTheme(load("theme", "night"));
 renderRecent();
 send("window ready");

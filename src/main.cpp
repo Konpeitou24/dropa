@@ -1,6 +1,7 @@
 #include <windows.h>
 
 #include "core/ProjectStore.h"
+#include "platform/LangJa.h"
 #include "platform/AutoSaveTimer.h"
 #include "platform/Places.h"
 #include "view/WebViewHost.h"
@@ -24,7 +25,7 @@ void sendWindowState(HWND window, dropa::IViewChannel& view) {
 // 保存できないまま閉じようとしたときだけ確認する
 bool canClose(HWND window, dropa::MainViewModel& viewModel) {
     if (viewModel.save()) return true;
-    return MessageBoxW(window, L"保存できませんでした。変更を捨てて閉じますか？", L"Dropa",
+    return MessageBoxW(window, dropa::lang::kConfirmDiscard, dropa::lang::kAppName,
                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
 }
 
@@ -105,7 +106,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         viewModel.handle(command);
     };
     if (!view.create(window, onCommand)) {
-        MessageBoxW(window, L"WebView2 ランタイムが見つかりません。", L"Dropa", MB_ICONERROR);
+        MessageBoxW(window, dropa::lang::kWebViewMissing, dropa::lang::kAppName, MB_ICONERROR);
         return 1;
     }
 

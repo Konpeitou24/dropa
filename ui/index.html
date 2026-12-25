@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
-  <title>Dropa</title>
+  <title></title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,48 +26,48 @@
 
   <div id="resize-top"></div>
   <header>
-    <h1>Dropa</h1>
+    <h1 data-i18n="app.name"></h1>
     <div class="project-only toolbar">
       <span id="title"></span>
-      <span id="dirty" title="未保存の変更があります"></span>
-      <button id="home" class="icon" title="保存して最初の画面へ"><svg><use href="#i-home"/></svg></button>
-      <label class="bpm">BPM <input id="bpm" type="number" min="20" max="999" step="1"></label>
-      <button id="add" class="chip" title="仮音源トラックを追加"><svg><use href="#i-plus"/></svg><span>トラック</span></button>
+      <span id="dirty" data-i18n-title="status.dirty"></span>
+      <button id="home" class="icon" data-i18n-title="toolbar.home"><svg><use href="#i-home"/></svg></button>
+      <label class="bpm"><span data-i18n="label.bpm"></span><input id="bpm" type="number" min="20" max="999" step="1"></label>
+      <button id="add" class="chip" data-i18n-title="toolbar.addTrack.tip"><svg><use href="#i-plus"/></svg><span data-i18n="toolbar.addTrack"></span></button>
     </div>
     <div class="tools">
-      <div class="themes" role="group" aria-label="テーマ">
-        <button class="swatch" data-theme-name="night" title="夜空"></button>
-        <button class="swatch" data-theme-name="candy" title="金平糖"></button>
-        <button class="swatch" data-theme-name="mint" title="ミント"></button>
+      <div class="themes" role="group" data-i18n-label="theme.group">
+        <button class="swatch" data-theme-name="night" data-i18n-title="theme.night"></button>
+        <button class="swatch" data-theme-name="candy" data-i18n-title="theme.candy"></button>
+        <button class="swatch" data-theme-name="mint" data-i18n-title="theme.mint"></button>
       </div>
       <div class="window-buttons">
-        <button data-window="minimize" title="最小化"><svg><use href="#i-min"/></svg></button>
-        <button data-window="toggleMaximize" title="最大化">
+        <button data-window="minimize" data-i18n-title="window.minimize"><svg><use href="#i-min"/></svg></button>
+        <button data-window="toggleMaximize" data-i18n-title="window.maximize">
           <svg class="icon-max"><use href="#i-max"/></svg>
           <svg class="icon-restore"><use href="#i-restore"/></svg>
         </button>
-        <button data-window="close" title="閉じる"><svg><use href="#i-cross"/></svg></button>
+        <button data-window="close" data-i18n-title="window.close"><svg><use href="#i-cross"/></svg></button>
       </div>
     </div>
   </header>
 
   <main id="start">
-    <nav id="places" aria-label="場所"></nav>
+    <nav id="places" data-i18n-label="start.places"></nav>
     <section class="browser">
       <div id="crumbs"></div>
       <ul id="entries"></ul>
       <form id="folder-form">
-        <input id="folder-name" placeholder="新しいフォルダ名" autocomplete="off">
-        <button class="chip" title="ここにフォルダを作る"><svg><use href="#i-folder"/></svg><svg><use href="#i-plus"/></svg></button>
+        <input id="folder-name" data-i18n-placeholder="start.newFolder.placeholder" autocomplete="off">
+        <button class="chip" data-i18n-title="start.newFolder"><svg><use href="#i-folder"/></svg><svg><use href="#i-plus"/></svg></button>
       </form>
     </section>
     <form id="create-form" class="panel">
-      <h2>新しいプロジェクト</h2>
-      <label>名前 <input id="name" autocomplete="off" maxlength="100" autofocus></label>
-      <label>BPM <input id="new-bpm" type="number" min="20" max="999" value="120"></label>
+      <h2 data-i18n="start.newProject"></h2>
+      <label><span data-i18n="label.name"></span><input id="name" autocomplete="off" maxlength="100" autofocus></label>
+      <label><span data-i18n="label.bpm"></span><input id="new-bpm" type="number" min="20" max="999" value="120"></label>
       <p id="target"></p>
-      <button id="create" class="primary" disabled>作成して開く</button>
-      <h2 id="recent-title">最近のプロジェクト</h2>
+      <button id="create" class="primary" disabled data-i18n="start.create"></button>
+      <h2 id="recent-title" data-i18n="start.recent"></h2>
       <ul id="recent"></ul>
     </form>
   </main>
@@ -75,6 +75,7 @@
   <main id="editor" hidden>
     <ul id="tracks"></ul>
   </main>
+  <script src="lang.ja.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

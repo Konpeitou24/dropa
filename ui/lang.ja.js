@@ -1,0 +1,39 @@
+"use strict";
+
+// 画面に出る文言はすべてここで管理する。{0} は差し込む値。
+window.LANG = {
+  "app.name": "Dropa",
+  "label.bpm": "BPM",
+  "label.name": "名前",
+
+  "theme.group": "テーマ",
+  "theme.night": "夜空",
+  "theme.candy": "金平糖",
+  "theme.mint": "ミント",
+
+  "window.minimize": "最小化",
+  "window.maximize": "最大化",
+  "window.close": "閉じる",
+
+  "toolbar.home": "保存して最初の画面へ",
+  "toolbar.addTrack": "トラック",
+  "toolbar.addTrack.tip": "仮音源トラックを追加",
+
+  "status.dirty": "未保存の変更があります",
+  "status.saveFailed": "保存できませんでした",
+
+  "start.places": "場所",
+  "start.newFolder": "ここにフォルダを作る",
+  "start.newFolder.placeholder": "新しいフォルダ名",
+  "start.newProject": "新しいプロジェクト",
+  "start.create": "作成して開く",
+  "start.recent": "最近のプロジェクト",
+
+  "place.dropa": "Dropa",
+  "place.desktop": "デスクトップ",
+  "place.documents": "ドキュメント",
+  "place.music": "ミュージック",
+
+  "track.placeholder": "仮音源 {0}",
+  "track.remove": "削除",
+};

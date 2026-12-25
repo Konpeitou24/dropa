@@ -4,6 +4,8 @@
 
 #include <filesystem>
 
+#include "../platform/LangJa.h"
+
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
 
@@ -54,7 +56,7 @@ bool WebViewHost::create(HWND window, CommandHandler onCommand) {
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
             [this](HRESULT result, ICoreWebView2Environment* environment) -> HRESULT {
                 if (FAILED(result) || !environment) {
-                    fail(L"WebView2 を開始できませんでした。");
+                    fail(lang::kWebViewStartFailed);
                     return S_OK;
                 }
                 environment->CreateCoreWebView2Controller(
@@ -62,7 +64,7 @@ bool WebViewHost::create(HWND window, CommandHandler onCommand) {
                     Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
                         [this](HRESULT created, ICoreWebView2Controller* controller) -> HRESULT {
                             if (FAILED(created) || !controller) {
-                                fail(L"画面を作成できませんでした。");
+                                fail(lang::kWebViewCreateFailed);
                                 return S_OK;
                             }
                             onControllerCreated(controller);
@@ -92,7 +94,7 @@ void WebViewHost::onControllerCreated(ICoreWebView2Controller* controller) {
 
     ComPtr<ICoreWebView2_3> webview3;
     if (FAILED(webview_.As(&webview3))) {
-        fail(L"WebView2 ランタイムを更新してください。");
+        fail(lang::kWebViewOutdated);
         return;
     }
     // exe の隣の ui フォルダだけを画面として読み込む
@@ -140,7 +142,7 @@ void WebViewHost::send(const std::string& json) {
 }
 
 void WebViewHost::fail(const wchar_t* message) {
-    MessageBoxW(window_, message, L"Dropa", MB_ICONERROR);
+    MessageBoxW(window_, message, lang::kAppName, MB_ICONERROR);
     DestroyWindow(window_);
 }
 

@@ -32,10 +32,10 @@ fs::path defaultProjectFolder() {
 
 std::vector<Place> standardPlaces() {
     std::vector<Place> places = {
-        {"Dropa", "dropa", defaultProjectFolder()},
-        {"デスクトップ", "desktop", knownFolder(FOLDERID_Desktop)},
-        {"ドキュメント", "documents", knownFolder(FOLDERID_Documents)},
-        {"ミュージック", "music", knownFolder(FOLDERID_Music)},
+        {"", "dropa", defaultProjectFolder()},
+        {"", "desktop", knownFolder(FOLDERID_Desktop)},
+        {"", "documents", knownFolder(FOLDERID_Documents)},
+        {"", "music", knownFolder(FOLDERID_Music)},
     };
     const DWORD drives = GetLogicalDrives();
     for (int i = 0; i < 26; ++i) {
