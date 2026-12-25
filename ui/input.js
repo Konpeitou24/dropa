@@ -58,26 +58,6 @@ function showHover(event) {
   [...$("keys").children].forEach((key, row) => key.classList.toggle("hovered", row === kHighPitch - pitch));
 }
 
-// ホイール: ノートの上では長さを変える(それ以外はいつもどおりのスクロール)
-let wheeled = 0;
-function onGridWheel(event) {
-  if (event.ctrlKey) return;  // 大きさの変更
-  const node = event.target.closest(".note:not(.carried):not(.leaving)");
-  if (!node) return hideHover();
-  event.preventDefault();
-  if (event.timeStamp - wheeled < 90) return;
-  wheeled = event.timeStamp;
-  const note = notes[Number(node.dataset.index)];
-  const up = event.deltaY < 0;
-  const steps = [0.25, 0.5, 1, 2, 4];
-  const next = up ? steps.find((b) => b > note[2]) : steps.findLast((b) => b < note[2]);
-  if (next === undefined) return;
-  note[2] = Math.min(next, rollLength() - note[1]);
-  selectedNote = Number(node.dataset.index);
-  renderNotes();
-  sendNotes();
-}
-
 // 右ボタンを押したままなぞると、触れたノートを続けて消す
 function erase(event) {
   const grid = $("grid");
@@ -147,7 +127,7 @@ function buildInput() {
   grid.addEventListener("pointermove", showHover);
   grid.addEventListener("pointerleave", hideHover);
   grid.addEventListener("pointerdown", hideHover);
-  grid.addEventListener("wheel", onGridWheel, { passive: false });
+  grid.addEventListener("wheel", hideHover, { passive: true });  // スクロールしたら下書きは消す
   // 左の鍵盤は押すと鳴る
   $("keys").addEventListener("pointerdown", (event) => {
     const row = [...$("keys").children].indexOf(event.target.closest(".key"));
