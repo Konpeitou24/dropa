@@ -1,0 +1,86 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+echo Building Dropa... (first time takes a few minutes)
+call :build > build.log 2>&1
+set "RESULT=%ERRORLEVEL%"
+type build.log
+if not "%RESULT%"=="0" (
+  echo.
+  echo BUILD FAILED. Details are in build.log
+  if not "%~1"=="ci" pause
+  exit /b 1
+)
+if not "%~1"=="ci" start "" "bin\Dropa.exe"
+exit /b 0
+
+:build
+call :progress 0 "Finding build tools"
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not exist "%VSWHERE%" (echo ERROR: vswhere.exe not found & exit /b 1)
+set "VSDIR="
+for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+if not defined VSDIR (echo ERROR: C++ build tools not found & exit /b 1)
+call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+
+call :progress 10 "Checking libraries"
+set "WV=third_party\webview2"
+set "MZ=third_party\miniz"
+set "JS=third_party\json"
+if not exist "%WV%\build\native\include\WebView2.h" call :fetch_zip https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2 "%WV%" || exit /b 1
+if not exist "%MZ%\miniz.c" call :fetch_zip https://github.com/richgel999/miniz/releases/download/3.0.2/miniz-3.0.2.zip "%MZ%" || exit /b 1
+if not exist "%JS%\nlohmann\json.hpp" (
+  if not exist "%JS%\nlohmann" mkdir "%JS%\nlohmann"
+  curl -L --fail -o "%JS%\nlohmann\json.hpp" https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp || exit /b 1
+)
+
+if not exist bin mkdir bin
+if not exist obj mkdir obj
+set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /Fo"obj\\""
+set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4"
+set "CORE=obj\Project.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\miniz.obj"
+
+call :progress 20 "Compiling miniz"
+cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
+call :compile 30 src\core\Project.cpp || exit /b 1
+call :compile 35 src\core\ProjectArchive.cpp || exit /b 1
+call :compile 40 src\core\ProjectStore.cpp || exit /b 1
+call :compile 50 src\core\FolderBrowser.cpp || exit /b 1
+call :compile 55 src\viewmodel\MainViewModel.cpp || exit /b 1
+call :compile 60 tests\viewmodel_test.cpp || exit /b 1
+
+call :progress 70 "Running tests"
+link /nologo /OUT:"bin\viewmodel_test.exe" obj\viewmodel_test.obj %CORE% || exit /b 1
+bin\viewmodel_test.exe || exit /b 1
+
+call :compile 75 src\main.cpp || exit /b 1
+call :compile 80 src\platform\Places.cpp || exit /b 1
+call :compile 85 src\view\WebViewHost.cpp || exit /b 1
+call :compile 90 src\view\WindowFrame.cpp || exit /b 1
+
+call :progress 93 "Linking"
+link /nologo /OUT:"bin\Dropa.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib || exit /b 1
+call :progress 97 "Copying UI"
+xcopy /e /i /y /q ui bin\ui || exit /b 1
+call :progress 100 "Done"
+echo BUILD OK
+exit /b 0
+
+:compile
+call :progress %1 "Compiling %~nx2"
+cl %CPPFLAGS% %2
+exit /b %ERRORLEVEL%
+
+:fetch_zip
+echo Downloading %1
+if not exist %2 mkdir %2
+curl -L --fail -o third_party\download.zip %1 || exit /b 1
+tar -xf third_party\download.zip -C %2 || exit /b 1
+del third_party\download.zip
+exit /b 0
+
+:progress
+rem show progress on screen and in build.log
+if not defined CI >con echo [%~1%%] %~2
+echo [%~1%%] %~2
+exit /b 0

@@ -1,0 +1,199 @@
+"use strict";
+
+// 画面は「命令を送る」「届いた状態を描く」だけ。曲のデータは C++ 側が持つ。
+const host = window.chrome?.webview;
+const send = (message) => host?.postMessage(typeof message === "string" ? message : JSON.stringify(message));
+const $ = (id) => document.getElementById(id);
+
+let project = null;
+let folder = null;
+let places = [];
+let knownIds = new Set();
+
+// ---- 小さな道具 ----
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+function row(iconName, label, onClick, className = "") {
+  const button = element("button", `row ${className}`);
+  button.type = "button";
+  button.title = label;
+  button.append(icon(iconName), element("span", "", label));
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+const listItem = (child) => { const li = element("li"); li.append(child); return li; };
+
+function load(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+function store(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 保存できなくても使える */ }
+}
+
+// ---- 最初の画面 ----
+function renderPlaces() {
+  $("places").replaceChildren(...places.map((place) =>
+    row(place.kind, place.label, () => send({ type: "browse", path: place.path }),
+      place.path === folder?.path ? "current" : "")));
+}
+
+function renderFolder() {
+  $("crumbs").replaceChildren(...folder.parts.map((part) => {
+    const button = element("button", "", part.name);
+    button.type = "button";
+    button.addEventListener("click", () => send({ type: "browse", path: part.path }));
+    return button;
+  }));
+  $("entries").replaceChildren(
+    ...folder.projects.map((p) => listItem(row("song", p.name, () => send({ type: "open", path: p.path }), "song"))),
+    ...folder.folders.map((f) => listItem(row("folder", f.name, () => send({ type: "browse", path: f.path })))));
+  $("folder-name").value = "";
+  renderPlaces();
+  checkName();
+}
+
+function renderRecent() {
+  const recent = load("recent", []);
+  $("recent-title").hidden = recent.length === 0;
+  $("recent").replaceChildren(...recent.map((p) =>
+    listItem(row("song", p.name, () => send({ type: "open", path: p.path }), "song"))));
+}
+
+// 作れない理由があればボタンを止め、保存先の表示を赤くする
+function checkName() {
+  const name = $("name").value;
+  const badName = /[<>:"/\\|?*]/.test(name) || /[. ]$/.test(name);
+  const file = `${name}.dropa`;
+  const exists = folder?.projects.some((p) => p.name.toLowerCase() === file.toLowerCase()) ?? false;
+  $("name").classList.toggle("bad", badName || exists);
+  $("create").disabled = !name || badName || exists || !folder;
+  const separator = folder?.path.endsWith("\\") ? "" : "\\";
+  $("target").textContent = folder ? `${folder.path}${separator}${name ? file : ""}` : "";
+  $("target").classList.toggle("bad", exists);
+}
+
+// ---- 編集画面 ----
+function createTrackElement(track) {
+  const item = element("li", knownIds.has(track.id) ? "track" : "track new");
+  const remove = element("button", "remove");
+  remove.title = "削除";
+  remove.append(icon("cross"));
+  remove.addEventListener("click", () => send({ type: "removeTrack", id: track.id }));
+  item.append(element("span", "name", track.name), remove);
+  return item;
+}
+
+function renderState(next) {
+  const opened = next && next.path !== project?.path;
+  if (opened) {
+    knownIds = new Set(next.tracks.map((t) => t.id));
+    store("recent", [{ name: next.name, path: next.path },
+      ...load("recent", []).filter((p) => p.path !== next.path)].slice(0, 8));
+  }
+  if (!next && project) { $("name").value = ""; renderRecent(); checkName(); }
+  project = next;
+
+  document.body.classList.toggle("has-project", !!project);
+  $("start").hidden = !!project;
+  $("editor").hidden = !project;
+  document.title = project ? `Dropa - ${project.name}` : "Dropa";
+  if (!project) return;
+
+  $("title").textContent = project.name;
+  $("title").title = project.path;
+  $("dirty").classList.toggle("on", project.dirty);
+  $("dirty").classList.toggle("failed", project.saveFailed);
+  $("dirty").title = project.saveFailed ? "保存できませんでした" : "未保存の変更があります";
+  if (document.activeElement !== $("bpm")) $("bpm").value = project.bpm;
+
+  const added = project.tracks.some((t) => !knownIds.has(t.id));
+  $("tracks").replaceChildren(...project.tracks.map(createTrackElement));
+  knownIds = new Set(project.tracks.map((t) => t.id));
+  if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
+}
+
+function shake(node) {
+  node.classList.remove("shake");
+  void node.offsetWidth;  // アニメーションをやり直す
+  node.classList.add("shake");
+}
+
+function showError(where) {
+  if (where === "create") shake($("create-form"));
+  if (where === "newFolder") shake($("folder-form"));
+  if (where === "folder" || where === "open") {
+    shake($("start"));
+    if (folder) send({ type: "browse", path: folder.path });
+  }
+}
+
+// ---- テーマ ----
+function applyTheme(name) {
+  document.documentElement.dataset.theme = name;
+  for (const swatch of document.querySelectorAll(".swatch")) {
+    swatch.setAttribute("aria-pressed", String(swatch.dataset.themeName === name));
+  }
+  store("theme", name);
+}
+
+// ---- 操作 ----
+for (const swatch of document.querySelectorAll(".swatch")) {
+  swatch.addEventListener("click", () => applyTheme(swatch.dataset.themeName));
+}
+for (const button of document.querySelectorAll("[data-window]")) {
+  button.addEventListener("click", () => send(`window ${button.dataset.window}`));
+}
+$("resize-top").addEventListener("mousedown", (event) => {
+  if (event.button === 0) send("window resizeTop");
+});
+$("add").addEventListener("click", () => send({ type: "addTrack" }));
+$("home").addEventListener("click", () => send({ type: "home" }));
+$("bpm").addEventListener("change", () => {
+  const bpm = Number($("bpm").value);
+  $("bpm").blur();
+  if (bpm) send({ type: "setBpm", bpm });
+});
+$("name").addEventListener("input", checkName);
+$("create-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!$("create").disabled) {
+    send({ type: "create", name: $("name").value, bpm: Number($("new-bpm").value) || 120 });
+  }
+});
+$("folder-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if ($("folder-name").value) send({ type: "newFolder", name: $("folder-name").value });
+});
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey && event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    send({ type: "save" });
+  }
+});
+
+host?.addEventListener("message", ({ data }) => {
+  if (data.type === "state") renderState(data.project);
+  if (data.type === "folder") { folder = data; renderFolder(); }
+  if (data.type === "places") { places = data.places; renderPlaces(); }
+  if (data.type === "error") showError(data.where);
+  if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);
+});
+
+applyTheme(load("theme", "night"));
+renderRecent();
+send("window ready");
+send({ type: "ready" });

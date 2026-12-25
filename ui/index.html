@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>Dropa</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><path d="M5 9h10v10H5zM9 9V5h10v10h-4"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5L12 5l8 6.500M7 10v9h10v-9"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5C3 6.7 3.700 6 4.500 6H9l2 2.500h8.500c.8 0 1.500.7 1.500 1.500v7c0 .8-.7 1.500-1.500 1.500h-15C3.700 18.500 3 17.800 3 17z"/></symbol>
+    <symbol id="i-song" viewBox="0 0 24 24"><path d="M12 3c3 5 6 7.500 6 11.500a6 6 0 0 1-12 0C6 10.500 9 8 12 3zM9.500 15h1l1-3 1.500 5 1-2h1"/></symbol>
+    <symbol id="i-dropa" viewBox="0 0 24 24"><path d="M12 3c3 5 6 7.500 6 11.500a6 6 0 0 1-12 0C6 10.500 9 8 12 3z"/></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></symbol>
+    <symbol id="i-documents" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24"><path d="M4 13l3-7h10l3 7v5H4zM4 13h16M16 15.500h1"/></symbol>
+  </svg>
+
+  <div id="resize-top"></div>
+  <header>
+    <h1>Dropa</h1>
+    <div class="project-only toolbar">
+      <span id="title"></span>
+      <span id="dirty" title="未保存の変更があります"></span>
+      <button id="home" class="icon" title="保存して最初の画面へ"><svg><use href="#i-home"/></svg></button>
+      <label class="bpm">BPM <input id="bpm" type="number" min="20" max="999" step="1"></label>
+      <button id="add" class="chip" title="仮音源トラックを追加"><svg><use href="#i-plus"/></svg><span>トラック</span></button>
+    </div>
+    <div class="tools">
+      <div class="themes" role="group" aria-label="テーマ">
+        <button class="swatch" data-theme-name="night" title="夜空"></button>
+        <button class="swatch" data-theme-name="candy" title="金平糖"></button>
+        <button class="swatch" data-theme-name="mint" title="ミント"></button>
+      </div>
+      <div class="window-buttons">
+        <button data-window="minimize" title="最小化"><svg><use href="#i-min"/></svg></button>
+        <button data-window="toggleMaximize" title="最大化">
+          <svg class="icon-max"><use href="#i-max"/></svg>
+          <svg class="icon-restore"><use href="#i-restore"/></svg>
+        </button>
+        <button data-window="close" title="閉じる"><svg><use href="#i-cross"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="start">
+    <nav id="places" aria-label="場所"></nav>
+    <section class="browser">
+      <div id="crumbs"></div>
+      <ul id="entries"></ul>
+      <form id="folder-form">
+        <input id="folder-name" placeholder="新しいフォルダ名" autocomplete="off">
+        <button class="chip" title="ここにフォルダを作る"><svg><use href="#i-folder"/></svg><svg><use href="#i-plus"/></svg></button>
+      </form>
+    </section>
+    <form id="create-form" class="panel">
+      <h2>新しいプロジェクト</h2>
+      <label>名前 <input id="name" autocomplete="off" maxlength="100" autofocus></label>
+      <label>BPM <input id="new-bpm" type="number" min="20" max="999" value="120"></label>
+      <p id="target"></p>
+      <button id="create" class="primary" disabled>作成して開く</button>
+      <h2 id="recent-title">最近のプロジェクト</h2>
+      <ul id="recent"></ul>
+    </form>
+  </main>
+
+  <main id="editor" hidden>
+    <ul id="tracks"></ul>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

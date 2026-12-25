@@ -1,0 +1,121 @@
+#include "ProjectStore.h"
+
+#include <chrono>
+#include <fstream>
+
+#include "ProjectArchive.h"
+
+namespace fs = std::filesystem;
+using nlohmann::json;
+
+namespace dropa {
+namespace {
+
+constexpr const char* kManifest = "project.json";
+constexpr int kFormatVersion = 1;
+
+void writeInto(json& document, const Project& project) {
+    document["format"] = "dropa";
+    document["version"] = kFormatVersion;
+    document["name"] = project.name;
+    document["bpm"] = project.bpm;
+
+    // 既存トラックの未知の項目も引き継ぐ
+    json tracks = json::array();
+    for (const Track& track : project.tracks()) {
+        json item = json::object();
+        for (const json& old : document.value("tracks", json::array())) {
+            if (old.value("id", 0) == track.id) item = old;
+        }
+        item["id"] = track.id;
+        item["name"] = track.name;
+        item["type"] = "placeholder";
+        tracks.push_back(std::move(item));
+    }
+    document["tracks"] = std::move(tracks);
+}
+
+std::optional<Project> readFrom(const json& document) {
+    try {
+        if (document.at("format") != "dropa" || document.at("version") > kFormatVersion) {
+            return std::nullopt;
+        }
+        Project project;
+        project.name = document.at("name").get<std::string>();
+        project.setBpm(document.at("bpm").get<double>());
+        for (const json& item : document.at("tracks")) {
+            project.restoreTrack({item.at("id").get<int>(), item.at("name").get<std::string>()});
+        }
+        return project;
+    } catch (const json::exception&) {
+        return std::nullopt;  // 壊れたファイル
+    }
+}
+
+}  // namespace
+
+fs::path ProjectStore::newWorkFolder() const {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    return workRoot_ / std::to_string(stamp);
+}
+
+std::optional<Project> ProjectStore::create(const fs::path& file, const Project& project) {
+    std::error_code error;
+    if (fs::exists(file, error) || error) return std::nullopt;
+
+    close();
+    workFolder_ = newWorkFolder();
+    fs::create_directories(workFolder_, error);
+    file_ = file;
+    document_ = json::object();
+    if (error || !save(project)) {
+        close();
+        return std::nullopt;
+    }
+    return project;
+}
+
+std::optional<Project> ProjectStore::open(const fs::path& file) {
+    // 読み込みに成功するまで、今開いているプロジェクトは変えない
+    const fs::path folder = newWorkFolder();
+    std::error_code error;
+    fs::create_directories(folder, error);
+
+    std::optional<Project> project;
+    json document;
+    if (!error && archive::unpack(file, folder)) {
+        std::ifstream in(folder / kManifest, std::ios::binary);
+        document = json::parse(in, nullptr, false);
+        if (document.is_object()) project = readFrom(document);
+    }
+    if (!project) {
+        fs::remove_all(folder, error);
+        return std::nullopt;
+    }
+    close();
+    workFolder_ = folder;
+    file_ = file;
+    document_ = std::move(document);
+    return project;
+}
+
+bool ProjectStore::save(const Project& project) {
+    if (file_.empty()) return false;
+    writeInto(document_, project);
+    {
+        std::ofstream out(workFolder_ / kManifest, std::ios::binary | std::ios::trunc);
+        out << document_.dump(2);
+        if (!out.flush()) return false;
+    }
+    return archive::pack(workFolder_, file_);
+}
+
+void ProjectStore::close() {
+    std::error_code error;
+    if (!workFolder_.empty()) fs::remove_all(workFolder_, error);
+    workFolder_.clear();
+    file_.clear();
+    document_ = json();
+}
+
+}  // namespace dropa

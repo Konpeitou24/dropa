@@ -1,0 +1,120 @@
+#include <windows.h>
+
+#include "core/ProjectStore.h"
+#include "platform/AutoSaveTimer.h"
+#include "platform/Places.h"
+#include "view/WebViewHost.h"
+#include "view/WindowFrame.h"
+#include "viewmodel/MainViewModel.h"
+
+namespace {
+
+// ウィンドウの出来事を届ける相手
+struct AppContext {
+    dropa::WebViewHost* view;
+    dropa::MainViewModel* viewModel;
+};
+
+// 最大化ボタンの見た目を合わせるために状態を画面へ送る
+void sendWindowState(HWND window, dropa::IViewChannel& view) {
+    view.send(IsZoomed(window) ? "{\"type\":\"window\",\"maximized\":true}"
+                               : "{\"type\":\"window\",\"maximized\":false}");
+}
+
+// 保存できないまま閉じようとしたときだけ確認する
+bool canClose(HWND window, dropa::MainViewModel& viewModel) {
+    if (viewModel.save()) return true;
+    return MessageBoxW(window, L"保存できませんでした。変更を捨てて閉じますか？", L"Dropa",
+                       MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+}
+
+LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    auto* app = reinterpret_cast<AppContext*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    switch (message) {
+    case WM_NCCALCSIZE:
+        return dropa::frame::calcClientArea(window, wParam, lParam);
+    case WM_SIZE:
+        if (app) {
+            app->view->setVisible(wParam != SIZE_MINIMIZED);
+            app->view->resize();
+            sendWindowState(window, *app->view);
+        }
+        return 0;
+    case WM_TIMER:
+        if (app && wParam == dropa::platform::AutoSaveTimer::kId) app->viewModel->save();
+        return 0;
+    case WM_CLOSE:
+        if (app && !canClose(window, *app->viewModel)) return 0;
+        DestroyWindow(window);
+        return 0;
+    case WM_ENDSESSION:  // Windows の終了・サインアウト
+        if (app && wParam) app->viewModel->save();
+        return 0;
+    case WM_DESTROY:
+        if (app) {
+            app->viewModel->discardProject();
+            app->view->close();
+        }
+        PostQuitMessage(0);
+        return 0;
+    default:
+        return DefWindowProcW(window, message, wParam, lParam);
+    }
+}
+
+}  // namespace
+
+// ここで部品を組み立てて注入する(DI)。
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
+
+    WNDCLASSW windowClass{};
+    windowClass.lpfnWndProc = windowProc;
+    windowClass.hInstance = instance;
+    windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    windowClass.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+    windowClass.lpszClassName = L"DropaMainWindow";
+    RegisterClassW(&windowClass);
+
+    // 画面の作業領域の8割で開く
+    RECT work{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    const int width = (work.right - work.left) * 8 / 10;
+    const int height = (work.bottom - work.top) * 8 / 10;
+    HWND window = CreateWindowExW(0, windowClass.lpszClassName, L"Dropa", WS_OVERLAPPEDWINDOW,
+                                  CW_USEDEFAULT, CW_USEDEFAULT, width, height,
+                                  nullptr, nullptr, instance, nullptr);
+    if (!window) return 1;
+
+    dropa::ProjectStore store(dropa::platform::appDataFolder() / L"work");
+    dropa::platform::AutoSaveTimer autoSaver(window);
+    dropa::WebViewHost view;
+    dropa::MainViewModel viewModel(store, view, autoSaver, dropa::platform::standardPlaces(),
+                                   dropa::platform::defaultProjectFolder());
+    AppContext app{&view, &viewModel};
+    SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));
+
+    dropa::frame::apply(window);
+    ShowWindow(window, showCommand);
+
+    // ウィンドウ操作は View 側で、曲の操作は ViewModel で処理する
+    const auto onCommand = [&viewModel, &view, window](const std::string& command) {
+        if (command == "window ready") return sendWindowState(window, view);
+        if (dropa::frame::runCommand(window, command)) return;
+        viewModel.handle(command);
+    };
+    if (!view.create(window, onCommand)) {
+        MessageBoxW(window, L"WebView2 ランタイムが見つかりません。", L"Dropa", MB_ICONERROR);
+        return 1;
+    }
+
+    MSG message{};
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+    CoUninitialize();
+    return 0;
+}

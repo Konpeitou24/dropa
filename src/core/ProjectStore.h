@@ -1,0 +1,28 @@
+#pragma once
+#include <nlohmann/json.hpp>
+
+#include "IProjectStore.h"
+
+namespace dropa {
+
+// .dropa を作業フォルダに展開して編集し、保存のたびにまとめ直す。
+class ProjectStore : public IProjectStore {
+public:
+    explicit ProjectStore(std::filesystem::path workRoot) : workRoot_(std::move(workRoot)) {}
+
+    std::optional<Project> create(const std::filesystem::path& file, const Project& project) override;
+    std::optional<Project> open(const std::filesystem::path& file) override;
+    bool save(const Project& project) override;
+    void close() override;
+    std::filesystem::path currentFile() const override { return file_; }
+
+private:
+    std::filesystem::path newWorkFolder() const;
+
+    std::filesystem::path workRoot_;
+    std::filesystem::path workFolder_;
+    std::filesystem::path file_;
+    nlohmann::json document_;  // 知らない項目も捨てずに保存し直すために保持する
+};
+
+}  // namespace dropa
