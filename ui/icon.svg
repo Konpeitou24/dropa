@@ -12,7 +12,7 @@
     </mask>
   </defs>
   <g mask="url(#behind)">
-    <g transform="translate(22 24)" fill="#8e2a5c">
+    <g transform="translate(11 12)" fill="#8e2a5c">
       <path d="M115.0 429.8A197.0 197.0 0 0 0 144.9 688.3A197.0 197.0 0 0 0 -113.5 718.2A197.0 197.0 0 0 0 -143.5 459.7A197.0 197.0 0 0 0 115.0 429.8Z"/>
       <path d="M300 80L443.7 482.5A177 177 0 1 1 117 466Z"/>
     </g>
