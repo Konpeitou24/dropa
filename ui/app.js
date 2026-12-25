@@ -189,12 +189,26 @@ function renderRuler() {
   const now = transport.playing ? transport.beat - first * 4 : -1;
   ruler.querySelectorAll("i").forEach((tick, i) => tick.classList.toggle("now", i === now));
 }
-new ResizeObserver(renderRuler).observe($("ruler"));
+new ResizeObserver(() => { renderRuler(); if (!frame) movePlayhead(); }).observe($("ruler"));
+
+// 拍の間は画面側で時間から補間して、再生バーをなめらかに動かす
+let beatStarted = 0;
+let frame = 0;
+
+function movePlayhead() {
+  const within = transport.playing ? Math.min(1, ((performance.now() - beatStarted) * (project?.bpm ?? 120)) / 60000) : 0;
+  const first = Number($("ruler").dataset.first ?? 0) * 4;
+  const count = $("ruler").childElementCount * 4;
+  if (count) $("playhead").style.setProperty("--at", (transport.beat + within - first) / count);
+  frame = transport.playing ? requestAnimationFrame(movePlayhead) : 0;
+}
 
 function renderTransport(next) {
+  if (next.beat !== transport.beat || !transport.playing) beatStarted = performance.now();
   transport = next;
   const { playing, metronome, beat } = next;
   renderRuler();
+  if (!frame) movePlayhead();
   document.body.classList.toggle("playing", playing);
   $("play").title = t(playing ? "transport.stop" : "transport.play");
   $("metronome").setAttribute("aria-pressed", String(metronome));

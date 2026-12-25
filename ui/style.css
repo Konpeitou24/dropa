@@ -52,6 +52,9 @@ svg { stroke-linejoin: round; }
 [data-theme-name="mint"] .swatch { background: linear-gradient(135deg, #0f1a19 50%, #4fe0b6 50%); }
 [data-theme-name][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0.3rem; }
+#editor { position: relative; --head: 8rem; }  /* 左はトラック名の列 */
+#ruler { margin-left: var(--head); }
+@media (max-width: 40rem) { #editor { --head: 6rem; } }
 #tracks { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; overflow-y: auto; min-height: 0; }
 .track {
   display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;
@@ -127,6 +130,9 @@ header { white-space: nowrap; }
 .bar i:nth-of-type(1) { height: 100%; background: var(--text); }
 .bar i:nth-of-type(3) { height: 62%; background: color-mix(in srgb, var(--text) 70%, transparent); }
 .bar i.now { width: 0.2rem; background: var(--accent2); }
+/* 再生バー。--at は目盛り内の位置(0〜1) */
+#playhead { position: absolute; top: 0.3rem; bottom: 0.3rem; left: calc(0.55rem + var(--head) + (100% - 1.1rem - var(--head)) * var(--at, 0)); width: 2px; background: var(--accent2); box-shadow: 0 0 0.4rem var(--accent2); pointer-events: none; }
+#playhead::before { content: ""; position: absolute; top: 0; left: calc(1px - 0.35rem); border-inline: 0.35rem solid transparent; border-top: 0.45rem solid var(--accent2); }
 #position { min-width: 3.2rem; text-align: center; font-variant-numeric: tabular-nums; }
 .logo { align-self: center; width: 1.5rem; height: 1.5rem; flex-shrink: 0; margin-right: -0.6rem; }
 @media (max-width: 40rem) { h1 { display: none !important; } #title { display: none; } #add span { display: none; } }
