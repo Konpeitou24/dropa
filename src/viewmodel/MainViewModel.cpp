@@ -117,6 +117,36 @@ void MainViewModel::setNotes(const json& request) {
     }
 }
 
+void MainViewModel::setChannel(const json& r) {
+    if (project_->setChannel(r.at("id").get<int>(), r.at("volume").get<double>(), r.at("pan").get<double>(),
+                             r.at("mute").get<bool>(), r.at("solo").get<bool>())) {
+        mixChanged(r.value("commit", true));
+    }
+}
+
+void MainViewModel::setMaster(const json& r) {
+    project_->setMaster(r.at("volume").get<double>());
+    mixChanged(r.value("commit", true));
+}
+
+void MainViewModel::placeStrips(const json& request) {
+    bool placed = false;
+    for (const json& s : request.at("strips")) {
+        placed |= project_->placeStrip(s.at(0).get<int>(), s.at(1).get<int>(), s.at(2).get<int>());
+    }
+    if (placed) changed();
+}
+
+void MainViewModel::mixChanged(bool commit) {
+    if (commit) return changed();
+    audio_.setMix(mixdown(*project_));
+}
+
+void MainViewModel::publishMeters() {
+    const Levels levels = audio_.takeLevels();
+    view_.send(json{{"type", "meters"}, {"tracks", levels.channels}, {"master", {levels.left, levels.right}}}.dump());
+}
+
 void MainViewModel::changed() {
     history_.record(*project_);
     apply();
@@ -132,6 +162,7 @@ void MainViewModel::restore(std::optional<Project> project) {
 void MainViewModel::apply() {
     dirty_ = true;
     audio_.setNotes(schedule(*project_));
+    audio_.setMix(mixdown(*project_));
     autoSaver_.schedule();
     publishState();
 }
@@ -162,6 +193,7 @@ void MainViewModel::togglePlay() {
     audio_.setBpm(project_->bpm);
     audio_.setClickEnabled(metronome_);
     audio_.setNotes(schedule(*project_));
+    audio_.setMix(mixdown(*project_));
     playing_ = audio_.play();
     sentBeat_ = -1;
     publishTransport();
@@ -181,6 +213,7 @@ void MainViewModel::tick() {
         stopPlayback();
         return publishError("audio");
     }
+    publishMeters();
     if (audio_.beat() != sentBeat_) publishTransport();  // 拍が変わった時だけ送る
 }
 
@@ -205,10 +238,13 @@ void MainViewModel::publishState() {
         for (const Track& track : project_->tracks()) {
             json notes = json::array();
             for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length});
-            tracks.push_back({{"id", track.id}, {"name", track.name}, {"notes", notes}});
+            const ChannelStrip& s = track.strip;
+            tracks.push_back({{"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
+                              {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
         state["project"] = {{"name", project_->name},
                             {"bpm", project_->bpm},
+                            {"master", project_->master},
                             {"path", toUtf8(store_.currentFile())},
                             {"tracks", tracks},
                             {"dirty", dirty_},

@@ -43,6 +43,9 @@ struct FakeAudio : dropa::IAudioEngine {
     void setClickEnabled(bool) override {}
     long long beat() const override { return 0; }
     std::vector<dropa::PlayNote> notes;
+    void setMix(dropa::Mix m) override { mix = std::move(m); }
+    dropa::Levels takeLevels() override { return {}; }
+    dropa::Mix mix;
     void setNotes(std::vector<dropa::PlayNote> value) override { notes = std::move(value); }
 };
 
@@ -150,6 +153,54 @@ int main() {
             return false;
         };
         check(!loud(0, 23990) && loud(24000, 26000) && loud(40000, 48000) && !loud(54000, 72000), "synth timing");
+    }
+
+    {  // ミキサー: 音量・左右・ミュート・ソロ、マス、保存して開き直す
+        dropa::Project project;
+        project.addInstrumentTrack();
+        project.addInstrumentTrack();
+        project.setNotes(1, 0, 4, {{69, 0.0, 2.0}});
+        check(project.setChannel(1, 9.0, -1.0, false, false) && project.tracks()[0].strip.volume == 2.0, "volume clamped");
+        check(project.setChannel(1, 1.0, -1.0, false, false), "pan left");
+        const auto render = [&](dropa::Levels* levels) {
+            dropa::Player player;
+            player.metronome().setClickEnabled(false);
+            player.setNotes(dropa::schedule(project));
+            player.setMix(dropa::mixdown(project));
+            player.start(48000);
+            std::vector<float> out(9600);
+            player.render(out.data(), 4800, 2);
+            if (levels) *levels = player.takeLevels();
+            float left = 0, right = 0;
+            for (int i = 0; i < 4800; ++i) {
+                left = std::max(left, std::abs(out[i * 2]));
+                right = std::max(right, std::abs(out[i * 2 + 1]));
+            }
+            return std::pair<float, float>{left, right};
+        };
+        dropa::Levels levels;
+        auto peak = render(&levels);
+        check(peak.first > 0.05f && peak.second == 0.0f, "panned left");
+        check(levels.channels.size() == 2 && levels.channels[0] > 0.05f && levels.channels[1] == 0.0f && levels.right == 0.0f, "meters");
+        project.setChannel(2, 1.0, 0.0, false, true);
+        check(render(nullptr).first == 0.0f, "solo silences others");
+        project.setChannel(2, 1.0, 0.0, false, false);
+        project.setChannel(1, 1.0, 0.0, true, false);
+        check(render(nullptr).first == 0.0f, "mute");
+        project.setChannel(1, 0.5, 0.25, false, false);
+        project.setMaster(0.8);
+        check(project.placeStrip(2, 3, 1) && !project.placeStrip(2, -1, 0), "place strip");
+
+        const auto mixFile = root / "songs" / "mix.dropa";
+        dropa::ProjectStore other(root / "work3");
+        project.name = "mix";
+        check(other.create(mixFile, project).has_value(), "save mix");
+        other.close();
+        const auto loaded = other.open(mixFile);
+        check(loaded && loaded->master == 0.8 && loaded->tracks()[0].strip.volume == 0.5 &&
+                  loaded->tracks()[0].strip.pan == 0.25 && loaded->tracks()[1].strip.column == 3 &&
+                  loaded->tracks()[1].strip.row == 1, "reload mix");
+        other.close();
     }
 
     {  // メトロノーム: 120BPM を2秒で4拍。拍の頭だけ音が出る

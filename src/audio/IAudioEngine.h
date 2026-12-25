@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 
+#include "../core/Player.h"
 #include "../core/Schedule.h"
 
 namespace dropa {
@@ -16,6 +17,8 @@ public:
     virtual void setClickEnabled(bool enabled) = 0;
     virtual long long beat() const = 0;
     virtual void setNotes(std::vector<PlayNote> notes) = 0;  // 鳴らす音。再生中でも差し替えられる
+    virtual void setMix(Mix mix) = 0;                      // 音量など。再生中でも差し替えられる
+    virtual Levels takeLevels() = 0;                        // メーター用
 };
 
 }  // namespace dropa

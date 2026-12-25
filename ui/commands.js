@@ -16,8 +16,10 @@ const commands = {
     },
   },
   "track.add": { run: () => send({ type: "addTrack" }) },
-  "roll.close": { enabled: () => rollOpen(), run: () => closeRoll() },
-  "edit.delete": { enabled: () => rollOpen() && selectedNote >= 0, run: () => deleteNote(selectedNote) },
+  "mixer.toggle": { enabled: () => !!project, run: () => showMixer(!mixerOpen()) },
+  "mixer.close": { enabled: () => mixerOpen(), run: () => showMixer(false) },
+  "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
+  "edit.delete": { enabled: () => rollOpen() && !mixerOpen() && selectedNote >= 0, run: () => deleteNote(selectedNote) },
   "settings.close": { enabled: () => !$("settings").hidden, run: () => showSettings(false) },
 };
 

@@ -44,6 +44,11 @@ private:
     void setBpm(double bpm);
     void renameTrack(int id, const std::string& name);
     void setNotes(const nlohmann::json& request);
+    void setChannel(const nlohmann::json& request);
+    void setMaster(const nlohmann::json& request);
+    void placeStrips(const nlohmann::json& request);
+    void mixChanged(bool commit);  // 引いている間は音だけ、離したら確定する
+    void publishMeters();
     void changed();  // 曲を変えた後: 履歴に残して反映する
     void apply();    // 保存の予約、音と画面の更新
     void restore(std::optional<Project> project);

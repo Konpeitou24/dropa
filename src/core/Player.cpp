@@ -12,6 +12,13 @@ constexpr double kDecay = 0.25;     // 秒
 constexpr double kSustain = 0.6;
 constexpr double kRelease = 0.08;   // 秒。ブツッと切れないようにする
 constexpr double kGain = 0.16;
+constexpr double kSmooth = 0.008;   // 秒。音量を変えた時になじませる
+
+// 音声スレッドだけが大きくし、画面側は読むと 0 に戻す
+void raise(std::atomic<float>& peak, float value) {
+    float old = peak.load(std::memory_order_relaxed);
+    while (value > old && !peak.compare_exchange_weak(old, value, std::memory_order_relaxed)) {}
+}
 
 }  // namespace
 
@@ -19,6 +26,9 @@ void Player::start(double sampleRate) {
     sampleRate_ = sampleRate;
     metronome_.start(sampleRate);
     voices_.fill(Voice{});
+    for (auto& peak : peaks_) peak = 0.0f;
+    for (auto& peak : output_) peak = 0.0f;
+    master_ = mix_.master;
     next_ = 0;
 }
 
@@ -28,10 +38,45 @@ void Player::setNotes(std::vector<PlayNote> notes) {
     changed_ = true;
 }
 
+void Player::setMix(Mix mix) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    channelCount_ = std::min(mix.channels.size(), kMeters);
+    pendingMix_ = std::move(mix);
+    mixChanged_ = true;
+}
+
+Levels Player::takeLevels() {
+    Levels levels;
+    for (std::size_t i = 0; i < channelCount_; ++i) levels.channels.push_back(peaks_[i].exchange(0.0f));
+    levels.left = output_[0].exchange(0.0f);
+    levels.right = output_[1].exchange(0.0f);
+    return levels;
+}
+
+// 今の Mix から、この音の目標の音量を決める
+void Player::aim(Voice& v) const {
+    v.channel = -1;
+    v.toLeft = v.toRight = mix_.channels.empty() ? 1.0f : 0.0f;  // 消したトラックの音は鳴らさない
+    for (std::size_t i = 0; i < mix_.channels.size(); ++i) {
+        if (mix_.channels[i].track != v.track) continue;
+        v.toLeft = mix_.channels[i].left;
+        v.toRight = mix_.channels[i].right;
+        v.channel = static_cast<int>(i);
+        break;
+    }
+}
+
 void Player::takePending() {
     // 音声スレッドは待たない。取れなければ次の回で受け取る
     std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
-    if (!lock || !changed_) return;
+    if (!lock) return;
+    if (mixChanged_) {
+        mix_.channels.swap(pendingMix_.channels);
+        mix_.master = pendingMix_.master;
+        mixChanged_ = false;
+        for (Voice& v : voices_) aim(v);
+    }
+    if (!changed_) return;
     notes_.swap(pending_);  // 古い方の解放は、次の setNotes(画面側)で行われる
     changed_ = false;
     const double position = metronome_.position();
@@ -51,11 +96,14 @@ void Player::startVoice(const PlayNote& note) {
         if (v.age > voice->age) voice = &v;
     }
     const double frequency = 440.0 * std::pow(2.0, (note.pitch - 69) / 12.0);
-    *voice = {true, 0.0, frequency / sampleRate_, note.end, 0.0, 0.0};
+    *voice = {true, 0.0, frequency / sampleRate_, note.end, 0.0, 0.0, note.track};
+    aim(*voice);
+    voice->left = voice->toLeft;
+    voice->right = voice->toRight;
 }
 
-float Player::synthSample(double position) {
-    double mix = 0.0;
+void Player::synthSample(double position, float& left, float& right) {
+    const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
     for (Voice& v : voices_) {
         if (!v.active) continue;
         if (position + 1e-9 < v.end) {
@@ -69,23 +117,44 @@ float Player::synthSample(double position) {
             }
         }
         const double w = kTau * v.phase;
-        mix += v.level * (std::sin(w) + 0.3 * std::sin(2 * w) + 0.12 * std::sin(3 * w));
+        const float sample = static_cast<float>(
+            kGain * v.level * (std::sin(w) + 0.3 * std::sin(2 * w) + 0.12 * std::sin(3 * w)));
+        v.left += (v.toLeft - v.left) * smooth;
+        v.right += (v.toRight - v.right) * smooth;
+        left += sample * v.left;
+        right += sample * v.right;
+        if (v.channel >= 0 && v.channel < static_cast<int>(kMeters)) {
+            raise(peaks_[v.channel], std::abs(sample) * std::max(v.left, v.right));
+        }
         v.phase += v.step;
         v.phase -= std::floor(v.phase);
         v.age += 1.0 / sampleRate_;
     }
-    return static_cast<float>(kGain * mix);
 }
 
 void Player::render(float* interleaved, int frames, int channels) {
     takePending();
+    const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
+    float peak[2] = {0.0f, 0.0f};
     for (int i = 0; i < frames; ++i) {
         const double position = metronome_.position();
         while (next_ < notes_.size() && notes_[next_].start <= position + 1e-9) startVoice(notes_[next_++]);
-        const float synth = synthSample(position);
-        const float sample = std::clamp(metronome_.nextSample() + synth, -1.0f, 1.0f);
-        for (int c = 0; c < channels; ++c) *interleaved++ = sample;
+        float left = 0.0f, right = 0.0f;
+        synthSample(position, left, right);
+        master_ += (mix_.master - master_) * smooth;
+        const float click = metronome_.nextSample();
+        const float l = std::clamp(click + left * master_, -1.0f, 1.0f);
+        const float r = std::clamp(click + right * master_, -1.0f, 1.0f);
+        peak[0] = std::max(peak[0], std::abs(left * master_));  // メーターにクリック音は含めない
+        peak[1] = std::max(peak[1], std::abs(right * master_));
+        if (channels == 1) {
+            *interleaved++ = (l + r) * 0.5f;
+        } else {
+            for (int c = 0; c < channels; ++c) *interleaved++ = c == 0 ? l : c == 1 ? r : 0.0f;
+        }
     }
+    raise(output_[0], peak[0]);
+    raise(output_[1], peak[1]);
 }
 
 }  // namespace dropa

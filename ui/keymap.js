@@ -13,7 +13,9 @@ const keymap = [
   { code: "KeyY", ctrl: true, command: "edit.redo", repeat: true },
   { code: "Space", command: "transport.toggle" },
   { code: "Escape", command: "settings.close", typing: true },
+  { code: "Escape", command: "mixer.close" },
   { code: "Escape", command: "roll.close" },
+  { code: "F3", command: "mixer.toggle" },
   { code: "Delete", command: "edit.delete" },
   { code: "Backspace", command: "edit.delete" },
 ];

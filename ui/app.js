@@ -259,6 +259,9 @@ function renderState(next) {
   if (opened) {
     selectedTrack = null;
     closeRoll(true);
+    showMixer(false);
+    for (const strip of strips.values()) { meters.delete(strip.meter); strip.node.remove(); }
+    strips.clear();
     renaming = null;
     $("tracks").replaceChildren();
     animate($("editor"), [{ opacity: 0, transform: "translateY(0.6rem)" }, { opacity: 1, transform: "none" }], 260);
@@ -287,6 +290,7 @@ function renderState(next) {
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
   renderRoll();
+  renderMixer();
 }
 
 function shake(node) {
@@ -403,6 +407,7 @@ $("folder-form").addEventListener("submit", (event) => {
 host?.addEventListener("message", ({ data }) => {
   if (data.type === "state") renderState(data.project);
   if (data.type === "transport") renderTransport(data);
+  if (data.type === "meters") renderMeters(data);
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }
   if (data.type === "info") renderInfo(data);

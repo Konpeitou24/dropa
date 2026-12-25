@@ -20,6 +20,7 @@ void writeInto(json& document, const Project& project) {
     document["version"] = kFormatVersion;
     document["name"] = project.name;
     document["bpm"] = project.bpm;
+    document["master"] = project.master;
 
     // 既存トラックの未知の項目も引き継ぐ
     json tracks = json::array();
@@ -34,6 +35,9 @@ void writeInto(json& document, const Project& project) {
         json notes = json::array();
         for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length});
         item["notes"] = std::move(notes);
+        const ChannelStrip& s = track.strip;
+        item["mix"] = {{"volume", s.volume}, {"pan", s.pan},       {"mute", s.mute},
+                       {"solo", s.solo},     {"column", s.column}, {"row", s.row}};
         item.erase("clips");  // 区画方式の頃の項目
         tracks.push_back(std::move(item));
     }
@@ -48,6 +52,7 @@ std::optional<Project> readFrom(const json& document) {
         Project project;
         project.name = document.at("name").get<std::string>();
         project.setBpm(document.at("bpm").get<double>());
+        project.setMaster(document.value("master", 1.0));  // 以前の曲には無い
         for (const json& item : document.at("tracks")) {
             Track track{item.at("id").get<int>(), item.at("name").get<std::string>()};
             const auto add = [&track](const json& n, double offset) {
@@ -56,6 +61,10 @@ std::optional<Project> readFrom(const json& document) {
             for (const json& n : item.value("notes", json::array())) add(n, 0.0);
             for (const json& clip : item.value("clips", json::array())) {  // 区画方式で保存した曲を引き継ぐ
                 for (const json& n : clip.at("notes")) add(n, clip.at("start").get<double>());
+            }
+            if (const auto mix = item.find("mix"); mix != item.end()) {
+                track.strip = {mix->value("volume", 1.0), mix->value("pan", 0.0),   mix->value("mute", false),
+                               mix->value("solo", false), mix->value("column", -1), mix->value("row", -1)};
             }
             project.restoreTrack(std::move(track));
         }

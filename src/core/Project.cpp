@@ -38,6 +38,29 @@ bool Project::setNotes(int trackId, double from, double to, const std::vector<No
     return true;
 }
 
+bool Project::setChannel(int id, double volume, double pan, bool mute, bool solo) {
+    Track* track = findTrack(id);
+    if (!track) return false;
+    ChannelStrip& strip = track->strip;
+    strip.volume = std::clamp(volume, 0.0, kMaxGain);
+    strip.pan = std::clamp(pan, -1.0, 1.0);
+    strip.mute = mute;
+    strip.solo = solo;
+    return true;
+}
+
+bool Project::placeStrip(int id, int column, int row) {
+    Track* track = findTrack(id);
+    if (!track || column < 0 || column > 999 || row < 0 || row > 9) return false;
+    track->strip.column = column;
+    track->strip.row = row;
+    return true;
+}
+
+void Project::setMaster(double volume) {
+    master = std::clamp(volume, 0.0, kMaxGain);
+}
+
 void Project::setBpm(double value) {
     bpm = std::clamp(value, kMinBpm, kMaxBpm);
 }

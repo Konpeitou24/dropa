@@ -10,7 +10,22 @@ struct PlayNote {
     double start;
     double end;
     int pitch;
+    int track = 0;  // どのトラックの音か
 };
+
+// トラックごとの左右の音量。ミュートとソロはここで反映する
+struct ChannelGain {
+    int track;
+    float left;
+    float right;
+};
+
+struct Mix {
+    std::vector<ChannelGain> channels;  // 曲のトラックと同じ並び
+    float master = 1.0f;
+};
+
+Mix mixdown(const Project& project);
 
 // 曲全体を、始まる順の音の並びにする。全トラックのノートをまとめる
 std::vector<PlayNote> schedule(const Project& project);

@@ -20,6 +20,8 @@ public:
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
+    void setMix(Mix mix) override { player_.setMix(std::move(mix)); }
+    Levels takeLevels() override { return player_.takeLevels(); }
 
 private:
     void run(std::promise<bool> started);
