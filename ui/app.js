@@ -155,6 +155,10 @@ function shake(node) {
 }
 
 function showError(where) {
+  if (where === "audio") {
+    shake($("play"));
+    $("play").title = t("status.audioFailed");
+  }
   if (where === "create") shake($("create-form"));
   if (where === "newFolder") shake($("folder-form"));
   if (where === "folder" || where === "open") {
@@ -164,6 +168,39 @@ function showError(where) {
 }
 
 // ---- テーマ ----
+// 目盛りは幅に入る小節数だけ作り、再生がはみ出したら次のページへ送る
+let transport = { playing: false, beat: 0 };
+
+function renderRuler() {
+  const ruler = $("ruler");
+  if (!ruler.clientWidth) return;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const count = Math.max(1, Math.floor(ruler.clientWidth / (7 * rem)));
+  const bar = Math.floor(transport.beat / 4);
+  const first = bar - (bar % count);
+  if (ruler.childElementCount !== count || ruler.dataset.first !== String(first)) {
+    ruler.dataset.first = first;
+    ruler.replaceChildren(...Array.from({ length: count }, (_, i) => {
+      const node = element("div", "bar");
+      node.append(element("b", "", String(first + i + 1)), ...Array.from({ length: 4 }, () => element("i")));
+      return node;
+    }));
+  }
+  const now = transport.playing ? transport.beat - first * 4 : -1;
+  ruler.querySelectorAll("i").forEach((tick, i) => tick.classList.toggle("now", i === now));
+}
+new ResizeObserver(renderRuler).observe($("ruler"));
+
+function renderTransport(next) {
+  transport = next;
+  const { playing, metronome, beat } = next;
+  renderRuler();
+  document.body.classList.toggle("playing", playing);
+  $("play").title = t(playing ? "transport.stop" : "transport.play");
+  $("metronome").setAttribute("aria-pressed", String(metronome));
+  $("position").textContent = `${Math.floor(beat / 4) + 1}.${(beat % 4) + 1}`;  // 小節.拍
+}
+
 function applyTheme(name) {
   document.documentElement.dataset.theme = name;
   for (const swatch of document.querySelectorAll("#settings [data-theme-name]")) {
@@ -181,6 +218,18 @@ for (const button of document.querySelectorAll("[data-window]")) {
 }
 $("resize-top").addEventListener("mousedown", (event) => {
   if (event.button === 0) send("window resizeTop");
+});
+$("play").addEventListener("click", () => send({ type: "togglePlay" }));
+$("metronome").addEventListener("click", () => {
+  const on = $("metronome").getAttribute("aria-pressed") !== "true";
+  store("metronome", on);
+  send({ type: "setMetronome", on });
+});
+// Space は入力中でなければ、どのボタンを選んでいても再生/停止にする
+document.addEventListener("keydown", (event) => {
+  if (event.code !== "Space" || !project || event.target.tagName === "INPUT") return;
+  event.preventDefault();
+  if (!event.repeat) send({ type: "togglePlay" });
 });
 $("add").addEventListener("click", () => send({ type: "addTrack" }));
 $("home").addEventListener("click", () => send({ type: "home" }));
@@ -209,6 +258,7 @@ document.addEventListener("keydown", (event) => {
 
 host?.addEventListener("message", ({ data }) => {
   if (data.type === "state") renderState(data.project);
+  if (data.type === "transport") renderTransport(data);
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }
   if (data.type === "error") showError(data.where);
@@ -238,3 +288,4 @@ applyTheme(load("theme", "night"));
 renderRecent();
 send("window ready");
 send({ type: "ready" });
+send({ type: "setMetronome", on: load("metronome", true) });

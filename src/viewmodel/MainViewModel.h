@@ -5,6 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "../audio/IAudioEngine.h"
 #include "../core/FolderBrowser.h"
 #include "../core/IProjectStore.h"
 #include "IAutoSaver.h"
@@ -15,9 +16,9 @@ namespace dropa {
 // 画面からの命令(JSON)を受けて Model を変更し、結果を画面へ返す。
 class MainViewModel {
 public:
-    MainViewModel(IProjectStore& store, IViewChannel& view, IAutoSaver& autoSaver,
+    MainViewModel(IProjectStore& store, IViewChannel& view, IAutoSaver& autoSaver, IAudioEngine& audio,
                   std::vector<Place> places, std::filesystem::path startFolder)
-        : store_(store), view_(view), autoSaver_(autoSaver),
+        : store_(store), view_(view), autoSaver_(autoSaver), audio_(audio),
           places_(std::move(places)), folder_(std::move(startFolder)) {}
 
     void handle(const std::string& message);
@@ -25,11 +26,17 @@ public:
     bool closeProject();  // 保存してから閉じる。保存できなければ閉じない
     void discardProject();
 
+    bool isPlaying() const { return playing_; }
+    void tick();  // 再生中に定期的に呼んで、位置を画面へ送る
+
 private:
     void createProject(const nlohmann::json& message);
     void openProject(const std::filesystem::path& file);
     void createFolder(const std::string& name);
     void changed();
+    void togglePlay();
+    void stopPlayback();
+    void publishTransport();
     void publishState();
     void publishFolder();
     void publishPlaces();
@@ -38,6 +45,10 @@ private:
     IProjectStore& store_;
     IViewChannel& view_;
     IAutoSaver& autoSaver_;
+    IAudioEngine& audio_;
+    bool playing_ = false;
+    bool metronome_ = true;
+    long long sentBeat_ = -1;
     std::vector<Place> places_;
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
     std::optional<Project> project_;

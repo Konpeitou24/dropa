@@ -38,10 +38,11 @@ if not exist bin mkdir bin
 if not exist obj mkdir obj
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4"
-set "CORE=obj\Project.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\miniz.obj"
+set "CORE=obj\Metronome.obj obj\Project.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
+call :compile 25 src\core\Metronome.cpp || exit /b 1
 call :compile 30 src\core\Project.cpp || exit /b 1
 call :compile 35 src\core\ProjectArchive.cpp || exit /b 1
 call :compile 40 src\core\ProjectStore.cpp || exit /b 1
@@ -57,10 +58,11 @@ call :compile 75 src\main.cpp || exit /b 1
 call :compile 80 src\platform\Places.cpp || exit /b 1
 call :compile 85 src\view\WebViewHost.cpp || exit /b 1
 call :compile 90 src\view\WindowFrame.cpp || exit /b 1
+call :compile 92 src\platform\WasapiEngine.cpp || exit /b 1
 
 call :progress 93 "Linking"
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
-link /nologo /OUT:"bin\Dropa.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib || exit /b 1
+link /nologo /OUT:"bin\Dropa.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\WasapiEngine.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
 call :progress 100 "Done"

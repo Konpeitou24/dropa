@@ -38,12 +38,17 @@ void MainViewModel::handle(const std::string& message) {
             publishPlaces();
             publishFolder();
             publishState();
+            publishTransport();
         } else if (type == "browse") {
             const fs::path target = fromUtf8(request.at("path").get<std::string>());
             std::error_code error;
             if (!fs::is_directory(target, error)) return publishError("folder");
             folder_ = target;
             publishFolder();
+        } else if (type == "setMetronome") {
+            metronome_ = request.at("on").get<bool>();
+            audio_.setClickEnabled(metronome_);
+            publishTransport();
         } else if (type == "newFolder") {
             createFolder(request.at("name").get<std::string>());
         } else if (type == "create") {
@@ -61,9 +66,12 @@ void MainViewModel::handle(const std::string& message) {
                 if (project_->removeTrack(request.at("id").get<int>())) changed();
             } else if (type == "setBpm") {
                 project_->setBpm(request.at("bpm").get<double>());
+                audio_.setBpm(project_->bpm);
                 changed();
             } else if (type == "save") {
                 save();
+            } else if (type == "togglePlay") {
+                togglePlay();
             }
         }
     } catch (const json::exception&) {
@@ -122,7 +130,39 @@ bool MainViewModel::closeProject() {
     return true;
 }
 
+void MainViewModel::togglePlay() {
+    if (playing_) return stopPlayback();
+    audio_.setBpm(project_->bpm);
+    audio_.setClickEnabled(metronome_);
+    playing_ = audio_.play();
+    sentBeat_ = -1;
+    publishTransport();
+    if (!playing_) publishError("audio");
+}
+
+void MainViewModel::stopPlayback() {
+    if (!playing_) return;
+    audio_.stop();
+    playing_ = false;
+    publishTransport();
+}
+
+void MainViewModel::tick() {
+    if (!playing_) return;
+    if (!audio_.isPlaying()) {  // 出力先が抜けたなど
+        stopPlayback();
+        return publishError("audio");
+    }
+    if (audio_.beat() != sentBeat_) publishTransport();  // 拍が変わった時だけ送る
+}
+
+void MainViewModel::publishTransport() {
+    sentBeat_ = playing_ ? audio_.beat() : 0;
+    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
+}
+
 void MainViewModel::discardProject() {
+    stopPlayback();
     autoSaver_.cancel();
     project_.reset();
     dirty_ = saveFailed_ = false;

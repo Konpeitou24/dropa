@@ -21,6 +21,11 @@ window.LANG = {
   "toolbar.addTrack": "トラック",
   "toolbar.addTrack.tip": "仮音源トラックを追加",
 
+  "transport.play": "再生(Space)",
+  "transport.stop": "停止(Space)",
+  "transport.metronome": "メトロノーム",
+  "status.audioFailed": "音声の出力を開始できませんでした",
+
   "status.dirty": "未保存の変更があります",
   "status.saveFailed": "保存できませんでした",
 

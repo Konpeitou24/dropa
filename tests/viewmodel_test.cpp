@@ -1,3 +1,5 @@
+#include <vector>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -6,6 +8,7 @@
 #include "../src/core/PathText.h"
 #include "../src/core/ProjectArchive.h"
 #include "../src/core/ProjectStore.h"
+#include "../src/core/Metronome.h"
 #include "../src/viewmodel/MainViewModel.h"
 
 namespace fs = std::filesystem;
@@ -29,6 +32,17 @@ struct FakeSaver : dropa::IAutoSaver {
     void cancel() override { pending = false; }
 };
 
+struct FakeAudio : dropa::IAudioEngine {
+    bool playing = false;
+    double bpm = 0;
+    bool play() override { return playing = true; }
+    void stop() override { playing = false; }
+    bool isPlaying() const override { return playing; }
+    void setBpm(double value) override { bpm = value; }
+    void setClickEnabled(bool) override {}
+    long long beat() const override { return 0; }
+};
+
 int failures = 0;
 
 void check(bool ok, const char* what) {
@@ -50,7 +64,8 @@ int main() {
     dropa::ProjectStore store(root / "work");
     FakeView view;
     FakeSaver saver;
-    dropa::MainViewModel viewModel(store, view, saver, {}, root / "songs");
+    FakeAudio audio;
+    dropa::MainViewModel viewModel(store, view, saver, audio, {}, root / "songs");
 
     viewModel.handle(command({{"type", "ready"}}));
     check(view.state.is_null(), "no project at start");
@@ -62,6 +77,33 @@ int main() {
     viewModel.handle(command({{"type", "create"}, {"name", "テスト曲"}, {"bpm", 150}}));
     const fs::path file = folder / dropa::fromUtf8("テスト曲.dropa");
     check(fs::exists(file) && view.state["bpm"] == 150.0, "create project");
+
+    viewModel.handle(command({{"type", "togglePlay"}}));
+    check(audio.playing && audio.bpm == 150.0, "play with project bpm");
+    viewModel.handle(command({{"type", "togglePlay"}}));
+    check(!audio.playing, "stop");
+    viewModel.handle(command({{"type", "togglePlay"}}));
+    viewModel.handle(command({{"type", "home"}}));
+    check(!audio.playing, "closing project stops playback");
+    viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(file)}}));
+
+    {  // メトロノーム: 120BPM を2秒で4拍。拍の頭だけ音が出る
+        dropa::Metronome metronome;
+        metronome.start(48000);
+        std::vector<float> samples(96000);
+        metronome.render(samples.data(), 96000, 1);
+        check(metronome.beat() == 3, "4 beats in 2 seconds");
+        int clicks = 0, quiet = 48000;
+        for (float x : samples) {
+            if (std::abs(x) > 0.05f) {
+                if (quiet > 4800) ++clicks;
+                quiet = 0;
+            } else {
+                ++quiet;
+            }
+        }
+        check(clicks == 4, "4 clicks");
+    }
 
     viewModel.handle(command({{"type", "addTrack"}}));
     viewModel.handle(command({{"type", "addTrack"}}));

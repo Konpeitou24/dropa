@@ -4,11 +4,14 @@
 #include "platform/LangJa.h"
 #include "platform/AutoSaveTimer.h"
 #include "platform/Places.h"
+#include "platform/WasapiEngine.h"
 #include "view/WebViewHost.h"
 #include "view/WindowFrame.h"
 #include "viewmodel/MainViewModel.h"
 
 namespace {
+
+constexpr UINT_PTR kTransportTimer = 2;  // 再生中の位置表示の更新
 
 // ウィンドウの出来事を届ける相手
 struct AppContext {
@@ -43,6 +46,10 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         return 0;
     case WM_TIMER:
         if (app && wParam == dropa::platform::AutoSaveTimer::kId) app->viewModel->save();
+        if (app && wParam == kTransportTimer) {
+            app->viewModel->tick();
+            if (!app->viewModel->isPlaying()) KillTimer(window, kTransportTimer);
+        }
         return 0;
     case WM_CLOSE:
         if (app && !canClose(window, *app->viewModel)) return 0;
@@ -92,7 +99,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     dropa::ProjectStore store(dropa::platform::appDataFolder() / L"work");
     dropa::platform::AutoSaveTimer autoSaver(window);
     dropa::WebViewHost view;
-    dropa::MainViewModel viewModel(store, view, autoSaver, dropa::platform::standardPlaces(),
+    dropa::platform::WasapiEngine audio;
+    dropa::MainViewModel viewModel(store, view, autoSaver, audio,
+                                   dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder());
     AppContext app{&view, &viewModel};
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));
@@ -105,6 +114,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         if (command == "window ready") return sendWindowState(window, view);
         if (dropa::frame::runCommand(window, command)) return;
         viewModel.handle(command);
+        if (viewModel.isPlaying()) SetTimer(window, kTransportTimer, 30, nullptr);
     };
     if (!view.create(window, onCommand)) {
         MessageBoxW(window, dropa::lang::kWebViewMissing, dropa::lang::kAppName, MB_ICONERROR);

@@ -9,6 +9,9 @@
 </head>
 <body>
   <svg class="sprite" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500L19 12L8 18.500z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol>
+    <symbol id="i-metronome" viewBox="0 0 24 24"><path d="M9 3h6l3 18H6zM12 16L18.500 6M7.500 16h9"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-cross" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
     <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
@@ -31,6 +34,9 @@
       <span id="title"></span>
       <span id="dirty" data-i18n-title="status.dirty"></span>
       <button id="home" class="icon" data-i18n-title="toolbar.home"><svg><use href="#i-home"/></svg></button>
+      <button id="play" class="icon" data-i18n-title="transport.play"><svg class="icon-play"><use href="#i-play"/></svg><svg class="icon-stop"><use href="#i-stop"/></svg></button>
+      <button id="metronome" class="icon" data-i18n-title="transport.metronome" aria-pressed="true"><svg><use href="#i-metronome"/></svg></button>
+      <span id="position">1.1</span>
       <label class="bpm"><span data-i18n="label.bpm"></span><input id="bpm" type="number" min="20" max="999" step="1"></label>
       <button id="add" class="chip" data-i18n-title="toolbar.addTrack.tip"><svg><use href="#i-plus"/></svg><span data-i18n="toolbar.addTrack"></span></button>
     </div>
@@ -79,6 +85,7 @@
   </main>
 
   <main id="editor" hidden>
+    <div id="ruler" aria-hidden="true"></div>
     <ul id="tracks"></ul>
   </main>
   <script src="lang.ja.js"></script>

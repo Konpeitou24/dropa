@@ -112,5 +112,21 @@ ul { list-style: none; }
 #recent { overflow-y: auto; min-height: 0; flex: 1; }
 @media (max-width: 40rem) { #start { grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .panel { grid-column: 1 / -1; } #recent, #recent-title { display: none; } }
 header { white-space: nowrap; }
+.icon-stop, .playing .icon-stop { display: none; }
+.playing .icon-stop { display: block; }
+.playing .icon-play { display: none; }
+#play svg { fill: currentColor; }
+.playing #play { color: var(--accent2); }
+#metronome[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+#metronome[aria-pressed="false"] { opacity: 0.5; }
+/* 時間の目盛り: 小節番号と、長い・短い・中くらい・短い の4本で拍を表す */
+#ruler { display: flex; flex-shrink: 0; height: 2rem; margin-bottom: 0.3rem; background: var(--panel); border-radius: 0.3rem; padding-inline: 0.25rem; }
+.bar { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 0.8rem; }
+.bar b { grid-column: 1 / -1; font-size: 0.8rem; font-weight: 600; line-height: 1.1rem; font-variant-numeric: tabular-nums; }
+.bar i { align-self: end; width: 1px; height: 40%; background: color-mix(in srgb, var(--text) 60%, transparent); }
+.bar i:nth-of-type(1) { height: 100%; background: var(--text); }
+.bar i:nth-of-type(3) { height: 62%; background: color-mix(in srgb, var(--text) 70%, transparent); }
+.bar i.now { width: 0.2rem; background: var(--accent2); }
+#position { min-width: 3.2rem; text-align: center; font-variant-numeric: tabular-nums; }
 .logo { align-self: center; width: 1.5rem; height: 1.5rem; flex-shrink: 0; margin-right: -0.6rem; }
-@media (max-width: 40rem) { h1 { display: none !important; } #title { max-width: 6rem; } #add span { display: none; } }
+@media (max-width: 40rem) { h1 { display: none !important; } #title { display: none; } #add span { display: none; } }
