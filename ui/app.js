@@ -156,7 +156,10 @@ function createTrackElement(track) {
   remove.title = t("track.remove");
   remove.append(icon("cross"));
   remove.addEventListener("click", () => send({ type: "removeTrack", id: track.id }));
-  item.append(element("span", "name", track.name || t("track.placeholder", track.id)), remove);
+  // 左は名前と操作、右は時間軸のレーン(MIDI などを置く場所)
+  const head = element("div", "track-head");
+  head.append(element("span", "name", track.name || t("track.placeholder", track.id)), remove);
+  item.append(head, element("div", "lane"));
   return item;
 }
 
