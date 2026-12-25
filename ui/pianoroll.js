@@ -3,7 +3,7 @@
 // ピアノロール。太い線が小節、中くらいの線が拍、細い線が16分。
 //   空きを押して引く: 押した所からマウスの位置までのノートを置く(押すだけなら1マス)
 //   ノートをドラッグ: 移動 / 右端をドラッグ: 長さ / 右クリックか Delete: 消す
-const kLowPitch = 36, kHighPitch = 96, kStep = 0.25;
+const kLowPitch = 0, kHighPitch = 127, kStep = 0.25;  // MIDI の全音域(C-1〜G9)
 let notes = [];     // 表示中の範囲で始まるノート [pitch, start(範囲の先頭から), length]
 let selectedNote = -1;
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
