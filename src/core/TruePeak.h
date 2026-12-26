@@ -25,7 +25,7 @@ public:
         for (const Phase& phase : table()) {
             float sum = 0.0f;
             for (std::size_t i = 0; i < kTaps; ++i) sum += phase[i] * oldest[i];
-            peak = std::max(peak, std::abs(sum));
+            peak = (std::max)(peak, std::abs(sum));  // windows.h の max マクロを避ける
         }
         return peak;
     }
