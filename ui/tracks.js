@@ -89,7 +89,7 @@ function createTrackElement(track) {
   };
   item.showMix(track);
   item.dataset.color = (track.id - 1) % 6;
-  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, volume.node, peek, remove);
+  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, volume.node, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = trackName(track);

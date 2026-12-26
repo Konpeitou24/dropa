@@ -133,6 +133,18 @@ void Project::restoreTrack(Track track) {
     tracks_.push_back(std::move(track));
 }
 
+bool Project::moveTrack(int id, int to) {
+    Track* track = findTrack(id);
+    if (!track) return false;
+    const int from = static_cast<int>(track - tracks_.data());
+    to = std::clamp(to, 0, static_cast<int>(tracks_.size()) - 1);
+    if (from == to) return false;
+    const auto begin = tracks_.begin();
+    if (from < to) std::rotate(begin + from, begin + from + 1, begin + to + 1);
+    else std::rotate(begin + to, begin + from, begin + from + 1);
+    return true;
+}
+
 bool Project::removeTrack(int id) {
     const auto it = std::find_if(tracks_.begin(), tracks_.end(),
                                  [id](const Track& t) { return t.id == id; });

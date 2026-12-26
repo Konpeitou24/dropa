@@ -374,6 +374,14 @@ int main() {
             kit.setDrum(id, true);
             check(kit.setRows(id, {54, 36, 54, 3}) && kit.tracks()[0].rows == std::vector<int>({36, 54}), "drum rows drop unknown and repeated pitches");
         }
+        {
+            dropa::Project order;
+            for (int i = 0; i < 3; ++i) order.addInstrumentTrack();
+            const auto ids = [&order] { std::vector<int> out; for (const auto& t : order.tracks()) out.push_back(t.id); return out; };
+            check(order.moveTrack(1, 2) && ids() == std::vector<int>({2, 3, 1}), "a track moves down");
+            check(order.moveTrack(1, -5) && ids() == std::vector<int>({1, 2, 3}), "a track moves to the top, clamped");
+            check(!order.moveTrack(2, 1) && !order.moveTrack(9, 0), "moving nothing changes nothing");
+        }
         for (const int pitch : {52, 54, 55, 81, 82}) {
             const auto sound = dropa::drums::builtin(pitch);
             check(sound && dropa::drums::seconds(*sound) > 0.05, "percussion has a built-in sound");

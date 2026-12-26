@@ -226,3 +226,26 @@ test("the tempo changes by wheel and drag, committing once", async () => {
   assert.equal(await page.evaluate(() => window.commits), 1);
   assert.deepEqual(page.errors, []);
 });
+
+test("tracks are reordered by dragging, swapping rows as you go", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await openRoll(page, 0);
+  const order = () => page.locator("#tracks .track:not(.leaving)").evaluateAll((rows) => rows.map((r) => r.dataset.id).join());
+  const before = await order();
+  const name = await page.locator("#tracks .track .track-grip").first().boundingBox();
+  const second = await page.locator("#tracks .track").nth(1).boundingBox();
+  const x = name.x + name.width / 2;
+  await page.mouse.move(x, name.y + name.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, second.y + second.height / 2 + 4, { steps: 6 });
+  await page.waitForTimeout(300);
+  const tops = await page.locator("#tracks .track").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().y));
+  assert.ok(tops[0] > tops[1], "the rows have swapped before the button is released");
+  await page.screenshot({ path: "/tmp/reorder.png" });
+  await page.mouse.up();
+  assert.equal(await order(), before.split(",").reverse().join());
+  assert.equal(await page.locator(".carried").count(), 0);
+  await page.locator("#tracks .track .name").first().dblclick();
+  assert.equal(await page.locator("#tracks .name-input").count(), 1);
+  assert.deepEqual(page.errors, []);
+});

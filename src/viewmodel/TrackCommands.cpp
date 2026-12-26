@@ -56,6 +56,10 @@ void MainViewModel::addTrack() {
     changed();
 }
 
+void MainViewModel::moveTrack(int id, int to) {
+    if (project_->moveTrack(id, to)) changed();
+}
+
 void MainViewModel::removeTrack(int id) {
     if (project_->removeTrack(id)) changed();
 }

@@ -63,6 +63,7 @@ public:
     void setBpm(double value);
     const Track& addInstrumentTrack();
     bool removeTrack(int id);
+    bool moveTrack(int id, int to);  // 一覧の to 番目(0始まり)へ。範囲外は端に丸める
     bool setDrum(int id, bool drum);
     bool setSample(int id, int pitch, SamplePtr sample);  // nullptr で内蔵の音に戻す
     bool setRows(int id, std::vector<int> rows);  // 段の無い高さと重複は捨てる

@@ -46,6 +46,7 @@ private:
     void setMetronome(bool on);
     void addTrack();
     void removeTrack(int id);
+    void moveTrack(int id, int to);
     void setBpm(double bpm);
     void renameTrack(int id, const std::string& name);
     void setNotes(const nlohmann::json& request);

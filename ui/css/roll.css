@@ -39,6 +39,7 @@
 .line { transition: left 0.12s var(--ease); }
 #roll { animation: none; overflow: hidden; }
 .track { transition: transform 0.11s var(--ease); }
+.reordering .track { transition: transform 0.16s var(--ease), box-shadow 0.1s; }
 .track.leaving { overflow: hidden; pointer-events: none; }
 .leaving { pointer-events: none; }
 .track-head { transition: background-color 0.11s, border-color 0.11s; }

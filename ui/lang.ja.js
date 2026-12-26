@@ -179,5 +179,6 @@ window.LANG = {
   "error.sample": "この音のファイルは読み込めませんでした",
   "error.sampleLong": "30秒までの音にしてください",
   "track.rename": "ダブルクリックで名前を変更",
+  "track.move": "ドラッグで並べ替え",
   "track.remove": "削除",
 };

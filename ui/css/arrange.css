@@ -42,3 +42,15 @@ input.bad, .bad { border-color: #e5484d !important; color: #e5484d; }
 .shake { animation: shake 0.17s; }
 @keyframes shake { 25% { transform: translateX(-0.3rem); } 75% { transform: translateX(0.3rem); } }
 
+/* 並べ替え: 行そのものが入れ替わる。掴んでいる行は少し手前に出して見分ける */
+#tracks { position: relative; }
+.track-head { position: relative; }
+/* 持ち手: 点々(2列×3段)を描く */
+.track-grip { position: relative; flex-shrink: 0; align-self: stretch; width: 0.8rem; margin-left: -0.3rem; cursor: grab; touch-action: none; }
+.track-grip::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.6rem; height: 0.84rem; translate: -50% -50%; opacity: 0.45;
+  background: radial-gradient(circle, currentColor 0.09rem, transparent 0.11rem) 0 0 / 0.3rem 0.28rem; }
+.track-grip:hover::after { opacity: 1; }
+.track.carried { position: relative; z-index: 3; box-shadow: 0 0 0.9rem #000a; }
+.track.carried .track-grip::after { opacity: 1; }
+.track.carried .track-head { border-left-color: var(--accent2); }
+#tracks.settling .track { transition: none !important; }
