@@ -94,10 +94,12 @@ void Player::setInstruments(const Instruments& instruments) {
 
 Levels Player::takeLevels() {
     Levels levels;
-    for (std::size_t i = 0; i < channelCount_; ++i) levels.channels.push_back(peaks_[i].exchange(0.0f));
+    for (std::size_t i = 0; i < channelCount_ * 2; i += 2) {
+        levels.channels.push_back({peaks_[i].exchange(0.0f), peaks_[i + 1].exchange(0.0f)});
+        levels.channelsTrue.push_back({truePeaks_[i].exchange(0.0f), truePeaks_[i + 1].exchange(0.0f)});
+    }
     levels.left = output_[0].exchange(0.0f);
     levels.right = output_[1].exchange(0.0f);
-    for (std::size_t i = 0; i < channelCount_; ++i) levels.channelsTrue.push_back(truePeaks_[i].exchange(0.0f));
     levels.leftTrue = outputTrue_[0].exchange(0.0f);
     levels.rightTrue = outputTrue_[1].exchange(0.0f);
     const std::size_t written = waveWritten_.load(std::memory_order_acquire);
@@ -296,20 +298,18 @@ bool Player::sampleSample(Voice& v, double position, float& left, float& right) 
 }
 
 void Player::meterChannels(int frames) {
-    const std::size_t count = std::min(mix_.channels.size(), kMeters);
-    for (std::size_t channel = 0; channel < count; ++channel) {
+    const std::size_t count = std::min(mix_.channels.size(), kMeters) * 2;
+    for (std::size_t line = 0; line < count; ++line) {  // line = トラック * 2 + 左右
         float peak = 0.0f, truePeak = 0.0f;
-        for (std::size_t side = 0; side < 2; ++side) {
-            float* bus = bus_.data() + (channel * 2 + side) * kBlock;
-            for (int i = 0; i < frames; ++i) {
-                const float value = std::isfinite(bus[i]) ? bus[i] : 0.0f;
-                peak = std::max(peak, std::abs(value));
-                truePeak = std::max(truePeak, channelTrue_[channel * 2 + side].push(value));
-                bus[i] = 0.0f;
-            }
+        float* bus = bus_.data() + line * kBlock;
+        for (int i = 0; i < frames; ++i) {
+            const float value = std::isfinite(bus[i]) ? bus[i] : 0.0f;
+            peak = std::max(peak, std::abs(value));
+            truePeak = std::max(truePeak, channelTrue_[line].push(value));
+            bus[i] = 0.0f;
         }
-        raise(peaks_[channel], peak);
-        raise(truePeaks_[channel], truePeak);
+        raise(peaks_[line], peak);
+        raise(truePeaks_[line], truePeak);
     }
 }
 

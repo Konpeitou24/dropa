@@ -308,7 +308,7 @@ test("text uses only the four sizes of the type scale", async () => {
 test("meter colors stay at fixed levels instead of stretching with the sound", async () => {
   const page = await app.open({ width: 1280, height: 720 });
   const bar = await page.evaluate(() => {
-    renderMeters({ tracks: [0.1, 0.1], master: [0.1, 0.1] });
+    renderMeters({ tracks: [[0.1, 0.1], [0.1, 0.1]], master: [0.1, 0.1] });
     return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
       const style = getComputedStyle(document.querySelector("#master-track .meter i"));
       done({ transform: style.transform, clip: style.clipPath });
@@ -329,16 +329,16 @@ test("hints use the app's own tooltip, never the system one", async () => {
 
 test("the peak lamp lights above 0 dB, stays on, and clears on click or replay", async () => {
   const page = await app.open({ width: 1280, height: 720 });
-  const lit = () => page.evaluate(() => document.querySelector(".row-lamp").classList.contains("over"));
-  const feed = (peak) => page.evaluate((value) => renderMeters({ tracks: [0, 0], master: [0.5, 0.5], truePeak: { tracks: [0, 0], master: [value, 0] } }), peak);
+  const lit = () => page.evaluate(() => [...document.querySelectorAll(".row-lamps .lamp")].map((node) => node.classList.contains("over")));
+  const feed = (peak) => page.evaluate((value) => renderMeters({ tracks: [[0, 0], [0, 0]], master: [0.5, 0.5], truePeak: { tracks: [[0, 0], [0, 0]], master: [value, 0] } }), peak);
   await feed(0.99);
-  assert.equal(await lit(), false);
+  assert.deepEqual(await lit(), [false, false]);
   await feed(1.05);
   await feed(0.2);
-  assert.equal(await lit(), true);
-  await page.locator(".row-lamp").click();
-  assert.equal(await lit(), false);
+  assert.deepEqual(await lit(), [true, false]);  // left and right are separate
+  await page.locator(".row-lamps .lamp").first().click();
+  assert.deepEqual(await lit(), [false, false]);
   await feed(1.05);
   await page.evaluate(() => renderTransport({ playing: true, metronome: false, beat: 0 }));
-  assert.equal(await lit(), false);
+  assert.deepEqual(await lit(), [false, false]);
 });

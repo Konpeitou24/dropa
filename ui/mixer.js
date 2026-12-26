@@ -84,19 +84,35 @@ function fallMeters() {
   meterFrame = busy ? requestAnimationFrame(fallMeters) : 0;
 }
 
+// メーターとランプは、左右で1組
+const createPair = (className) => ({ meters: [createMeter(className), createMeter(className)], lamps: [createLamp(), createLamp()] });
+
+function feedPair({ meters: bars, lamps: lights }, levels, peaks) {
+  bars.forEach((meter, side) => {
+    meter.target = levels?.[side] ?? 0;
+    lightLamp(lights[side], peaks?.[side] ?? 0);
+  });
+}
+
+function removePair(pair) {
+  for (const meter of pair.meters) meters.delete(meter);
+  for (const lamp of pair.lamps) lamps.delete(lamp);
+}
+
+// ランプ2本は寄せて、メーターとは少し離す
+function lampGroup(pair) {
+  const node = element("div", "lamps");
+  node.append(...pair);
+  return node;
+}
+
 function renderMeters({ tracks, master, truePeak }) {
   project?.tracks.forEach((track, i) => {
     const strip = strips.get(track.id);
-    if (!strip) return;
-    strip.meter.target = tracks[i] ?? 0;
-    lightLamp(strip.lamp, truePeak?.tracks[i] ?? 0);
+    if (strip) feedPair(strip, tracks[i], truePeak?.tracks[i]);
   });
-  for (const [left, right] of [[masterStrip.left, masterStrip.right], masterStrip.row]) {
-    left.target = master[0];
-    right.target = master[1];
-  }
-  const loudest = Math.max(...(truePeak?.master ?? [0]));
-  for (const lamp of [masterStrip.lamp, masterStrip.rowLamp]) lightLamp(lamp, loudest);
+  feedPair(masterStrip, master, truePeak?.master);
+  feedPair(masterStrip.row, master, truePeak?.master);
   if (!meterFrame) meterFrame = requestAnimationFrame(fallMeters);
 }
 
@@ -136,10 +152,9 @@ function createStrip(id) {
   strip.solo = toggle("solo", t("mixer.solo"), "S");
   const toggles = element("div", "toggles");
   toggles.append(strip.mute, strip.solo);
-  strip.meter = createMeter("");
+  Object.assign(strip, createPair(""));
   const level = element("div", "level");
-  strip.lamp = createLamp();
-  level.append(strip.fader.node, strip.meter.node, strip.lamp);
+  level.append(strip.fader.node, ...strip.meters.map((meter) => meter.node), lampGroup(strip.lamps));
   strip.db = element("output", "db");
   node.append(title, strip.pan.node, toggles, level, strip.db);
   title.addEventListener("pointerdown", (event) => carry(strip, event));
@@ -206,8 +221,7 @@ function renderMixer() {
   for (const [id, strip] of strips) {
     if (alive.has(id)) continue;
     strips.delete(id);
-    meters.delete(strip.meter);
-    lamps.delete(strip.lamp);
+    removePair(strip);
     leave(strip.node, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.85)" }]);
   }
   const places = layout();
@@ -302,23 +316,20 @@ function buildMixer() {
     for (const db of [masterStrip.db, masterStrip.rowDb]) db.textContent = gainText(toGain(v));
     send({ type: "setMaster", volume: toGain(v), commit });
   };
-  masterStrip.row = [createMeter("flat"), createMeter("flat")];
+  masterStrip.row = createPair("flat");
   masterStrip.rowDb = document.querySelector("#master-track .db");
   const bars = element("div", "bars");
-  bars.append(...masterStrip.row.map((meter) => meter.node));
-  masterStrip.rowLamp = createLamp();
-  masterStrip.rowLamp.classList.add("row-lamp");
-  document.querySelector("#master-track .track-head").append(masterStrip.rowLamp);
-  document.querySelector("#master-track .track-head").append(bars);
+  bars.append(...masterStrip.row.meters.map((meter) => meter.node));
+  const rowLamps = lampGroup(masterStrip.row.lamps);
+  rowLamps.classList.add("row-lamps");
+  document.querySelector("#master-track .track-head").append(bars, rowLamps);
   masterStrip.fader = slider("fader", t("mixer.master"), {
     vertical: true, reset: fromGain(1), onInput: (v) => send_(v, false), onCommit: (v) => send_(v, true),
   });
-  masterStrip.left = createMeter("");
-  masterStrip.right = createMeter("");
+  Object.assign(masterStrip, createPair(""));
   masterStrip.db = element("output", "db");
   const level = element("div", "level");
-  masterStrip.lamp = createLamp();
-  level.append(masterStrip.fader.node, masterStrip.left.node, masterStrip.right.node, masterStrip.lamp);
+  level.append(masterStrip.fader.node, ...masterStrip.meters.map((meter) => meter.node), lampGroup(masterStrip.lamps));
   $("master").append(element("div", "strip-title", t("mixer.master")), level, masterStrip.db);
 
   $("rows-less").addEventListener("click", () => setMixerRows(mixerRows - 1));

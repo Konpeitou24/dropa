@@ -17,10 +17,10 @@ namespace dropa {
 
 // メーターに出す、前に読んでからの最大の大きさ
 struct Levels {
-    std::vector<float> channels;  // Mix の並び順
+    std::vector<std::array<float, 2>> channels;  // Mix の並び順。{左, 右}
     float left = 0.0f;
     float right = 0.0f;
-    std::vector<float> channelsTrue;  // ランプ用の True Peak(1.0 を超えたら割れる)
+    std::vector<std::array<float, 2>> channelsTrue;  // ランプ用の True Peak(1.0 を超えたら割れる)
     float leftTrue = 0.0f;
     float rightTrue = 0.0f;
     std::vector<std::pair<int, float>> wave;  // マスターの波形: {拍を kWavePerBeat で割った番号, 最大の大きさ}
@@ -114,9 +114,9 @@ private:
     std::size_t channelCount_ = 0;  // 画面側が使う(メーターの数)
     float master_ = 1.0f;
 
-    std::array<std::atomic<float>, kMeters> peaks_{};
+    std::array<std::atomic<float>, kMeters * 2> peaks_{};  // [トラック * 2 + 左右]
     std::array<std::atomic<float>, 2> output_{};
-    std::array<std::atomic<float>, kMeters> truePeaks_{};
+    std::array<std::atomic<float>, kMeters * 2> truePeaks_{};
     std::array<std::atomic<float>, 2> outputTrue_{};
 
     // メーターは、同じトラックの音を全部足してから測る。[トラック][左右][まとまりの中の位置]
