@@ -9,7 +9,7 @@ test.after(() => app.stop());
 
 const open = async (size = { width: 1366, height: 768 }) => {
   const page = await app.open(size);
-  await page.evaluate(() => { localStorage.removeItem("keyMode"); setFocus(project.tracks[1].id, 0, 16); openRoll(); });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 0, 16); openRoll(); });
   await page.waitForTimeout(350);
   return page;
 };
@@ -40,7 +40,7 @@ test("dragging up on the key lane transposes from that bar, moving notes and key
   assert.deepEqual(page.errors, []);
 });
 
-test("the key palette, the two keyboard modes, copying across keys and right-click removal", async () => {
+test("the key palette, copying across keys and right-click removal", async () => {
   const page = await open();
   const at = await lane(page, 0);
   await page.mouse.click(at.x, at.y);
@@ -49,12 +49,6 @@ test("the key palette, the two keyboard modes, copying across keys and right-cli
   const view = () => page.evaluate(() => ({ pitch: notes[0][0], tonic: $("keys").querySelector(".key.tonic").textContent, black: [...$("keys").children][127 - 61].classList.contains("black") }));
   const written = await page.evaluate(() => project.tracks[1].notes[0][0]);
   assert.deepEqual(await view(), { pitch: written + 2, tonic: "D9", black: false });
-  await page.evaluate(() => setKeyMode("piano"));
-  const piano = await view();
-  assert.equal(piano.pitch, written);
-  assert.equal(piano.black, true);
-  assert.equal(await page.evaluate(() => soundShift(rollTrack(), 0)), 2);
-  await page.evaluate(() => setKeyMode("follow"));
   await page.mouse.click(at.x, at.y, { button: "right" });
   assert.deepEqual(await sentTranspose(page), []);
   assert.deepEqual(page.errors, []);

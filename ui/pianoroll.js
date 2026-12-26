@@ -90,7 +90,7 @@ function renderRoll() {
   const length = rollLength();
   buildRows(track);
   syncBassPanel(track);
-  const shifts = JSON.stringify([keyMode, shiftList()]);
+  const shifts = JSON.stringify(shiftList());
   if (shifts !== drawnShifts) { drawnShifts = shifts; selection.clear(); }  // 高さが変わると、選んだ音を指せなくなる
   const inRange = rollNotes(track).filter((n) => n[1] >= focus.from && n[1] < focus.to)
     .map(([p, s, l, c]) => [p, s - focus.from, l, c ?? 0]);
@@ -277,7 +277,7 @@ function onGridPointer(event) {
   const bound = (pick, low, high) => (delta) => within(delta, low - Math.min(...origin.map(pick)), high - Math.max(...origin.map(pick)));
   const rows = bound((n) => rowOf(n[0]), 0, rowCount() - 1), beatsWithin = bound((n) => n[1], 0, length - kStep);
   let changed = created;
-  preview(pitch, focus.from + start);
+  preview(pitch);
   let heard = pitch;
   const cutting = drumRoll && resizing;  // シンバルを止める位置を決めている
   let sideways = false;  // 横に動かすまでは、長さを変えない
@@ -332,7 +332,7 @@ function onGridPointer(event) {
       placeNote(ghosts[k], notes[i]);
     });
     selection = new Set(group.map((i) => keyOf(notes[i])));
-    if (notes[index][0] !== heard) preview(heard = notes[index][0], focus.from + notes[index][1]);  // 高さが変わるたびに鳴らす
+    if (notes[index][0] !== heard) preview(heard = notes[index][0]);  // 高さが変わるたびに鳴らす
     changed = true;
   }, (moved) => {
     holding = false;
@@ -414,7 +414,7 @@ const rowKind = (pitch, shift) => {
 // 範囲の途中で移調する所は、その区間の段を塗り直す
 function renderKeyZones(track) {
   const base = shiftAt(focus.from);
-  const changes = track.drum || keyMode === "piano" ? [] : shiftList().filter(([at]) => at > focus.from && at < focus.to);
+  const changes = track.drum ? [] : shiftList().filter(([at]) => at > focus.from && at < focus.to);
   $("key-zones").replaceChildren(...changes.flatMap(([at, shift], i) => {
     if (shift === base) return [];
     const node = element("div", "key-zone");

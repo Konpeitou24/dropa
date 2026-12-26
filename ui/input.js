@@ -6,10 +6,9 @@
 let previewOn = load("preview", true);
 let audio = null, wave = null;
 
-// pitch は盤の上の高さ。beat の所の移調を足して、実際に鳴る高さで聞かせる
-function preview(pitch, beat = focus?.from ?? 0) {
+// pitch は盤の上の高さ(= 実際に鳴る高さ)
+function preview(pitch) {
   if (!previewOn || !window.AudioContext) return;
-  pitch += soundShift(rollTrack(), beat);
   if (rollTrack()?.drum || rollTrack()?.bass808) return previewPad(rollTrack(), pitch);
   playTone(pitch, rollTrack());
 }

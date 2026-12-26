@@ -141,9 +141,7 @@ function renderChords() {
   if (!rollOpen() || !focus || drumRoll) return;
   const current = notes.map(([p, s, l, c]) => [p, focus.from + s, l, c])
     .concat(rollNotes(rollTrack()).filter((n) => n[1] < focus.from));
-  // 和音名は、実際に鳴る高さで付ける
-  const real = (list) => list.map(([p, s, l, c]) => [p + soundShift(rollTrack(), s), s, l, c]);
-  const sources = [current, ...peekTracks().map(rollNotes)].map(real);
+  const sources = [current, ...peekTracks().map(rollNotes)];
   $("chords").replaceChildren(...estimateChords(sources, focus.from, focus.to).map((span) => {
     const node = element("span", "chord", span.name);
     node.style.left = `${((span.from - focus.from) / rollLength()) * 100}%`;
