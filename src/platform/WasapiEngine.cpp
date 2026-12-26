@@ -66,10 +66,10 @@ bool fill(Output& out, Player& source) {
 
 }  // namespace
 
-bool WasapiEngine::play() {
+bool WasapiEngine::play(double from) {
     stop();
     quit_ = false;
-    player_.start(kSampleRate);
+    player_.start(kSampleRate, from);
     std::promise<bool> started;
     std::future<bool> result = started.get_future();
     thread_ = std::thread(&WasapiEngine::run, this, std::move(started));

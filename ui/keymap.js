@@ -12,6 +12,7 @@ const keymap = [
   { code: "KeyZ", ctrl: true, shift: true, command: "edit.redo", repeat: true },
   { code: "KeyY", ctrl: true, command: "edit.redo", repeat: true },
   { code: "Space", command: "transport.toggle" },
+  { code: "Home", command: "transport.rewind" },
   { code: "KeyC", ctrl: true, command: "edit.copy" },
   { code: "KeyX", ctrl: true, command: "edit.cut" },
   { code: "KeyV", ctrl: true, command: "edit.paste" },

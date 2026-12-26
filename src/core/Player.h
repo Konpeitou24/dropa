@@ -22,7 +22,7 @@ public:
     Metronome& metronome() { return metronome_; }
     const Metronome& metronome() const { return metronome_; }
 
-    void start(double sampleRate);
+    void start(double sampleRate, double from = 0.0);
     void setNotes(std::vector<PlayNote> notes);  // 画面側のスレッドから。再生中でも差し替えられる
     void setMix(Mix mix);                        // 同上
     Levels takeLevels();                          // 画面側のスレッドから
@@ -44,6 +44,7 @@ private:
     static constexpr std::size_t kMeters = 64;
 
     void takePending();
+    void seekNotes(double position);
     void startVoice(const PlayNote& note);
     void synthSample(double position, float& left, float& right);
     void aim(Voice& voice) const;

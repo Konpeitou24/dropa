@@ -377,3 +377,12 @@ body.resizing #roll { animation: none; }
 #playhead.away { visibility: hidden; }
 body.panning, body.panning * { cursor: grabbing !important; }
 body.panning #playhead, body.panning .focus { transition: none; }
+
+/* 目盛りは押して再生位置を移せる */
+#ruler, #roll-ruler { cursor: pointer; }
+#roll-ruler-lane { display: flex; flex-shrink: 0; height: 2rem; margin-bottom: 0.1rem; }
+#roll-ruler-lane > span { width: var(--keys); flex-shrink: 0; }
+#roll-ruler-view { flex: 1; min-width: 0; overflow: hidden; background: var(--bg); }
+#roll-ruler { display: flex; height: 100%; }
+#roll-ruler .bar { flex: 1 1 0; transform: none; }
+#roll-ruler .bar b { text-align: left; padding-left: 0.15rem; }

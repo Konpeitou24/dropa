@@ -30,6 +30,7 @@ void MainViewModel::handle(const std::string& message) {
         {"save", [](MainViewModel& self, const json&) { self.saveByUser(); }},
         {"undo", [](MainViewModel& self, const json&) { self.restore(self.history_.undo()); }},
         {"redo", [](MainViewModel& self, const json&) { self.restore(self.history_.redo()); }},
+        {"seek", [](MainViewModel& self, const json& r) { self.seek(r.at("beat").get<double>()); }},
         {"togglePlay", [](MainViewModel& self, const json&) { self.togglePlay(); }},
         {"addTrack", [](MainViewModel& self, const json&) { self.addTrack(); }},
         {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},

@@ -15,7 +15,7 @@ public:
     explicit WasapiEngine(IErrorLog& log) : log_(log) {}
     ~WasapiEngine() override { stop(); }
 
-    bool play() override;
+    bool play(double from) override;
     void stop() override;
     bool isPlaying() const override { return playing_; }
     void setBpm(double bpm) override { player_.metronome().setBpm(bpm); }

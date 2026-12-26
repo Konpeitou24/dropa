@@ -22,14 +22,14 @@ void raise(std::atomic<float>& peak, float value) {
 
 }  // namespace
 
-void Player::start(double sampleRate) {
+void Player::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
-    metronome_.start(sampleRate);
+    metronome_.start(sampleRate, from);
     voices_.fill(Voice{});
     for (auto& peak : peaks_) peak = 0.0f;
     for (auto& peak : output_) peak = 0.0f;
     master_ = mix_.master;
-    next_ = 0;
+    seekNotes(from);
 }
 
 void Player::setNotes(std::vector<PlayNote> notes) {
@@ -79,7 +79,11 @@ void Player::takePending() {
     if (!changed_) return;
     notes_.swap(pending_);  // 古い方の解放は、次の setNotes(画面側)で行われる
     changed_ = false;
-    const double position = metronome_.position();
+    seekNotes(metronome_.position());
+}
+
+// position より前に始まる音は、鳴らし直さない
+void Player::seekNotes(double position) {
     next_ = std::lower_bound(notes_.begin(), notes_.end(), position,
                              [](const PlayNote& n, double p) { return n.start < p - 1e-9; }) -
             notes_.begin();

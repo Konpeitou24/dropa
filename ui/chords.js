@@ -154,8 +154,10 @@ function renderChords() {
 
 // 和音の行は、盤の幅と横スクロールに合わせる
 function placeChords() {
-  $("chords").style.width = `${$("grid").offsetWidth}px`;
-  $("chords").style.transform = `translateX(${-$("roll-scroll").scrollLeft}px)`;
+  for (const strip of [$("chords"), $("roll-ruler")]) {
+    strip.style.width = `${$("grid").offsetWidth}px`;
+    strip.style.transform = `translateX(${-$("roll-scroll").scrollLeft}px)`;
+  }
 }
 function applyAutoSkip(on) {
   autoSkip = on;

@@ -10,7 +10,7 @@ namespace dropa {
 class IAudioEngine {
 public:
     virtual ~IAudioEngine() = default;
-    virtual bool play() = 0;  // 先頭から再生する。音声出力を開けなければ false
+    virtual bool play(double from) = 0;  // from 拍目から再生する。音声出力を開けなければ false
     virtual void stop() = 0;
     virtual bool isPlaying() const = 0;  // 出力先が抜けた場合なども false になる
     virtual void setBpm(double bpm) = 0;

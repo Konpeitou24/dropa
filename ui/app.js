@@ -369,6 +369,27 @@ function renderRuler() {
 }
 new ResizeObserver(() => { renderRuler(); if (!frame) movePlayhead(); }).observe($("ruler"));
 
+// ---- 目盛りを押すと、そこ(一番近い拍)へ再生位置を移す。引いている間もついてくる ----
+// 再生中は鳴らし直しになるので、離した時にまとめて移す
+function seekOnPress(node, beatAt) {
+  node.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !project) return;
+    let sent = null, target = 0;
+    const commit = () => { if (target !== sent) send({ type: "seek", beat: (sent = target) }); };
+    const pick = (x) => {
+      target = Math.max(0, Math.round(beatAt(x)));
+      if (!transport.playing) commit();
+    };
+    pick(event.clientX);
+    const x = event.clientX;
+    drag(node, event, (dx) => pick(x + dx), commit);
+  });
+}
+seekOnPress($("ruler"), (x) => {
+  const box = $("ruler").getBoundingClientRect(), pad = parseFloat(getComputedStyle($("ruler")).paddingLeft);
+  return viewBar * 4 + ((x - box.x - pad) / (box.width - pad * 2)) * barsInView() * 4;
+});
+
 // 拍の間は画面側で時間から補間して、再生バーをなめらかに動かす
 let beatStarted = 0;
 let frame = 0;
@@ -382,7 +403,7 @@ function movePlayhead() {
     $("playhead").style.setProperty("--at", at);
     $("playhead").classList.toggle("away", at < 0 || at > 1);
   }
-  window.moveRollHead?.(transport.playing ? transport.beat + within : undefined);
+  window.moveRollHead?.(transport.beat + within);
   frame = transport.playing ? requestAnimationFrame(movePlayhead) : 0;
 }
 

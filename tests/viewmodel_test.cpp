@@ -37,7 +37,9 @@ struct FakeAudio : dropa::IAudioEngine {
     bool playing = false;
     double bpm = 0;
     bool broken = false;  // 外部の部品が例外を投げる状況
-    bool play() override {
+    double from = 0;
+    bool play(double value) override {
+        from = value;
         if (broken) throw std::runtime_error("device");
         return playing = true;
     }
@@ -294,6 +296,23 @@ int main() {
     logged.handle(command({{"type", "setMetronome"}}));
     check(log.text.find("ui:boom") != std::string::npos, "screen errors are logged");
     check(log.text.find("command setMetronome:") != std::string::npos, "broken commands are logged");
+
+    viewModel.handle(command({{"type", "create"}, {"name", "seek"}, {"bpm", 120}}));
+    viewModel.handle(command({{"type", "seek"}, {"beat", 8}}));
+    check(!audio.playing && view.state.is_object(), "seek while stopped does not play");
+    viewModel.handle(command({{"type", "togglePlay"}}));
+    check(audio.playing && audio.from == 8.0, "play from the chosen position");
+    viewModel.handle(command({{"type", "seek"}, {"beat", 4}}));
+    check(audio.playing && audio.from == 4.0, "seek while playing restarts there");
+    viewModel.closeProject();
+    {
+        dropa::Player player;
+        player.setNotes({dropa::PlayNote{}, dropa::PlayNote{}});
+        player.start(48000, 4.0);
+        std::vector<float> out(960);
+        player.render(out.data(), 480, 2);
+        check(player.metronome().beat() == 4, "metronome starts at the chosen beat");
+    }
 
     std::ofstream(root / "broken.dropa") << "not a zip";
     viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(root / "broken.dropa")}}));

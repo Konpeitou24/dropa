@@ -17,11 +17,11 @@ constexpr Click kClicks[Metronome::kBeatsPerBar] = {
 
 }  // namespace
 
-void Metronome::start(double sampleRate) {
+void Metronome::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
-    position_ = 0.0;
-    nextBeat_ = 0;
-    beat_ = 0;
+    position_ = from;
+    nextBeat_ = static_cast<long long>(std::ceil(from - 1e-9));
+    beat_ = static_cast<long long>(from);
     age_ = -1;
 }
 

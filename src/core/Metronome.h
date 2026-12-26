@@ -9,7 +9,7 @@ class Metronome {
 public:
     static constexpr int kBeatsPerBar = 4;
 
-    void start(double sampleRate);  // 先頭(1小節目の1拍目)から
+    void start(double sampleRate, double from = 0.0);  // from 拍目から
     void render(float* interleaved, int frames, int channels);
 
     void setBpm(double bpm) { bpm_ = bpm; }                  // 再生中でも変えられる

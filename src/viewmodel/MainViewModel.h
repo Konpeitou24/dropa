@@ -55,6 +55,7 @@ private:
     void apply();    // 保存の予約、音と画面の更新
     void restore(std::optional<Project> project);
     void togglePlay();
+    void seek(double beat);  // 再生位置を移す。停止中も覚えておき、次はそこから鳴らす
     void stopPlayback();
     void publishTransport();
     void publishState();
@@ -69,6 +70,7 @@ private:
     IAutoSaver& autoSaver_;
     IAudioEngine& audio_;
     bool playing_ = false;
+    double startBeat_ = 0.0;  // 停止中の再生位置
     bool metronome_ = true;
     long long sentBeat_ = -1;
     std::vector<Place> places_;

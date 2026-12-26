@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "MainViewModel.h"
 
 #include "../core/PathText.h"
@@ -204,10 +205,18 @@ void MainViewModel::togglePlay() {
     audio_.setClickEnabled(metronome_);
     audio_.setNotes(schedule(*project_));
     audio_.setMix(mixdown(*project_));
-    playing_ = audio_.play();
+    playing_ = audio_.play(startBeat_);
     sentBeat_ = -1;
     publishTransport();
     if (!playing_) publishError("audio");
+}
+
+void MainViewModel::seek(double beat) {
+    startBeat_ = std::clamp(beat, 0.0, 100000.0);
+    if (!playing_) return publishTransport();
+    audio_.stop();  // 鳴っている音を切って、移した先から鳴らし直す
+    playing_ = false;
+    togglePlay();
 }
 
 void MainViewModel::stopPlayback() {
@@ -228,12 +237,13 @@ void MainViewModel::tick() {
 }
 
 void MainViewModel::publishTransport() {
-    sentBeat_ = playing_ ? audio_.beat() : 0;
+    sentBeat_ = playing_ ? audio_.beat() : static_cast<long long>(startBeat_);
     view_.send(json{{"type", "transport"}, {"playing", playing_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
 }
 
 void MainViewModel::discardProject() {
     stopPlayback();
+    startBeat_ = 0.0;
     autoSaver_.cancel();
     project_.reset();
     history_.reset(Project{});

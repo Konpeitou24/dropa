@@ -93,9 +93,19 @@ function renderRoll() {
     line.style.left = `${(beat / length) * 100}%`;
   }
   for (let step = count; step < kept.length; step++) leave(kept[step], [{ opacity: 1 }, { opacity: 0 }]);
+  renderRollRuler();
   renderPeek();
   renderNotes();
-  moveRollHead();
+  moveRollHead(transport.beat);
+}
+
+// ピアノロールの目盛り。表示中の小節に番号と拍の線を並べる
+function renderRollRuler() {
+  $("roll-ruler").replaceChildren(...Array.from({ length: rollLength() / 4 }, (_, i) => {
+    const node = element("div", "bar");
+    node.append(element("b", "", String(focus.from / 4 + i + 1)), ...Array.from({ length: 4 }, () => element("i")));
+    return node;
+  }));
 }
 
 function placeNote(node, [pitch, start, length]) {
@@ -255,12 +265,12 @@ function moveRollHead(songBeat) {
   $("roll-head").hidden = !(at >= 0 && at < 1);
   $("roll-head").style.left = `${at * 100}%`;
   // 横に拡大している時は、再生バーが見える所へページをめくる
-  if (at >= 0 && at < 1) {
+  if (transport.playing && at >= 0 && at < 1) {  // 停止中は、見ている場所を動かさない
     const scroller = $("roll-scroll"), width = $("grid").offsetWidth, seen = scroller.clientWidth - $("keys").offsetWidth;
     if (at * width < scroller.scrollLeft || at * width > scroller.scrollLeft + seen) scroller.scrollLeft = at * width;
   }
   // 鳴っている音と鍵盤を光らせる
-  const local = songBeat === undefined ? -1 : songBeat - focus.from;
+  const local = transport.playing ? songBeat - focus.from : -1;
   const sounding = new Set();
   for (const node of $("notes").querySelectorAll(".note:not(.leaving):not(.ghost)")) {
     const value = node.value;
@@ -290,6 +300,10 @@ function buildRoll() {
   $("keys").replaceChildren(...keys);
   $("rows").replaceChildren(...rows);
   $("grid").addEventListener("pointerdown", onGridPointer);
+  seekOnPress($("roll-ruler"), (x) => {
+    const box = $("roll-ruler").getBoundingClientRect();
+    return focus.from + Math.min(rollLength(), Math.max(0, ((x - box.x) / box.width) * rollLength()));
+  });
   $("grid").addEventListener("contextmenu", (event) => event.preventDefault());
   $("roll-close").addEventListener("click", () => runCommand("roll.close"));
   $("roll-shorter").addEventListener("click", () => resizeFocus(-1));
