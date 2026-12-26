@@ -83,7 +83,9 @@
   .key { background: #b9bcc3; color: #222; }
   .key.c, .key.f { border-bottom: 1px solid #6b6e76; }
   .key.black { background: linear-gradient(90deg, #1d1f24 62%, transparent 62%), linear-gradient(180deg, #b9bcc3 calc(50% - 0.5px), #6b6e76 0, #6b6e76 calc(50% + 0.5px), #b9bcc3 0); }
-  .note { border: 0; border-radius: 2px; background: var(--tc); container-type: inline-size; }
+  .note { border-radius: 3px; background: var(--tc); container-type: inline-size; }
+  /* ノートは平らな一色。上の明るい線と暗い縁で、隣り合う音の切れ目が分かるようにする */
+  .note:not(.ghost) { border: 1px solid color-mix(in srgb, var(--tc) 55%, #000); border-top-color: color-mix(in srgb, var(--tc) 60%, #fff); }
   .note::after {
     content: attr(data-name); position: absolute; left: 0.7rem; right: 0.6rem; top: 50%; transform: translateY(-50%);
     overflow: hidden; white-space: nowrap; font-size: min(var(--fs-s), calc(var(--row-h) * 0.7)); font-weight: 600; color: #101418; pointer-events: none;
