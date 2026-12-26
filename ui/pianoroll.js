@@ -33,6 +33,8 @@ function openRoll() {
   const key = `${focus.track}:${focus.from}`;
   const moved = key !== shown;
   if (moved) selection.clear();
+  const [oldTrack, oldFrom] = shown.split(":").map(Number);
+  const sameTrack = oldTrack === focus.track, side = Math.sign(focus.from - oldFrom);
   shown = key;
   closing?.cancel();
   closing = null;
@@ -42,10 +44,13 @@ function openRoll() {
   if (moved) $("notes").replaceChildren();  // 別の範囲の音からは、滑らせずに入れ替える
   const wasDrum = drumRoll;
   renderRoll();
-  if (moved && !wasClosed) animate($("notes"), [{ opacity: 0, transform: "translateX(0.8rem)" }, { opacity: 1, transform: "none" }], 220);
+  // 移った向きから入ってくる(右へ移れば右から)。トラックだけ替えた時は、その場で切り替える
+  if (moved && !wasClosed) animate($("notes"), [{ opacity: 0, transform: `translateX(${side * 2}rem)` }, { opacity: 1, transform: "none" }], 220);
 
   const scroller = $("roll-scroll");
-  if (wasClosed || wasDrum !== drumRoll || (moved && notes.length)) {
+  // 高さは勝手に動かさない。動かすのは開く時と段の種類が替わる時、別のトラックの音が1つも見えない時だけ
+  const seen = (n) => { const y = rowOf(n[0]) * (scroller.scrollHeight / rowCount()) - scroller.scrollTop; return y >= 0 && y < scroller.clientHeight; };
+  if (wasClosed || wasDrum !== drumRoll || (!sameTrack && notes.length && !notes.some(seen))) {
     const middle = notes.length ? notes.reduce((sum, n) => sum + rowOf(n[0]), 0) / notes.length
       : drumRoll ? rowCount() - 1 : rowOf(60);
     const top = ((middle + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;

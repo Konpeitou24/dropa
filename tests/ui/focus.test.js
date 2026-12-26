@@ -48,3 +48,21 @@ test("extending the focus past the visible bars keeps the grid still and flashes
   assert.deepEqual(await xs(), before);
   assert.deepEqual(page.errors, []);
 });
+
+test("moving the focus sideways keeps the keyboard height and slides in from that side", async () => {
+  const page = await app.open({ width: 1366, height: 768 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  await page.evaluate(() => { $("roll-scroll").scrollTop = 200; });
+  for (const [from, sign] of [[4, -1], [12, 1]]) {
+    const x = await page.evaluate((at) => {
+      setFocus(focus.track, at, at + 4);
+      openRoll();
+      return parseFloat($("notes").getAnimations()[0].effect.getKeyframes()[0].transform.slice("translateX(".length));
+    }, from);
+    assert.equal(Math.sign(x), sign);
+    await page.waitForTimeout(450);
+    assert.equal(await page.evaluate(() => $("roll-scroll").scrollTop), 200);
+  }
+  assert.deepEqual(page.errors, []);
+});
