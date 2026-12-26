@@ -42,7 +42,7 @@ function bassKnob(knob, index, x) {
   }
   const grip = svg("g", { class: "bass-turn" });
   for (let i = 0; i < 30; i++) grip.append(svg("line", { x1: 0, y1: -44, x2: 0, y2: -38, stroke: "#000", "stroke-opacity": .55, "stroke-width": 2.5, transform: `rotate(${i * 12})` }));
-  const mark = svg("g", { class: "bass-turn" }, svg("line", { x1: 0, y1: -30, x2: 0, y2: -11, stroke: "#e8432a", "stroke-width": 5, "stroke-linecap": "round" }));
+  const mark = svg("g", { class: "bass-turn" }, svg("line", { x1: 0, y1: -30, x2: 0, y2: -11, stroke: "#f47321", "stroke-width": 5, "stroke-linecap": "round" }));
   // 影と光は固定して、溝と指標だけを回す(光の向きが変わらないので、立体に見える)
   group.append(
     svg("ellipse", { cx: 5, cy: 11, rx: 46, ry: 45, fill: "#000", opacity: .55, filter: "blur(5px)" }),
@@ -112,8 +112,9 @@ function buildBassPanel() {
     <rect x="26" y="6" width="668" height="268" rx="7" fill="url(#b-face)" stroke="#000" stroke-width="2"/>
     <rect x="28" y="8" width="664" height="2" fill="#fff" opacity=".25"/>
     <rect x="26" y="50" width="668" height="6" fill="url(#b-strip)"/>
-    <rect x="26" y="56" width="668" height="3" fill="#e8432a"/>
-    <text x="70" y="37" class="bass-brand">DROPA</text><text x="186" y="37" class="bass-model">808 BASS SYNTHESIZER</text>
+    <rect x="26" y="56" width="668" height="3" fill="#f47321"/>
+    <g class="bass-logo" transform="translate(66 12)"><path d="M15 0C15 0 30 15 30 23a15 14 0 0 1-30 0C0 15 15 0 15 0Z"/><path class="bass-logo-wave" d="M5 24q5-8 10 0t10 0"/></g>
+    <text x="102" y="42" class="bass-brand">Dropa</text><text x="222" y="39" class="bass-model">DR-808 BASS</text>
     <rect x="404" y="14" width="208" height="30" rx="4" fill="#0b1a12" stroke="#000" stroke-width="2"/>
     <text x="508" y="34" class="bass-lcd"></text>`;
   picture.append(screw(48, 28, 25), screw(672, 28, -40), screw(48, 254, -15), screw(672, 254, 60));

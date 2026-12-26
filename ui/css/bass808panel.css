@@ -1,8 +1,10 @@
 /* ---- 808ベースの操作パネル ---- */
 #bass-panel { position: fixed; left: 50%; bottom: 1rem; z-index: 15; width: min(45rem, 96vw, 150vh); translate: -50% 0; filter: drop-shadow(0 1rem 1.4rem #000c); user-select: none; touch-action: none; }
 #bass-panel svg { display: block; stroke: none; stroke-width: 1; width: 100%; height: auto; cursor: grab; font-family: "Segoe UI", "Yu Gothic UI", sans-serif; }
-.bass-brand { fill: #fff; font-size: 24px; font-weight: 800; letter-spacing: 3px; }
-.bass-model { fill: #b9bdc6; font-size: 13px; letter-spacing: 2px; }
+.bass-logo { fill: #f47321; }
+.bass-logo-wave { fill: none; stroke: #202228; stroke-width: 3.5; stroke-linecap: round; }
+.bass-brand { fill: #f47321; font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: -0.5px; }
+.bass-model { fill: #d9dbe0; font-size: 15px; font-weight: 700; letter-spacing: 2px; }
 .bass-lcd { fill: #7dffb0; font: 15px Consolas, monospace; text-anchor: middle; white-space: pre; }
 .bass-label { fill: #d9dbe0; font-size: 13px; font-weight: 600; text-anchor: middle; letter-spacing: 1px; }
 .bass-knob { cursor: ns-resize; outline: none; }
