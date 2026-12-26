@@ -1,5 +1,5 @@
 /* VST3の管理: 上の帯の下を覆う一枚。左にフォルダ、右に一覧 */
-#plugins { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.7rem 0.9rem; animation: rise 0.1s var(--ease); }
+#plugins { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.7rem 0.9rem; }
 #plugins ul { list-style: none; margin: 0; padding: 0; }
 #plugins .chip { display: flex; align-items: center; justify-content: center; gap: 0.35rem; flex-shrink: 0; }
 #plugins .chip svg { width: 0.95rem; height: 0.95rem; }

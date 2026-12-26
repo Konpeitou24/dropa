@@ -7,6 +7,21 @@ const calm = window.matchMedia("(prefers-reduced-motion: reduce)");  // OS で�
 
 const animate = (node, frames, ms) => node.animate(frames, { duration: calm.matches ? 0 : ms * kSpeed, easing: kEase });
 
+// 画面の切り替え。重ねた上の画面を、右から入れる(entering)か、右へ抜く。下の画面は残したまま
+function turn(node, entering, done) {
+  const frames = [{ transform: "translateX(100%)" }, { transform: "none" }];
+  const moving = animate(node, entering ? frames : frames.reverse(), 320);
+  let over = false;
+  const settle = () => {
+    if (over) return;
+    over = true;
+    moving.cancel();
+    done();
+  };
+  moving.finished.then(settle, () => {});
+  return settle;  // 途中で次の切り替えが来たら、すぐ終わらせる
+}
+
 // 消える動きを見せてから取り除く
 function leave(node, frames, ms = 160) {
   node.classList.add("leaving");

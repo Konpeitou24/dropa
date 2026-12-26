@@ -46,7 +46,6 @@
 .lane { transition: background-color 0.11s; }
 body:not(.playing) #playhead, body:not(.playing) #roll-head { transition: left 0.12s var(--ease); }
 button { transition: background-color 0.08s, color 0.08s, opacity 0.08s; }
-#settings { animation: rise 0.1s var(--ease); }
 #start { animation: rise 0.14s var(--ease); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

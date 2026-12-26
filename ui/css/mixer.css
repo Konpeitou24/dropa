@@ -1,6 +1,9 @@
 /* ---- ミキサー ---- */
 #mixer { display: none; }
-#editor.mixing > #arrange, #editor.mixing > #roll { display: none; }
+#editor.mixing:not(.turning) > #arrange, #editor.mixing:not(.turning) > #roll { display: none; }
+/* 切り替えの動きの間は、前の画面を残して、ミキサーを上に重ねる */
+#editor.turning { position: relative; overflow: hidden; }
+#editor.turning > #mixer { display: flex; position: absolute; inset: 0.3rem; z-index: 8; gap: 0.3rem; background: var(--bg); }
 #editor.mixing > #mixer { display: flex; flex: 1; min-height: 0; gap: 0.3rem; }
 #board { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; border-radius: 0.4rem; }
 #cells { position: relative; height: 100%; width: calc(var(--columns, 1) * var(--cell, 7.5rem)); min-width: 100%;

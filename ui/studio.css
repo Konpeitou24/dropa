@@ -36,6 +36,7 @@
 
   /* 一覧 */
   main { padding: 0; }
+  #editor.turning > #mixer { inset: 0; }
   #ruler-row { margin: 0; border-bottom: 1px solid var(--line); }
   #ruler { border-radius: 0; background: var(--bg); }
   #ruler .bar b { font-size: var(--fs-s); font-weight: 400; opacity: 0.55; }

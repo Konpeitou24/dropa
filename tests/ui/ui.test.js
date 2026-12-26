@@ -207,7 +207,7 @@ test("the plug-in manager lists, filters, stars and closes", async () => {
   await page.fill("#plugins-search", "syn");
   assert.equal(await page.locator("#plugin-list li").count(), 1);
   await page.keyboard.press("Escape");
-  assert.ok(await page.locator("#plugins").isHidden());
+  await page.locator("#plugins").waitFor({ state: "hidden" });  // it slides away first
   assert.deepEqual(page.errors, []);
 });
 
@@ -365,6 +365,7 @@ test("lamp hold and fade times can be changed in the settings", async () => {
   await page.click('[data-page="look"]');
   assert.equal(await page.locator("#meter-hold-value").innerText(), "0.5秒");
   assert.equal(await page.locator("#meter-fade-value").innerText(), "0.0秒");
+  await page.waitForTimeout(300);  // the settings are still sliding in
   const box = await page.locator("#meter-hold").boundingBox();
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
   assert.equal(await page.locator("#meter-hold-value").innerText(), "1.5秒");
@@ -427,4 +428,44 @@ test("the assigned wheel keys drive the piano roll", async () => {
 test("boot.js is the last script, so no state arrives before everything is defined", () => {
   const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "..", "ui", "index.html"), "utf8");
   assert.equal([...html.matchAll(/<script src="([^"]+)"/g)].at(-1)[1], "boot.js");
+});
+
+test("switching pages keeps the old page underneath until the new one covers it", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  const visible = (id) => page.locator(id).isVisible();
+  await page.click('[data-area="env"]');
+  await page.click('[data-page="plugins"]');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => openPage("look"));
+  assert.deepEqual([await visible("#plugins"), await visible("#settings")], [true, true]);
+  await page.waitForTimeout(400);
+  assert.deepEqual([await visible("#plugins"), await visible("#settings")], [false, true]);
+  await page.evaluate(() => openPage("edit"));
+  await page.waitForTimeout(400);
+  await page.evaluate(() => openPage("mixer"));
+  assert.deepEqual([await visible("#arrange"), await visible("#mixer")], [true, true]);
+  await page.waitForTimeout(400);
+  assert.deepEqual([await visible("#arrange"), await visible("#mixer")], [false, true]);
+  for (const name of ["edit", "look", "mixer", "plugins", "edit"]) await page.evaluate((to) => openPage(to), name);
+  await page.waitForTimeout(400);
+  assert.deepEqual([await visible("#arrange"), await visible("#mixer"), await visible("#plugins"), await visible("#settings")], [true, false, false, false]);
+  assert.deepEqual(page.errors, []);
+});
+
+test("switching over and over never piles up screens or animations", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  const count = () => page.evaluate(() => [document.querySelectorAll("*").length,
+    document.getAnimations().filter((a) => a.effect.target?.matches("#mixer, #plugins, #settings")).length]);
+  const hammer = () => page.evaluate(() => {
+    for (let i = 0; i < 200; i++) openPage(["mixer", "look", "plugins", "edit"][i % 4]);
+    openPage("mixer");
+  });
+  await hammer();
+  await page.waitForTimeout(600);
+  const [nodes] = await count();
+  await hammer();
+  assert.ok((await count())[1] <= 1);  // only the latest switch is moving
+  await page.waitForTimeout(600);
+  assert.deepEqual(await count(), [nodes, 0]);
+  assert.deepEqual(page.errors, []);
 });

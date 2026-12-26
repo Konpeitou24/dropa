@@ -11,9 +11,7 @@ const mixerOpen = () => $("editor").classList.contains("mixing");
 function showMixer(open) {
   if (open === mixerOpen() || !project) return;
   $("editor").classList.toggle("mixing", open);
-  if (!open) return;
-  renderMixer();
-  animate($("mixer"), [{ opacity: 0, transform: "translateY(1.2rem)" }, { opacity: 1, transform: "none" }], 240);
+  if (open) renderMixer();
 }
 
 // ---- つまみ。value は 0〜1 ----

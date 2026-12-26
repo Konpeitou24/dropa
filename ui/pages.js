@@ -12,15 +12,43 @@ let currentPage = "edit";
 const areaOf = (page) => Object.keys(areas).find((area) => areas[area].includes(page));
 const inEnv = () => areaOf(currentPage) === "env";
 
+// 重ね方の順。後ろの画面へ進む時は右から重ね、戻る時は上の画面を右へ抜く
+const depth = ["edit", "mixer", "plugins", "look"];
+let settleTurn = () => {};
+
+function showPage(page) {
+  // 「環境」は制作の画面の上に重ねるので、下の画面はそのままにしておく
+  if (!areas.env.includes(page)) showMixer(page === "mixer");
+  showPlugins(page === "plugins");
+  showSettings(page === "look");
+}
+
 function openPage(page) {
   if (page === "mixer" && !project) return;
+  settleTurn();
+  const from = currentPage;
   currentPage = page;
   lastPage[areaOf(page)] = page;
   renderNav();
-  // 「環境」は制作の画面の上に重ねるので、下の画面はそのままにしておく
-  if (!inEnv()) showMixer(page === "mixer");
-  showPlugins(page === "plugins");
-  showSettings(page === "look");
+  const forward = depth.indexOf(page) > depth.indexOf(from);
+  const top = forward ? page : from;  // 動くのは、上に重なる方
+  if (page === from || !project && !areas.env.includes(top)) return showPage(page);
+  // ミキサーの開閉は状態をすぐ切り替え、見た目だけ .turning の間残す
+  const editor = $("editor");
+  if (top === "mixer") editor.classList.add("turning");
+  if (!areas.env.includes(page)) showMixer(page === "mixer");
+  // 移る先と今の画面を両方出して、上の方だけを動かす
+  showPlugins(page === "plugins" || from === "plugins");
+  showSettings(page === "look" || from === "look");
+  const node = $({ mixer: "mixer", plugins: "plugins", look: "settings" }[top]);
+  node.style.zIndex = areas.env.includes(top) ? 10 : "";
+  node.classList.toggle("leaving", !forward);
+  settleTurn = turn(node, forward, () => {
+    node.style.zIndex = "";
+    node.classList.remove("leaving");
+    editor.classList.remove("turning");
+    showPage(currentPage);
+  });
 }
 
 const openArea = (area) => openPage(lastPage[area]);
