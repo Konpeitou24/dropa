@@ -72,6 +72,7 @@ function renderRoll() {
   const firstBar = focus.from / 4 + 1, lastBar = focus.to / 4;
   const bars = firstBar === lastBar ? t("roll.bar", firstBar) : t("roll.bars", firstBar, lastBar);
   $("roll-name").textContent = `${trackName(track)} ・ ${bars}`;
+  $("roll").dataset.color = (track.id - 1) % 6;  // ノートはトラックの色にする
   const grid = $("grid");
   grid.style.setProperty("--beats", length);
   grid.classList.toggle("long", length > 32);  // 長い時は16分の線を省く
@@ -144,6 +145,7 @@ function renderNotes() {
       placeNote(node, value);
     }
     node.value = [...value];
+    node.dataset.name = `${kNoteNames[value[0] % 12]}${Math.floor(value[0] / 12) - 1}`;
     node.dataset.index = i;
     node.classList.toggle("selected", selection.has(keyOf(value)));
     node.classList.toggle("off-chord", excluded.has(i));

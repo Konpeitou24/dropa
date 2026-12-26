@@ -1,0 +1,109 @@
+/* 標準スタイル。機材のような黒。色はここで決め、角は立てて、区切りは細い線。
+   kawaii(style.css のまま)を壊さないように、すべて :root[data-style="studio"] の下に書く */
+:root[data-style="studio"] {
+  --bg: #141518; --panel: #1b1d21; --text: #d9dce1; --accent: #6fb7d6; --accent2: #e8eaed;
+  --line: #2b2e34; --well: #0e0f12; --mono: Consolas, "Cascadia Mono", monospace;
+}
+:root[data-style="studio"] {
+  #theme-group { display: none; }
+  .note, #playhead, #roll-head { box-shadow: none; }
+  .note.selected { outline: 2px solid #ffd84d; }
+
+  /* 上の帯: 中央に再生まわりの操作盤 */
+  header { height: 3.3rem; position: relative; gap: 0.7rem; border-bottom: 1px solid var(--line); }
+  .logo { filter: grayscale(1) brightness(1.8); margin-right: -0.2rem; }
+  h1 { background: none; color: var(--text); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; font-size: 0.85rem; }
+  .toolbar { gap: 0.6rem; }
+  #home { order: -1; }
+  #title { font-weight: 400; opacity: 0.65; padding-left: 0.7rem; border-left: 1px solid var(--line); max-width: 12rem; }
+  .has-project #island, #island {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: stretch;
+    height: 2.5rem; background: var(--well); border: 1px solid var(--line); border-radius: 4px; app-region: no-drag;
+  }
+  #island > * { display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--line); }
+  #island > :last-child { border-right: 0; }
+  #island button { width: 2.8rem; border-radius: 0; background: none; }
+  #island button:hover { background: #ffffff10; }
+  #island #metronome[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+  .cell, .cell.bpm { display: flex; flex-direction: column; line-height: 1.05; min-width: 6.2rem; padding: 0 0.6rem; gap: 0; }
+  .cell small { display: block; font-size: 0.52rem; letter-spacing: 0.25em; opacity: 0.45; }
+  .cell.bpm > span { display: none; }
+  #position, #bpm { font: 300 1.3rem var(--mono); letter-spacing: 0.06em; border: 0; background: none; width: 5rem; min-width: 0; text-align: center; padding: 0; color: var(--text); }
+  #mixer-button { display: none; align-self: center; app-region: no-drag; padding: 0.3rem; }
+  .has-project #mixer-button { display: flex; }
+  #mixer-button[aria-pressed="true"] { color: var(--accent); }
+
+  /* 一覧 */
+  main { padding: 0; }
+  #ruler-row { margin: 0; border-bottom: 1px solid var(--line); }
+  #ruler { border-radius: 0; background: var(--bg); }
+  #ruler .bar b { font-size: 0.68rem; font-weight: 400; opacity: 0.55; }
+  #tracks { gap: 0; counter-reset: track; }
+  .track { height: 3.3rem; counter-increment: track; border-bottom: 1px solid var(--line); }
+  .track[data-color="0"], #roll[data-color="0"] { --tc: #6fb7d6; }
+  .track[data-color="1"], #roll[data-color="1"] { --tc: #d98f6b; }
+  .track[data-color="2"], #roll[data-color="2"] { --tc: #c9b46a; }
+  .track[data-color="3"], #roll[data-color="3"] { --tc: #9d8fd6; }
+  .track[data-color="4"], #roll[data-color="4"] { --tc: #7fc29b; }
+  .track[data-color="5"], #roll[data-color="5"] { --tc: #d68fae; }
+  .track-head {
+    display: grid; grid-template-columns: 1.5rem auto auto 1fr auto auto; grid-template-rows: 1fr 1fr;
+    column-gap: 0.3rem; align-items: center; padding: 0.25rem 0.5rem 0.35rem 0;
+    border-radius: 0; border-left: 3px solid var(--tc, var(--text));
+  }
+  .track .track-head::before { content: counter(track); grid-area: 1 / 1 / 3 / 2; text-align: center; font: 0.7rem var(--mono); opacity: 0.35; }
+  .track .name, .track .name-input { grid-area: 1 / 2 / 2 / 5; min-width: 0; font-weight: 600; font-size: 0.85rem; }
+  .ms { grid-row: 2; width: 1.35rem; height: 1rem; border: 1px solid var(--line); border-radius: 2px; opacity: 0.7; }
+  .ms.mute { grid-column: 2; } .ms.solo { grid-column: 3; }
+  .ms.mute[aria-pressed="true"] { background: #d98f6b; border-color: #d98f6b; color: #141518; }
+  .ms.solo[aria-pressed="true"] { background: #ffd84d; border-color: #ffd84d; }
+  .track .vol { grid-area: 2 / 5 / 3 / 7; justify-self: end; font-family: var(--mono); opacity: 0.6; }
+  .track .peek { grid-area: 1 / 5 / 2 / 6; }
+  .track .remove { grid-area: 1 / 6 / 2 / 7; }
+  .track:not(:hover):not(.selected):not(:focus-within) :is(.peek[aria-pressed="false"], .remove) { visibility: hidden; }
+  .lane { margin-left: 0; border-radius: 0; background: transparent; border-left: 1px solid var(--line); }
+  .track.selected .track-head { background: #262a31; }
+  .track.selected .lane { background: #1c1f25; }
+  .lane .mini { background: var(--tc); }
+  .focus { border-radius: 2px; }
+
+  /* マスター */
+  #master-track { height: 3.6rem; border-block: 1px solid var(--line); }
+  #master-track .track-head { display: flex; padding-left: 1.8rem; border-left-color: var(--text); }
+  #wave { opacity: 0.75; }
+
+  /* ピアノロール */
+  #roll { border-radius: 0; border-top: 1px solid var(--line); }
+  #roll-bar { padding: 0.3rem 0.6rem; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 0.85rem; box-shadow: inset 3px 0 var(--tc); }
+  .key { background: #b9bcc3; color: #222; }
+  .key.c, .key.f { border-bottom: 1px solid #6b6e76; }
+  .key.black { background: linear-gradient(90deg, #1d1f24 62%, transparent 62%), linear-gradient(180deg, #b9bcc3 calc(50% - 0.5px), #6b6e76 0, #6b6e76 calc(50% + 0.5px), #b9bcc3 0); }
+  .note { border: 0; border-radius: 2px; background: var(--tc); }
+  .note::after {
+    content: attr(data-name); position: absolute; left: 0.7rem; right: 0.6rem; top: 50%; transform: translateY(-50%);
+    overflow: hidden; white-space: nowrap; font-size: min(0.62rem, calc(var(--row-h) * 0.7)); font-weight: 600; color: #101418; pointer-events: none;
+  }
+
+  input { border-radius: 2px; }
+  .primary { background: var(--accent); color: #101418; border-radius: 2px; text-shadow: none; }
+
+  /* 狭い画面では、操作盤を左から並べる */
+  @media (max-width: 70rem) {
+    #title { display: none; }
+    .has-project #island, #island { position: static; transform: none; align-self: center; margin-left: 0.3rem; }
+  }
+  @media (max-width: 52rem) {
+    h1 { display: none; }
+    .cell small { display: none; }
+    .cell, .cell.bpm { min-width: 0; padding: 0 0.3rem; }
+    #position { width: 3.4rem; font-size: 0.95rem; } #bpm { width: 3rem; font-size: 0.95rem; }
+    #island button { width: 2rem; }
+  }
+  @media (max-width: 34rem) {
+    .logo, #dirty { display: none; }
+    header { gap: 0.2rem; padding-left: 0.2rem; }
+    .toolbar, .tools { gap: 0.1rem; }
+    .window-buttons button { width: 2rem; }
+    #settings-button, #mixer-button { padding: 0 0.2rem; }
+  }
+}

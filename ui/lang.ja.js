@@ -8,6 +8,10 @@ window.LANG = {
 
   "settings.title": "設定",
 
+  "style.group": "スタイル",
+  "style.studio": "標準",
+  "style.kawaii": "kawaii",
+  "label.position": "BAR . BEAT",
   "theme.group": "テーマ",
   "theme.night": "夜空",
   "theme.candy": "金平糖",

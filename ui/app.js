@@ -217,13 +217,33 @@ function createTrackElement(track) {
   const head = element("div", "track-head");
   const volume = trackVolume(track.id);
   item.showVolume = volume.show;
-  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), volume.node, peek, remove);
+  const toggles = ["mute", "solo"].map((key) => {
+    const button = element("button", `ms ${key}`, key[0].toUpperCase());
+    button.type = "button";
+    button.title = t(`mixer.${key}`);
+    button.addEventListener("click", () => {
+      const now = project.tracks.find((other) => other.id === track.id);
+      if (!now) return;
+      const { volume, pan, mute, solo } = now;
+      send({ type: "setChannel", id: track.id, volume, pan, mute, solo, [key]: !now[key], commit: true });
+    });
+    return button;
+  });
+  item.showMix = (now) => {
+    const soloing = project.tracks.some((other) => other.solo);
+    toggles[0].setAttribute("aria-pressed", String(!!now.mute));
+    toggles[1].setAttribute("aria-pressed", String(!!now.solo));
+    item.classList.toggle("silent", !!(now.mute || (soloing && !now.solo)));
+  };
+  item.showMix(track);
+  item.dataset.color = (track.id - 1) % 6;
+  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, volume.node, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = track.name;
   item.classList.toggle("selected", track.id === selectedTrack);
   item.addEventListener("pointerdown", (event) => {
-    if (!remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) selectTrack(track.id);
+    if (!event.target.closest(".ms") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) selectTrack(track.id);
   });
   return item;
 }
@@ -240,6 +260,7 @@ function renderTracks() {
     if (item) {
       updateLane(item.querySelector(".lane"), track);
       item.showVolume(track.volume);
+      item.showMix(track);
       if (item.dataset.name !== track.name && renaming?.id !== track.id) {
         item.dataset.name = track.name;
         const label = nameLabel(track);
@@ -420,7 +441,30 @@ function renderTransport(next) {
   document.body.classList.toggle("playing", playing);
   $("play").title = t(playing ? "transport.stop" : "transport.play");
   $("metronome").setAttribute("aria-pressed", String(metronome));
-  $("position").textContent = `${Math.floor(beat / 4) + 1}.${(beat % 4) + 1}`;  // 小節.拍
+  showPosition();
+}
+
+// 小節.拍。標準スタイルは桁をそろえて、数字が動いても揺れないようにする
+function showPosition() {
+  const bar = String(Math.floor(transport.beat / 4) + 1);
+  const studio = document.documentElement.dataset.style === "studio";
+  $("position").textContent = `${studio ? bar.padStart(3, "0") : bar}.${(transport.beat % 4) + 1}`;
+}
+
+function applyStyle(name) {
+  const style = name === "kawaii" ? "kawaii" : "studio";
+  document.documentElement.dataset.style = style;
+  for (const button of document.querySelectorAll("#settings [data-style-name]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.styleName === style));
+  }
+  // ミキサーを開くボタンは、標準では右上、kawaii では再生ボタンの並びに置く
+  if (style === "studio") document.querySelector(".tools").prepend($("mixer-button"));
+  else $("island").insertBefore($("mixer-button"), $("position").parentElement);
+  store("style", style);
+  showPosition();
+  renderRuler();
+  if (!frame) movePlayhead();
+  window.renderMixer?.();
 }
 
 function applyTheme(name) {
@@ -445,6 +489,9 @@ function applySize(name) {
 // ---- 操作 ----
 for (const button of document.querySelectorAll("#settings [data-size-name]")) {
   button.addEventListener("click", () => applySize(button.dataset.sizeName));
+}
+for (const button of document.querySelectorAll("#settings [data-style-name]")) {
+  button.addEventListener("click", () => applyStyle(button.dataset.styleName));
 }
 for (const swatch of document.querySelectorAll("#settings [data-theme-name]")) {
   swatch.addEventListener("click", () => applyTheme(swatch.dataset.themeName));
@@ -504,6 +551,7 @@ document.addEventListener("pointerdown", (event) => {
 });
 
 applyLanguage();
+applyStyle(load("style", "studio"));
 applyTheme(load("theme", "night"));
 applySize(load("size", "medium"));
 renderRecent();

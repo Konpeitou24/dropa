@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="ja" data-theme="night">
+<html lang="ja" data-theme="night" data-style="studio">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
   <title></title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="studio.css">
 </head>
 <body>
   <svg class="sprite" aria-hidden="true">
@@ -47,11 +48,13 @@
       <span id="title"></span>
       <span id="dirty" data-i18n-title="status.dirty"></span>
       <button id="home" class="icon" data-i18n-title="toolbar.home"><svg><use href="#i-home"/></svg></button>
+      <div id="island">
       <button id="play" class="icon" data-i18n-title="transport.play"><svg class="icon-play"><use href="#i-play"/></svg><svg class="icon-stop"><use href="#i-stop"/></svg></button>
       <button id="metronome" class="icon" data-i18n-title="transport.metronome" aria-pressed="true"><svg><use href="#i-metronome"/></svg></button>
       <button id="mixer-button" class="icon" aria-pressed="false" data-i18n-title="mixer.open" data-i18n-label="mixer.open"><svg><use href="#i-mixer"/></svg></button>
-      <span id="position">1.1</span>
-      <label class="bpm"><span data-i18n="label.bpm"></span><input id="bpm" type="number" min="20" max="999" step="1"></label>
+      <span class="cell"><span id="position">1.1</span><small data-i18n="label.position"></small></span>
+      <label class="bpm cell"><span data-i18n="label.bpm"></span><input id="bpm" type="number" min="20" max="999" step="1"><small data-i18n="label.bpm"></small></label>
+      </div>
     </div>
     <div class="tools">
       <button id="settings-button" data-i18n-title="settings.title" aria-expanded="false" aria-controls="settings"><svg><use href="#i-gear"/></svg></button>
@@ -68,7 +71,12 @@
 
   <section id="settings" hidden>
     <h2 data-i18n="settings.title"></h2>
-    <div role="group" data-i18n-label="theme.group">
+    <div role="group" data-i18n-label="style.group">
+      <h3 data-i18n="style.group"></h3>
+        <button class="row" data-style-name="studio"><span data-i18n="style.studio"></span></button>
+        <button class="row" data-style-name="kawaii"><span data-i18n="style.kawaii"></span></button>
+    </div>
+    <div id="theme-group" role="group" data-i18n-label="theme.group">
       <h3 data-i18n="theme.group"></h3>
         <button class="row" data-theme-name="night"><i class="swatch"></i><span data-i18n="theme.night"></span></button>
         <button class="row" data-theme-name="candy"><i class="swatch"></i><span data-i18n="theme.candy"></span></button>
