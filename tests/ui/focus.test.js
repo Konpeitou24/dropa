@@ -58,11 +58,13 @@ test("moving the focus sideways keeps the keyboard height and slides in from tha
     const x = await page.evaluate((at) => {
       setFocus(focus.track, at, at + 4);
       openRoll();
-      return parseFloat($("notes").getAnimations()[0].effect.getKeyframes()[0].transform.slice("translateX(".length));
+      return parseFloat($("roll-ruler").getAnimations()[0].effect.getKeyframes()[0].translate);
     }, from);
     assert.equal(Math.sign(x), sign);
     await page.waitForTimeout(450);
     assert.equal(await page.evaluate(() => $("roll-scroll").scrollTop), 200);
+    assert.equal(await page.locator(".old-view").count(), 0);
+    assert.equal(await page.evaluate(() => $("roll-scroll").style.overflowX), "");
   }
   assert.deepEqual(page.errors, []);
 });

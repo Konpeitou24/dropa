@@ -40,17 +40,20 @@ function openRoll() {
   closing = null;
   const panel = $("roll");
   panel.hidden = false;
+  // 同じ幅で横へ移る時は、移る前の盤を写しておき、並べて流す
+  const pan = moved && !wasClosed && side && Number($("grid").style.getPropertyValue("--beats")) === rollLength()
+    ? copyView() : null;
   if (moved) $("roll-scroll").scrollLeft = 0;
   if (moved) $("notes").replaceChildren();  // 別の範囲の音からは、滑らせずに入れ替える
   const wasDrum = drumRoll;
   renderRoll();
   // 移った向きから入ってくる(右へ移れば右から)。トラックだけ替えた時は、その場で切り替える
-  if (moved && !wasClosed) glide(side, Math.abs(focus.from - oldFrom));
+  if (pan) panView(pan, side, Math.abs(focus.from - oldFrom));
+  else if (moved && !wasClosed) animate($("notes"), [{ opacity: 0 }, { opacity: 1 }], 220);
 
   const scroller = $("roll-scroll");
-  // 高さは勝手に動かさない。動かすのは開く時と段の種類が替わる時、別のトラックの音が1つも見えない時だけ
-  const seen = (n) => { const y = rowOf(n[0]) * (scroller.scrollHeight / rowCount()) - scroller.scrollTop; return y >= 0 && y < scroller.clientHeight; };
-  if (wasClosed || wasDrum !== drumRoll || (!sameTrack && notes.length && !notes.some(seen))) {
+  // 同じトラックを横へ移るだけなら高さは変えない。トラックを替えた時は、その音の高さへ滑る
+  if (wasClosed || wasDrum !== drumRoll || (!sameTrack && notes.length)) {
     const middle = notes.length ? notes.reduce((sum, n) => sum + rowOf(n[0]), 0) / notes.length
       : drumRoll ? rowCount() - 1 : rowOf(60);
     const top = ((middle + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
@@ -75,17 +78,6 @@ function closeRoll(immediately = false) {
     panel.hidden = true;
   }
   clearFocus();
-}
-
-// 横へ移った分だけ、音がまとめて滑ってくる(遠くへ移っても、盤の半分まで)
-function glide(side, beats) {
-  const width = $("grid").offsetWidth;
-  const from = side * Math.min(width / 2, (beats * width) / rollLength()) || 0;
-  for (const node of $("notes").children) node.getAnimations().forEach((a) => a.cancel());  // 1音ずつは弾ませない
-  const layers = [$("notes"), $("peek-notes"), ...document.querySelectorAll(".aside-area .note")];
-  for (const layer of layers) {
-    animate(layer, [{ transform: `translateX(${from}px)`, opacity: side ? 0.3 : 0 }, { transform: "none", opacity: getComputedStyle(layer).opacity }], 280);
-  }
 }
 
 // 曲の状態が変わるたびに描き直す

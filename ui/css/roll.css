@@ -36,6 +36,9 @@
 .aside-area .line { opacity: 0.45; transition: none; }
 .note.aside { opacity: 0.28; pointer-events: none; transition: none; }
 
+.old-view { position: absolute; inset: 0; pointer-events: none; }
+.old-view .line { transition: none; }
+
 /* ---- 動き ---- */
 :root { --ease: cubic-bezier(0.16, 1, 0.3, 1); }
 .note { transition: left 0.09s var(--ease), width 0.09s var(--ease), top 0.09s var(--ease), box-shadow 0.08s, filter 0.08s, transform 0.09s var(--ease); }
