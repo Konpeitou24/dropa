@@ -72,7 +72,7 @@ function createLane(track) {
   lane.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     const rect = area.getBoundingClientRect();
-    const count = $("ruler").childElementCount * 4;
+    const count = barsInView() * 4;
     const first = Number($("ruler").dataset.first ?? 0) * 4;
     const beatAt = (x) => first + (Math.min(rect.width - 1, Math.max(0, x - rect.x)) / rect.width) * count;
     const anchor = barStart(beatAt(event.clientX));
