@@ -91,7 +91,8 @@ function renderRoll() {
   $("roll").dataset.color = (track.id - 1) % 6;  // ノートはトラックの色にする
   const grid = $("grid");
   grid.style.setProperty("--beats", length);
-  grid.classList.toggle("long", length > 32);  // 長い時は16分の線を省く
+  applyZoom();
+  grid.classList.toggle("long", length / shownZoom() > 32);  // 一度に多く見える時は16分の線を省く
 
   // 線は使い回して、範囲の長さが変わる時は滑って詰まる
   const box = $("grid-lines");

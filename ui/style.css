@@ -53,7 +53,9 @@ svg { stroke-linejoin: round; }
 [data-theme-name="night"] .swatch { background: linear-gradient(135deg, #11131f 50%, #8b9bff 50%); }
 [data-theme-name="candy"] .swatch { background: linear-gradient(135deg, #fff5fb 50%, #ff7ab8 50%); }
 [data-theme-name="mint"] .swatch { background: linear-gradient(135deg, #0f1a19 50%, #4fe0b6 50%); }
-[data-theme-name][aria-pressed="true"], [data-size-name][aria-pressed="true"], [data-style-name][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+#settings .choices { display: flex; gap: 0.2rem; }
+#settings .choices > button { flex: 1; justify-content: center; }
+[data-theme-name][aria-pressed="true"], [data-size-name][aria-pressed="true"], [data-style-name][aria-pressed="true"], [data-bars][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .switch { width: 1.7rem; height: 0.95rem; border-radius: 1rem; flex-shrink: 0; position: relative; background: color-mix(in srgb, currentColor 25%, transparent); transition: background 0.1s var(--ease); }
 .switch::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: currentColor; transition: transform 0.1s var(--ease); }
 #auto-skip[aria-pressed="true"] .switch { background: var(--accent); }

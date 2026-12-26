@@ -72,6 +72,8 @@ window.LANG = {
   "menu.unmute": "ミュートを解除",
   "menu.unsolo": "ソロを解除",
   "menu.removeTrack": "トラックを削除",
+  "bars.group": "ピアノロールに表示する小節数",
+  "bars.all": "全部",
   "chord.title": "和音",
   "chord.autoSkip": "奏法指示を自動除外",
   "track.peek": "ゴースト表示(ピアノロールの後ろに薄く出す)",

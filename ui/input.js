@@ -66,9 +66,28 @@ function showHover(event) {
 const kRowMin = 0.7, kRowMax = 3, kZoomMax = 16;
 let rowHeight = load("rowHeight", 1.4), zoomX = load("zoomX", 1);
 
+// 横は「最初に表示する小節数」が基準。それより長い範囲は横へ送る(0 はすべて表示)
+let barsShown = load("barsShown", 8);
+const fitZoom = () => (barsShown && focus ? Math.max(1, rollLength() / 4 / barsShown) : 1);
+const shownZoom = () => Math.max(1, zoomX * fitZoom());
+
+function applyBarsShown(count) {
+  barsShown = count;
+  store("barsShown", count);
+  store("zoomX", zoomX = 1);  // 選んだ小節数がそのまま見えるように戻す
+  for (const button of document.querySelectorAll("#settings [data-bars]")) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.bars) === count));
+  }
+  if (rollOpen() && focus) {
+    renderRoll();
+    $("roll-scroll").scrollLeft = 0;
+    placeChords();
+  }
+}
+
 function applyZoom() {
   $("roll").style.setProperty("--row-h", `${rowHeight}rem`);
-  $("roll").style.setProperty("--zoom-x", zoomX);
+  $("roll").style.setProperty("--zoom-x", shownZoom());
 }
 
 function zoomRoll(event) {
@@ -77,7 +96,7 @@ function zoomRoll(event) {
   const within = (value, low, high) => Math.min(high, Math.max(low, value));
   const before = $("grid").getBoundingClientRect();
   const atX = (event.clientX - before.x) / before.width, atY = (event.clientY - before.y) / before.height;
-  if (event.shiftKey) store("zoomX", zoomX = within(zoomX * factor, 1, kZoomMax));
+  if (event.shiftKey) store("zoomX", zoomX = within(shownZoom() * factor, 1, Math.max(kZoomMax, fitZoom())) / fitZoom());
   else store("rowHeight", rowHeight = within(rowHeight * factor, kRowMin, kRowMax));
   hideHover();
   applyZoom();
@@ -93,6 +112,10 @@ document.addEventListener("wheel", (event) => {
 }, { passive: false });
 
 function buildInput() {
+  for (const button of document.querySelectorAll("#settings [data-bars]")) {
+    button.addEventListener("click", () => applyBarsShown(Number(button.dataset.bars)));
+    button.setAttribute("aria-pressed", String(Number(button.dataset.bars) === barsShown));
+  }
   applyZoom();
   showPreviewButton();
   $("preview").addEventListener("click", () => {
