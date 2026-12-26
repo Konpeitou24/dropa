@@ -43,15 +43,15 @@ const wheelChord = (event) => modifiers(event).join("+");
 
 const kKeyNames = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Backspace: "BackSpace", Escape: "Esc" };
 // 記号キーは、お使いのキーボードの刻印で見せる
-let layout = null;
+let keyLayout = null;
 navigator.keyboard?.getLayoutMap?.().then((map) => {
-  layout = map;
+  keyLayout = map;
   showShortcutTitles();
   if (typeof showKeys === "function") showKeys();
 }).catch(() => {});
 
 function chordText(chord) {
-  return chord.split("+").map((part) => kKeyNames[part] ?? layout?.get(part)?.toUpperCase() ?? part.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "テンキー")).join("+");
+  return chord.split("+").map((part) => kKeyNames[part] ?? keyLayout?.get(part)?.toUpperCase() ?? part.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "テンキー")).join("+");
 }
 const shortcutText = (command) => (keysOf(command)[0] ? chordText(keysOf(command)[0]) : t("keys.none"));
 
