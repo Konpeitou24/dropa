@@ -14,6 +14,16 @@ function panTimeline(from, dx) {
   if (!frame) movePlayhead();
 }
 
+// 見ている範囲が動く間は、位置の動き(アニメーション)を切る。残すとノートが目盛りより遅れてついてくる
+let shownView = "", slideTimer = 0;
+function holdStill(view) {
+  if (view === shownView) return;
+  shownView = view;
+  $("arrange").classList.add("sliding");
+  clearTimeout(slideTimer);
+  slideTimer = setTimeout(() => $("arrange").classList.remove("sliding"), 150);
+}
+
 function renderRuler() {
   const ruler = $("ruler");
   if (!ruler.clientWidth) return;
@@ -40,6 +50,7 @@ function renderRuler() {
       return node;
     }));
   }
+  holdStill(`${viewBar}:${count}`);
   ruler.dataset.first = viewBar;
   ruler.style.setProperty("--shift", viewBar - first);
   ruler.style.setProperty("--bars", count);
