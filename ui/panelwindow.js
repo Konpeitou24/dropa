@@ -42,5 +42,7 @@ host?.addEventListener("message", ({ data }) => {
   const fresh = data.id !== shownId;
   shownId = data.id;
   view.show(data.values, fresh);
+  view.flush();  // 窓が現れる前に描き終える
+  setTimeout(() => post("drawn"), 50);
 });
 post("ready");

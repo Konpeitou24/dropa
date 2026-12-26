@@ -527,6 +527,7 @@ test("the panel window draws the 808, turns knobs and hands keys back", async ()
     const page = await app.open(size, "panel.html");
     await page.evaluate(() => window.deliver({ type: "state", id: 2, values: [0.5, 0.5, 0.5, 0.5, 0.5] }));
     await page.waitForFunction(() => view.state.renderer && !view.state.frame && view.state.lcd === "READY");
+    await page.waitForFunction(() => window.sent.includes("drawn"));
     assert.ok(await page.evaluate(() => {  // 立体が実際に描けている(真ん中の画素が塗られている)
       const gl = view.node.querySelector("canvas").getContext("webgl2"), pixel = new Uint8Array(4);
       gl.readPixels(720, 300, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);

@@ -13,6 +13,11 @@ constexpr wchar_t kClass[] = L"DropaPanelWindow";
 constexpr int kWidth = 736;  // 96dpi の時の幅。高さは筐体の比(12:5)
 constexpr DWORD kCornerAttribute = 33;  // DWMWA_WINDOW_CORNER_PREFERENCE (古い SDK には無い)
 constexpr DWORD kRoundCorner = 2;       // DWMWCP_ROUND
+constexpr UINT_PTR kRevealTimer = 1;    // 描けた知らせが来ない時も、この後には見せる
+constexpr UINT kRevealWait = 600;
+
+// 隠したまま(cloak)にすると、窓は出ていても画面には映らない
+void cloak(HWND window, BOOL on) { DwmSetWindowAttribute(window, DWMWA_CLOAK, &on, sizeof on); }
 
 }  // namespace
 
@@ -24,8 +29,8 @@ bool PanelWindow::command(const std::string& command) {
         wanted_ = true;
         if (!window_) create();
         else if (ready_) {
+            if (!IsWindowVisible(window_)) show();
             send(state_);
-            show();
         }
     } else if (action == "hide") {
         wanted_ = false;
@@ -56,6 +61,8 @@ void PanelWindow::create() {
     }
     const DWORD corner = kRoundCorner;
     DwmSetWindowAttribute(window_, kCornerAttribute, &corner, sizeof corner);
+    const BOOL still = TRUE;  // 現れる時の Windows の効果は使わない
+    DwmSetWindowAttribute(window_, DWMWA_TRANSITIONS_FORCEDISABLED, &still, sizeof still);
     placeDefault();
 
     main_.environment()->CreateCoreWebView2Controller(
@@ -74,6 +81,10 @@ void PanelWindow::create() {
 void PanelWindow::onControllerCreated(ICoreWebView2Controller* controller) {
     controller_ = controller;
     controller_->get_CoreWebView2(&webview_);
+
+    // 画面を描く前の下地は白なので、筐体の周りと同じ暗い色にする
+    Microsoft::WRL::ComPtr<ICoreWebView2Controller2> controller2;
+    if (SUCCEEDED(controller_.As(&controller2))) controller2->put_DefaultBackgroundColor({255, 23, 24, 28});
 
     Microsoft::WRL::ComPtr<ICoreWebView2Settings> settings;
     webview_->get_Settings(&settings);
@@ -106,8 +117,11 @@ void PanelWindow::onMessage(const std::string& message) {
     if (message.rfind("{", 0) == 0) return main_.send(message);  // 操作は本体の画面へ
     if (message == "ready") {
         ready_ = true;
-        send(state_);
         if (wanted_) show();
+        send(state_);
+    } else if (message == "drawn") {
+        cloak(window_, FALSE);
+        KillTimer(window_, kRevealTimer);
     } else if (message == "drag") {
         RECT box{};
         GetWindowRect(window_, &box);
@@ -129,7 +143,9 @@ void PanelWindow::send(const std::string& json) {
 
 void PanelWindow::show() {
     if (controller_) controller_->put_IsVisible(TRUE);
+    cloak(window_, TRUE);  // 中身が描けてから見せる
     ShowWindow(window_, SW_SHOWNOACTIVATE);
+    SetTimer(window_, kRevealTimer, kRevealWait, nullptr);
 }
 
 void PanelWindow::place(int x, int y) {
@@ -176,6 +192,10 @@ LRESULT CALLBACK PanelWindow::procedure(HWND window, UINT message, WPARAM wParam
     switch (message) {
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;  // クリックは受けるが、手前(操作中)は本体のまま
+    case WM_TIMER:
+        cloak(window, FALSE);
+        KillTimer(window, kRevealTimer);
+        return 0;
     case WM_SIZE:
         if (self && self->controller_) {
             RECT bounds{};

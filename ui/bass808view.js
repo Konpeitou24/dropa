@@ -65,17 +65,22 @@ function createBassView(host) {
     words("LOW END MODULE", 0, 122, "600 9px 'Segoe UI', sans-serif", "#6f737c", "center", 4);
   }
 
+  // 溜まった頼みを描く
+  function flush() {
+    cancelAnimationFrame(bassPanel.frame);
+    bassPanel.frame = 0;
+    if (!bassPanel.regions.length) return;
+    const state = { knobs: bassPanel.values, press: bassPanel.press, led: bassPanel.led };
+    const regions = bassPanel.regions.includes(null) ? [null] : bassPanel.regions;
+    for (const part of regions) bassPanel.renderer.draw(state, part);
+    bassPanel.regions = [];
+  }
+
   // 次の画面更新で描く。region が無ければ全体。同じ更新の間の頼みは、まとめて描く
   function drawBass(region = null) {
     if (!bassPanel.renderer) return;
     bassPanel.regions.push(region);
-    bassPanel.frame ||= requestAnimationFrame(() => {
-      const state = { knobs: bassPanel.values, press: bassPanel.press, led: bassPanel.led };
-      const regions = bassPanel.regions.includes(null) ? [null] : bassPanel.regions;
-      for (const part of regions) bassPanel.renderer.draw(state, part);
-      bassPanel.regions = [];
-      bassPanel.frame = 0;
-    });
+    bassPanel.frame ||= requestAnimationFrame(flush);
   }
 
   function showLcd(text) {
@@ -181,6 +186,7 @@ function createBassView(host) {
     node: bassPanel.node,
     state: bassPanel,  // テストで描画の様子を見る
     flash,
+    flush,
     // fresh: 別のトラックに切り替わった時。画面の表示を戻す
     show(values, fresh) {
       bassPanel.values = [...values];
