@@ -103,7 +103,7 @@
         <button id="plugins-add" class="chip"><svg><use href="#i-plus"/></svg><span data-i18n="plugins.addFolder"></span></button>
       </aside>
       <div class="plugins-main">
-        <div id="plugins-tabs" role="tablist">
+        <div id="plugins-tabs" class="subtabs" role="tablist">
           <button role="tab" data-tab="all"><span data-i18n="plugins.all"></span><small></small></button>
           <button role="tab" data-tab="favorite"><span data-i18n="plugins.favorite"></span><small></small></button>
           <button role="tab" data-tab="hidden"><span data-i18n="plugins.hidden"></span><small></small></button>
@@ -115,24 +115,30 @@
   </section>
 
   <section id="settings" hidden>
-    <div role="group" data-i18n-label="style.group">
+    <div id="settings-tabs" class="subtabs" role="tablist">
+      <button role="tab" data-section="look" data-i18n="settings.look"></button>
+      <button role="tab" data-section="roll" data-i18n="settings.roll"></button>
+      <button role="tab" data-section="chord" data-i18n="settings.chord"></button>
+    </div>
+    <div class="settings-body">
+    <div role="group" data-section="look" data-i18n-label="style.group">
       <h3 data-i18n="style.group"></h3>
         <button class="row" data-style-name="studio"><span data-i18n="style.studio"></span></button>
         <button class="row" data-style-name="kawaii"><span data-i18n="style.kawaii"></span></button>
     </div>
-    <div id="theme-group" role="group" data-i18n-label="theme.group">
+    <div id="theme-group" role="group" data-section="look" data-i18n-label="theme.group">
       <h3 data-i18n="theme.group"></h3>
         <button class="row" data-theme-name="night"><i class="swatch"></i><span data-i18n="theme.night"></span></button>
         <button class="row" data-theme-name="candy"><i class="swatch"></i><span data-i18n="theme.candy"></span></button>
         <button class="row" data-theme-name="mint"><i class="swatch"></i><span data-i18n="theme.mint"></span></button>
     </div>
-    <div role="group" data-i18n-label="size.group">
+    <div role="group" data-section="look" data-i18n-label="size.group">
       <h3 data-i18n="size.group"></h3>
         <button class="row" data-size-name="small"><span data-i18n="size.small"></span></button>
         <button class="row" data-size-name="medium"><span data-i18n="size.medium"></span></button>
         <button class="row" data-size-name="large"><span data-i18n="size.large"></span></button>
     </div>
-    <div role="group" data-i18n-label="bars.group">
+    <div role="group" data-section="roll" data-i18n-label="bars.group">
       <h3 data-i18n="bars.group"></h3>
         <div class="choices">
           <button class="row" data-bars="4">4</button>
@@ -141,9 +147,10 @@
           <button class="row" data-bars="0" data-i18n="bars.all"></button>
         </div>
     </div>
-    <div role="group" data-i18n-label="chord.title">
-      <h3 data-i18n="chord.title"></h3>
+    <div role="group" data-section="chord" data-i18n-label="chord.guess">
+      <h3 data-i18n="chord.guess"></h3>
         <button class="row" id="auto-skip"><i class="switch"></i><span data-i18n="chord.autoSkip"></span></button>
+    </div>
     </div>
   </section>
 

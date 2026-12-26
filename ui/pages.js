@@ -39,7 +39,15 @@ function resetPages() {
 function renderNav() {
   const area = areaOf(currentPage);
   document.body.dataset.area = area;
-  for (const button of $("nav-areas").children) button.setAttribute("aria-selected", String(button.dataset.area === area));
+  // 「表示と操作」の中の切り替え
+function openSection(section) {
+  for (const tab of $("settings-tabs").children) tab.setAttribute("aria-selected", String(tab.dataset.section === section));
+  for (const group of document.querySelectorAll("#settings [role=group]")) group.hidden = group.dataset.section !== section;
+}
+
+for (const tab of $("settings-tabs").children) tab.addEventListener("click", () => openSection(tab.dataset.section));
+openSection("look");
+for (const button of $("nav-areas").children) button.setAttribute("aria-selected", String(button.dataset.area === area));
   for (const button of $("nav-pages").children) {
     button.hidden = areaOf(button.dataset.page) !== area;
     button.setAttribute("aria-selected", String(button.dataset.page === currentPage));

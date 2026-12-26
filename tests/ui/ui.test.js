@@ -38,6 +38,7 @@ test("a long range starts with 8 bars in view, and the setting changes it", asyn
   assert.ok(Math.abs((await visibleBars(page)) - 8) < 0.2);
   await page.click('[data-area="env"]');
   await page.click('[data-page="look"]');
+  await page.click('[data-section="roll"]');
   await page.click('[data-bars="16"]');
   assert.ok(Math.abs((await visibleBars(page)) - 16) < 0.3);
 });
@@ -127,6 +128,19 @@ for (const [width, height] of [[480, 700], [800, 500], [1280, 720], [1366, 768],
     assert.deepEqual(page.errors, []);
   });
 }
+
+test("the settings tabs show one group of settings at a time", async () => {
+  const page = await app.open();
+  await page.click('[data-area="env"]');
+  await page.click('[data-page="look"]');
+  const shown = () => page.locator("#settings [role=group]:visible h3").allInnerTexts();
+  assert.deepEqual(await shown(), ["スタイル", "大きさ"]);
+  await page.click('[data-section="roll"]');
+  assert.deepEqual(await shown(), ["表示する小節数"]);
+  await page.click('[data-section="chord"]');
+  assert.deepEqual(await shown(), ["コードの予想"]);
+  assert.deepEqual(page.errors, []);
+});
 
 test("the plug-in manager lists, filters, stars and closes", async () => {
   const page = await app.open();

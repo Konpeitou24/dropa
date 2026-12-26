@@ -56,9 +56,10 @@ body:not(.has-project)[data-area="work"] #nav-pages { display: none; }
 /* 「環境」のページは、上の帯の下を覆う */
 #settings, #plugins { position: fixed; inset: var(--header) 0 0 0; z-index: 9; background: var(--bg); }
 #settings[hidden], #plugins[hidden] { display: none; }
-#settings {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); align-content: start;
-  gap: 0.6rem; overflow-y: auto; padding: 0.7rem 0.9rem;
+#settings { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.4rem 0.9rem 0.7rem; }
+.settings-body {
+  min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
 }
 #settings [role="group"] { padding: 0.6rem; background: var(--panel); border-radius: 0.3rem; }
 #settings h3 { font-size: 0.85rem; font-weight: 600; opacity: 0.7; margin-bottom: 0.2rem; }
@@ -476,10 +477,10 @@ body.panning #playhead, body.panning .focus { transition: none; }
 #plugin-folders small { font-size: 0.68rem; opacity: 0.55; white-space: nowrap; }
 #plugin-folders li.missing .path { opacity: 0.45; }
 .plugins-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: 0.3rem; }
-#plugins-tabs { display: flex; gap: 0.2rem; padding: 0.3rem 0.3rem 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
-#plugins-tabs button { display: flex; gap: 0.4rem; align-items: baseline; padding: 0.3rem 0.8rem; background: none; border: 0; border-bottom: 2px solid transparent; color: inherit; cursor: pointer; opacity: 0.6; }
-#plugins-tabs button[aria-selected="true"] { opacity: 1; border-bottom-color: var(--accent); }
-#plugins-tabs small { font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.subtabs { flex-shrink: 0; display: flex; gap: 0.2rem; padding: 0.3rem 0.3rem 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
+.subtabs button { display: flex; gap: 0.4rem; align-items: baseline; padding: 0.3rem 0.8rem; background: none; border: 0; border-bottom: 2px solid transparent; color: inherit; cursor: pointer; opacity: 0.6; }
+.subtabs button[aria-selected="true"] { opacity: 1; border-bottom-color: var(--accent); }
+.subtabs small { font-size: 0.7rem; font-variant-numeric: tabular-nums; }
 #plugin-list { flex: 1; min-height: 0; overflow-y: auto; }
 #plugin-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.6rem; border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
 #plugin-list li:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
