@@ -325,21 +325,19 @@ test("hints use the app's own tooltip, never the system one", async () => {
   await page.locator("#tooltip").waitFor({ state: "visible" });
   assert.equal(await page.locator("#metronome").getAttribute("title"), null);
   assert.ok((await page.locator("#tooltip").textContent()).length > 0);
-  // away from the top edge, the tooltip sits above the cursor
-  const zoomable = page.locator("#roll-close");
-  const box = await zoomable.boundingBox();
-  await zoomable.hover();
-  await page.locator("#tooltip").waitFor({ state: "visible" });
-  const shown = await page.locator("#tooltip").boundingBox();
-  assert.ok(shown.y + shown.height < box.y + box.height / 2);
-  // at the top edge there is no room above: it moves beside the cursor, never under it
-  await page.mouse.move(0, 400);
-  const top = await page.locator("#metronome").boundingBox();
-  const x = top.x + top.width / 2, y = top.y + top.height / 2;
-  await page.mouse.move(x, y);
-  await page.locator("#tooltip").waitFor({ state: "visible" });
-  const beside = await page.locator("#tooltip").boundingBox();
-  assert.ok(beside.y < y && (beside.x > x + 10 || beside.x + beside.width < x - 10));
+  // the tooltip hugs the cursor: just above it, or just below it at the top edge
+  const near = async (selector, fx, fy) => {
+    await page.mouse.move(0, 400);
+    const box = await page.locator(selector).boundingBox();
+    const x = box.x + box.width * fx, y = box.y + box.height * fy;
+    await page.mouse.move(x, y);
+    await page.locator("#tooltip").waitFor({ state: "visible" });
+    return { y, shown: await page.locator("#tooltip").boundingBox() };
+  };
+  const low = await near("#roll-close", 0.5, 0.8);
+  assert.ok(Math.abs(low.y - (low.shown.y + low.shown.height) - 6) < 2);
+  const high = await near("#metronome", 0.5, 0.3);
+  assert.ok(Math.abs(high.shown.y - high.y - 22) < 2);
 });
 
 test("the peak lamp lights above 0 dB, per side, and goes out by itself shortly after", async () => {

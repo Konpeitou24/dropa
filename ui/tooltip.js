@@ -18,21 +18,11 @@ function placeTip() {
   if (!owner?.isConnected) return hideTip();
   tip.node.textContent = owner.dataset.tip;
   tip.node.hidden = false;
-  const box = owner.getBoundingClientRect(), own = tip.node.getBoundingClientRect(), gap = 6;
-  // カーソルに隠れないように必ず上へ出す。部品からはみ出して書いてある数値などは隠さない
-  const rects = [box, ...[...owner.children].map((child) => child.getBoundingClientRect()).filter((r) => r.height)];
-  const above = Math.min(...rects.map((r) => r.top)), below = Math.max(...rects.map((r) => r.bottom));
-  const small = below - above <= 48;  // 大きい部品では、離れすぎないようにカーソルのそばへ
-  const middle = small ? box.x + box.width / 2 : tip.x;
-  let left = middle - own.width / 2;
-  let top = (small ? Math.min(above - gap, tip.y - 12) : tip.y - 12) - own.height;
-  // 画面の上端で入らない時も下へは回さず、上端に寄せてカーソルの横へ
-  if (top < 2) {
-    top = 2;
-    left = tip.x + 16 + own.width <= innerWidth - gap ? tip.x + 16 : tip.x - 16 - own.width;
-  }
-  tip.node.style.left = `${Math.min(Math.max(gap, left), innerWidth - own.width - gap)}px`;
-  tip.node.style.top = `${top}px`;
+  const own = tip.node.getBoundingClientRect(), gap = 6;
+  // 部品ではなくカーソルを基準に、すぐ上へ。画面の上端で入らない時は、矢印のすぐ下へ
+  const above = tip.y - gap - own.height;
+  tip.node.style.left = `${Math.min(Math.max(gap, tip.x - own.width / 2), innerWidth - own.width - gap)}px`;
+  tip.node.style.top = `${above >= 2 ? above : tip.y + 22}px`;
 }
 
 // 画面の処理は今まで通り title を書けばよい。ここで data-tip に移す
