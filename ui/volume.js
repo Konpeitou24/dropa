@@ -1,10 +1,13 @@
 "use strict";
 
-// トラックリストの音量。数字を長押し(またはそのまま上下に引く)と、縦のスライダーがその場に出る。
-// つまみがマウスの位置に出るので、開いた瞬間に音量は変わらない。離すと確定する
-const kHoldMs = 220, kRailRem = 11, kEdge = 14, kBelowRem = 2.2;
+// トラックリストの音量。数字を長押し(またはそのまま引く)と、スライダーがその場に出る。
+// つまみがマウスの位置に出るので、開いた瞬間に音量は変わらない。離すと確定する。
+// トラックは縦向き。マスターは画面の一番下にあるので横向き(wide)
+const kHoldMs = 220, kRailRem = 11, kEdge = 14;
 
-function volumeButton(read, write) {
+function volumeButton(read, write, wide = false) {
+  // 引く向きの座標。右と上が「大きく」
+  const along = (event) => (wide ? event.clientX : -event.clientY);
   const button = element("button", "vol", gainText(read()));
   button.type = "button";
   button.title = t("track.volume");
@@ -15,7 +18,7 @@ function volumeButton(read, write) {
     event.preventDefault();
     button.setPointerCapture(event.pointerId);
     const start = fromGain(read());
-    let value = start, last = event.clientY, popup = null, fader = null, output = null, height = 0, speed = 1;
+    let value = start, last = along(event), popup = null, fader = null, output = null, length = 0;
     const paint = () => {
       fader.style.setProperty("--v", value);
       output.textContent = gainText(toGain(value));
@@ -23,8 +26,8 @@ function volumeButton(read, write) {
     };
     const open = () => {
       if (popup) return;
-      popup = element("div", "volume-popup");
-      fader = element("div", "fader held");
+      popup = element("div", wide ? "volume-popup wide" : "volume-popup");
+      fader = element("div", wide ? "fader wide held" : "fader held");
       fader.append(element("i", "rail"), element("i", "knob"));
       output = element("output", "db");
       popup.append(fader, output);
@@ -32,31 +35,32 @@ function volumeButton(read, write) {
       // 画面の端で入り切らない時は、つまみの位置は変えずに目盛りを詰める
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const full = kRailRem * rem;
-      const above = (last - kEdge) / Math.max(0.001, 1 - start);
-      const below = (window.innerHeight - kBelowRem * rem - last) / Math.max(0.001, start);
-      height = Math.min(full, above, below);
-      // 一番下(マスター)のように詰めきれない所では、上へずらして収める。
-      // 下へ引ける距離が短いので、その分少ない動きで大きく変わるようにする
-      const cramped = height < full / 3;
-      if (cramped) {
-        height = full;
-        speed = Math.min(3, Math.max(1, (start * full) / Math.max(1, window.innerHeight - last)));
-      }
-      fader.style.height = `${height}px`;
-      paint();  // 数字を入れてから、全体の高さを測る
+      const at = Math.abs(last);
+      const size = wide ? window.innerWidth : window.innerHeight;
+      // 縦は上端が最大、横は右端が最大
+      const before = wide ? value : 1 - value;
+      length = Math.max(full / 3, Math.min(full,
+        (at - kEdge) / Math.max(0.001, before), (size - kEdge - at) / Math.max(0.001, 1 - before)));
+      fader.style[wide ? "width" : "height"] = `${length}px`;
+      paint();  // 数字を入れてから、全体の大きさを測る
       const box = button.getBoundingClientRect();
-      popup.style.left = `${box.x + box.width / 2}px`;
-      const top = last - (1 - start) * height - fader.offsetTop;
-      popup.style.top = `${Math.max(4, Math.min(top, window.innerHeight - popup.offsetHeight - 4))}px`;
+      const fit = (place, space) => `${Math.max(4, Math.min(place, space - 4))}px`;
+      if (wide) {
+        popup.style.left = fit(at - before * length - fader.offsetLeft, window.innerWidth - popup.offsetWidth);
+        popup.style.top = fit(box.y + box.height / 2 - popup.offsetHeight / 2, window.innerHeight - popup.offsetHeight);
+      } else {
+        popup.style.left = `${box.x + box.width / 2}px`;
+        popup.style.top = fit(at - before * length - fader.offsetTop, window.innerHeight - popup.offsetHeight);
+      }
       animate(popup, [{ opacity: 0 }, { opacity: 1 }], 120);
     };
     const hold = setTimeout(open, kHoldMs);
     const move = (next) => {
-      if (!popup && Math.abs(next.clientY - event.clientY) <= 3) return;
+      if (!popup && Math.abs(along(next) - along(event)) <= 3) return;
       open();
       // Shift中は細かく
-      value = Math.min(1, Math.max(0, value - ((next.clientY - last) / height) * (next.shiftKey ? 0.25 : speed)));
-      last = next.clientY;
+      value = Math.min(1, Math.max(0, value + ((along(next) - last) / length) * (next.shiftKey ? 0.25 : 1)));
+      last = along(next);
       paint();
       write(toGain(value), false);
     };
@@ -92,5 +96,5 @@ const masterVolume = volumeButton(() => project?.master ?? 1, (volume, commit) =
   project.master = volume;
   renderMaster();  // 横のつまみとミキサーの数字も合わせる
   send({ type: "setMaster", volume, commit });
-});
+}, true);
 masterStrip.rowDb.replaceWith(masterStrip.rowDb = masterVolume.node);
