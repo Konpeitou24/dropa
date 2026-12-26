@@ -1,26 +1,60 @@
 # Dropa
 
-Drop A Wave。Windows 向けの自作 DAW(開発中)。
+**Drop A Wave** — a compact DAW for Windows, built with C++ and WebView2. Work in progress.
 
-## ビルド
-Visual Studio 2022(C++ によるデスクトップ開発)が必要です。`build.bat` を実行すると、
-必要なライブラリを `third_party/` に取得してビルドし、起動します。
+日本語の設計メモは [設計メモ.md](設計メモ.md) にあります。
 
-`watch.bat` を起動しておくと、`build.request` というファイルができるたびに自動でビルドします。
+## What it does today
+- Instrument tracks with a simple built-in synth, and a piano roll without clips: drag across bars on the timeline and edit them below
+- Drum sampler: built-in sounds, drag and drop your own files, hi-hat choke, cymbal stop, one-click parallel out
+- Mixer, chord name estimation, ghost notes, undo/redo, autosave
+- VST3: lists installed plug-ins. **Loading and playing them is not implemented yet**
 
-## 構成
-| フォルダ | 役割 |
+## Build and run
+Requirements: Windows 10/11 and Visual Studio 2022 (or Build Tools) with *Desktop development with C++*.
+
+```
+build.bat
+```
+
+The first run downloads the libraries into `third_party/`, runs the C++ tests, builds `bin\Dropa.exe` and starts it.
+`watch.bat` rebuilds whenever a file named `build.request` appears.
+
+The chord estimation has its own test (Node.js): `node tests/chords_test.js`
+
+## Layout
+| Folder | Role |
 |---|---|
-| src/core | 曲のデータと `.dropa` の読み書き(OS・画面に依存しない) |
-| src/viewmodel | 画面からの命令の処理 |
-| src/view | WebView2 とウィンドウ |
-| src/platform | Windows 固有の処理 |
-| ui | 画面(HTML / CSS / JavaScript) |
-| tests | core と viewmodel のテスト |
+| `src/core` | Song data, playback, `.dropa` files. No OS or UI dependencies |
+| `src/viewmodel` | Handles commands from the UI (`Commands.cpp` lists them all) |
+| `src/audio` | Interface to the audio output |
+| `src/view` | Window and WebView2 |
+| `src/platform` | Windows-specific code (WASAPI, folders, logging) |
+| `ui` | The interface (plain HTML, CSS and JavaScript, no framework) |
+| `tests` | Tests for core, viewmodel and chord estimation |
 
-## .dropa
-中身は zip です。`project.json`(名前・BPM・トラック)が入り、今後の音声なども同じ中に追加します。
-開くと作業フォルダに展開して編集し、操作が2秒止まると自動で保存します(Ctrl+S でも保存)。
+## How the pieces talk
+The UI and C++ exchange JSON messages. The UI sends a command, the viewmodel changes the project and
+sends the new state back, and the UI redraws from that state.
 
-## 使用ライブラリ
-WebView2 SDK、[miniz](https://github.com/richgel999/miniz)、[nlohmann/json](https://github.com/nlohmann/json)
+## Conventions
+- Dependencies are injected in `src/main.cpp`; the viewmodel only sees interfaces
+- UI text lives in `ui/lang.ja.js` (Japanese only for now)
+- Keyboard shortcuts live in `ui/keymap.js`, the actions they run in `ui/commands.js`
+- Code comments are currently written in Japanese
+- External instruments plug in through `src/core/Instrument.h`
+
+## File format
+A `.dropa` file is a zip containing `project.json` (tracks and notes) and `samples/` (loaded drum sounds).
+
+## Third-party
+[WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) ·
+[miniz](https://github.com/richgel999/miniz) ·
+[nlohmann/json](https://github.com/nlohmann/json) ·
+[VST 3 interfaces](https://github.com/steinbergmedia/vst3_pluginterfaces) (MIT) ·
+[Inter](https://github.com/rsms/inter) and [Noto Sans JP](https://github.com/notofonts/noto-cjk) (SIL OFL, bundled in `ui/fonts`)
+
+VST is a trademark of Steinberg Media Technologies GmbH.
+
+## License
+[MIT](LICENSE)
