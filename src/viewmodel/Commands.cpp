@@ -52,6 +52,7 @@ void MainViewModel::handle(const std::string& message) {
         {"setMaster", [](MainViewModel& self, const json& r) { self.setMaster(r); }},
         {"placeStrips", [](MainViewModel& self, const json& r) { self.placeStrips(r); }},
         {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>()); }},
+        {"setTranspose", [](MainViewModel& self, const json& r) { self.setTranspose(r); }},
     };
 
     const json request = json::parse(message, nullptr, false);

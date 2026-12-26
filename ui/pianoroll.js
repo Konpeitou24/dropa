@@ -8,6 +8,7 @@ const kLowPitch = 0, kHighPitch = 127, kStep = 0.25;  // MIDI の全音域(C-1�
 let notes = [];     // 表示中の範囲で始まるノート [pitch, start(範囲の先頭から), length]
 let selection = new Set();  // 選んだノート(edit.js の keyOf)
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
+let drawnShifts = "";
 let holding = false;  // ノートを引いている間。ノートの一覧は差し替えない
 
 let closing = null;  // 閉じる動きの途中
@@ -89,7 +90,9 @@ function renderRoll() {
   const length = rollLength();
   buildRows(track);
   syncBassPanel(track);
-  const inRange = track.notes.filter((n) => n[1] >= focus.from && n[1] < focus.to)
+  const shifts = JSON.stringify([keyMode, shiftList()]);
+  if (shifts !== drawnShifts) { drawnShifts = shifts; selection.clear(); }  // 高さが変わると、選んだ音を指せなくなる
+  const inRange = rollNotes(track).filter((n) => n[1] >= focus.from && n[1] < focus.to)
     .map(([p, s, l, c]) => [p, s - focus.from, l, c ?? 0]);
   notes = inRange.filter((n) => rowOf(n[0]) >= 0);
   unplayed = inRange.filter((n) => rowOf(n[0]) < 0);
@@ -129,6 +132,7 @@ function renderRoll() {
     else leave(kept[step], [{ opacity: 1 }, { opacity: 0 }]);
   }
   renderRollRuler();
+  renderKeyZones(track);
   renderPeek();
   renderNotes();
   placeAround();
@@ -191,7 +195,7 @@ function renderNotes() {
   // 範囲より前から続いている音は、薄く出して知らせる(編集はその小節をフォーカスする)
   for (const node of layer.querySelectorAll(".carried")) node.remove();
   const carried = (n) => n[1] < focus.from && n[1] + n[2] > focus.from && rowOf(n[0]) >= 0 && (!drumRoll || n[3] === 1);
-  for (const [p, s, l, c] of rollTrack().notes.filter(carried)) {
+  for (const [p, s, l, c] of rollNotes(rollTrack()).filter(carried)) {
     const node = element("div", "note carried");
     placeNote(node, [p, 0, s + l - focus.from, c]);
     layer.append(node);
@@ -225,7 +229,7 @@ function renderNotes() {
 }
 
 const sendNotes = () => send({ type: "setNotes", track: focus.track, from: focus.from, to: focus.to,
-  notes: [...notes, ...unplayed].map(([p, s, l, c]) => [p, focus.from + s, l, c]) });
+  notes: [...notes, ...unplayed].map(([p, s, l, c]) => [p - viewShift(rollTrack(), focus.from + s), focus.from + s, l, c]) });
 
 function onGridPointer(event) {
   if (!rollOpen()) return;
@@ -273,7 +277,7 @@ function onGridPointer(event) {
   const bound = (pick, low, high) => (delta) => within(delta, low - Math.min(...origin.map(pick)), high - Math.max(...origin.map(pick)));
   const rows = bound((n) => rowOf(n[0]), 0, rowCount() - 1), beatsWithin = bound((n) => n[1], 0, length - kStep);
   let changed = created;
-  preview(pitch);
+  preview(pitch, focus.from + start);
   let heard = pitch;
   const cutting = drumRoll && resizing;  // シンバルを止める位置を決めている
   let sideways = false;  // 横に動かすまでは、長さを変えない
@@ -328,7 +332,7 @@ function onGridPointer(event) {
       placeNote(ghosts[k], notes[i]);
     });
     selection = new Set(group.map((i) => keyOf(notes[i])));
-    if (notes[index][0] !== heard) preview(heard = notes[index][0]);  // 高さが変わるたびに鳴らす
+    if (notes[index][0] !== heard) preview(heard = notes[index][0], focus.from + notes[index][1]);  // 高さが変わるたびに鳴らす
     changed = true;
   }, (moved) => {
     holding = false;
@@ -381,7 +385,8 @@ function resizeFocus(delta) {
 // 段の種類が変わった時だけ作り直す(ドラムは読み込んだ音が変わった時も)
 function buildRows(track) {
   const drum = !!track.drum;
-  const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)]) : "keys";
+  const shift = viewShift(track, focus.from);  // 鍵盤は、範囲の先頭のキーに合わせる
+  const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)]) : `keys:${shift}`;
   $("roll").classList.toggle("drum", drum);
   $("instrument").querySelector("span").textContent = t(`sound.${soundOf(track)}`);
   if (signature === builtPads) return;
@@ -394,15 +399,41 @@ function buildRows(track) {
     buildPads(track);
     $("rows").replaceChildren(...pads.map((pad, i) => element("div", `pitch-row${i % 2 ? " black" : ""}`)));
   } else {
-    buildKeyboard();
+    buildKeyboard(shift);
   }
 }
 
-function buildKeyboard() {
+// 段の種類。shift だけ移調したキーで、黒鍵の形と主音の位置を決める
+const rowKind = (pitch, shift) => {
+  const step = mod12(pitch - shift);
+  return `${isBlackKey(step) ? " black" : ""}${step === 0 ? " c tonic" : ""}${step === 5 ? " f" : ""}`;
+};
+
+// 範囲の途中で移調する所は、その区間の段を塗り直す
+function renderKeyZones(track) {
+  const base = shiftAt(focus.from);
+  const changes = track.drum || keyMode === "piano" ? [] : shiftList().filter(([at]) => at > focus.from && at < focus.to);
+  $("key-zones").replaceChildren(...changes.flatMap(([at, shift], i) => {
+    if (shift === base) return [];
+    const node = element("div", "key-zone");
+    node.style.left = `${((at - focus.from) / rollLength()) * 100}%`;
+    node.style.width = `${(((changes[i + 1]?.[0] ?? focus.to) - at) / rollLength()) * 100}%`;
+    const stops = Array.from({ length: 12 }, (_, row) => {
+      const step = mod12(kHighPitch - row - shift);
+      const color = step === 0 ? "var(--zone-tonic)" : isBlackKey(step) ? "var(--bg)" : "var(--zone-white)";
+      return `${color} calc(${row} * var(--row-h)) calc(${row + 1} * var(--row-h))`;
+    });
+    node.style.background = `repeating-linear-gradient(180deg, ${stops.join(", ")})`;
+    return node;
+  }));
+}
+
+function buildKeyboard(shift = 0) {
   const keys = [], rows = [];
   for (let pitch = kHighPitch; pitch >= kLowPitch; pitch--) {
-    const kind = `${isBlackKey(pitch) ? " black" : ""}${pitch % 12 === 0 ? " c" : ""}${pitch % 12 === 5 ? " f" : ""}`;
-    keys.push(element("div", `key${kind}`, pitch % 12 === 0 ? `C${pitch / 12 - 1}` : ""));
+    const kind = rowKind(pitch, shift);
+    const name = mod12(pitch - shift) === 0 ? `${kTonicNames[pitch % 12]}${Math.floor(pitch / 12) - 1}` : "";
+    keys.push(element("div", `key${kind}`, name));
     rows.push(element("div", `pitch-row${kind}`));
   }
   $("keys").replaceChildren(...keys);
@@ -412,7 +443,7 @@ function buildKeyboard() {
 // 盤の操作を一度だけつなぐ
 function buildRoll() {
   buildKeyboard();
-  builtPads = "keys";
+  builtPads = "keys:0";
   buildDrums();
   $("grid").addEventListener("pointerdown", onGridPointer);
   seekOnPress($("roll-ruler"), (x) => {

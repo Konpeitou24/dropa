@@ -77,6 +77,9 @@ void writeInto(json& document, const Project& project) {
     document["name"] = project.name;
     document["bpm"] = project.bpm;
     document["master"] = project.master;
+    json transposes = json::array();
+    for (const Transpose& t : project.transposes()) transposes.push_back({t.beat, t.semitones});
+    document["transpose"] = std::move(transposes);
 
     // 既存トラックの未知の項目も引き継ぐ
     json tracks = json::array();
@@ -121,6 +124,11 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
         project.name = document.at("name").get<std::string>();
         project.setBpm(document.at("bpm").get<double>());
         project.setMaster(document.value("master", 1.0));  // 以前の曲には無い
+        std::vector<Transpose> transposes;
+        for (const json& t : document.value("transpose", json::array())) {  // 以前の曲には無い
+            transposes.push_back({t.at(0).get<double>(), t.at(1).get<int>()});
+        }
+        project.setTransposes(std::move(transposes));
         for (const json& item : document.at("tracks")) {
             Track track{item.at("id").get<int>(), item.at("name").get<std::string>()};
             const auto add = [&track](const json& n, double offset) {

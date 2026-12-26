@@ -117,7 +117,10 @@ void MainViewModel::publishState() {
             tracks.push_back({{"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"rows", track.rows}, {"padNames", names}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
+        json transposes = json::array();
+        for (const Transpose& t : project_->transposes()) transposes.push_back({t.beat, t.semitones});
         state["project"] = {{"name", project_->name},
+                            {"transpose", transposes},
                             {"bpm", project_->bpm},
                             {"master", project_->master},
                             {"path", toUtf8(store_.currentFile())},

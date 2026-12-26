@@ -496,6 +496,20 @@ int main() {
         fs::remove_all(root);
     }
 
+    {
+        dropa::Project project;
+        const int id = project.addInstrumentTrack().id;
+        project.setNotes(id, 0.0, 16.0, {{60, 0.0, 1.0, 0}, {60, 8.0, 1.0, 0}});
+        check(project.setTransposes({{9.0, 2}, {4.0, 0}}) && project.transposes().size() == 1 && project.transposes()[0].beat == 8.0,
+              "transpose changes snap to bars and drop repeats");
+        check(!project.setTransposes({{8.0, 2}}), "the same transpose list is not a change");
+        const auto notes = dropa::schedule(project);
+        check(notes[0].pitch == 60 && notes[1].pitch == 62 && project.tracks()[0].notes[1].pitch == 60,
+              "playback is transposed, the written notes are not");
+        project.setTransposes({{0.0, 99}});
+        check(project.transposeAt(100.0) == dropa::kMaxTranspose, "transpose is limited");
+    }
+
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");
     return failures == 0 ? 0 : 1;
 }

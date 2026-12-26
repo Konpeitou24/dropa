@@ -55,6 +55,7 @@ private:
     void setChannel(const nlohmann::json& request);
     void setDrum(const nlohmann::json& request);
     void setBass808(const nlohmann::json& request);
+    void setTranspose(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);
     void renamePad(const nlohmann::json& request);

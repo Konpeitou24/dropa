@@ -54,6 +54,13 @@ struct Track {
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
 };
 
+// 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
+struct Transpose {
+    double beat;
+    int semitones;
+};
+constexpr int kMaxTranspose = 11;
+
 constexpr double kMinBpm = 20.0;
 constexpr double kMaxBpm = 999.0;
 
@@ -63,6 +70,11 @@ public:
     std::string name;
     double bpm = 120.0;
     double master = 1.0;  // 全体の音量(倍率)
+
+    // 並びは拍の順。小節の頭に丸め、前と同じ値の切り替わりは捨てる。変わらなければ false
+    bool setTransposes(std::vector<Transpose> list);
+    const std::vector<Transpose>& transposes() const { return transposes_; }
+    int transposeAt(double beat) const;
 
     void setBpm(double value);
     const Track& addInstrumentTrack();
@@ -93,6 +105,7 @@ private:
     Track* findTrack(int id);
 
     std::vector<Track> tracks_;
+    std::vector<Transpose> transposes_;
     int nextId_ = 1;  // 削除してもIDは使い回さない
 };
 

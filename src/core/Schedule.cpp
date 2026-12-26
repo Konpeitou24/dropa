@@ -18,6 +18,7 @@ std::vector<PlayNote> schedule(const Project& project) {
                 if (!play.sample) continue;  // 音を外した楽器は鳴らさない
                 play.stop = note.chord == 1 && drums::isCymbal(note.pitch);
             }
+            else play.pitch = std::clamp(note.pitch + project.transposeAt(note.start), 0, 127);  // ドラムは移調しない
             play.bass808 = !track.drum && track.bass808;
             play.knobs808 = track.knobs808;
             result.push_back(std::move(play));

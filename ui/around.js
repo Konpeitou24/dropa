@@ -9,7 +9,7 @@ function sideNotes(track, low, high) {
     line.style.left = `${((beat - low) / beats) * 100}%`;
     nodes.push(line);
   }
-  for (const [pitch, start, length, mark] of track.notes) {
+  for (const [pitch, start, length, mark] of rollNotes(track)) {
     const shown = drumRoll && !mark ? kStep : length;
     const from = Math.max(low, start), to = Math.min(high, start + shown);
     if (to <= from || rowOf(pitch) < 0) continue;

@@ -2,6 +2,7 @@
 #include "Drums.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace dropa {
 namespace {
@@ -152,6 +153,35 @@ bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::v
 
 void Project::setMaster(double volume) {
     master = std::clamp(volume, 0.0, kMaxGain);
+}
+
+bool Project::setTransposes(std::vector<Transpose> list) {
+    list.erase(std::remove_if(list.begin(), list.end(),
+                              [](const Transpose& t) { return !(t.beat >= 0.0 && t.beat <= kMaxBeats); }),
+               list.end());
+    for (Transpose& t : list) {
+        t.beat = std::floor(t.beat / 4.0) * 4.0;
+        t.semitones = std::clamp(t.semitones, -kMaxTranspose, kMaxTranspose);
+    }
+    std::stable_sort(list.begin(), list.end(), [](const Transpose& a, const Transpose& b) { return a.beat < b.beat; });
+    std::vector<Transpose> result;
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        if (i + 1 < list.size() && list[i + 1].beat == list[i].beat) continue;  // 同じ小節は後の指定
+        if (list[i].semitones != (result.empty() ? 0 : result.back().semitones)) result.push_back(list[i]);
+    }
+    const bool same = std::equal(result.begin(), result.end(), transposes_.begin(), transposes_.end(),
+                                 [](const Transpose& a, const Transpose& b) { return a.beat == b.beat && a.semitones == b.semitones; });
+    transposes_ = std::move(result);
+    return !same;
+}
+
+int Project::transposeAt(double beat) const {
+    int semitones = 0;
+    for (const Transpose& t : transposes_) {
+        if (t.beat > beat + 1e-9) break;
+        semitones = t.semitones;
+    }
+    return semitones;
 }
 
 void Project::setBpm(double value) {

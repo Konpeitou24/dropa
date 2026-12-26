@@ -88,6 +88,13 @@ void MainViewModel::setBpm(double bpm) {
     changed();
 }
 
+// {"list": [[拍, 半音], ...]}
+void MainViewModel::setTranspose(const json& request) {
+    std::vector<Transpose> list;
+    for (const json& item : request.at("list")) list.push_back({item.at(0).get<double>(), item.at(1).get<int>()});
+    if (project_->setTransposes(std::move(list))) changed();
+}
+
 void MainViewModel::renameTrack(int id, const std::string& name) {
     if (project_->renameTrack(id, name)) changed();
 }
