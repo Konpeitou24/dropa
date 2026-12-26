@@ -19,13 +19,17 @@ function placeTip() {
   tip.node.textContent = owner.dataset.tip;
   tip.node.hidden = false;
   const box = owner.getBoundingClientRect(), own = tip.node.getBoundingClientRect(), gap = 6;
-  const left = Math.min(Math.max(gap, box.x + box.width / 2 - own.width / 2), innerWidth - own.width - gap);
-  // 下に出して、入らなければ上へ。部品からはみ出して書いてある数値などは隠さない
+  // カーソルに隠れないように上へ出す。部品からはみ出して書いてある数値などは隠さない
   const rects = [box, ...[...owner.children].map((child) => child.getBoundingClientRect()).filter((r) => r.height)];
   const above = Math.min(...rects.map((r) => r.top)), below = Math.max(...rects.map((r) => r.bottom));
-  const top = below + gap + own.height <= innerHeight ? below + gap : above - own.height - gap;
+  const small = below - above <= 48;  // 大きい部品では、離れすぎないようにカーソルのそばへ
+  const middle = small ? box.x + box.width / 2 : tip.x;
+  const left = Math.min(Math.max(gap, middle - own.width / 2), innerWidth - own.width - gap);
+  let top = (small ? Math.min(above - gap, tip.y - 12) : tip.y - 12) - own.height;
+  // 画面の上端で入らない時だけ下へ。矢印の先より下は、カーソルの高さ分を空ける
+  if (top < 2) top = Math.max(below, tip.y + 24) + gap;
   tip.node.style.left = `${left}px`;
-  tip.node.style.top = `${Math.max(gap, top)}px`;
+  tip.node.style.top = `${top}px`;
 }
 
 // 画面の処理は今まで通り title を書けばよい。ここで data-tip に移す
@@ -36,13 +40,14 @@ function takeTitle(node) {
   node.removeAttribute("title");
 }
 
+document.addEventListener("pointermove", (event) => Object.assign(tip, { x: event.clientX, y: event.clientY }), { passive: true });
 document.addEventListener("pointerover", (event) => {
   const owner = event.target.closest?.("[title], [data-tip]");
   if (owner) takeTitle(owner);
   if (owner === tip.owner) return;
   hideTip();
   if (!owner?.dataset.tip || event.buttons) return;
-  tip.owner = owner;
+  Object.assign(tip, { owner, x: event.clientX, y: event.clientY });
   tip.timer = setTimeout(placeTip, 450);
 });
 for (const name of ["pointerdown", "keydown", "wheel", "blur"]) addEventListener(name, hideTip, true);

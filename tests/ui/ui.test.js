@@ -325,6 +325,13 @@ test("hints use the app's own tooltip, never the system one", async () => {
   await page.locator("#tooltip").waitFor({ state: "visible" });
   assert.equal(await page.locator("#metronome").getAttribute("title"), null);
   assert.ok((await page.locator("#tooltip").textContent()).length > 0);
+  // away from the top edge, the tooltip sits above the cursor
+  const zoomable = page.locator("#roll-close");
+  const box = await zoomable.boundingBox();
+  await zoomable.hover();
+  await page.locator("#tooltip").waitFor({ state: "visible" });
+  const shown = await page.locator("#tooltip").boundingBox();
+  assert.ok(shown.y + shown.height < box.y + box.height / 2);
 });
 
 test("the peak lamp lights above 0 dB, per side, and goes out by itself shortly after", async () => {
