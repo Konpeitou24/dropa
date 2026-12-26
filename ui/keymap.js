@@ -23,6 +23,7 @@ const keymap = [
   { code: "Escape", command: "mixer.close" },
   { code: "Escape", command: "region.clear" },
   { code: "Escape", command: "roll.close" },
+  { code: "Tab", shift: false, command: "mixer.toggle" },
   { code: "F3", command: "mixer.toggle" },
   { code: "Delete", command: "edit.delete" },
   { code: "Backspace", command: "edit.delete" },

@@ -61,7 +61,12 @@ svg { stroke-linejoin: round; }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0.3rem; }
 #editor { --head: 12.5rem; }  /* 左はトラック名の列 */
 #ruler-row { display: flex; flex-shrink: 0; margin-bottom: 0.3rem; }
-#lane-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; padding-left: 0.3rem; }
+#lane-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; padding: 0 0.3rem; gap: 0.3rem; container-type: inline-size; }
+#peek-all { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; min-width: 0; padding: 0.05rem 0.35rem; background: none; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.25rem; color: inherit; font: inherit; font-size: 0.68rem; white-space: nowrap; cursor: pointer; }
+#peek-all svg { width: 0.9rem; height: 0.9rem; flex-shrink: 0; }
+#peek-all[aria-pressed="true"] { border-color: var(--accent2); color: var(--accent2); }
+#peek-all:disabled { opacity: 0.35; cursor: default; }
+@container (max-width: 9.5rem) { #peek-all span { display: none; } }
 #add { transition: background-color 0.08s, transform 0.06s; }
 #add:active { transform: scale(0.9); }
 

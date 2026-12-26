@@ -17,7 +17,7 @@ const commands = {
     },
   },
   "track.add": { run: () => send({ type: "addTrack" }) },
-  "mixer.toggle": { enabled: () => !!project, run: () => showMixer(!mixerOpen()) },
+  "mixer.toggle": { enabled: () => !!project && $("settings").hidden, run: () => showMixer(!mixerOpen()) },
   "mixer.close": { enabled: () => mixerOpen(), run: () => showMixer(false) },
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
   // タイムラインに範囲を選んでいる時は範囲に、そうでなければピアノロールのノートに効かせる

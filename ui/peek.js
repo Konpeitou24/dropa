@@ -7,17 +7,39 @@ const peekTracks = () => {
   return project.tracks.filter((track) => ids.has(track.id) && track.id !== focus?.track);
 };
 
+// ピアノロールを閉じている時は、描き直すものがない
+function refreshRoll() {
+  if (!rollOpen() || !focus) return;
+  renderPeek();
+  renderNotes();
+}
+
 function togglePeek(id) {
   const ids = peeked();
   if (!ids.delete(id)) ids.add(id);
   store("peek", { ...load("peek", {}), [project.path]: [...ids] });
   showPeekButtons();
-  renderPeek();
-  renderNotes();
+  refreshRoll();
+}
+
+const allPeeked = () => {
+  const ids = peeked();
+  return !!project?.tracks.length && project.tracks.every((track) => ids.has(track.id));
+};
+
+// 全部出ていれば全部消し、そうでなければ全部出す
+function toggleAllPeek() {
+  const ids = allPeeked() ? [] : project.tracks.map((track) => track.id);
+  store("peek", { ...load("peek", {}), [project.path]: ids });
+  showPeekButtons();
+  refreshRoll();
 }
 
 function showPeekButtons() {
-  const ids = peeked();
+  const ids = peeked(), all = allPeeked();
+  $("peek-all").setAttribute("aria-pressed", String(all));
+  $("peek-all").lastElementChild.textContent = t(all ? "peek.none" : "peek.all");
+  $("peek-all").disabled = !project?.tracks.length;
   for (const item of $("tracks").children) {
     item.querySelector(".peek")?.setAttribute("aria-pressed", String(ids.has(Number(item.dataset.id))));
   }
@@ -37,3 +59,5 @@ function renderPeek() {
   });
   $("peek-notes").replaceChildren(...nodes);
 }
+
+$("peek-all").addEventListener("click", toggleAllPeek);

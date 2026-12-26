@@ -282,6 +282,7 @@ function renderTracks() {
   rebuildingTracks = false;
   showFocus();
   window.pruneRegion?.();
+  window.showPeekButtons?.();
 }
 
 function renderState(next) {
