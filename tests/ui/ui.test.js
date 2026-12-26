@@ -142,6 +142,22 @@ test("the settings tabs show one group of settings at a time", async () => {
   assert.deepEqual(page.errors, []);
 });
 
+test("the mark under the selected tab follows the selection", async () => {
+  const page = await app.open();
+  await page.click('[data-area="env"]');
+  for (const [click, list] of [['[data-page="look"]', "#nav-pages"], ['[data-section="chord"]', "#settings-tabs"], ['[data-area="work"]', "#nav-areas"]]) {
+    await page.click(click);
+    await settle(page);
+    const gap = await page.evaluate((id) => {
+      const node = document.querySelector(id), tab = node.querySelector('[aria-selected="true"]');
+      const mark = getComputedStyle(node, "::after");
+      return [parseFloat(mark.width) - tab.offsetWidth, parseFloat(mark.translate) - tab.offsetLeft];
+    }, list);
+    assert.ok(gap.every((value) => Math.abs(value) < 1.5), `${list} ${gap}`);
+  }
+  assert.deepEqual(page.errors, []);
+});
+
 test("the plug-in manager lists, filters, stars and closes", async () => {
   const page = await app.open();
   await page.click('[data-area="env"]');

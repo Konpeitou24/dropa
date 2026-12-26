@@ -32,7 +32,7 @@
 
   #nav-areas { border-radius: 4px; background: var(--well); border: 1px solid var(--line); }
   #nav-areas button { border-radius: 2px; }
-  #nav-areas button[aria-selected="true"] { background: #2b2f37; }
+  #nav-areas::after { background: #2b2f37; border-radius: 2px; }
 
   /* 一覧 */
   main { padding: 0; }
