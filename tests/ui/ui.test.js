@@ -304,3 +304,16 @@ test("text uses only the four sizes of the type scale", async () => {
   });
   assert.deepEqual(odd, []);
 });
+
+test("meter colors stay at fixed levels instead of stretching with the sound", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  const bar = await page.evaluate(() => {
+    renderMeters({ tracks: [0.1, 0.1], master: [0.1, 0.1] });
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const style = getComputedStyle(document.querySelector("#master-track .meter i"));
+      done({ transform: style.transform, clip: style.clipPath });
+    })));
+  });
+  assert.equal(bar.transform, "none");
+  assert.match(bar.clip, /inset/);
+});

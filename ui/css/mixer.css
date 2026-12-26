@@ -39,8 +39,9 @@
 .held .knob, .fader:focus-visible .knob, .pan:focus-visible .knob { box-shadow: 0 0 0.6rem var(--accent2); }
 .fader:focus-visible, .pan:focus-visible { outline: none; }
 .meter { position: relative; width: 0.4rem; border-radius: 0.2rem; overflow: hidden; background: var(--bg); }
-.meter i { position: absolute; inset: 0; transform: scaleY(var(--level, 0)); transform-origin: bottom; background: linear-gradient(0deg, var(--accent), var(--accent2) 85%, #e5484d); }
-.meter.hot { box-shadow: 0 0 0.4rem #e5484d; }
+/* 色は目盛りの位置で決まる(-48〜0dB。黄は-12dBから、赤は-3dBから)。伸び縮みさせず、鳴っている所まで切り出して見せる */
+.meter i { position: absolute; inset: 0; clip-path: inset(calc((1 - var(--level, 0)) * 100%) 0 0 0); background: linear-gradient(0deg, var(--text) 0 72%, var(--meter-warn) 77% 91%, var(--meter-over) 95%); }
+.meter.hot { box-shadow: 0 0 0.4rem var(--meter-over); }
 .db { text-align: center; flex-shrink: 0; font-size: var(--fs-s); font-variant-numeric: tabular-nums; opacity: 0.75; }
 #cells > .strip.silent .level, #cells > .strip.silent .pan, #cells > .strip.silent .db { opacity: 0.4; }
 .level, .pan, .db { transition: opacity 0.1s; }

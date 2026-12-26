@@ -34,7 +34,7 @@
 #wave { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bars { position: absolute; left: 0.5rem; right: 0.4rem; bottom: 0.3rem; display: flex; flex-direction: column; gap: 0.15rem; }
 .meter.flat { width: 100%; height: 0.2rem; }
-.meter.flat i { transform: scaleX(var(--level, 0)); transform-origin: left; background: linear-gradient(90deg, var(--accent), var(--accent2) 85%, #e5484d); }
+.meter.flat i { clip-path: inset(0 calc((1 - var(--level, 0)) * 100%) 0 0); background: linear-gradient(90deg, var(--text) 0 72%, var(--meter-warn) 77% 91%, var(--meter-over) 95%); }
 #arrange #playhead { bottom: 0; }
 /* 境目のつまみ */
 #head-grip { position: absolute; top: 0; bottom: 0; left: calc(var(--head) - 0.25rem); width: 0.4rem; cursor: ew-resize; z-index: 3; touch-action: none; border-radius: 0.2rem; }

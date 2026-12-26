@@ -4,6 +4,8 @@
 :root[data-theme="mint"] { --bg: #0f1a19; --panel: #172826; --text: #e4fff8; --accent: #4fe0b6; --accent2: #ffe27a; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+/* 音量の色: ふつうは白(文字色)、大きいと黄、割れる手前は赤。メーターと波形で共通 */
+:root { --meter-warn: #f2c94c; --meter-over: #ff5a6e; }
 /* 画面の大きさに合わせ、さらに設定の「大きさ」を掛ける */
 html { --scale: 1.16; font-size: calc(clamp(12px, 0.3vw + 0.9vh, 14px) * var(--scale)); }
 /* 文字の大きさはこの4段階だけを使う: 補足・本文・見出し・大きな数字 */

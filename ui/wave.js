@@ -40,15 +40,23 @@ function paintWave() {
   const binAt = (x) => (first + ((box.x + x / ratio - origin) / span) * count) * kWavePerBeat;
 
   const paint = canvas.getContext("2d"), style = getComputedStyle(canvas);
-  const normal = style.getPropertyValue("--accent2"), over = "#ff5a6e";
+  const color = (name) => style.getPropertyValue(name).trim();
+  const over = color("--meter-over"), warn = color("--meter-warn"), ok = color("--text");
   const middle = canvas.height / 2;
+  // 中心から離れるほど大きい音。メーターと同じく -12dB から黄、-3dB から赤(下の高さの式に合わせた位置)
+  const full = middle - 2 * ratio;
+  const bands = paint.createLinearGradient(0, middle - full, 0, middle + full);
+  for (const [at, tone] of [[0.09, over], [0.12, warn], [0.29, warn], [0.33, ok]]) {
+    bands.addColorStop(at, tone);
+    bands.addColorStop(1 - at, tone);
+  }
   for (let x = 0; x < canvas.width; x++) {
     const from = Math.floor(binAt(x)), to = Math.max(from + 1, Math.ceil(binAt(x + 1) - 1e-6));
     let peak = -1;
     for (let bin = from; bin < to; bin++) peak = Math.max(peak, bins.get(bin) ?? -1);
     if (peak < 0) continue;  // まだ鳴らしていない所
-    const half = Math.max(0.5 * ratio, Math.min(1, peak) ** 0.7 * (middle - 2 * ratio));
-    paint.fillStyle = peak >= 0.98 ? over : normal;
+    const half = Math.max(0.5 * ratio, Math.min(1, peak) ** 0.7 * full);
+    paint.fillStyle = peak >= 0.98 ? over : bands;  // 音割れはその位置を丸ごと赤く
     paint.fillRect(x, middle - half, 1, half * 2);
   }
 }
