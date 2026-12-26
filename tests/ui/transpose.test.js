@@ -54,6 +54,29 @@ test("the key palette, copying across keys and right-click removal", async () =>
   assert.deepEqual(page.errors, []);
 });
 
+test("hovering the key lane draws a guide at that bar", async () => {
+  const page = await open();
+  const at = await lane(page, 2);
+  await page.mouse.move(at.x, at.y);
+  const guide = page.locator("#arrange > .key-guide");
+  assert.equal(await guide.isVisible(), true);
+  assert.ok((await guide.boundingBox()).x < at.x);
+  assert.equal(await page.locator("#grid > .key-guide").isVisible(), true);
+  await page.mouse.move(at.x, at.y + 200);
+  assert.equal(await guide.isVisible(), false);
+  assert.deepEqual(page.errors, []);
+});
+
+test("key names follow the chosen style", async () => {
+  const page = await open();
+  const name = () => page.locator(".key-span b").first().textContent();
+  for (const [style, text] of [["both", "C|Am"], ["minor", "Am"], ["major", "C"]]) {
+    await page.evaluate((id) => document.querySelector(`[data-key-style="${id}"]`).click(), style);
+    assert.equal(await name(), text);
+  }
+  assert.deepEqual(page.errors, []);
+});
+
 test("the key lane and tonic settings fit every size", async () => {
   for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 480, height: 700 }]) {
     const page = await open(size);

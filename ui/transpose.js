@@ -3,6 +3,8 @@
 // 移調。打ち込んだ音はそのまま残し、鳴らす時と画面に出す時だけずらす
 // 画面では実際に鳴る高さに出し、鍵盤の形と白黒もそのキーに合わせて移す(白 = そのキーの音)
 const kTonicNames = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+// 同じ並びの平行調(短調)の名前
+const kMinorNames = ["Am", "B♭m", "Bm", "Cm", "C♯m", "Dm", "D♯m", "Em", "Fm", "F♯m", "Gm", "G♯m"];
 const kMaxShift = 11;
 let shiftDraft = null;  // 引いている間の下書き [[拍, 半音], ...]
 
@@ -36,6 +38,27 @@ function showShift() {
   renderKeyLane();
   if (rollOpen() && focus) renderRoll();
 }
+
+// ---- キー名の書き方(設定で選ぶ) ----
+let keyStyle = load("keyStyle", "major");  // major: C / both: C|Am / minor: Am
+const keyName = (semi) => {
+  const major = kTonicNames[mod12(semi)], minor = kMinorNames[mod12(semi)];
+  return keyStyle === "minor" ? minor : keyStyle === "both" ? `${major}|${minor}` : major;
+};
+function showKeyStyle() {
+  for (const button of document.querySelectorAll("#settings [data-key-style]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.keyStyle === keyStyle));
+  }
+}
+for (const button of document.querySelectorAll("#settings [data-key-style]")) {
+  button.addEventListener("click", () => {
+    keyStyle = button.dataset.keyStyle;
+    store("keyStyle", keyStyle);
+    showKeyStyle();
+    window.renderKeyLane?.();
+  });
+}
+showKeyStyle();
 
 // ---- 主音の色分け ----
 const kTonicDefault = { on: true, hue: 220, sat: 8 };

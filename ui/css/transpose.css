@@ -10,13 +10,16 @@
 .key-span small { opacity: 0.65; font-variant-numeric: tabular-nums; }
 .key-edge { position: absolute; top: 0; bottom: 0; left: 0; width: 0.4rem; cursor: ew-resize; background: var(--accent); }
 .key-edge[hidden] { display: none; }
-#key-pop { position: fixed; z-index: 40; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.2rem; width: min(19rem, calc(100vw - 8px)); padding: 0.35rem; box-sizing: border-box; border-radius: 0.5rem; background: var(--panel); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); box-shadow: 0 0.6rem 1.6rem #0009; }
+#key-pop { position: fixed; z-index: 40; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.2rem; width: min(19rem, calc(100vw - 8px)); padding: 0.35rem; box-sizing: border-box; border-radius: 0.5rem; background: var(--panel); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); box-shadow: 0 0.6rem 1.6rem #0009; }
 #key-pop[hidden] { display: none; }
 #key-pop button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0.3rem 0; border: 0; border-radius: 0.3rem; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); cursor: pointer; }
 #key-pop button:hover { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 #key-pop button.now { outline: 2px solid var(--accent); outline-offset: -2px; }
 #key-pop small { font-size: var(--fs-s); opacity: 0.6; }
 
+/* かざした所から移調する、という目印の線 */
+.key-guide { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); opacity: 0.55; pointer-events: none; z-index: 2; }
+.key-guide[hidden] { display: none; }
 /* 主音の段。--tonic は設定の色 */
 :root[data-tonic="on"] .pitch-row.tonic { background: color-mix(in srgb, var(--tonic) 17%, transparent); }
 :root[data-tonic="on"] .key.tonic:not(.sounding, .hovered) { background: color-mix(in srgb, var(--tonic) 72%, #8a8f9e); color: #1b1f30; }

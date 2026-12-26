@@ -21,7 +21,7 @@ function renderKeyLane() {
     span.style.setProperty("--s", at);
     span.style.setProperty("--e", starts[i + 1]?.[0] ?? 100000);
     span.classList.toggle("moved", semi !== 0);
-    span.querySelector("b").textContent = kTonicNames[mod12(semi)];
+    span.querySelector("b").textContent = keyName(semi);
     span.querySelector("small").textContent = semi ? shiftLabel(semi) : "";
     span.querySelector(".key-edge").hidden = !i;
   });
@@ -47,6 +47,7 @@ function pressKeyLane(event) {
     const rest = base.filter(([beat]) => beat !== at);
     drag(lane, event, (dx) => {
       shiftDraft = withShift(rest, laneBar(x + dx), value);
+      showKeyGuide(laneBar(x + dx));
       showShift();
     }, () => commitShift(shiftList()));
     return;
@@ -70,15 +71,16 @@ function pressKeyLane(event) {
 // ---- キーの一覧。C を打った感覚のまま、選んだキーで鳴る ----
 function closeKeyPop() {
   $("key-pop").hidden = true;
+  if (!$("key-lane").matches(":hover")) hideKeyGuide();
 }
 
 function openKeyPop(x, bar) {
   const pop = $("key-pop"), now = shiftAt(bar);
-  pop.replaceChildren(...kTonicNames.map((name, i) => {
+  pop.replaceChildren(...kTonicNames.map((_, i) => {
     const semi = i > 6 ? i - 12 : i;  // 近い方向へずらす
     const button = element("button", mod12(now) === i ? "now" : "");
     button.type = "button";
-    button.append(element("b", "", name), element("small", "", semi ? shiftLabel(semi) : "±0"));
+    button.append(element("b", "", keyName(i)), element("small", "", semi ? shiftLabel(semi) : "±0"));
     button.addEventListener("click", () => {
       closeKeyPop();
       hearKey(semi);
@@ -87,11 +89,40 @@ function openKeyPop(x, bar) {
     return button;
   }));
   pop.hidden = false;
+  showKeyGuide(bar);  // 選んでいる間も、どこから移るかを残す
   const lane = $("key-lane").getBoundingClientRect();
   pop.style.left = `${Math.max(4, Math.min(window.innerWidth - pop.offsetWidth - 4, x - pop.offsetWidth / 2))}px`;
   pop.style.top = `${lane.bottom + 4}px`;
   animate(pop, [{ opacity: 0, translate: "0 -0.4rem" }, { opacity: 1, translate: "0 0" }], 140);
 }
+
+// ---- どこから移調するかの線。かざした小節(境目の上ならその境目)に、タイムラインと鍵盤を通して薄く出す ----
+const keyGuides = [["arrange", element("div", "key-guide")], ["grid", element("div", "key-guide")]];
+for (const [id, line] of keyGuides) {
+  line.hidden = true;
+  $(id).append(line);
+}
+function showKeyGuide(beat) {
+  const [[, over], [, inRoll]] = keyGuides;
+  const area = $("key-area").getBoundingClientRect(), base = $("arrange").getBoundingClientRect();
+  const first = Number($("ruler").dataset.first ?? 0) * 4, at = (beat - first) / (barsInView() * 4);
+  over.hidden = !(at >= 0 && at <= 1);
+  over.style.left = `${area.x - base.x + at * area.width}px`;
+  over.style.top = `${area.y - base.y}px`;
+  inRoll.hidden = !(rollOpen() && focus && beat >= focus.from && beat < focus.to);
+  if (!inRoll.hidden) inRoll.style.left = `${((beat - focus.from) / rollLength()) * 100}%`;
+}
+function hideKeyGuide() {
+  if ($("key-pop").hidden) for (const [, line] of keyGuides) line.hidden = true;
+}
+function followKeyGuide(event) {
+  if (!project || event.buttons & 1) return;  // 引いている間は、掴んだ所に残す
+  showKeyGuide(event.target.classList.contains("key-edge") ? Number(event.target.parentElement.dataset.at) : laneBar(event.clientX));
+}
+$("key-lane").addEventListener("pointermove", followKeyGuide);
+$("key-lane").addEventListener("pointerdown", (event) => { if (project) showKeyGuide(laneBar(event.clientX)); });
+$("key-lane").addEventListener("pointerleave", (event) => { if (!(event.buttons & 1)) hideKeyGuide(); });
+window.addEventListener("pointerup", () => { if (!$("key-lane").matches(":hover")) hideKeyGuide(); });
 
 $("key-lane").addEventListener("pointerdown", pressKeyLane);
 $("key-lane").addEventListener("wheel", (event) => {
