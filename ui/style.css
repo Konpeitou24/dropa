@@ -317,11 +317,11 @@ button:active:not(:disabled) { transform: scale(0.9); }
 #preview[aria-pressed="false"] { opacity: 0.45; }
 #preview { margin-right: 0.6rem; }
 /* 両端のつまみ。色の違う帯にして、どこから伸び縮みになるかを見せる */
-/* 端ほど暗く、内側へ急に消える */
-.note .grip { --g: #000000a6; --to: to left; width: min(0.85rem, 30%); border-radius: 0 0.15rem 0.15rem 0;
-  background: linear-gradient(var(--to), var(--g), color-mix(in srgb, var(--g) 55%, transparent) 30%, color-mix(in srgb, var(--g) 12%, transparent) 65%, transparent); }
+/* 端ほどノート自身の色が濃くなり(乗算なので黒くくすまない)、内側へ急に消える */
+.note .grip { --g: var(--tc, var(--accent)); --to: to left; mix-blend-mode: multiply; width: min(0.85rem, 30%); border-radius: 0 0.15rem 0.15rem 0;
+  background: linear-gradient(var(--to), var(--g), var(--g) 15%, color-mix(in srgb, var(--g) 30%, transparent) 55%, transparent); }
 .note .grip.start { --to: to right; left: 0; right: auto; border-radius: 0.15rem 0 0 0.15rem; }
-.note .grip:hover { --g: #ffd84d; }
+.note .grip:hover { --g: #ffd84d; mix-blend-mode: normal; }
 #hover { position: absolute; top: calc(var(--row) * var(--row-h) + 1px); height: calc(var(--row-h) - 2px); border-radius: 0.2rem; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; transition: left 0.06s var(--ease), top 0.06s var(--ease), width 0.06s var(--ease); }
 .key.hovered { box-shadow: inset 0 0 0 2rem color-mix(in srgb, var(--accent) 55%, transparent); }
 .key { cursor: pointer; }
