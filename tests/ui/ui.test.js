@@ -480,3 +480,18 @@ test("the sound of a track is chosen from a menu", async () => {
   assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true/);
   assert.deepEqual(page.errors, []);
 });
+
+test("renaming a track shows the old name selected, and typing replaces it visibly", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  for (const style of ["studio", "kawaii"]) {
+    await page.evaluate((name) => applyStyle(name), style);
+    await page.locator(".track .name").nth(1).dblclick();
+    const input = page.locator(".track .name-input");
+    assert.equal(await input.evaluate((i) => i.value.slice(i.selectionStart, i.selectionEnd)), "Chords");
+    assert.ok((await input.boundingBox()).width > 80, `${style}: the field must be wide enough to read`);
+    await page.keyboard.type("Lead");
+    assert.equal(await input.inputValue(), "Lead");
+    await page.keyboard.press("Escape");
+  }
+  assert.deepEqual(page.errors, []);
+});

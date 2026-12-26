@@ -51,4 +51,6 @@ button { transition: background-color 0.08s, color 0.08s, opacity 0.08s; }
   *, *::before { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 .name-input { flex: 1; min-width: 0; width: 0; padding: 0 0.25rem; line-height: 1.4; }
+/* kawaii は横並びで狭いので、名前を変えている間はほかの部品を引っ込めて、入力欄を広げる */
+:root[data-style="kawaii"] .track-head:has(.name-input) > :not(.name-input, .track-grip) { display: none; }
 
