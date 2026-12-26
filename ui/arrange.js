@@ -1,7 +1,7 @@
 "use strict";
 
 // タイムラインの範囲選択と右クリックのメニュー。ピアノロールと同じ操作にする。
-//   右ボタンを引く(または長押し): 小節単位・トラックをまたいで選ぶ / すぐ離す: メニュー
+//   右ボタンを引く: 小節単位・トラックをまたいで選ぶ / 単押し: その小節を選ぶ / 選んだ所を単押し: メニュー
 //   トラック名の列の右クリック: そのトラックのメニュー
 let region = null;       // { tracks: [id], from, to }  from と to は拍
 let laneClipboard = null;  // { span, rows: [[pitch, 範囲の先頭からの拍, length, chord]] }
@@ -102,27 +102,25 @@ function lanePress(event, lane, trackId) {
   };
   const anchorRow = items().findIndex((item) => Number(item.dataset.id) === trackId);
   const anchorBar = barStart(beatAt(event.clientX));
+  // 押した時点で選んである所なら、離した時にメニューを出す
+  const inside = !!region?.tracks.includes(trackId) && anchorBar >= region.from && anchorBar < region.to;
   const pick = (e) => {
     const bar = barStart(beatAt(e.clientX)), row = rowAt(e.clientY);
     const tracks = items().slice(Math.min(anchorRow, row), Math.max(anchorRow, row) + 1).map((item) => Number(item.dataset.id));
     region = { tracks, from: Math.min(anchorBar, bar), to: Math.max(anchorBar, bar) + 4 };
     showRegion();
   };
-  let moved = false, at = event;
-  const timer = setTimeout(() => pick(at), 250);
+  let moved = false;
+  if (!inside) pick(event);
   const move = (e) => {
-    at = e;
     moved ||= Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) > 4;
     if (moved) pick(e);
   };
   const end = (e) => {
-    clearTimeout(timer);
     lane.removeEventListener("pointermove", move);
     lane.removeEventListener("pointerup", end);
     lane.removeEventListener("pointercancel", end);
-    if (moved || e.type === "pointercancel") return;
-    const inside = region?.tracks.includes(trackId) && anchorBar >= region.from && anchorBar < region.to;
-    if (!inside) pick(e);
+    if (moved || !inside || e.type === "pointercancel") return;
     openRegionMenu(e.clientX, e.clientY, trackId, anchorBar);
   };
   lane.setPointerCapture(event.pointerId);
