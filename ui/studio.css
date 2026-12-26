@@ -82,7 +82,9 @@
   /* ピアノロール */
   #roll { border-radius: 0; border-top: 1px solid var(--line); }
   #roll-bar { padding: 0.3rem 0.6rem; background: var(--panel); border-bottom: 1px solid var(--line); font-size: var(--fs-m); box-shadow: inset 3px 0 var(--tc); }
-  .key { --key-w: #b9bcc3; --key-b: #1d1f24; --key-edge: #6b6e76; color: #222; }
+  .key { background: #b9bcc3; color: #222; }
+  .key.c, .key.f { border-bottom: 1px solid #6b6e76; }
+  .key.black { background: linear-gradient(90deg, #1d1f24 62%, transparent 62%), linear-gradient(180deg, #b9bcc3 calc(50% - 0.5px), #6b6e76 0, #6b6e76 calc(50% + 0.5px), #b9bcc3 0); }
   .note { border-radius: 3px; background: var(--tc); container-type: inline-size; }
   /* ノートは平らな一色。上の明るい線と暗い縁で、隣り合う音の切れ目が分かるようにする */
   .note:not(.ghost) { border: 1px solid color-mix(in srgb, var(--tc) 55%, #000); border-top-color: color-mix(in srgb, var(--tc) 60%, #fff); }

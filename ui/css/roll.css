@@ -8,14 +8,10 @@
 .roll-bars b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--fs-m); font-weight: 500; font-variant-numeric: tabular-nums; }
 #roll-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-right: 0.25rem; }
 #keys { width: var(--keys); flex-shrink: 0; }
-.key { --key-w: #eceef6; --key-b: #262a3d; --key-edge: #9ea4bd; --key-tonic: var(--key-w); height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; padding-right: 0.3rem; font-size: var(--fs-s); font-weight: 600; background: var(--me); color: #333a55; }
-.key.edge { border-bottom: 1px solid var(--key-edge); }
-/* 短い鍵: 左に鍵そのもの(縁つき)、右に両隣の白鍵とその境目 */
-.key.sharp { padding-right: calc(38% + 0.3rem); background:
-  linear-gradient(var(--key-edge), var(--key-edge)) left top / 62% 1px no-repeat,
-  linear-gradient(var(--key-edge), var(--key-edge)) left bottom / 62% 1px no-repeat,
-  linear-gradient(90deg, var(--me) calc(62% - 1px), var(--key-edge) 0, var(--key-edge) 62%, transparent 0),
-  linear-gradient(180deg, var(--up) calc(50% - 0.5px), var(--key-edge) 0, var(--key-edge) calc(50% + 0.5px), var(--down) 0); }
+.key { height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; padding-right: 0.3rem; font-size: var(--fs-s); font-weight: 600; background: #eceef6; color: #333a55; }
+.key.c, .key.f { border-bottom: 1px solid #9ea4bd; }
+/* 黒鍵の右側には、両隣の白鍵の境目を引く */
+.key.black { background: linear-gradient(90deg, #262a3d 62%, transparent 62%), linear-gradient(180deg, #eceef6 calc(50% - 0.5px), #9ea4bd 0, #9ea4bd calc(50% + 0.5px), #eceef6 0); }
 #grid { position: relative; flex: 1; min-width: 0; background: var(--bg); cursor: crosshair; touch-action: none; user-select: none; }
 .pitch-row { height: var(--row-h); border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); }
 .pitch-row.black { background: transparent; }
