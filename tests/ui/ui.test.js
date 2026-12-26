@@ -403,3 +403,9 @@ test("the assigned wheel keys drive the piano roll", async () => {
   await settle(page);
   assert.ok(await left() > before);
 });
+
+// boot.js が「準備完了」を送るので、後ろにスクリプトがあると、定義される前に状態が届く
+test("boot.js is the last script, so no state arrives before everything is defined", () => {
+  const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "..", "ui", "index.html"), "utf8");
+  assert.equal([...html.matchAll(/<script src="([^"]+)"/g)].at(-1)[1], "boot.js");
+});
