@@ -65,6 +65,7 @@ function showHover(event) {
 // ---- 大きさ: Ctrl+ホイールで縦、Ctrl+Shift+ホイールで横。指している場所は動かさない ----
 const kRowMin = 0.7, kRowMax = 3, kZoomMax = 16;
 let rowHeight = load("rowHeight", 1.4), zoomX = load("zoomX", 1);
+let drumZoom = load("drumZoom", 1);  // ドラムの段は鍵盤とは別に覚える
 
 // 横は「最初に表示する小節数」が基準。それより長い範囲は横へ送る(0 はすべて表示)
 let barsShown = load("barsShown", 8);
@@ -88,6 +89,7 @@ function applyBarsShown(count) {
 function applyZoom() {
   $("roll").style.setProperty("--row-h", `${rowHeight}rem`);
   $("roll").style.setProperty("--zoom-x", shownZoom());
+  $("roll").style.setProperty("--drum-zoom", drumZoom);
 }
 
 function zoomRoll(event) {
@@ -97,6 +99,7 @@ function zoomRoll(event) {
   const before = $("grid").getBoundingClientRect();
   const atX = (event.clientX - before.x) / before.width, atY = (event.clientY - before.y) / before.height;
   if (event.shiftKey) store("zoomX", zoomX = within(shownZoom() * factor, 1, Math.max(kZoomMax, fitZoom())) / fitZoom());
+  else if (drumRoll) store("drumZoom", drumZoom = within(drumZoom * factor, 1, 2.5));
   else store("rowHeight", rowHeight = within(rowHeight * factor, kRowMin, kRowMax));
   hideHover();
   applyZoom();

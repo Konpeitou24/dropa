@@ -438,3 +438,9 @@ body.panning #playhead, body.panning .focus { transition: none; }
 .note.hit.cymbal .grip:not(.start) { display: block; }
 .note.hit.stopped::before { content: ""; position: absolute; top: -1px; bottom: -1px; right: -2px; width: 3px; border-radius: 1px; background: #ffd84d; }
 @media (max-width: 40rem) { #roll-bar :is(#instrument, #split) span { display: none; } }
+/* ドラムの段は、空いている高さを分け合う。狭い時は読める高さを保ってスクロール */
+#roll.drum { --keys: 11rem; }
+#roll.drum #roll-scroll { container-type: size; }
+#roll.drum :is(#keys, #grid) { --row-h: calc(clamp(1.6rem, round(down, 100cqh / 12, 1px), 3.2rem) * var(--drum-zoom, 1)); }
+#roll.drum .pad { font-size: min(0.95rem, calc(var(--row-h) * 0.55)); gap: 0.35rem; }
+#roll.drum .pad svg { width: 1.1rem; height: 1.1rem; }
