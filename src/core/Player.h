@@ -11,6 +11,7 @@
 #include "Instrument.h"
 #include "Metronome.h"
 #include "Schedule.h"
+#include "TruePeak.h"
 
 namespace dropa {
 
@@ -19,6 +20,9 @@ struct Levels {
     std::vector<float> channels;  // Mix の並び順
     float left = 0.0f;
     float right = 0.0f;
+    std::vector<float> channelsTrue;  // ランプ用の True Peak(1.0 を超えたら割れる)
+    float leftTrue = 0.0f;
+    float rightTrue = 0.0f;
     std::vector<std::pair<int, float>> wave;  // マスターの波形: {拍を kWavePerBeat で割った番号, 最大の大きさ}
 };
 
@@ -89,6 +93,7 @@ private:
     void mixVoice(Voice& voice, float sample_left, float sample_right, float& left, float& right);
     void aim(Voice& voice) const;
     void record(double position, float peak);
+    void meterChannels(int frames);
 
     Metronome metronome_;
     std::array<Voice, 64> voices_{};
@@ -111,6 +116,14 @@ private:
 
     std::array<std::atomic<float>, kMeters> peaks_{};
     std::array<std::atomic<float>, 2> output_{};
+    std::array<std::atomic<float>, kMeters> truePeaks_{};
+    std::array<std::atomic<float>, 2> outputTrue_{};
+
+    // メーターは、同じトラックの音を全部足してから測る。[トラック][左右][まとまりの中の位置]
+    std::vector<float> bus_ = std::vector<float>(kMeters * 2 * kBlock, 0.0f);
+    std::array<TruePeak, kMeters * 2> channelTrue_{};
+    std::array<TruePeak, 2> masterTrue_{};
+    int offset_ = 0;  // いま混ぜている、まとまりの中の位置
 
     // 波形の受け渡し。書くのは音声スレッド、読むのは画面側だけなので、待たずに済むリングにする
     static constexpr std::size_t kWaveRing = 1024;

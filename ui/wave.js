@@ -46,7 +46,10 @@ function paintWave() {
   // 中心から離れるほど大きい音。メーターと同じく -12dB から黄、-3dB から赤(下の高さの式に合わせた位置)
   const full = middle - 2 * ratio;
   const bands = paint.createLinearGradient(0, middle - full, 0, middle + full);
-  for (const [at, tone] of [[0.09, over], [0.12, warn], [0.29, warn], [0.33, ok]]) {
+  // 波形の高さは大きさの 0.7 乗。同じ式で、色が変わる音量を中心からの位置に直す
+  const edge = (db) => 0.5 - (10 ** (db / 20)) ** 0.7 / 2;
+  const top = edge(meterColors.over), mid = edge(meterColors.warn);
+  for (const [at, tone] of [[top - 0.015, over], [top + 0.015, warn], [mid - 0.02, warn], [mid + 0.02, ok]]) {
     bands.addColorStop(at, tone);
     bands.addColorStop(1 - at, tone);
   }

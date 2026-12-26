@@ -143,7 +143,7 @@ function renderState(next) {
     selectedTrack = null;
     window.clearRegion?.();
     closeRoll(true);
-    for (const strip of strips.values()) { meters.delete(strip.meter); strip.node.remove(); }
+    for (const strip of strips.values()) { meters.delete(strip.meter); lamps.delete(strip.lamp); strip.node.remove(); }
     strips.clear();
     renaming = null;
     $("tracks").replaceChildren();

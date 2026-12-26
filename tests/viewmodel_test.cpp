@@ -178,6 +178,19 @@ int main() {
         check(!loud(0, 23990) && loud(24000, 26000) && loud(40000, 48000) && !loud(54000, 72000), "synth timing");
     }
 
+    {  // True Peak: サンプルの間で超える波形を見つける
+        dropa::TruePeak detector;
+        float sample_peak = 0.0f, true_peak = 0.0f;
+        for (int i = 0; i < 4800; ++i) {
+            // 周波数が1/4で位相が45度ずれた正弦波。サンプルは ±0.707 だが、間では 1.0 まで振れる
+            const float value = static_cast<float>(std::sin(1.5707963267948966 * i + 0.7853981633974483));
+            sample_peak = std::max(sample_peak, std::abs(value));
+            const float found = detector.push(value);
+            if (i > 24) true_peak = std::max(true_peak, found);
+        }
+        check(sample_peak < 0.72f && true_peak > 0.97f && true_peak < 1.03f, "true peak between samples");
+    }
+
     {  // ミキサー: 音量・左右・ミュート・ソロ、マス、保存して開き直す
         dropa::Project project;
         project.addInstrumentTrack();

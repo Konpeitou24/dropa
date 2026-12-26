@@ -40,6 +40,11 @@ void Player::start(double sampleRate, double from) {
     }
     for (auto& peak : peaks_) peak = 0.0f;
     for (auto& peak : output_) peak = 0.0f;
+    for (auto& peak : truePeaks_) peak = 0.0f;
+    for (auto& peak : outputTrue_) peak = 0.0f;
+    for (auto& detector : channelTrue_) detector.reset();
+    for (auto& detector : masterTrue_) detector.reset();
+    std::fill(bus_.begin(), bus_.end(), 0.0f);
     master_ = mix_.master;
     waveWritten_ = waveRead_ = 0;
     waveBin_ = -1;
@@ -92,6 +97,9 @@ Levels Player::takeLevels() {
     for (std::size_t i = 0; i < channelCount_; ++i) levels.channels.push_back(peaks_[i].exchange(0.0f));
     levels.left = output_[0].exchange(0.0f);
     levels.right = output_[1].exchange(0.0f);
+    for (std::size_t i = 0; i < channelCount_; ++i) levels.channelsTrue.push_back(truePeaks_[i].exchange(0.0f));
+    levels.leftTrue = outputTrue_[0].exchange(0.0f);
+    levels.rightTrue = outputTrue_[1].exchange(0.0f);
     const std::size_t written = waveWritten_.load(std::memory_order_acquire);
     std::size_t read = waveRead_.load(std::memory_order_relaxed);
     for (; read != written; ++read) levels.wave.push_back(wave_[read % kWaveRing]);
@@ -190,6 +198,7 @@ void Player::playInstruments(int frames, float* left, float* right) {
         slot->instrument->process(slot->events.data(), slot->eventCount, slot->left.data(), slot->right.data(), frames);
         slot->eventCount = 0;
         for (int i = 0; i < frames; ++i) {
+            offset_ = i;
             // 壊れた値を返す音源があっても、ほかの音は止めない
             const float l = std::isfinite(slot->left[i]) ? slot->left[i] : 0.0f;
             const float r = std::isfinite(slot->right[i]) ? slot->right[i] : 0.0f;
@@ -259,7 +268,9 @@ void Player::mixVoice(Voice& v, float sample_left, float sample_right, float& le
     left += sample_left * v.left;
     right += sample_right * v.right;
     if (v.channel >= 0 && v.channel < static_cast<int>(kMeters)) {
-        raise(peaks_[v.channel], std::max(std::abs(sample_left) * v.left, std::abs(sample_right) * v.right));
+        float* bus = bus_.data() + static_cast<std::size_t>(v.channel) * 2 * kBlock;
+        bus[offset_] += sample_left * v.left;
+        bus[kBlock + offset_] += sample_right * v.right;
     }
 }
 
@@ -284,6 +295,24 @@ bool Player::sampleSample(Voice& v, double position, float& left, float& right) 
     return true;
 }
 
+void Player::meterChannels(int frames) {
+    const std::size_t count = std::min(mix_.channels.size(), kMeters);
+    for (std::size_t channel = 0; channel < count; ++channel) {
+        float peak = 0.0f, truePeak = 0.0f;
+        for (std::size_t side = 0; side < 2; ++side) {
+            float* bus = bus_.data() + (channel * 2 + side) * kBlock;
+            for (int i = 0; i < frames; ++i) {
+                const float value = std::isfinite(bus[i]) ? bus[i] : 0.0f;
+                peak = std::max(peak, std::abs(value));
+                truePeak = std::max(truePeak, channelTrue_[channel * 2 + side].push(value));
+                bus[i] = 0.0f;
+            }
+        }
+        raise(peaks_[channel], peak);
+        raise(truePeaks_[channel], truePeak);
+    }
+}
+
 // 区切りが変わったら、それまでの分を渡す。画面側が長く読まない時は捨てる
 void Player::record(double position, float peak) {
     const int bin = static_cast<int>(position * kWavePerBeat + 1e-6);
@@ -302,7 +331,7 @@ void Player::record(double position, float peak) {
 void Player::render(float* interleaved, int frames, int channels) {
     takePending();
     const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
-    float peak[2] = {0.0f, 0.0f};
+    float peak[2] = {0.0f, 0.0f}, truePeak[2] = {0.0f, 0.0f};
     std::array<float, kBlock> mixLeft, mixRight, clicks;
     std::array<double, kBlock> positions;
     while (frames > 0) {
@@ -312,10 +341,12 @@ void Player::render(float* interleaved, int frames, int channels) {
             releaseDue(position, i);
             while (next_ < notes_.size() && notes_[next_].start <= position + 1e-9) startVoice(notes_[next_++], i);
             mixLeft[i] = mixRight[i] = 0.0f;
+            offset_ = i;
             synthSample(position, mixLeft[i], mixRight[i]);
             clicks[i] = metronome_.nextSample();
         }
         playInstruments(count, mixLeft.data(), mixRight.data());
+        meterChannels(count);
         for (int i = 0; i < count; ++i) {
             float left = mixLeft[i], right = mixRight[i];
             // 壊れた値(NaN や無限大)は、耳とスピーカーを守るため無音にする
@@ -326,6 +357,8 @@ void Player::render(float* interleaved, int frames, int channels) {
             const float r = std::clamp(clicks[i] + right * master_, -1.0f, 1.0f);
             peak[0] = std::max(peak[0], std::abs(left * master_));  // メーターにクリック音は含めない
             peak[1] = std::max(peak[1], std::abs(right * master_));
+            truePeak[0] = std::max(truePeak[0], masterTrue_[0].push(left * master_));
+            truePeak[1] = std::max(truePeak[1], masterTrue_[1].push(right * master_));
             record(positions[i], std::max(std::abs(left), std::abs(right)) * master_);
             if (channels == 1) {
                 *interleaved++ = (l + r) * 0.5f;
@@ -337,6 +370,8 @@ void Player::render(float* interleaved, int frames, int channels) {
     }
     raise(output_[0], peak[0]);
     raise(output_[1], peak[1]);
+    raise(outputTrue_[0], truePeak[0]);
+    raise(outputTrue_[1], truePeak[1]);
 }
 
 }  // namespace dropa

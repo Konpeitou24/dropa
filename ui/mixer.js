@@ -79,21 +79,24 @@ function fallMeters() {
     if (meter.level < 0.002) meter.level = 0;
     else busy = true;
     const db = meter.level ? 20 * Math.log10(meter.level) : -60;
-    meter.bar.style.setProperty("--level", Math.min(1, Math.max(0, 1 + db / 48)));  // 縦横どちらのメーターも使う
-    meter.node.classList.toggle("hot", meter.level >= 0.98);
+    meter.bar.style.setProperty("--level", Math.min(1, Math.max(0, 1 + db / -kFloorDb)));  // 縦横どちらのメーターも使う
   }
   meterFrame = busy ? requestAnimationFrame(fallMeters) : 0;
 }
 
-function renderMeters({ tracks, master }) {
+function renderMeters({ tracks, master, truePeak }) {
   project?.tracks.forEach((track, i) => {
     const strip = strips.get(track.id);
-    if (strip) strip.meter.target = tracks[i] ?? 0;
+    if (!strip) return;
+    strip.meter.target = tracks[i] ?? 0;
+    lightLamp(strip.lamp, truePeak?.tracks[i] ?? 0);
   });
   for (const [left, right] of [[masterStrip.left, masterStrip.right], masterStrip.row]) {
     left.target = master[0];
     right.target = master[1];
   }
+  const loudest = Math.max(...(truePeak?.master ?? [0]));
+  for (const lamp of [masterStrip.lamp, masterStrip.rowLamp]) lightLamp(lamp, loudest);
   if (!meterFrame) meterFrame = requestAnimationFrame(fallMeters);
 }
 
@@ -135,7 +138,8 @@ function createStrip(id) {
   toggles.append(strip.mute, strip.solo);
   strip.meter = createMeter("");
   const level = element("div", "level");
-  level.append(strip.fader.node, strip.meter.node);
+  strip.lamp = createLamp();
+  level.append(strip.fader.node, strip.meter.node, strip.lamp);
   strip.db = element("output", "db");
   node.append(title, strip.pan.node, toggles, level, strip.db);
   title.addEventListener("pointerdown", (event) => carry(strip, event));
@@ -203,6 +207,7 @@ function renderMixer() {
     if (alive.has(id)) continue;
     strips.delete(id);
     meters.delete(strip.meter);
+    lamps.delete(strip.lamp);
     leave(strip.node, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.85)" }]);
   }
   const places = layout();
@@ -301,6 +306,9 @@ function buildMixer() {
   masterStrip.rowDb = document.querySelector("#master-track .db");
   const bars = element("div", "bars");
   bars.append(...masterStrip.row.map((meter) => meter.node));
+  masterStrip.rowLamp = createLamp();
+  masterStrip.rowLamp.classList.add("row-lamp");
+  document.querySelector("#master-track .track-head").append(masterStrip.rowLamp);
   document.querySelector("#master-track .track-head").append(bars);
   masterStrip.fader = slider("fader", t("mixer.master"), {
     vertical: true, reset: fromGain(1), onInput: (v) => send_(v, false), onCommit: (v) => send_(v, true),
@@ -309,7 +317,8 @@ function buildMixer() {
   masterStrip.right = createMeter("");
   masterStrip.db = element("output", "db");
   const level = element("div", "level");
-  level.append(masterStrip.fader.node, masterStrip.left.node, masterStrip.right.node);
+  masterStrip.lamp = createLamp();
+  level.append(masterStrip.fader.node, masterStrip.left.node, masterStrip.right.node, masterStrip.lamp);
   $("master").append(element("div", "strip-title", t("mixer.master")), level, masterStrip.db);
 
   $("rows-less").addEventListener("click", () => setMixerRows(mixerRows - 1));

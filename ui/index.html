@@ -153,6 +153,15 @@
         <button class="row" data-size-name="medium"><span data-i18n="size.medium"></span></button>
         <button class="row" data-size-name="large"><span data-i18n="size.large"></span></button>
     </div>
+    <div id="meter-colors" role="group" data-section="look" data-i18n-label="meter.group">
+      <h3 data-i18n="meter.group"></h3>
+        <div id="meter-preview">
+          <button type="button" id="meter-warn" role="slider"><output></output></button>
+          <i></i>
+          <button type="button" id="meter-over" role="slider"><output></output></button>
+        </div>
+        <button type="button" class="row" id="meter-reset" data-i18n="meter.reset"></button>
+    </div>
     <div role="group" data-section="roll" data-i18n-label="bars.group">
       <h3 data-i18n="bars.group"></h3>
         <div class="choices">
@@ -272,6 +281,8 @@
   <script src="drums.js"></script>
   <script src="padmenu.js"></script>
   <script src="pianoroll.js"></script>
+  <script src="levels.js"></script>
+  <script src="tooltip.js"></script>
   <script src="mixer.js"></script>
   <script src="volume.js"></script>
   <script src="wave.js"></script>

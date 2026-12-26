@@ -16,7 +16,8 @@ void MainViewModel::setMetronome(bool on) {
 
 void MainViewModel::publishMeters() {
     const Levels levels = audio_.takeLevels();
-    view_.send(json{{"type", "meters"}, {"tracks", levels.channels}, {"master", {levels.left, levels.right}}, {"wave", levels.wave}}.dump());
+    view_.send(json{{"type", "meters"}, {"tracks", levels.channels}, {"master", {levels.left, levels.right}}, {"wave", levels.wave},
+                    {"truePeak", {{"tracks", levels.channelsTrue}, {"master", {levels.leftTrue, levels.rightTrue}}}}}.dump());
 }
 
 void MainViewModel::togglePlay() {

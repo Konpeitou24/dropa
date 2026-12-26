@@ -174,7 +174,7 @@ test("the settings tabs show one group of settings at a time", async () => {
   await page.click('[data-area="env"]');
   await page.click('[data-page="look"]');
   const shown = () => page.locator("#settings [role=group]:visible h3").allInnerTexts();
-  assert.deepEqual(await shown(), ["スタイル", "大きさ"]);
+  assert.deepEqual(await shown(), ["スタイル", "大きさ", "レベルメーターの色"]);
   await page.click('[data-section="roll"]');
   assert.deepEqual(await shown(), ["表示する小節数"]);
   await page.click('[data-section="chord"]');
@@ -316,4 +316,29 @@ test("meter colors stay at fixed levels instead of stretching with the sound", a
   });
   assert.equal(bar.transform, "none");
   assert.match(bar.clip, /inset/);
+});
+
+test("hints use the app's own tooltip, never the system one", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await openRoll(page, 0);
+  await page.locator("#metronome").hover();
+  await page.locator("#tooltip").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#metronome").getAttribute("title"), null);
+  assert.ok((await page.locator("#tooltip").textContent()).length > 0);
+});
+
+test("the peak lamp lights above 0 dB, stays on, and clears on click or replay", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  const lit = () => page.evaluate(() => document.querySelector(".row-lamp").classList.contains("over"));
+  const feed = (peak) => page.evaluate((value) => renderMeters({ tracks: [0, 0], master: [0.5, 0.5], truePeak: { tracks: [0, 0], master: [value, 0] } }), peak);
+  await feed(0.99);
+  assert.equal(await lit(), false);
+  await feed(1.05);
+  await feed(0.2);
+  assert.equal(await lit(), true);
+  await page.locator(".row-lamp").click();
+  assert.equal(await lit(), false);
+  await feed(1.05);
+  await page.evaluate(() => renderTransport({ playing: true, metronome: false, beat: 0 }));
+  assert.equal(await lit(), false);
 });
