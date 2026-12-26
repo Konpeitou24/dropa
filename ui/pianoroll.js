@@ -8,6 +8,7 @@ const kLowPitch = 0, kHighPitch = 127, kStep = 0.25;  // MIDI の全音域(C-1�
 let notes = [];     // 表示中の範囲で始まるノート [pitch, start(範囲の先頭から), length]
 let selection = new Set();  // 選んだノート(edit.js の keyOf)
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
+let holding = false;  // ノートを引いている間。ノートの一覧は差し替えない
 
 let closing = null;  // 閉じる動きの途中
 const rollOpen = () => !$("roll").hidden && !closing;
@@ -63,7 +64,8 @@ function closeRoll(immediately = false) {
 
 // 曲の状態が変わるたびに描き直す
 function renderRoll() {
-  if (!rollOpen()) return;
+  // 引いている途中に状態が届く(自動保存の通知など)と、添字がずれてしまうので、離すまで待つ
+  if (!rollOpen() || holding) return;
   const track = rollTrack();
   if (!track) return closeRoll();
   const length = rollLength();
@@ -203,6 +205,7 @@ function onGridPointer(event) {
   let changed = created;
   preview(pitch);
   let heard = pitch;
+  holding = true;
   drag(grid, event, (dx, dy) => {
     if (!ghosts[0].isConnected) {
       $("notes").prepend(...ghosts);
@@ -246,6 +249,7 @@ function onGridPointer(event) {
     if (notes[index][0] !== heard) preview(heard = notes[index][0]);  // 高さが変わるたびに鳴らす
     changed = true;
   }, (moved) => {
+    holding = false;
     ghosts.forEach((ghost) => ghost.remove());
     group.forEach((i, k) => {
       nodes[k].classList.remove("dragging");
@@ -257,6 +261,7 @@ function onGridPointer(event) {
       renderNotes();
     }
     if (changed) { renderChords(); sendNotes(); }
+    else renderRoll();  // 引いている間に届いた分を反映する
   });
 }
 

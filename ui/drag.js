@@ -14,11 +14,13 @@ function drag(node, event, onMove, onEnd) {
     node.removeEventListener("pointermove", move);
     node.removeEventListener("pointerup", end);
     node.removeEventListener("pointercancel", end);
+    node.removeEventListener("lostpointercapture", end);
     onEnd(moved);
   };
   node.addEventListener("pointermove", move);
   node.addEventListener("pointerup", end);
   node.addEventListener("pointercancel", end);
+  node.addEventListener("lostpointercapture", end);  // 離した合図が来ない時も、必ず終わらせる
 }
 
 const svgElement = (tag, attributes) => {

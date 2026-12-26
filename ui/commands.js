@@ -35,6 +35,8 @@ const commands = {
 function runCommand(id, value) {
   const command = commands[id];
   if (!command || command.enabled?.() === false) return false;
+  // ノートを引いている間は、消す・戻す・閉じるなどで一覧が変わらないようにする
+  if (holding && /^(edit\.|roll\.)/.test(id)) return false;
   command.run(value);
   return true;
 }
