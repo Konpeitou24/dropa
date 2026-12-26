@@ -513,6 +513,12 @@ test("the 808 panel turns knobs, shows and hides, and fits any screen", async ()
     await page.evaluate(() => { project.tracks[1].bass808 = true; setFocus(project.tracks[1].id, 0, 16); openRoll(); });
     const panel = page.locator("#bass-panel");
     await panel.waitFor();
+    await page.waitForFunction(() => bassPanel.renderer && !bassPanel.frame);
+    assert.ok(await page.evaluate(() => {  // 立体が実際に描けている(真ん中の画素が塗られている)
+      const gl = bassPanel.node.querySelector("canvas").getContext("webgl2"), pixel = new Uint8Array(4);
+      gl.readPixels(720, 300, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return pixel[3] === 255;
+    }));
     const box = await panel.boundingBox();
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 0.5 && box.y + box.height <= size.height);
     await page.evaluate(() => { window.sent.length = 0; });
