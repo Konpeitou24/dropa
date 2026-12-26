@@ -332,6 +332,14 @@ test("hints use the app's own tooltip, never the system one", async () => {
   await page.locator("#tooltip").waitFor({ state: "visible" });
   const shown = await page.locator("#tooltip").boundingBox();
   assert.ok(shown.y + shown.height < box.y + box.height / 2);
+  // at the top edge there is no room above: it moves beside the cursor, never under it
+  await page.mouse.move(0, 400);
+  const top = await page.locator("#metronome").boundingBox();
+  const x = top.x + top.width / 2, y = top.y + top.height / 2;
+  await page.mouse.move(x, y);
+  await page.locator("#tooltip").waitFor({ state: "visible" });
+  const beside = await page.locator("#tooltip").boundingBox();
+  assert.ok(beside.y < y && (beside.x > x + 10 || beside.x + beside.width < x - 10));
 });
 
 test("the peak lamp lights above 0 dB, per side, and goes out by itself shortly after", async () => {
