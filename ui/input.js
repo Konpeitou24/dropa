@@ -65,10 +65,11 @@ function showHover(event) {
 // ---- 大きさ: Ctrl+ホイールで縦、Ctrl+Shift+ホイールで横。指している場所は動かさない ----
 const kRowMin = 0.7, kRowMax = 3, kZoomMax = 16;
 let rowHeight = load("rowHeight", 1.4), zoomX = load("zoomX", 1);
+const kDrumZoomMin = 0.6, kDrumZoomMax = 2.5;
 let drumZoom = load("drumZoom", 1);  // ドラムの段は鍵盤とは別に覚える
 
 // 横は「最初に表示する小節数」が基準。それより長い範囲は横へ送る(0 はすべて表示)。
-// 短い範囲は横いっぱいに引き伸ばさず、1小節の幅を「画面の 1/4」までにする
+// 短い範囲の初めの表示は横いっぱいに引き伸ばさず、1小節の幅を画面の半分までにする
 let barsShown = load("barsShown", 8);
 const kWidestBars = 2;
 function fitZoom() {
@@ -77,7 +78,9 @@ function fitZoom() {
   if (bars < kWidestBars) return bars / kWidestBars;
   return barsShown ? Math.max(1, bars / barsShown) : 1;
 }
-const shownZoom = () => Math.max(Math.min(1, fitZoom()), zoomX * fitZoom());
+// 横に縮められる下限。短い範囲は、初めの表示の半分まで縮められる
+const minZoom = () => (fitZoom() < 1 ? fitZoom() / 2 : 1);
+const shownZoom = () => Math.max(minZoom(), zoomX * fitZoom());
 
 function applyBarsShown(count) {
   barsShown = count;
@@ -105,8 +108,8 @@ function zoomRoll(event) {
   const within = (value, low, high) => Math.min(high, Math.max(low, value));
   const before = $("grid").getBoundingClientRect();
   const atX = (event.clientX - before.x) / before.width, atY = (event.clientY - before.y) / before.height;
-  if (event.shiftKey) store("zoomX", zoomX = within(shownZoom() * factor, Math.min(1, fitZoom()), Math.max(kZoomMax, fitZoom())) / fitZoom());
-  else if (drumRoll) store("drumZoom", drumZoom = within(drumZoom * factor, 1, 2.5));
+  if (event.shiftKey) store("zoomX", zoomX = within(shownZoom() * factor, minZoom(), Math.max(kZoomMax, fitZoom())) / fitZoom());
+  else if (drumRoll) store("drumZoom", drumZoom = within(drumZoom * factor, kDrumZoomMin, kDrumZoomMax));
   else store("rowHeight", rowHeight = within(rowHeight * factor, kRowMin, kRowMax));
   hideHover();
   applyZoom();

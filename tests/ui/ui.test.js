@@ -53,7 +53,7 @@ test("a one-bar range is not stretched into huge drum cells", async () => {
     row: parseFloat(getComputedStyle(document.querySelector("#keys").firstElementChild).height) / parseFloat(getComputedStyle(document.documentElement).fontSize),
     scroll: document.querySelector("#roll-scroll").scrollHeight - document.querySelector("#roll-scroll").clientHeight,
   }));
-  assert.ok(size.bar < 0.55 && size.row <= 2.61 && size.scroll === 0, JSON.stringify(size));
+  assert.ok(size.bar < 0.55 && size.row <= 2.21 && size.scroll === 0, JSON.stringify(size));
   assert.deepEqual(page.errors, []);
 });
 
@@ -249,5 +249,33 @@ test("tracks are reordered by dragging, swapping rows as you go", async () => {
   assert.equal(await page.locator(".carried").count(), 0);
   await page.locator("#tracks .track .name").first().dblclick();
   assert.equal(await page.locator("#tracks .name-input").count(), 1);
+  assert.deepEqual(page.errors, []);
+});
+
+test("note size stays put when panels resize, and Ctrl+wheel zooms both ways", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await openRoll(page, 0);
+  await page.evaluate(() => { project.tracks[0].drum = true; project.tracks[0].pads = {}; setFocus(focus.track, 4, 8); openRoll(); });
+  await settle(page);
+  const size = () => page.evaluate(() => [document.querySelector("#keys > .pad").offsetHeight, document.querySelector("#grid").offsetWidth]);
+  const before = await size();
+  await page.evaluate(() => { rollShare = 0.8; applyPanels(); });
+  await settle(page);
+  assert.deepEqual(await size(), before);
+  const grid = await page.locator("#grid").boundingBox();
+  await page.mouse.move(grid.x + 40, grid.y + 40);
+  const zoom = async (delta, shift) => {
+    await page.keyboard.down("Control");
+    if (shift) await page.keyboard.down("Shift");
+    await page.mouse.wheel(0, delta);
+    if (shift) await page.keyboard.up("Shift");
+    await page.keyboard.up("Control");
+    await settle(page);
+    return size();
+  };
+  assert.ok((await zoom(100))[0] < before[0], "rows shrink");
+  assert.ok((await zoom(-100, false))[0] >= before[0] - 1, "rows grow back");
+  assert.ok((await zoom(100, true))[1] < before[1], "a short range can be narrowed");
+  assert.ok((await zoom(-100, true))[1] > before[1] - 2, "and widened");
   assert.deepEqual(page.errors, []);
 });

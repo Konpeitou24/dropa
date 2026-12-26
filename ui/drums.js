@@ -95,7 +95,19 @@ function buildPads(track) {
     }
     for (const button of row.querySelectorAll("button")) button.addEventListener("pointerdown", (event) => event.stopPropagation());
     return row;
-  }));
+  }), addRowButton());
+}
+
+// 楽器の段の下に置く「+」
+function addRowButton() {
+  const button = element("button", "pad-add");
+  button.id = "add-row";
+  button.type = "button";
+  button.title = t("drum.rows.tip");
+  button.setAttribute("aria-label", t("drum.rows.tip"));
+  button.append(icon("plus"));
+  button.addEventListener("click", openRowMenu);
+  return button;
 }
 
 // ---- 読み込み: 画面側で 48kHz の生の波形にしてから渡す(WAV / MP3 / FLAC / OGG) ----
@@ -201,7 +213,6 @@ const splitDrums = (track) => send({ type: "splitDrums", id: track.id,
 
 function buildDrums() {
   $("instrument").addEventListener("click", () => { const track = rollTrack(); if (track) setDrum(track, !track.drum); });
-  $("add-row").addEventListener("click", openRowMenu);
   $("split").addEventListener("click", () => { const track = rollTrack(); if (track) splitDrums(track); });
   $("sample-file").addEventListener("change", (event) => loadFiles([...event.target.files], pickFor));
   // ファイルを落とした時に、画面がそのファイルへ切り替わらないようにする

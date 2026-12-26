@@ -356,7 +356,6 @@ function buildRows(track) {
   builtPads = signature;
   if (drum !== drumRoll) $("notes").replaceChildren();
   drumRoll = drum;
-  $("add-row").hidden = !drum;
   if (drum) pads = shownPads(track);
   $("roll").style.setProperty("--drum-rows", pads.length);
   if (drum) {

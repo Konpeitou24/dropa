@@ -144,7 +144,6 @@ window.LANG = {
   "drum.removeOwn": "この音を外す",
   "drum.empty": "音なし",
   "error.padFull": "これ以上は楽器を足せません",
-  "drum.rows": "楽器",
   "drum.rows.tip": "並べる楽器を足したり外したりする",
   "drum.split": "パラアウト",
   "drum.split.tip": "キックやスネアごとのトラックに分ける",
