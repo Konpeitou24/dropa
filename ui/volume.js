@@ -10,6 +10,7 @@ function volumeButton(read, write, wide = false) {
   const along = (event) => (wide ? event.clientX : -event.clientY);
   const button = element("button", "vol", gainText(read()));
   button.type = "button";
+  if (wide) button.classList.add("wide");  // カーソルを、引く向きの矢印にする
   button.title = t("track.volume");
   const show = (gain) => { button.textContent = gainText(gain); };
   button.addEventListener("dblclick", () => { show(1); write(1, true); });  // +0.0 に戻す
