@@ -405,7 +405,7 @@ function buildRows(track) {
   }
 }
 
-// 段の種類。shift だけ移調したキーで、黒鍵の形と主音の位置を決める
+// 段の種類。shift だけ移調したキーで、白黒の色と主音の位置を決める
 const rowKind = (pitch, shift) => {
   const step = mod12(pitch - shift);
   return `${isBlackKey(step) ? " black" : ""}${step === 0 ? " c tonic" : ""}${step === 5 ? " f" : ""}`;
@@ -430,12 +430,28 @@ function renderKeyZones(track) {
   }));
 }
 
+// 鍵の色。移調で移るのは色だけで、鍵の形は本物のピアノのまま
+const keyPaint = (pitch, shift) => {
+  const step = mod12(pitch - shift);
+  return `var(--key-${step === 0 ? "tonic" : isBlackKey(step) ? "b" : "w"})`;
+};
+
+function keyNode(pitch, shift, name) {
+  const real = mod12(pitch);
+  const shape = `${isBlackKey(real) ? " sharp" : ""}${real === 0 || real === 5 ? " edge" : ""}`;
+  const node = element("div", `key${rowKind(pitch, shift)}${shape}`, name);
+  node.style.setProperty("--me", keyPaint(pitch, shift));
+  node.style.setProperty("--up", keyPaint(pitch + 1, shift));  // 短い鍵の右側に見える、両隣の色
+  node.style.setProperty("--down", keyPaint(pitch - 1, shift));
+  return node;
+}
+
 function buildKeyboard(shift = 0) {
   const keys = [], rows = [];
   for (let pitch = kHighPitch; pitch >= kLowPitch; pitch--) {
     const kind = rowKind(pitch, shift);
     const name = mod12(pitch - shift) === 0 ? `${kTonicNames[pitch % 12]}${Math.floor(pitch / 12) - 1}` : "";
-    keys.push(element("div", `key${kind}`, name));
+    keys.push(keyNode(pitch, shift, name));
     rows.push(element("div", `pitch-row${kind}`));
   }
   $("keys").replaceChildren(...keys);

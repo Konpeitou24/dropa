@@ -19,7 +19,8 @@
 
 /* 主音の段。--tonic は設定の色 */
 :root[data-tonic="on"] .pitch-row.tonic { background: color-mix(in srgb, var(--tonic) 17%, transparent); }
-:root[data-tonic="on"] .key.tonic:not(.sounding, .hovered) { background: color-mix(in srgb, var(--tonic) 72%, #8a8f9e); color: #1b1f30; }
+:root[data-tonic="on"] .key { --key-tonic: color-mix(in srgb, var(--tonic) 72%, #8a8f9e); }
+:root[data-tonic="on"] .key.tonic { color: #1b1f30; }
 /* 途中で移調する所は、その先の段を塗り直す */
 #key-zones { position: absolute; inset: 0; pointer-events: none; --zone-white: color-mix(in srgb, var(--text) 5%, var(--bg)); --zone-tonic: var(--zone-white); }
 :root[data-tonic="on"] #key-zones { --zone-tonic: color-mix(in srgb, var(--tonic) 17%, var(--bg)); }
