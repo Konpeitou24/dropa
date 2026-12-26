@@ -2,32 +2,66 @@
 
 // 和音名の予想。表示中のトラックと、薄く重ねたトラックの音から判断する
 const kNoteNames = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-// [名前, 根音からの半音]。上にあるほど、同じ点数の時に優先する
-const kChords = [["", [0, 4, 7]], ["m", [0, 3, 7]], ["7", [0, 4, 7, 10]], ["M7", [0, 4, 7, 11]], ["m7", [0, 3, 7, 10]],
-  ["sus4", [0, 5, 7]], ["dim", [0, 3, 6]], ["m7-5", [0, 3, 6, 10]], ["aug", [0, 4, 8]], ["sus2", [0, 2, 7]],
-  ["6", [0, 4, 7, 9]], ["m6", [0, 3, 7, 9]], ["add9", [0, 2, 4, 7]], ["7sus4", [0, 5, 7, 10]], ["9", [0, 2, 4, 7, 10]],
-  ["M9", [0, 2, 4, 7, 11]], ["m9", [0, 2, 3, 7, 10]], ["dim7", [0, 3, 6, 9]], ["mM7", [0, 3, 7, 11]], ["5", [0, 7]]];
+// [名前, 根音からの半音, 括弧で足せるテンション]。上にあるほど、同じ点数の時に優先する
+const kChords = [["", [0, 4, 7]], ["m", [0, 3, 7]], ["7", [0, 4, 7, 10], [1, 2, 3, 6, 8, 9]], ["M7", [0, 4, 7, 11], [2, 6, 9]],
+  ["m7", [0, 3, 7, 10], [2, 5, 9]], ["sus4", [0, 5, 7]], ["dim", [0, 3, 6]], ["m7-5", [0, 3, 6, 10], [2, 5, 8]],
+  ["aug", [0, 4, 8]], ["sus2", [0, 2, 7]], ["6", [0, 4, 7, 9]], ["m6", [0, 3, 7, 9]], ["add9", [0, 2, 4, 7]],
+  ["madd9", [0, 2, 3, 7]], ["7sus4", [0, 5, 7, 10], [1, 2, 9]], ["aug7", [0, 4, 8, 10], [1, 2, 3, 6]],
+  ["augM7", [0, 4, 8, 11], [2, 6]], ["9", [0, 2, 4, 7, 10], [6, 8, 9]], ["M9", [0, 2, 4, 7, 11], [6, 9]],
+  ["m9", [0, 2, 3, 7, 10], [5, 9]], ["69", [0, 2, 4, 7, 9], [6]], ["dim7", [0, 3, 6, 9]], ["mM7", [0, 3, 7, 11], [2]],
+  ["5", [0, 7]]];
+const kTensionNames = { 1: "b9", 2: "9", 3: "#9", 5: "11", 6: "#11", 8: "b13", 9: "13" };
+const kSevenths = { 9: "7", M9: "M7", m9: "m7" };
+
+// 一番もっともらしい読み。spare は、和音にもテンションにも入らない音(経過音)を許す数
+function readChord(classes, bass, spare) {
+  let best = null;
+  for (const root of classes) {
+    kChords.forEach(([suffix, tones, allowed = []], order) => {
+      const missing = tones.filter((tone) => !classes.has((root + tone) % 12));
+      // 省略できるのは、4音以上の和音の5度だけ
+      if (missing.length && !(tones.length >= 4 && missing.length === 1 && missing[0] === 7)) return;
+      const others = [...classes].map((c) => (c - root + 12) % 12).filter((i) => !tones.includes(i));
+      let tensions = others.filter((i) => allowed.includes(i)).sort((x, y) => x - y);
+      if (others.length - tensions.length > spare) return;
+      const points = (tones.length - missing.length) * 10 - missing.length * 4 - tensions.length * 3
+        - (others.length - tensions.length) * 8 + (root === bass ? 16 : 0) - order * 0.1;
+      if (best && points <= best.points) return;
+      let name = suffix;
+      if (tensions.length && kSevenths[suffix]) { name = kSevenths[suffix]; tensions = [2, ...tensions]; }
+      if (tensions.length) name += `(${tensions.map((i) => kTensionNames[i]).join(",")})`;
+      best = { points, root, suffix, complete: !missing.length, name: kNoteNames[root] + name, inversion: tones.includes((bass - root + 12) % 12) };
+    });
+  }
+  return best;
+}
 
 // 高さの並びから和音名。分からなければ ""
 function chordName(pitches) {
   const classes = new Set(pitches.map((p) => p % 12));
   if (classes.size < 2) return "";
   const bass = Math.min(...pitches) % 12;
-  let best = "", score = 0;
-  for (const root of classes) {
-    kChords.forEach(([suffix, tones], order) => {
-      const missing = tones.filter((tone) => !classes.has((root + tone) % 12));
-      // 省略できるのは、4音以上の和音の5度だけ
-      if (missing.length && !(tones.length >= 4 && missing.length === 1 && missing[0] === 7)) return;
-      const found = tones.length - missing.length, extra = classes.size - found;
-      if (extra > 1) return;
-      const points = found * 10 - extra * 8 - missing.length * 3 + (root === bass ? 4 : 0) - order * 0.1;
-      if (points <= score) return;
-      score = points;
-      best = kNoteNames[root] + suffix + (bass === root ? "" : `/${kNoteNames[bass]}`);
-    });
+  const over = (chord) => `${chord.name}/${kNoteNames[bass]}`;
+  const slash = (chord) => (chord.root === bass ? chord.name : over(chord));
+  // ベースを除いた上の音だけでの読み
+  const rest = new Set([...classes].filter((c) => c !== bass));
+  const upper = rest.size >= 3 ? readChord(rest, bass, 0) : null;
+  // 分数aug。ベースの全音上か半音上を根音にして呼ぶ。全音上がブラックアダーコード(イキスギコード)
+  if (upper?.suffix === "aug") {
+    const above = (upper.root - bass + 12) % 4;  // augは長3度ずつなので、どの構成音も根音になれる
+    if (above === 1 || above === 2) return `${kNoteNames[(bass + above) % 12]}aug/${kNoteNames[bass]}`;
   }
-  return best;
+  // 定番の分数コード(F/G、FM7/G、Dm7/G)は、テンションより先にこう読む
+  if (upper?.complete) {
+    const above = (upper.root - bass + 12) % 12;
+    if ((above === 10 && ["", "M7"].includes(upper.suffix)) || (above === 7 && upper.suffix === "m7")) return over(upper);
+  }
+  const whole = readChord(classes, bass, 0);
+  // ベースがテンションでしかない読みより、上の和音+ベースを選ぶ
+  if (whole && (whole.root === bass || whole.inversion)) return slash(whole);
+  if (upper) return over(upper);
+  const loose = whole || readChord(classes, bass, 1);
+  return loose ? slash(loose) : "";
 }
 
 // 1トラックの音 [pitch, start, length, chord] のうち、和音に数えないものの番号。
