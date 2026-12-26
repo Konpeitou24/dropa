@@ -17,8 +17,10 @@ const commands = {
     },
   },
   "track.add": { run: () => send({ type: "addTrack" }) },
-  "mixer.toggle": { enabled: () => !!project && $("settings").hidden, run: () => showMixer(!mixerOpen()) },
-  "mixer.close": { enabled: () => mixerOpen(), run: () => showMixer(false) },
+  "page.next": { enabled: () => !!project || inEnv(), run: () => nextPage() },
+  "mixer.toggle": { enabled: () => !!project, run: () => openPage(currentPage === "mixer" ? "edit" : "mixer") },
+  "mixer.close": { enabled: () => currentPage === "mixer", run: () => openPage("edit") },
+  "env.close": { enabled: () => inEnv(), run: () => openArea("work") },
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
   // タイムラインに範囲を選んでいる時は範囲に、そうでなければピアノロールのノートに効かせる
   "region.clear": { enabled: () => !mixerOpen() && !!region, run: () => clearRegion() },
@@ -31,8 +33,6 @@ const commands = {
   "edit.selectAll": { enabled: () => !mixerOpen() && rollOpen(), run: () => selectAll() },
   "edit.duplicate": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? duplicateRegion() : duplicate("after")) },
   "edit.duplicateBar": { enabled: () => !mixerOpen() && !region && hasSelection(), run: () => duplicate("bar") },
-  "plugins.close": { enabled: () => pluginsOpen(), run: () => showPlugins(false) },
-  "settings.close": { enabled: () => !$("settings").hidden, run: () => showSettings(false) },
 };
 
 // 実行できたら true
@@ -41,7 +41,7 @@ function runCommand(id, value) {
   if (!command || command.enabled?.() === false) return false;
   // ノートを引いている間は、消す・戻す・閉じるなどで一覧が変わらないようにする
   if (holding && /^(edit\.|roll\.)/.test(id)) return false;
-  if (pluginsOpen() && /^(edit\.|roll\.|mixer\.|region\.|transport\.)/.test(id)) return false;
+  if (inEnv() && /^(edit\.|roll\.|region\.)/.test(id)) return false;  // 再生は「環境」でも使える
   command.run(value);
   return true;
 }

@@ -292,7 +292,6 @@ function renderState(next) {
     selectedTrack = null;
     window.clearRegion?.();
     closeRoll(true);
-    showMixer(false);
     for (const strip of strips.values()) { meters.delete(strip.meter); strip.node.remove(); }
     strips.clear();
     renaming = null;
@@ -302,6 +301,7 @@ function renderState(next) {
     store("recent", [{ name: next.name, path: next.path },
       ...load("recent", []).filter((p) => p.path !== next.path)].slice(0, 8));
   }
+  if (opened || (!next && project)) resetPages();
   if (!next && project) { $("name").value = ""; renderRecent(); checkName(); }
   project = next;
 
@@ -461,9 +461,6 @@ function applyStyle(name) {
   for (const button of document.querySelectorAll("#settings [data-style-name]")) {
     button.setAttribute("aria-pressed", String(button.dataset.styleName === style));
   }
-  // ミキサーを開くボタンは、標準では右上、kawaii では再生ボタンの並びに置く
-  if (style === "studio") document.querySelector(".tools").prepend($("mixer-button"));
-  else $("island").insertBefore($("mixer-button"), $("position").parentElement);
   store("style", style);
   showPosition();
   renderRuler();
@@ -542,20 +539,10 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);
 });
 
-// 設定パネル: 歯車で開閉し、外側のクリックと Esc で閉じる
-const settings = document.getElementById("settings");
-const settingsButton = document.getElementById("settings-button");
-
+// 「表示と操作」のページ。開け閉めは pages.js が決める
 function showSettings(open) {
-  settings.hidden = !open;
-  settingsButton.setAttribute("aria-expanded", String(open));
-  document.body.classList.toggle("settings-open", open);
+  $("settings").hidden = !open;
 }
-
-settingsButton.addEventListener("click", () => showSettings(settings.hidden));
-document.addEventListener("pointerdown", (event) => {
-  if (!settings.contains(event.target) && !settingsButton.contains(event.target)) showSettings(false);
-});
 
 applyLanguage();
 applyStyle(load("style", "studio"));

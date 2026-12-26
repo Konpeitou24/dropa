@@ -11,7 +11,6 @@ const mixerOpen = () => $("editor").classList.contains("mixing");
 function showMixer(open) {
   if (open === mixerOpen() || !project) return;
   $("editor").classList.toggle("mixing", open);
-  $("mixer-button").setAttribute("aria-pressed", String(open));
   if (!open) return;
   renderMixer();
   animate($("mixer"), [{ opacity: 0, transform: "translateY(1.2rem)" }, { opacity: 1, transform: "none" }], 240);
@@ -313,7 +312,6 @@ function buildMixer() {
   level.append(masterStrip.fader.node, masterStrip.left.node, masterStrip.right.node);
   $("master").append(element("div", "strip-title", t("mixer.master")), level, masterStrip.db);
 
-  $("mixer-button").addEventListener("click", () => runCommand("mixer.toggle"));
   $("rows-less").addEventListener("click", () => setMixerRows(mixerRows - 1));
   $("rows-more").addEventListener("click", () => setMixerRows(mixerRows + 1));
   new ResizeObserver(() => renderMixer()).observe($("board"));

@@ -7,16 +7,10 @@ let pluginFavorites = new Set(load("pluginFavorites", []));
 let pluginHidden = new Set(load("pluginHidden", []));
 let pluginTab = "all";
 
-const pluginsOpen = () => !$("plugins").hidden;
-
 function showPlugins(open) {
+  const opening = open && $("plugins").hidden;
   $("plugins").hidden = !open;
-  $("plugins-button").setAttribute("aria-expanded", String(open));
-  document.body.classList.toggle("plugins-open", open);
-  if (open) {
-    showSettings(false);
-    scanPlugins();
-  }
+  if (opening) scanPlugins();
 }
 
 function scanPlugins() {
@@ -98,8 +92,6 @@ function renderPlugins() {
   $("plugins-empty").textContent = t(!pluginScan ? "plugins.scanning" : all.length ? "plugins.noMatch" : "plugins.none");
 }
 
-$("plugins-button").addEventListener("click", () => showPlugins(!pluginsOpen()));
-$("plugins-close").addEventListener("click", () => showPlugins(false));
 $("plugins-rescan").addEventListener("click", scanPlugins);
 $("plugins-add").addEventListener("click", () => send("window pickFolder"));
 $("plugins-search").addEventListener("input", renderPlugins);

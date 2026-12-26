@@ -36,7 +36,8 @@ test("a long range starts with 8 bars in view, and the setting changes it", asyn
   await page.evaluate(() => { setFocus(focus.track, 0, 96); openRoll(); });
   await settle(page);
   assert.ok(Math.abs((await visibleBars(page)) - 8) < 0.2);
-  await page.click("#settings-button");
+  await page.click('[data-area="env"]');
+  await page.click('[data-page="look"]');
   await page.click('[data-bars="16"]');
   assert.ok(Math.abs((await visibleBars(page)) - 16) < 0.3);
 });
@@ -80,9 +81,56 @@ test("Tab opens and closes the mixer", async () => {
   assert.ok(!(await page.evaluate(() => mixerOpen())));
 });
 
+test("tabs keep their last page, and Tab moves between the pages of a tab", async () => {
+  const page = await app.open();
+  const current = () => page.evaluate(() => currentPage);
+  await page.keyboard.press("Tab");
+  await page.click('[data-area="env"]');
+  await page.keyboard.press("Tab");
+  assert.equal(await current(), "look");
+  await page.click('[data-area="work"]');
+  assert.equal(await current(), "mixer");
+  await page.click('[data-area="env"]');
+  assert.equal(await current(), "look");
+  await page.keyboard.press("Space");
+  assert.ok(await page.evaluate(() => window.sent.some((m) => m.includes("togglePlay"))));
+  await page.keyboard.press("Escape");
+  assert.equal(await current(), "mixer");
+  assert.deepEqual(page.errors, []);
+});
+
+for (const [width, height] of [[480, 700], [800, 500], [1280, 720], [1366, 768], [1920, 1080]]) {
+  test(`the header and the pages fit at ${width}x${height}`, async () => {
+    const page = await app.open({ width, height });
+    for (const [style, size] of [["studio", "medium"], ["studio", "large"], ["kawaii", "medium"], ["kawaii", "large"]]) {
+      for (const name of ["edit", "mixer", "plugins", "look"]) {
+        const bad = await page.evaluate(({ style, size, name }) => {
+          applyStyle(style);
+          applySize(size);
+          $("title").textContent = "A very long project name for the header";
+          openPage(name);
+          const boxes = [...document.querySelectorAll("header > *, #island")].map((node) => [node.id || node.className || node.tagName, node, node.getBoundingClientRect()])
+            .filter(([, , box]) => box.width);
+          const found = [];
+          for (const [a, na, x] of boxes) {
+            if (x.right > innerWidth + 0.5) found.push(`${a} outside`);
+            for (const [b, nb, y] of boxes) {
+              if (a < b && !na.contains(nb) && !nb.contains(na) && x.left < y.right - 0.5 && y.left < x.right - 0.5) found.push(`${a} overlaps ${b}`);
+            }
+          }
+          if (document.body.scrollWidth > innerWidth) found.push("body scrolls");
+          return found;
+        }, { style, size, name });
+        assert.deepEqual(bad, [], `${style} ${size} ${name}`);
+      }
+    }
+    assert.deepEqual(page.errors, []);
+  });
+}
+
 test("the plug-in manager lists, filters, stars and closes", async () => {
   const page = await app.open();
-  await page.click("#plugins-button");
+  await page.click('[data-area="env"]');
   await page.locator("#plugin-list li").first().waitFor();
   await page.locator("#plugin-list .star").first().click();
   assert.equal(await page.locator('[data-tab="favorite"] small').innerText(), "1");

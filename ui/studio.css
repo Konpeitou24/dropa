@@ -2,7 +2,7 @@
    kawaii(style.css のまま)を壊さないように、すべて :root[data-style="studio"] の下に書く */
 :root[data-style="studio"] {
   --bg: #141518; --panel: #1b1d21; --text: #d9dce1; --accent: #6fb7d6; --accent2: #e8eaed;
-  --line: #2b2e34; --well: #0e0f12; --mono: Consolas, "Cascadia Mono", monospace;
+  --header: 3.3rem; --line: #2b2e34; --well: #0e0f12; --mono: Consolas, "Cascadia Mono", monospace;
 }
 :root[data-style="studio"] {
   #theme-group { display: none; }
@@ -10,12 +10,12 @@
   .note.selected { outline: 2px solid #ffd84d; }
 
   /* 上の帯: 中央に再生まわりの操作盤 */
-  header { height: 3.3rem; position: relative; gap: 0.7rem; border-bottom: 1px solid var(--line); }
+  header { position: relative; gap: 0.7rem; border-bottom: 1px solid var(--line); }
   .logo { filter: grayscale(1) brightness(1.8); margin-right: -0.2rem; }
   h1 { background: none; color: var(--text); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; font-size: 0.85rem; }
   .toolbar { gap: 0.6rem; }
   #home { order: -1; }
-  #title { font-weight: 400; opacity: 0.65; padding-left: 0.7rem; border-left: 1px solid var(--line); max-width: 12rem; }
+  #title { font-weight: 400; opacity: 0.65; padding-left: 0.7rem; border-left: 1px solid var(--line); max-width: clamp(3rem, calc(50vw - 37rem), 12rem); overflow: hidden; text-overflow: ellipsis; }
   .has-project #island, #island {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: stretch;
     height: 2.5rem; background: var(--well); border: 1px solid var(--line); border-radius: 4px; app-region: no-drag;
@@ -29,9 +29,10 @@
   .cell small { display: block; font-size: 0.52rem; letter-spacing: 0.25em; opacity: 0.45; }
   .cell.bpm > span { display: none; }
   #position, #bpm { font: 300 1.3rem var(--mono); letter-spacing: 0.06em; border: 0; background: none; width: 5rem; min-width: 0; text-align: center; padding: 0; color: var(--text); }
-  #mixer-button { display: none; align-self: center; app-region: no-drag; padding: 0.3rem; }
-  .has-project #mixer-button { display: flex; }
-  #mixer-button[aria-pressed="true"] { color: var(--accent); }
+
+  #nav-areas { border-radius: 4px; background: var(--well); border: 1px solid var(--line); }
+  #nav-areas button { border-radius: 2px; }
+  #nav-areas button[aria-selected="true"] { background: #2b2f37; }
 
   /* 一覧 */
   main { padding: 0; }
@@ -111,6 +112,8 @@
     header { gap: 0.2rem; padding-left: 0.2rem; }
     .toolbar, .tools { gap: 0.1rem; }
     .window-buttons button { width: 2rem; }
-    #settings-button, #mixer-button { padding: 0 0.2rem; }
   }
+
+  /* 幅が足りない時は、切り替えをアイコンだけにする */
+  @media (max-width: 52rem) { #nav span, #nav-pages button[aria-selected="true"] span { display: none; } #nav { gap: 0.2rem; } #nav-pages button { padding: 0 0.3rem; } }
 }
