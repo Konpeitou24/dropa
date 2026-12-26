@@ -126,7 +126,7 @@ function renderNotes() {
     let node = pairs[i];
     if (!node) {
       node = element("div", "note");
-      node.append(element("i", "grip"));
+      node.append(element("i", "grip start"), element("i", "grip"));
       layer.append(node);
       jump(node, () => placeNote(node, value));
       popIn(node);
@@ -157,6 +157,7 @@ function onGridPointer(event) {
   let node = event.target.closest(".note:not(.carried)");
 
   let resizing = event.target.classList.contains("grip");
+  const fromStart = resizing && event.target.classList.contains("start");  // 左端: 終わりは動かさない
   const created = !node;
   let index;
   if (created) {
@@ -196,7 +197,12 @@ function onGridPointer(event) {
       group.forEach((i, k) => { jump(ghosts[k], () => placeNote(ghosts[k], notes[i])); nodes[k].classList.add("dragging"); });
     }
     let delta, up, along;
-    if (resizing) {
+    if (fromStart) {
+      // 左端は、マウスのあるマスの頭(右へ行き過ぎても1マスは残る)
+      const head = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
+      delta = within(snap(head) - start, -start, noteWidth - kStep);
+      along = head - start;
+    } else if (resizing) {
       // 右端はマウスの位置。影は、マウスのあるマスの終わりまで(左へ行き過ぎても1マスは残る)
       const end = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
       delta = within(Math.ceil(end / kStep - 1e-6) * kStep - start, kStep, length - start) - noteWidth;
@@ -208,7 +214,13 @@ function onGridPointer(event) {
     }
     group.forEach((i, k) => {
       const [p, s, l] = origin[k];
-      if (resizing) {
+      if (fromStart) {
+        const end = s + l;
+        notes[i][1] = within(s + delta, 0, end - kStep);
+        notes[i][2] = end - notes[i][1];
+        const shown = within(s + along, 0, end - kStep);
+        placeNote(nodes[k], [p, shown, end - shown]);
+      } else if (resizing) {
         notes[i][2] = within(l + delta, kStep, length - s);
         placeNote(nodes[k], [p, s, within(l + along, kStep, length - s)]);
       } else {
