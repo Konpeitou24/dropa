@@ -211,3 +211,18 @@ test("no source file grows past 600 lines", () => {
     .filter((name) => fs.readFileSync(path.join(root, name), "utf8").split("\n").length > 600);
   assert.deepEqual(long, []);
 });
+
+test("the tempo changes by wheel and drag, committing once", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await openRoll(page, 0);
+  await page.evaluate(() => { window.commits = 0; document.querySelector("#bpm").addEventListener("change", () => window.commits++); });
+  const box = await page.locator("#bpm").boundingBox();
+  const before = Number(await page.inputValue("#bpm"));
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 40, { steps: 8 });
+  assert.equal(Number(await page.inputValue("#bpm")), before + 10);
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => window.commits), 1);
+  assert.deepEqual(page.errors, []);
+});

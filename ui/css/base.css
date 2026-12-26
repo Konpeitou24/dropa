@@ -38,3 +38,11 @@ svg { stroke-linejoin: round; }
 .maximized .icon-restore { display: block; }
 #resize-top { position: fixed; inset: 0 0 auto 0; height: 0.3rem; cursor: ns-resize; app-region: no-drag; }
 .maximized #resize-top { display: none; }
+/* 入力欄の、ブラウザ標準の部品は使わない(上下ボタン・検索の×) */
+input[type="number"] { appearance: textfield; cursor: ns-resize; }
+input[type="number"]:focus { cursor: text; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none; width: 0.8rem; height: 0.8rem; cursor: pointer; background: currentColor; opacity: 0.6;
+  clip-path: polygon(14% 0, 50% 36%, 86% 0, 100% 14%, 64% 50%, 100% 86%, 86% 100%, 50% 64%, 14% 100%, 0 86%, 36% 50%, 0 14%);
+}
