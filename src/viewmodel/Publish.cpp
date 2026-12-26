@@ -86,6 +86,8 @@ void MainViewModel::publishState() {
             const ChannelStrip& s = track.strip;
             json pads = json::object();
             for (const auto& [pitch, sample] : track.pads) pads[std::to_string(pitch)] = {sample->id, sample->name};
+            json names = json::object();
+            for (const auto& [pitch, name] : track.padNames) names[std::to_string(pitch)] = name;
             json ring = json::object();  // シンバルが鳴り続ける秒数(画面の余韻の帯)
             for (const int pitch : {46, 49, 51, 52, 55}) {
                 if (!track.drum) break;
@@ -93,7 +95,7 @@ void MainViewModel::publishState() {
                 const SamplePtr sample = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
                 if (sample) ring[std::to_string(pitch)] = drums::seconds(*sample);
             }
-            tracks.push_back({{"drum", track.drum}, {"rows", track.rows}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
+            tracks.push_back({{"drum", track.drum}, {"rows", track.rows}, {"padNames", names}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
         state["project"] = {{"name", project_->name},

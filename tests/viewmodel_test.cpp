@@ -382,6 +382,14 @@ int main() {
             check(order.moveTrack(1, -5) && ids() == std::vector<int>({1, 2, 3}), "a track moves to the top, clamped");
             check(!order.moveTrack(2, 1) && !order.moveTrack(9, 0), "moving nothing changes nothing");
         }
+        {
+            dropa::Project kit;
+            const int id = kit.addInstrumentTrack().id;
+            kit.setDrum(id, true);
+            kit.setRows(id, {36, 84});
+            check(kit.renamePad(id, 84, "hit") && kit.tracks()[0].padNames.at(84) == "hit", "a drum row can be named");
+            check(kit.removePad(id, 84, {36}) && kit.tracks()[0].padNames.empty() && kit.tracks()[0].rows == std::vector<int>({36}), "removing a row forgets its name");
+        }
         for (const int pitch : {52, 54, 55, 81, 82}) {
             const auto sound = dropa::drums::builtin(pitch);
             check(sound && dropa::drums::seconds(*sound) > 0.05, "percussion has a built-in sound");

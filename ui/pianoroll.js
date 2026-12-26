@@ -349,7 +349,7 @@ function resizeFocus(delta) {
 // 段の種類が変わった時だけ作り直す(ドラムは読み込んだ音が変わった時も)
 function buildRows(track) {
   const drum = !!track.drum;
-  const signature = drum ? JSON.stringify([track.id, track.pads, shownPads(track).map((pad) => pad.pitch)]) : "keys";
+  const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)]) : "keys";
   $("roll").classList.toggle("drum", drum);
   $("instrument").setAttribute("aria-pressed", String(drum));
   if (signature === builtPads) return;

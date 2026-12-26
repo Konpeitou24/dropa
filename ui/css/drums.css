@@ -28,3 +28,8 @@
 .note .tail { display: none; }
 .note.hit.cymbal:not(.stopped):not(.ghost) .tail { display: block; position: absolute; left: 100%; top: 0; bottom: 0; width: calc(var(--tail, 0) * 100%); pointer-events: none; border-radius: 0 0.2rem 0.2rem 0; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 48%, transparent), color-mix(in srgb, var(--accent) 12%, transparent)); }
 .note .tail .grip { pointer-events: auto; opacity: 0.7; }
+/* 読み込みのボタンは見えるように。音の無い段は言葉を添えて目立たせる */
+.pad .pad-load { opacity: 0.6; }
+.pad .pad-load:hover { opacity: 1; }
+.pad .pad-load.wanted { align-items: center; gap: 0.25rem; padding: 0.1rem 0.4rem; opacity: 1; font: inherit; font-size: 0.7rem; color: var(--accent2); border: 1px dashed var(--accent2); }
+.pad .name-input { font-size: inherit; }

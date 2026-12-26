@@ -25,6 +25,14 @@ void MainViewModel::setRows(const json& r) {
     if (project_->setRows(r.at("id").get<int>(), r.at("rows").get<std::vector<int>>())) changed();
 }
 
+void MainViewModel::renamePad(const json& r) {
+    if (project_->renamePad(r.at("id").get<int>(), r.at("pitch").get<int>(), r.at("name").get<std::string>())) changed();
+}
+
+void MainViewModel::removePad(const json& r) {
+    if (project_->removePad(r.at("id").get<int>(), r.at("pitch").get<int>(), r.at("rows").get<std::vector<int>>())) changed();
+}
+
 void MainViewModel::setSample(const json& r) {
     SamplePtr loaded;
     if (r.contains("pcm")) {

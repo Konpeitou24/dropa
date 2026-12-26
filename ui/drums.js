@@ -30,44 +30,22 @@ const kMaxSampleSeconds = 30;
 const kBasicRows = [49, 51, 46, 42, 45, 39, 38, 36];
 let pads = kDrumPads.filter((pad) => kBasicRows.includes(pad.pitch));  // いま並んでいる段
 
-// 選んだ楽器(無ければ基本)に、音が置いてある段と音を差し替えた段を必ず加える
+// 選んだ楽器(無ければ基本)に、音が置いてある段と音を差し替えた段を必ず加える。足した段は下に並ぶ
 const usedRows = (track) => new Set([...track.notes.map((n) => n[0]), ...Object.keys(track.pads ?? {}).map(Number)]);
 function shownPads(track) {
   const chosen = new Set(track.rows?.length ? track.rows : kBasicRows);
   const used = usedRows(track);
-  const own = [...used].filter((pitch) => pitch >= kFirstCustom && pitch <= kLastCustom).sort((a, b) => b - a);
-  return [...own.map(customPad), ...kDrumPads.filter((pad) => chosen.has(pad.pitch) || used.has(pad.pitch))];
-}
-
-// 空いている高さを選んで、ファイルを読み込む
-function addOwnSound(track) {
-  const used = usedRows(track);
-  for (let pitch = kFirstCustom; pitch <= kLastCustom; pitch++) {
-    if (!used.has(pitch)) return pickSample(pitch);
-  }
-  notify("error.padFull", true);
-}
-
-// 楽器の出し入れ。音がある段は外せない
-function openRowMenu() {
-  const track = rollTrack();
-  if (!track?.drum) return;
-  const used = usedRows(track);
-  const shownNow = pads.map((pad) => pad.pitch);
-  const box = $("add-row").getBoundingClientRect();
-  openMenu(box.left, box.bottom + 4, [{ label: t("drum.addOwn"), icon: "folder", run: () => addOwnSound(track) }, "-", ...kDrumPads.map((pad) => {
-    const on = shownNow.includes(pad.pitch);
-    return { label: t(`drum.${pad.key}`), icon: on ? "check" : "none", disabled: on && (used.has(pad.pitch) || pads.length === 1),
-      run: () => send({ type: "setRows", id: track.id,
-        rows: on ? shownNow.filter((p) => p !== pad.pitch) : [...shownNow, pad.pitch] }) };
-  })]);
+  const own = [...new Set([...used, ...chosen])].filter((pitch) => pitch >= kFirstCustom && pitch <= kLastCustom).sort((x, y) => x - y);
+  return [...kDrumPads.filter((pad) => chosen.has(pad.pitch) || used.has(pad.pitch)), ...own.map(customPad)];
 }
 
 // 自分の音を足した楽器。高さは src/core/Drums.h の kFirstCustom 〜 kLastCustom と合わせる
 const kFirstCustom = 84, kLastCustom = 107;
 const customPad = (pitch) => ({ pitch, custom: true, cymbal: false });
 const drumPad = (pitch) => kDrumPads.find((pad) => pad.pitch === pitch) ?? customPad(pitch);
-const padLabel = (pad, own) => (pad.custom ? own?.[1].replace(/\.[^.]*$/, "") ?? t("drum.empty") : t(`drum.${pad.key}`));
+// 段の名前: 付けた名前 → 足した段は読み込んだファイル名か「ドラムN」→ 内蔵の楽器の名前
+const padLabel = (track, pad) => track.padNames?.[pad.pitch]
+  ?? (pad.custom ? track.pads?.[pad.pitch]?.[1].replace(/\.[^.]*$/, "") ?? t("drum.numbered", pad.pitch - kFirstCustom + 1) : t(`drum.${pad.key}`));
 // ファイル名から段を当てる。具体的な名前(open hat など)を先に見る
 const guessPad = (name) => [81, 82, 54, 52, 55, 36, 38, 46, 44, 42, 37, 39, 45, 50, 47, 49, 51]
   .map(drumPad).find((pad) => pad.words.test(name.replace(/\.[^.]*$/, "").replace(/_/g, " ")));
@@ -79,11 +57,16 @@ function buildPads(track) {
     row.dataset.pitch = pad.pitch;
     const own = track.pads?.[pad.pitch];
     row.classList.toggle("own", !!own);
-    const name = element("span", "pad-name", padLabel(pad, own));
+    const name = element("span", "pad-name", padLabel(track, pad));
     row.title = own ? own[1] : pad.custom ? t("drum.empty") : t("drum.builtin");
     const loadButton = element("button", "pad-load");
     loadButton.title = t("drum.load");
     loadButton.append(icon("folder"));
+    // まだ音が無い段は、どこを押せば読み込めるかを言葉でも出す
+    if (pad.custom && !own) {
+      loadButton.classList.add("wanted");
+      loadButton.append(element("span", "", t("drum.pick")));
+    }
     loadButton.addEventListener("click", () => pickSample(pad.pitch));
     row.append(name, loadButton);
     if (own) {
@@ -103,10 +86,10 @@ function addRowButton() {
   const button = element("button", "pad-add");
   button.id = "add-row";
   button.type = "button";
-  button.title = t("drum.rows.tip");
-  button.setAttribute("aria-label", t("drum.rows.tip"));
+  button.title = t("drum.add");
+  button.setAttribute("aria-label", t("drum.add"));
   button.append(icon("plus"));
-  button.addEventListener("click", openRowMenu);
+  button.addEventListener("click", () => addPad());
   return button;
 }
 
@@ -164,6 +147,13 @@ function dropPitch(event) {
   const box = $("grid").getBoundingClientRect();
   const row = Math.floor((event.clientY - box.y) / (box.height / pads.length));
   return pads[row]?.pitch;
+}
+
+// 「+」の上に落とした時は、新しい段にする
+function dropFiles(event) {
+  const files = [...event.dataTransfer.files];
+  if (event.target.closest("#add-row")) files.forEach((file, i) => i === 0 && addPad(file));
+  else loadFiles(files, dropPitch(event));
 }
 
 function showDropRow(pitch) {
@@ -229,6 +219,6 @@ function buildDrums() {
     if (!files(event)) return;
     event.preventDefault();
     showDropRow();
-    if (rollOpen() && event.target.closest("#roll")) loadFiles([...event.dataTransfer.files], dropPitch(event));
+    if (rollOpen() && event.target.closest("#roll")) dropFiles(event);
   });
 }

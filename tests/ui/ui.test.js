@@ -57,20 +57,29 @@ test("a one-bar range is not stretched into huge drum cells", async () => {
   assert.deepEqual(page.errors, []);
 });
 
-test("drum rows start small and can be added from the menu", async () => {
+test("+ adds a numbered drum row at once; double-click and right-click rename or change it", async () => {
   const page = await app.open({ width: 1280, height: 720 });
   await openRoll(page, 0);
   await page.evaluate(() => { project.tracks[0].drum = true; project.tracks[0].pads = {}; setFocus(focus.track, 4, 8); openRoll(); });
   await settle(page);
   const count = () => page.locator("#keys > .pad").count();
   assert.equal(await count(), 8);
+  const last = () => page.evaluate(() => JSON.parse(window.sent.at(-1)));
   await page.click("#add-row");
+  assert.equal(await page.locator(".menu").count(), 0);
+  const added = await last();
+  assert.deepEqual([added.type, added.rows.at(-1)], ["setRows", 84]);
+  await page.evaluate((rows) => { project.tracks[0].rows = rows; openRoll(); }, added.rows);
+  assert.equal(await page.locator("#keys > .pad").last().locator(".pad-name").textContent(), "ドラム1");
+  assert.equal(await page.locator(".pad-load.wanted").count(), 1);
+  await page.locator('#keys > .pad[data-pitch="84"] .pad-name').dblclick();
+  await page.locator("#keys .name-input").fill("手拍子");
+  await page.keyboard.press("Enter");
+  assert.deepEqual([(await last()).type, (await last()).name], ["renamePad", "手拍子"]);
+  await page.locator('#keys > .pad[data-pitch="84"]').click({ button: "right" });
+  await page.getByRole("menuitem", { name: "内蔵の楽器を並べる…" }).click();
   await page.getByRole("menuitem", { name: "タンバリン" }).click();
-  await page.evaluate(() => { project.tracks[0].rows = [36, 38, 54]; openRoll(); });
-  assert.ok((await count()) >= 3);
-  assert.equal(await page.locator('#keys > .pad[data-pitch="54"]').count(), 1);
-  await page.evaluate(() => { project.tracks[0].pads = { 84: ["id", "my_hit.wav"] }; openRoll(); });
-  assert.equal(await page.locator('#keys > .pad[data-pitch="84"] .pad-name').textContent(), "my_hit");
+  assert.ok((await last()).rows.includes(54));
   assert.deepEqual(page.errors, []);
 });
 

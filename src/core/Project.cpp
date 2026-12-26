@@ -85,6 +85,22 @@ bool Project::setRows(int id, std::vector<int> rows) {
     return true;
 }
 
+bool Project::renamePad(int id, int pitch, std::string name) {
+    Track* track = findTrack(id);
+    if (!track || !track->drum || !drums::isPad(pitch)) return false;
+    if (name.empty()) return track->padNames.erase(pitch) > 0;
+    if (track->padNames[pitch] == name) return false;
+    track->padNames[pitch] = std::move(name);
+    return true;
+}
+
+bool Project::removePad(int id, int pitch, std::vector<int> rows) {
+    Track* track = findTrack(id);
+    if (!track || !track->drum) return false;
+    const bool cleared = track->pads.erase(pitch) + track->padNames.erase(pitch) > 0;
+    return setRows(id, std::move(rows)) || cleared;
+}
+
 bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::vector<int>>>& groups) {
     Track* found = findTrack(id);
     if (!found || !found->drum) return false;
@@ -102,6 +118,9 @@ bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::v
         source.notes.erase(moved, source.notes.end());
         for (const auto& [pitch, sample] : source.pads) {
             if (in(pitch)) part.pads[pitch] = sample;
+        }
+        for (const auto& [pitch, label] : source.padNames) {
+            if (in(pitch)) part.padNames[pitch] = label;
         }
         part.id = nextId_++;
         parts.push_back(std::move(part));
