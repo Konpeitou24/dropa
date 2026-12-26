@@ -65,6 +65,7 @@ window.LANG = {
   "menu.dupAfter": "すぐ後ろへ複製",
   "menu.delete": "削除",
   "chord.title": "和音",
+  "chord.autoSkip": "奏法指示を自動除外",
   "track.peek": "ピアノロールに薄く重ねる",
   "panel.head": "引いて幅を変える(ダブルクリックで元に戻す)",
   "panel.roll": "引いて高さを変える(ダブルクリックで元に戻す)",

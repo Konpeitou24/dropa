@@ -31,12 +31,15 @@ function chordName(pitches) {
 }
 
 // 1トラックの音 [pitch, start, length, chord] のうち、和音に数えないものの番号。
-// ギター音源などの奏法指示(キースイッチ)は、演奏の音から大きく離れた低い所に置かれる
+// ギター音源などの奏法指示(キースイッチ)は、演奏の音から大きく離れた低い所に置かれる。
+// 自動で外すと本物の低音まで落ちることがあるので、初期はオフ。手動の指定は常に効く
+let autoSkip = load("autoSkip", false);
 function excludedNotes(list) {
   const out = new Set();
   list.forEach(([pitch, start, , mark], i) => {
-    if (mark === 2) return;
-    if (mark === 1 || pitch < 23 || pitch > 108) return out.add(i);  // 楽器の音域の外
+    if (mark === 1) return out.add(i);
+    if (!autoSkip || mark === 2) return;
+    if (pitch < 23 || pitch > 108) return out.add(i);  // 楽器の音域の外
     if (pitch >= 36) return;
     const above = list.filter((n) => n[0] > pitch && Math.floor(n[1] / 4) === Math.floor(start / 4)).map((n) => n[0]);
     if (above.length && Math.min(...above) - pitch >= 19) out.add(i);  // 同じ小節の音より1オクターブ半以上下
@@ -87,5 +90,14 @@ function placeChords() {
   $("chords").style.width = `${$("grid").offsetWidth}px`;
   $("chords").style.transform = `translateX(${-$("roll-scroll").scrollLeft}px)`;
 }
+function applyAutoSkip(on) {
+  autoSkip = on;
+  store("autoSkip", on);
+  $("auto-skip").setAttribute("aria-pressed", String(on));
+  if (rollOpen() && focus) renderRoll();
+}
+$("auto-skip").addEventListener("click", () => applyAutoSkip(!autoSkip));
+$("auto-skip").setAttribute("aria-pressed", String(autoSkip));
+
 $("roll-scroll").addEventListener("scroll", placeChords, { passive: true });
 new ResizeObserver(placeChords).observe($("grid"));
