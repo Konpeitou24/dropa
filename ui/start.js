@@ -21,8 +21,14 @@ function selectProject(path, button) {
   else renderInfo(null);
 }
 
+let shownInfo = "";
+
 function renderInfo(info) {
   if (info && info.path !== selected) return;  // 後から選んだ曲を優先する
+  // 同じ中身は作り直さない(ダブルクリックの2回目で、出てくる動きがもう一度走らないように)
+  const signature = JSON.stringify(info ?? null);
+  if (signature === shownInfo && $("info").firstChild) return;
+  shownInfo = signature;
   if (!info?.ok) {
     $("info").replaceChildren(element("p", "hint", t(info ? "info.failed" : "info.hint")));
     return;
