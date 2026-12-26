@@ -188,6 +188,8 @@ int main() {
         auto peak = render(&levels);
         check(peak.first > 0.05f && peak.second == 0.0f, "panned left");
         check(levels.channels.size() == 2 && levels.channels[0] > 0.05f && levels.channels[1] == 0.0f && levels.right == 0.0f, "meters");
+        // 4800フレーム(120BPMで0.2拍)なら、区切り 0〜5 が順に届く
+        check(levels.wave.size() == 6 && levels.wave.front().first == 0 && levels.wave.back().first == 5 && levels.wave[2].second > 0.05f, "wave");
         project.setChannel(2, 1.0, 0.0, false, true);
         check(render(nullptr).first == 0.0f, "solo silences others");
         project.setChannel(2, 1.0, 0.0, false, false);

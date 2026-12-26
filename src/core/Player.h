@@ -2,6 +2,7 @@
 #include <array>
 #include <atomic>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 #include "Metronome.h"
@@ -14,7 +15,10 @@ struct Levels {
     std::vector<float> channels;  // Mix の並び順
     float left = 0.0f;
     float right = 0.0f;
+    std::vector<std::pair<int, float>> wave;  // マスターの波形: {拍を kWavePerBeat で割った番号, 最大の大きさ}
 };
+
+constexpr int kWavePerBeat = 32;  // 画面側(wave.js)と合わせる
 
 // 再生中の音を作る。メトロノームと仮音源を混ぜる。OS に依存しないのでそのままテストできる。
 class Player {
@@ -48,6 +52,7 @@ private:
     void startVoice(const PlayNote& note);
     void synthSample(double position, float& left, float& right);
     void aim(Voice& voice) const;
+    void record(double position, float peak);
 
     Metronome metronome_;
     std::array<Voice, 32> voices_{};
@@ -66,6 +71,13 @@ private:
 
     std::array<std::atomic<float>, kMeters> peaks_{};
     std::array<std::atomic<float>, 2> output_{};
+
+    // 波形の受け渡し。書くのは音声スレッド、読むのは画面側だけなので、待たずに済むリングにする
+    static constexpr std::size_t kWaveRing = 1024;
+    std::array<std::pair<int, float>, kWaveRing> wave_{};
+    std::atomic<std::size_t> waveWritten_{0}, waveRead_{0};
+    int waveBin_ = -1;
+    float wavePeak_ = 0.0f;
 };
 
 }  // namespace dropa

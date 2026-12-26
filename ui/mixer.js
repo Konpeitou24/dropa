@@ -289,7 +289,7 @@ const masterStrip = {};
 // ミキサーの列と、トラックリストの下の行は、同じ値を出す
 function renderMaster() {
   if (!project) return;
-  for (const fader of [masterStrip.fader, masterStrip.rowFader]) fader.show(fromGain(project.master ?? 1));
+  masterStrip.fader.show(fromGain(project.master ?? 1));
   for (const db of [masterStrip.db, masterStrip.rowDb]) db.textContent = gainText(project.master ?? 1);
 }
 
@@ -298,14 +298,11 @@ function buildMixer() {
     for (const db of [masterStrip.db, masterStrip.rowDb]) db.textContent = gainText(toGain(v));
     send({ type: "setMaster", volume: toGain(v), commit });
   };
-  masterStrip.rowFader = slider("level-h", t("mixer.master"), {
-    vertical: false, reset: fromGain(1), onInput: (v) => send_(v, false), onCommit: (v) => send_(v, true),
-  });
   masterStrip.row = [createMeter("flat"), createMeter("flat")];
   masterStrip.rowDb = document.querySelector("#master-track .db");
   const bars = element("div", "bars");
   bars.append(...masterStrip.row.map((meter) => meter.node));
-  document.querySelector("#master-track .lane").append(masterStrip.rowFader.node, bars);
+  document.querySelector("#master-track .track-head").append(bars);
   masterStrip.fader = slider("fader", t("mixer.master"), {
     vertical: true, reset: fromGain(1), onInput: (v) => send_(v, false), onCommit: (v) => send_(v, true),
   });

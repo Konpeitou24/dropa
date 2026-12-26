@@ -284,7 +284,7 @@ function renderState(next) {
   $("start").hidden = !!project;
   $("editor").hidden = !project;
   document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
-  if (!project) return closeRoll(true);
+  if (!project) { window.drawWave?.(); return closeRoll(true); }
 
   $("title").textContent = project.name;
   $("title").title = project.path;
@@ -369,6 +369,7 @@ function renderRuler() {
   $("arrange").style.setProperty("--count", count * 4);
   const now = transport.playing ? transport.beat - first * 4 : -1;
   ruler.querySelectorAll("i").forEach((tick, i) => tick.classList.toggle("now", i === now));
+  window.drawWave?.();
 }
 new ResizeObserver(() => { renderRuler(); if (!frame) movePlayhead(); }).observe($("ruler"));
 
@@ -428,6 +429,7 @@ function applyTheme(name) {
     swatch.setAttribute("aria-pressed", String(swatch.dataset.themeName === name));
   }
   store("theme", name);
+  window.drawWave?.();
 }
 
 function applySize(name) {
@@ -477,7 +479,7 @@ $("folder-form").addEventListener("submit", (event) => {
 host?.addEventListener("message", ({ data }) => {
   if (data.type === "state") renderState(data.project);
   if (data.type === "transport") renderTransport(data);
-  if (data.type === "meters") renderMeters(data);
+  if (data.type === "meters") { renderMeters(data); window.addWave?.(data.wave); }
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }
   if (data.type === "info") renderInfo(data);

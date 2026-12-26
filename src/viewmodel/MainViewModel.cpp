@@ -146,7 +146,7 @@ void MainViewModel::mixChanged(bool commit) {
 
 void MainViewModel::publishMeters() {
     const Levels levels = audio_.takeLevels();
-    view_.send(json{{"type", "meters"}, {"tracks", levels.channels}, {"master", {levels.left, levels.right}}}.dump());
+    view_.send(json{{"type", "meters"}, {"tracks", levels.channels}, {"master", {levels.left, levels.right}}, {"wave", levels.wave}}.dump());
 }
 
 void MainViewModel::changed() {

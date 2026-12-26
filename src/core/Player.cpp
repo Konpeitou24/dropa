@@ -29,6 +29,8 @@ void Player::start(double sampleRate, double from) {
     for (auto& peak : peaks_) peak = 0.0f;
     for (auto& peak : output_) peak = 0.0f;
     master_ = mix_.master;
+    waveWritten_ = waveRead_ = 0;
+    waveBin_ = -1;
     seekNotes(from);
 }
 
@@ -50,6 +52,10 @@ Levels Player::takeLevels() {
     for (std::size_t i = 0; i < channelCount_; ++i) levels.channels.push_back(peaks_[i].exchange(0.0f));
     levels.left = output_[0].exchange(0.0f);
     levels.right = output_[1].exchange(0.0f);
+    const std::size_t written = waveWritten_.load(std::memory_order_acquire);
+    std::size_t read = waveRead_.load(std::memory_order_relaxed);
+    for (; read != written; ++read) levels.wave.push_back(wave_[read % kWaveRing]);
+    waveRead_.store(read, std::memory_order_release);
     return levels;
 }
 
@@ -136,6 +142,21 @@ void Player::synthSample(double position, float& left, float& right) {
     }
 }
 
+// 区切りが変わったら、それまでの分を渡す。画面側が長く読まない時は捨てる
+void Player::record(double position, float peak) {
+    const int bin = static_cast<int>(position * kWavePerBeat + 1e-6);
+    if (bin != waveBin_) {
+        const std::size_t written = waveWritten_.load(std::memory_order_relaxed);
+        if (waveBin_ >= 0 && written - waveRead_.load(std::memory_order_acquire) < kWaveRing) {
+            wave_[written % kWaveRing] = {waveBin_, wavePeak_};
+            waveWritten_.store(written + 1, std::memory_order_release);
+        }
+        waveBin_ = bin;
+        wavePeak_ = 0.0f;
+    }
+    wavePeak_ = std::max(wavePeak_, peak);
+}
+
 void Player::render(float* interleaved, int frames, int channels) {
     takePending();
     const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
@@ -154,6 +175,7 @@ void Player::render(float* interleaved, int frames, int channels) {
         const float r = std::clamp(click + right * master_, -1.0f, 1.0f);
         peak[0] = std::max(peak[0], std::abs(left * master_));  // メーターにクリック音は含めない
         peak[1] = std::max(peak[1], std::abs(right * master_));
+        record(position, std::max(std::abs(left), std::abs(right)) * master_);
         if (channels == 1) {
             *interleaved++ = (l + r) * 0.5f;
         } else {

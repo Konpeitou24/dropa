@@ -98,7 +98,7 @@ function trackVolume(id) {
 const masterVolume = volumeButton(() => project?.master ?? 1, (volume, commit) => {
   if (!project) return;
   project.master = volume;
-  renderMaster();  // 横のつまみとミキサーの数字も合わせる
+  renderMaster();  // ミキサーの列も合わせる
   send({ type: "setMaster", volume, commit });
 }, true);
 masterStrip.rowDb.replaceWith(masterStrip.rowDb = masterVolume.node);
