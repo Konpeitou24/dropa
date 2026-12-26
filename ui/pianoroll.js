@@ -92,8 +92,12 @@ function renderRoll() {
   $("roll-name").replaceChildren(element("span", "roll-track", trackName(track)), bars);
   $("roll").dataset.color = (track.id - 1) % 6;  // ノートはトラックの色にする
   const grid = $("grid");
+  const was = Number(grid.style.getPropertyValue("--beats")), wasWidth = grid.offsetWidth;
   grid.style.setProperty("--beats", length);
   applyZoom();
+  // 表示の上限を超えた伸び縮みは1拍の幅が変わらない。割合で滑らせると一度広がって戻って見えるので、動かさない
+  const still = was && was !== length && Math.abs(wasWidth / was - grid.offsetWidth / length) < 0.5;
+  grid.classList.toggle("still", !!still);
   grid.classList.toggle("long", length / shownZoom() > 32);  // 一度に多く見える時は16分の線を省く
 
   // 線は使い回して、範囲の長さが変わる時は滑って詰まる
@@ -112,12 +116,29 @@ function renderRoll() {
     line.className = kind;
     line.style.left = `${(beat / length) * 100}%`;
   }
-  for (let step = count; step < kept.length; step++) leave(kept[step], [{ opacity: 1 }, { opacity: 0 }]);
+  for (let step = count; step < kept.length; step++) {
+    if (still) kept[step].remove();
+    else leave(kept[step], [{ opacity: 1 }, { opacity: 0 }]);
+  }
   renderRollRuler();
   renderPeek();
   renderNotes();
   placeAround();
   moveRollHead(transport.beat);
+  if (still) {
+    void grid.offsetWidth;  // 置き直した位置を確定させてから、動きを戻す
+    grid.classList.remove("still");
+  }
+  const scroller = $("roll-scroll");
+  if (was && length > was && scroller.scrollWidth - scroller.clientWidth > 1) flashScrollbar(scroller);
+}
+
+// 続きが横にあることを、スクロールバーを一瞬白くして知らせる
+let flashTimer = 0;
+function flashScrollbar(scroller) {
+  clearTimeout(flashTimer);
+  scroller.classList.add("flash");
+  flashTimer = setTimeout(() => scroller.classList.remove("flash"), 500);
 }
 
 // ピアノロールの目盛り。表示中の小節に番号と拍の線を並べる

@@ -8,6 +8,8 @@
 *:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 0.08rem; background-color: var(--accent); }
 /* 上の一覧は棒の幅を常に空けておき、目盛りと再生バーをレーンの幅にそろえる */
+#roll-scroll.flash::-webkit-scrollbar-thumb:horizontal { border-width: 0.08rem; background-color: #fff; }
+#grid.still :is(.line, .note) { transition: none; }
 #tracks { scrollbar-gutter: stable; }
 #ruler-row { padding-right: 0.6rem; }
 #arrange #playhead { left: calc(0.25rem + var(--head) + (100% - 1.1rem - var(--head)) * var(--at, 0)); }
