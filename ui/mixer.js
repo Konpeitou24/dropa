@@ -96,7 +96,6 @@ function feedPair({ meters: bars, lamps: lights }, levels, peaks) {
 
 function removePair(pair) {
   for (const meter of pair.meters) meters.delete(meter);
-  for (const lamp of pair.lamps) lamps.delete(lamp);
 }
 
 // ランプ2本は寄せて、メーターとは少し離す

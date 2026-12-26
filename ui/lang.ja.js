@@ -64,7 +64,7 @@ window.LANG = {
   "meter.warn": "黄色になる音量",
   "meter.over": "赤になる音量",
   "meter.reset": "元の位置に戻す",
-  "meter.lamp": "ピークを超えると点灯(押すと消灯)",
+  "meter.lamp": "ピークを超えると点灯",
   "mixer.move": "引いて好きなマスへ移動",
   "mixer.pan": "左右の位置(ダブルクリックで中央)",
   "mixer.volume": "音量(ダブルクリックで0dB)",

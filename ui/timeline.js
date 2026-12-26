@@ -93,7 +93,6 @@ function renderTransport(next) {
   if (next.beat !== transport.beat || !transport.playing) beatStarted = performance.now();
   transport = next;
   const { playing, metronome, beat } = next;
-  followPlayback(playing);
   renderRuler();
   if (!frame) movePlayhead();
   document.body.classList.toggle("playing", playing);

@@ -327,7 +327,7 @@ test("hints use the app's own tooltip, never the system one", async () => {
   assert.ok((await page.locator("#tooltip").textContent()).length > 0);
 });
 
-test("the peak lamp lights above 0 dB, stays on, and clears on click or replay", async () => {
+test("the peak lamp lights above 0 dB, per side, and goes out by itself shortly after", async () => {
   const page = await app.open({ width: 1280, height: 720 });
   const lit = () => page.evaluate(() => [...document.querySelectorAll(".row-lamps .lamp")].map((node) => node.classList.contains("over")));
   const feed = (peak) => page.evaluate((value) => renderMeters({ tracks: [[0, 0], [0, 0]], master: [0.5, 0.5], truePeak: { tracks: [[0, 0], [0, 0]], master: [value, 0] } }), peak);
@@ -335,10 +335,7 @@ test("the peak lamp lights above 0 dB, stays on, and clears on click or replay",
   assert.deepEqual(await lit(), [false, false]);
   await feed(1.05);
   await feed(0.2);
-  assert.deepEqual(await lit(), [true, false]);  // left and right are separate
-  await page.locator(".row-lamps .lamp").first().click();
-  assert.deepEqual(await lit(), [false, false]);
-  await feed(1.05);
-  await page.evaluate(() => renderTransport({ playing: true, metronome: false, beat: 0 }));
+  assert.deepEqual(await lit(), [true, false]);  // still held, and only the left side
+  await page.waitForTimeout(1700);
   assert.deepEqual(await lit(), [false, false]);
 });

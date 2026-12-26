@@ -4,29 +4,23 @@
 const kFloorDb = -48;  // メーターの下の端
 const kColorDefaults = { warn: -12, over: -3 };
 const meterColors = { ...kColorDefaults, ...load("meterColors", {}) };
-const lamps = new Set();
-let wasPlaying = false;
+const kLampHold = 1500;  // 超えなくなってから消えるまで(ミリ秒)。一瞬の超えも見逃さない長さ
 
 // メーターの中の高さ(0〜1)
 const meterAt = (db) => Math.min(1, Math.max(0, 1 - db / kFloorDb));
 
-// 一度ついたら、押すか、次に再生するまで消えない
+// 超えている間と、そのあと少しだけつく。時間で消えるので、つきっぱなしにはならない
 function createLamp() {
-  const node = element("button", "lamp");
-  node.type = "button";
+  const node = element("span", "lamp");
   node.title = t("meter.lamp");
-  node.addEventListener("click", () => node.classList.remove("over"));
-  lamps.add(node);
   return node;
 }
 
 function lightLamp(node, truePeak) {
-  if (truePeak > 1) node?.classList.add("over");
-}
-
-function followPlayback(playing) {
-  if (playing && !wasPlaying) for (const node of lamps) node.classList.remove("over");
-  wasPlaying = playing;
+  if (!node || truePeak <= 1) return;
+  node.classList.add("over");
+  clearTimeout(node.holdTimer);
+  node.holdTimer = setTimeout(() => node.classList.remove("over"), kLampHold);
 }
 
 // ---- 色が変わる位置の調整(環境) ----
