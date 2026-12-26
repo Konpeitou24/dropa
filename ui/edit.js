@@ -90,14 +90,14 @@ function openNoteMenu(x, y, beat) {
     drumRoll ? handStopItem()
       : { label: t(allOut ? "menu.chordIn" : "menu.chordOut"), icon: allOut ? "chord-on" : "chord-off", disabled: none, run: () => markChord(allOut ? 2 : 1) },
     "-",
-    { label: t("menu.copy"), icon: "copy", hint: "Ctrl+C", disabled: none, run: copySelection },
-    { label: t("menu.cut"), icon: "cut", hint: "Ctrl+X", disabled: none, run: cutSelection },
-    { label: t("menu.paste"), icon: "paste", hint: "Ctrl+V", disabled: !clipboard.length, run: () => pasteAt(beat) },
+    { label: t("menu.copy"), icon: "copy", hint: shortcutText("edit.copy"), disabled: none, run: copySelection },
+    { label: t("menu.cut"), icon: "cut", hint: shortcutText("edit.cut"), disabled: none, run: cutSelection },
+    { label: t("menu.paste"), icon: "paste", hint: shortcutText("edit.paste"), disabled: !clipboard.length, run: () => pasteAt(beat) },
     "-",
-    { label: t("menu.dupBar"), icon: "dup-bar", hint: "Ctrl+Shift+D", disabled: none, run: () => duplicate("bar") },
-    { label: t("menu.dupAfter"), icon: "dup-after", hint: "Ctrl+D", disabled: none, run: () => duplicate("after") },
+    { label: t("menu.dupBar"), icon: "dup-bar", hint: shortcutText("edit.duplicateBar"), disabled: none, run: () => duplicate("bar") },
+    { label: t("menu.dupAfter"), icon: "dup-after", hint: shortcutText("edit.duplicate"), disabled: none, run: () => duplicate("after") },
     "-",
-    { label: t("menu.delete"), icon: "trash", hint: "Delete", disabled: none, run: deleteSelection },
+    { label: t("menu.delete"), icon: "trash", hint: shortcutText("edit.delete"), disabled: none, run: deleteSelection },
   ]);
 }
 

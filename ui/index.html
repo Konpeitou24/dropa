@@ -77,8 +77,8 @@
         <button role="tab" data-area="env" data-i18n-title="nav.env.tip" data-i18n-label="nav.env"><svg><use href="#i-gear"/></svg><span data-i18n="nav.env"></span></button>
       </div>
       <div id="nav-pages" role="tablist">
-        <button role="tab" data-page="edit" data-i18n-title="page.edit.tip" data-i18n-label="page.edit"><svg><use href="#i-pencil"/></svg><span data-i18n="page.edit"></span></button>
-        <button role="tab" data-page="mixer" data-i18n-title="page.mixer.tip" data-i18n-label="page.mixer"><svg><use href="#i-mixer"/></svg><span data-i18n="page.mixer"></span></button>
+        <button role="tab" data-page="edit" data-i18n-label="page.edit"><svg><use href="#i-pencil"/></svg><span data-i18n="page.edit"></span></button>
+        <button role="tab" data-page="mixer" data-i18n-label="page.mixer"><svg><use href="#i-mixer"/></svg><span data-i18n="page.mixer"></span></button>
         <button role="tab" data-page="plugins" data-i18n-title="page.plugins.tip" data-i18n-label="page.plugins"><svg><use href="#i-plug"/></svg><span data-i18n="page.plugins"></span></button>
         <button role="tab" data-page="look" data-i18n-title="page.look.tip" data-i18n-label="page.look"><svg><use href="#i-desktop"/></svg><span data-i18n="page.look"></span></button>
       </div>
@@ -88,7 +88,7 @@
       <span id="dirty" data-i18n-title="status.dirty"></span>
       <button id="home" class="icon" data-i18n-title="toolbar.home"><svg><use href="#i-home"/></svg></button>
       <div id="island">
-      <button id="play" class="icon" data-i18n-title="transport.play"><svg class="icon-play"><use href="#i-play"/></svg><svg class="icon-stop"><use href="#i-stop"/></svg></button>
+      <button id="play" class="icon"><svg class="icon-play"><use href="#i-play"/></svg><svg class="icon-stop"><use href="#i-stop"/></svg></button>
       <button id="metronome" class="icon" data-i18n-title="transport.metronome" aria-pressed="true"><svg><use href="#i-metronome"/></svg></button>
       <span class="cell"><span id="position">1.1</span><small data-i18n="label.position"></small></span>
       <label class="bpm cell"><span data-i18n="label.bpm"></span><input id="bpm" type="number" min="20" max="999" step="1"><small data-i18n="label.bpm"></small></label>
@@ -134,6 +134,7 @@
       <button role="tab" data-section="look" data-i18n="settings.look"></button>
       <button role="tab" data-section="roll" data-i18n="settings.roll"></button>
       <button role="tab" data-section="chord" data-i18n="settings.chord"></button>
+      <button role="tab" data-section="keys" data-i18n="settings.keys"></button>
     </div>
     <div class="settings-body">
     <div role="group" data-section="look" data-i18n-label="style.group">
@@ -184,6 +185,25 @@
           <button class="row" data-bars="16">16</button>
           <button class="row" data-bars="0" data-i18n="bars.all"></button>
         </div>
+    </div>
+    <div role="group" data-section="keys" data-i18n-label="keys.group.play">
+      <h3 data-i18n="keys.group.play"></h3>
+        <div id="keys-play"></div>
+    </div>
+    <div role="group" data-section="keys" data-i18n-label="keys.group.edit">
+      <h3 data-i18n="keys.group.edit"></h3>
+        <div id="keys-edit"></div>
+    </div>
+    <div role="group" data-section="keys" data-i18n-label="keys.group.view">
+      <h3 data-i18n="keys.group.view"></h3>
+        <div id="keys-view"></div>
+    </div>
+    <div role="group" data-section="keys" data-i18n-label="keys.group.wheel">
+      <h3 data-i18n="keys.group.wheel"></h3>
+        <div id="keys-wheel"></div>
+    </div>
+    <div role="group" data-section="keys" data-i18n-label="keys.reset">
+        <button type="button" class="row" id="keys-reset" data-i18n="keys.reset"></button>
     </div>
     <div role="group" data-section="chord" data-i18n-label="chord.guess">
       <h3 data-i18n="chord.guess"></h3>
@@ -313,5 +333,6 @@
   <script src="tabs.js"></script>
   <script src="boot.js"></script>
   <script src="keymap.js"></script>
+  <script src="shortcutpage.js"></script>
 </body>
 </html>

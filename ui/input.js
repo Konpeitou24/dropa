@@ -102,13 +102,13 @@ function applyZoom() {
   $("roll").style.setProperty("--drum-zoom", drumZoom);
 }
 
-function zoomRoll(event) {
+function zoomRoll(event, sideways) {
   const scroller = $("roll-scroll");
   const factor = (event.deltaY || event.deltaX) < 0 ? 1.15 : 1 / 1.15;  // Shift中は横の回転として届くことがある
   const within = (value, low, high) => Math.min(high, Math.max(low, value));
   const before = $("grid").getBoundingClientRect();
   const atX = (event.clientX - before.x) / before.width, atY = (event.clientY - before.y) / before.height;
-  if (event.shiftKey) store("zoomX", zoomX = within(shownZoom() * factor, minZoom(), Math.max(kZoomMax, fitZoom())) / fitZoom());
+  if (sideways) store("zoomX", zoomX = within(shownZoom() * factor, minZoom(), Math.max(kZoomMax, fitZoom())) / fitZoom());
   else if (drumRoll) store("drumZoom", drumZoom = within(drumZoom * factor, kDrumZoomMin, kDrumZoomMax));
   else store("rowHeight", rowHeight = within(rowHeight * factor, kRowMin, kRowMax));
   hideHover();
@@ -119,9 +119,12 @@ function zoomRoll(event) {
 }
 
 document.addEventListener("wheel", (event) => {
-  if (!event.ctrlKey) return;
-  event.preventDefault();  // 画面全体が拡大されないようにする
-  if (rollOpen() && event.target.closest("#roll-scroll") && (event.deltaY || event.deltaX)) zoomRoll(event);
+  if (event.ctrlKey) event.preventDefault();  // 画面全体が拡大されないようにする
+  const action = wheelAction(wheelChord(event));
+  if (!action || !rollOpen() || !event.target.closest("#roll-scroll") || !(event.deltaY || event.deltaX)) return;
+  event.preventDefault();
+  if (action === "wheel.scrollX") $("roll-scroll").scrollLeft += event.deltaY || event.deltaX;
+  else zoomRoll(event, action === "wheel.zoomX");
 }, { passive: false });
 
 function buildInput() {

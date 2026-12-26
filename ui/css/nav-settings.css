@@ -37,6 +37,11 @@ body:not(.has-project)[data-area="work"] #nav-pages { display: none; }
 .time-track i { width: calc(var(--v) * 100%); background: var(--accent); }
 .time-track b { position: absolute; left: calc(var(--v) * 100%); top: 0.1rem; bottom: 0.1rem; width: 0.6rem; margin-left: -0.3rem; border-radius: 0.2rem; background: #fff; box-shadow: 0 0.1rem 0.3rem #0008; }
 #meter-sample { display: block; width: 0.8rem; }
+/* 操作の割り当て: 右の欄を押して、使いたいキーを押す */
+.key-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.1rem 0.5rem; border-radius: 0.25rem; }
+.key-chip { min-width: 7rem; padding: 0.05rem 0.5rem; border-radius: 0.25rem; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); background: var(--bg); white-space: nowrap; }
+.key-chip:hover { border-color: var(--accent); }
+.key-chip.waiting { border-color: var(--accent2); box-shadow: 0 0 0.5rem var(--accent2); }
 .swatch { width: 1rem; aspect-ratio: 1; border-radius: 50%; flex-shrink: 0; }
 [data-theme-name="night"] .swatch { background: linear-gradient(135deg, #11131f 50%, #8b9bff 50%); }
 [data-theme-name="candy"] .swatch { background: linear-gradient(135deg, #fff5fb 50%, #ff7ab8 50%); }

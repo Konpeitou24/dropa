@@ -77,13 +77,13 @@ function duplicateRegion() {
 
 function openRegionMenu(x, y, trackId, beat) {
   openMenu(x, y, [
-    { label: t("menu.copy"), icon: "copy", hint: "Ctrl+C", run: copyRegion },
-    { label: t("menu.cut"), icon: "cut", hint: "Ctrl+X", run: cutRegion },
-    { label: t("menu.paste"), icon: "paste", hint: "Ctrl+V", disabled: !laneClipboard, run: () => pasteRegion(trackId, beat) },
+    { label: t("menu.copy"), icon: "copy", hint: shortcutText("edit.copy"), run: copyRegion },
+    { label: t("menu.cut"), icon: "cut", hint: shortcutText("edit.cut"), run: cutRegion },
+    { label: t("menu.paste"), icon: "paste", hint: shortcutText("edit.paste"), disabled: !laneClipboard, run: () => pasteRegion(trackId, beat) },
     "-",
-    { label: t("menu.dupAfter"), icon: "dup-after", hint: "Ctrl+D", run: duplicateRegion },
+    { label: t("menu.dupAfter"), icon: "dup-after", hint: shortcutText("edit.duplicate"), run: duplicateRegion },
     "-",
-    { label: t("menu.delete"), icon: "trash", hint: "Delete", run: eraseRegion },
+    { label: t("menu.delete"), icon: "trash", hint: shortcutText("edit.delete"), run: eraseRegion },
   ]);
 }
 

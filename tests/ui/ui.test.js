@@ -355,3 +355,51 @@ test("lamp hold and fade times can be changed in the settings", async () => {
   assert.equal(await page.locator("#meter-hold-value").innerText(), "0.5秒");
   assert.deepEqual(page.errors, []);
 });
+
+test("shortcuts can be reassigned, swapping with whatever used the same keys", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await page.click('[data-area="env"]');
+  await page.click('[data-page="look"]');
+  await page.click('[data-section="keys"]');
+  const chip = (command) => page.locator(`[data-command="${command}"]`);
+  await chip("edit.copy").click();
+  await page.keyboard.press("Control+x");
+  assert.equal(await chip("edit.copy").innerText(), "Ctrl+X");
+  assert.equal(await chip("edit.cut").innerText(), "Ctrl+C");
+  await chip("wheel.scrollX").click();
+  await page.keyboard.down("Alt");
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up("Alt");
+  assert.equal(await chip("wheel.scrollX").innerText(), "Alt+ホイール");
+  await chip("transport.toggle").click();
+  await page.keyboard.press("KeyP");
+  await page.evaluate(() => { window.sent.length = 0; });
+  await page.keyboard.press("KeyP");
+  assert.match(await page.evaluate(() => JSON.stringify(window.sent)), /togglePlay/);
+  await page.click("#keys-reset");
+  assert.equal(await chip("edit.copy").innerText(), "Ctrl+C");
+  assert.deepEqual(page.errors, []);
+});
+
+test("the assigned wheel keys drive the piano roll", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await openRoll(page, 0);
+  await page.evaluate(() => { customKeys = { "wheel.scrollX": ["Alt"] }; });
+  const box = await page.locator("#roll-scroll").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const zoom = () => page.evaluate(() => document.querySelector("#grid").getBoundingClientRect().width);
+  await page.keyboard.down("Control");
+  await page.keyboard.down("Shift");
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Shift");
+  await page.keyboard.up("Control");
+  await settle(page);
+  assert.ok(await zoom() > box.width);
+  const left = () => page.evaluate(() => document.querySelector("#roll-scroll").scrollLeft);
+  const before = await left();
+  await page.keyboard.down("Alt");
+  await page.mouse.wheel(0, 200);
+  await page.keyboard.up("Alt");
+  await settle(page);
+  assert.ok(await left() > before);
+});

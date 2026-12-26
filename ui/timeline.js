@@ -96,7 +96,7 @@ function renderTransport(next) {
   renderRuler();
   if (!frame) movePlayhead();
   document.body.classList.toggle("playing", playing);
-  $("play").title = t(playing ? "transport.stop" : "transport.play");
+  showShortcutTitles();
   $("metronome").setAttribute("aria-pressed", String(metronome));
   showPosition();
 }

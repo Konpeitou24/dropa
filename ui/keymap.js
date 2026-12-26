@@ -1,41 +1,90 @@
 "use strict";
 
-// キーの割り当てだけを書く。
-//   code    : 物理キー(KeyboardEvent.code)
-//   ctrl    : Ctrl を押しながら
-//   shift   : Shift の有無(書かなければ、どちらでもよい)
-//   typing  : 文字の入力中でも効かせる
-//   repeat  : 押しっぱなしで繰り返す
-const keymap = [
-  { code: "KeyS", ctrl: true, command: "project.save", typing: true },
-  { code: "KeyZ", ctrl: true, shift: false, command: "edit.undo", repeat: true },
-  { code: "KeyZ", ctrl: true, shift: true, command: "edit.redo", repeat: true },
-  { code: "KeyY", ctrl: true, command: "edit.redo", repeat: true },
-  { code: "Space", command: "transport.toggle" },
-  { code: "Home", command: "transport.rewind" },
-  { code: "KeyC", ctrl: true, command: "edit.copy" },
-  { code: "KeyX", ctrl: true, command: "edit.cut" },
-  { code: "KeyV", ctrl: true, command: "edit.paste" },
-  { code: "KeyA", ctrl: true, command: "edit.selectAll" },
-  { code: "KeyD", ctrl: true, shift: false, command: "edit.duplicate" },
-  { code: "KeyD", ctrl: true, shift: true, command: "edit.duplicateBar" },
-  { code: "Escape", command: "env.close", typing: true },
-  { code: "Escape", command: "mixer.close" },
-  { code: "Escape", command: "region.clear" },
-  { code: "Escape", command: "roll.close" },
-  { code: "Tab", shift: false, command: "page.next" },
-  { code: "F3", command: "mixer.toggle" },
-  { code: "Delete", command: "edit.delete" },
-  { code: "Backspace", command: "edit.delete" },
-];
+// キーとホイールの割り当て。変更は環境の「操作」で(shortcutpage.js)。
+// 割り当ては "Ctrl+Shift+KeyD" のような文字列(後ろは KeyboardEvent.code)。ホイールは修飾キーだけ
+//   typing : 文字の入力中でも効かせる / repeat : 押しっぱなしで繰り返す
+const shortcutGroups = {
+  play: {
+    "transport.toggle": { keys: ["Space"] },
+    "transport.rewind": { keys: ["Home"] },
+    "project.save": { keys: ["Ctrl+KeyS"], typing: true },
+  },
+  edit: {
+    "edit.undo": { keys: ["Ctrl+KeyZ"], repeat: true },
+    "edit.redo": { keys: ["Ctrl+Shift+KeyZ", "Ctrl+KeyY"], repeat: true },
+    "edit.copy": { keys: ["Ctrl+KeyC"] },
+    "edit.cut": { keys: ["Ctrl+KeyX"] },
+    "edit.paste": { keys: ["Ctrl+KeyV"] },
+    "edit.selectAll": { keys: ["Ctrl+KeyA"] },
+    "edit.duplicate": { keys: ["Ctrl+KeyD"] },
+    "edit.duplicateBar": { keys: ["Ctrl+Shift+KeyD"] },
+    "edit.delete": { keys: ["Delete", "Backspace"] },
+  },
+  view: {
+    "page.next": { keys: ["Tab"] },
+    "mixer.toggle": { keys: ["F3"] },
+  },
+  wheel: {
+    "wheel.scrollX": { keys: ["Shift"] },
+    "wheel.zoomY": { keys: ["Ctrl"] },
+    "wheel.zoomX": { keys: ["Ctrl+Shift"] },
+  },
+};
+const shortcuts = Object.assign({}, ...Object.values(shortcutGroups));
+// Esc は「閉じる・やめる」に固定(割り当てを変える時の取り消しにも使う)
+const escapeCommands = ["env.close", "mixer.close", "region.clear", "roll.close"];
+
+let customKeys = load("shortcuts", {});
+const keysOf = (command) => customKeys[command] ?? shortcuts[command].keys;
+
+const modifiers = (event) => [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift"].filter(Boolean);
+const keyChord = (event) => [...modifiers(event), event.code].join("+");
+const wheelChord = (event) => modifiers(event).join("+");
+
+const kKeyNames = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Backspace: "BackSpace", Escape: "Esc" };
+// 記号キーは、お使いのキーボードの刻印で見せる
+let layout = null;
+navigator.keyboard?.getLayoutMap?.().then((map) => {
+  layout = map;
+  showShortcutTitles();
+  if (typeof showKeys === "function") showKeys();
+}).catch(() => {});
+
+function chordText(chord) {
+  return chord.split("+").map((part) => kKeyNames[part] ?? layout?.get(part)?.toUpperCase() ?? part.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "テンキー")).join("+");
+}
+const shortcutText = (command) => (keysOf(command)[0] ? chordText(keysOf(command)[0]) : t("keys.none"));
+
+const wheelAction = (chord) => Object.keys(shortcutGroups.wheel).find((action) => keysOf(action).includes(chord));
+
+// 割り当てを書いてある説明を、今のキーに合わせる
+function showShortcutTitles() {
+  $("play").title = t(document.body.classList.contains("playing") ? "transport.stop" : "transport.play", shortcutText("transport.toggle"));
+  document.querySelector('[data-page="edit"]').title = t("page.edit.tip", shortcutText("page.next"));
+  document.querySelector('[data-page="mixer"]').title = t("page.mixer.tip", shortcutText("page.next"), shortcutText("mixer.toggle"));
+}
+
+function commandsFor(chord) {
+  const bound = chord === "Escape" ? escapeCommands
+    : Object.keys(shortcuts).filter((id) => !id.startsWith("wheel.") && keysOf(id).includes(chord));
+  // Shift を足しただけの押し方は、割り当てが無ければ同じ操作にする(Tab は別の意味があるので除く)
+  if (!bound.length && chord.includes("Shift+") && !chord.endsWith("Tab")) return commandsFor(chord.replace("Shift+", ""));
+  return bound;
+}
 
 document.addEventListener("keydown", (event) => {
   // 同じキーが複数ある時は、今使えるものを選ぶ
-  const matches = keymap.filter((b) => b.code === event.code && !!b.ctrl === event.ctrlKey && (b.shift ?? event.shiftKey) === event.shiftKey && !event.altKey);
-  const binding = matches.find((b) => commands[b.command].enabled?.() !== false) ?? matches[0];
-  if (!binding || (!binding.typing && event.target.tagName === "INPUT")) return;
-  const enabled = commands[binding.command].enabled?.() !== false;
-  // Ctrl の操作は、実行できない時もブラウザ標準の動きを止める
-  if (enabled || binding.ctrl) event.preventDefault();
-  if (enabled && (!event.repeat || binding.repeat)) runCommand(binding.command, binding.value);
+  const matches = commandsFor(keyChord(event));
+  const id = matches.find((command) => commands[command].enabled?.() !== false) ?? matches[0];
+  if (!id) return;
+  const typing = id === "env.close" || shortcuts[id]?.typing;
+  if (!typing && event.target.tagName === "INPUT") return;
+  const enabled = commands[id].enabled?.() !== false;
+  // Ctrl や Alt の操作は、実行できない時もブラウザ標準の動きを止める
+  if (enabled || event.ctrlKey || event.altKey) event.preventDefault();
+  if (enabled && (!event.repeat || shortcuts[id]?.repeat)) runCommand(id);
 });
+// Alt を離した時に、ウィンドウのメニューへ移らないようにする
+document.addEventListener("keyup", (event) => { if (event.key === "Alt") event.preventDefault(); });
+
+showShortcutTitles();
