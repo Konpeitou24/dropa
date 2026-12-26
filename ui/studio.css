@@ -85,6 +85,13 @@
   }
 
   input { border-radius: 2px; }
+
+  /* 幅・高さを変えるつまみ: つかめる幅はそのまま、見えるのは細い線だけ */
+  #head-grip, #roll-grip, #head-grip:hover, #head-grip.held, #roll-grip:hover, #roll-grip.held { background: none; border-radius: 0; }
+  #head-grip::after, #roll-grip::after { content: ""; position: absolute; background: var(--accent); opacity: 0; transition: opacity 0.1s; }
+  #head-grip::after { top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; }
+  #roll-grip::after { left: 0; right: 0; top: 0; height: 2px; }
+  :is(#head-grip, #roll-grip):is(:hover, .held)::after { opacity: 1; }
   .primary { background: var(--accent); color: #101418; border-radius: 2px; text-shadow: none; }
 
   /* 狭い画面では、操作盤を左から並べる */
