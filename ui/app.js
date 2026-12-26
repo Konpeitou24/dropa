@@ -215,13 +215,15 @@ function createTrackElement(track) {
   peek.addEventListener("click", () => togglePeek(track.id));
   // 左は名前と操作、右は時間軸のレーン(MIDI などを置く場所)
   const head = element("div", "track-head");
-  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), peek, remove);
+  const volume = trackVolume(track.id);
+  item.showVolume = volume.show;
+  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), volume.node, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = track.name;
   item.classList.toggle("selected", track.id === selectedTrack);
   item.addEventListener("pointerdown", (event) => {
-    if (!remove.contains(event.target) && !peek.contains(event.target)) selectTrack(track.id);
+    if (!remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) selectTrack(track.id);
   });
   return item;
 }
@@ -237,6 +239,7 @@ function renderTracks() {
     old.delete(track.id);
     if (item) {
       updateLane(item.querySelector(".lane"), track);
+      item.showVolume(track.volume);
       if (item.dataset.name !== track.name && renaming?.id !== track.id) {
         item.dataset.name = track.name;
         const label = nameLabel(track);

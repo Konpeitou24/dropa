@@ -59,7 +59,7 @@ svg { stroke-linejoin: round; }
 #auto-skip[aria-pressed="true"] .switch { background: var(--accent); }
 #auto-skip[aria-pressed="true"] .switch::after { transform: translateX(0.75rem); }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0.3rem; }
-#editor { --head: 10rem; }  /* 左はトラック名の列 */
+#editor { --head: 12.5rem; }  /* 左はトラック名の列 */
 #ruler-row { display: flex; flex-shrink: 0; margin-bottom: 0.3rem; }
 #lane-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; padding-left: 0.3rem; }
 #add { transition: background-color 0.08s, transform 0.06s; }
@@ -386,3 +386,9 @@ body.panning #playhead, body.panning .focus { transition: none; }
 #roll-ruler { display: flex; height: 100%; }
 #roll-ruler .bar { flex: 1 1 0; transform: none; }
 #roll-ruler .bar b { text-align: left; padding-left: 0.15rem; }
+
+/* トラックリストの音量 */
+.vol { flex-shrink: 0; width: 2.5rem; font-size: 0.72rem; font-variant-numeric: tabular-nums; text-align: right; opacity: 0.75; border-radius: 0.3rem; cursor: ns-resize; touch-action: none; }
+.vol:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.volume-popup { position: fixed; z-index: 20; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.6rem 0.3rem 0.3rem; background: var(--panel); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 0.45rem; box-shadow: 0 0.5rem 1.4rem #0009; pointer-events: none; }
+.volume-popup .db { width: 2.8rem; opacity: 1; }

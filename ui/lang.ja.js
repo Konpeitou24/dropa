@@ -67,6 +67,7 @@ window.LANG = {
   "chord.title": "和音",
   "chord.autoSkip": "奏法指示を自動除外",
   "track.peek": "ピアノロールに薄く重ねる",
+  "track.volume": "音量(長押し・上下に引くと調整、ダブルクリックで+0.0)",
   "panel.head": "引いて幅を変える(ダブルクリックで元に戻す)",
   "panel.roll": "引いて高さを変える(ダブルクリックで元に戻す)",
   "roll.bar": "{0}小節目",
