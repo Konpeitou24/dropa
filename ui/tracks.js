@@ -89,13 +89,16 @@ function createTrackElement(track) {
   };
   item.showMix(track);
   item.dataset.color = (track.id - 1) % 6;
-  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, volume.node, peek, remove);
+  const sounds = soundSwitch(track.id);
+  item.showSound = (now) => showSound(sounds, now);
+  item.showSound(track);
+  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, sounds, volume.node, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = trackName(track);
   item.classList.toggle("selected", track.id === selectedTrack);
   item.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".ms") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) {
+    if (!event.target.closest(".ms, .sound-switch") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) {
       selectTrack(track.id);
       // 名前などを押して選んだ時も、開いている鍵盤は同じ幅でそのトラックへ(レーンは自分で扱う)
       if (event.button === 0 && !event.target.closest(".lane") && rollOpen() && focus && focus.track !== track.id) moveFocus(track.id);
@@ -117,6 +120,7 @@ function renderTracks() {
       updateLane(item.querySelector(".lane"), track);
       item.showVolume(track.volume);
       item.showMix(track);
+      item.showSound(track);
       if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
         item.dataset.name = trackName(track);
         const label = nameLabel(track);

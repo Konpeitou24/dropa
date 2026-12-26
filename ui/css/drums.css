@@ -1,7 +1,6 @@
 /* ドラムサンプラー: 鍵盤の代わりにパッドの名前。叩いた所は1マス */
-#roll-bar :is(#instrument, #split) { display: flex; align-items: center; gap: 0.25rem; padding: 0.05rem 0.45rem; background: none; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.25rem; color: inherit; font: inherit; font-size: var(--fs-s); white-space: nowrap; cursor: pointer; }
-#roll-bar :is(#instrument, #split) svg { width: 0.95rem; height: 0.95rem; }
-#roll-bar #instrument[aria-pressed="true"] { border-color: var(--accent2); color: var(--accent2); }
+#roll-bar #split { display: flex; align-items: center; gap: 0.25rem; padding: 0.05rem 0.45rem; background: none; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.25rem; color: inherit; font: inherit; font-size: var(--fs-s); white-space: nowrap; cursor: pointer; }
+#roll-bar #split svg { width: 0.95rem; height: 0.95rem; }
 #roll:not(.drum) #split, #roll.drum #chord-lane { display: none; }
 .pad { height: var(--row-h); box-sizing: border-box; display: flex; align-items: center; gap: 0.15rem; padding: 0 0.3rem 0 0.45rem; overflow: hidden; background: var(--panel); border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent); border-left: 3px solid color-mix(in srgb, var(--text) 16%, transparent); font-size: min(var(--fs-s), calc(var(--row-h) * 0.6)); cursor: pointer; transition: background-color 0.1s, box-shadow 0.1s; }
 .pad.own { border-left-color: var(--accent2); }
@@ -15,7 +14,7 @@
 .note.hit .grip { display: none; }
 .note.hit.cymbal .grip:not(.start) { display: block; }
 .note.hit.stopped::before { content: ""; position: absolute; top: -1px; bottom: -1px; right: -2px; width: 3px; border-radius: 1px; background: #ffd84d; }
-@media (max-width: 40rem) { #roll-bar :is(#instrument, #split) span { display: none; } }
+@media (max-width: 40rem) { #roll-bar #split span { display: none; } }
 #roll.drum { --keys: 11rem; }
 /* 段の高さは鍵盤と同じく一定。パネルの大きさでは変えず、Ctrl+ホイールでだけ変える */
 #roll.drum :is(#keys, #grid) { --row-h: calc(2.2rem * var(--drum-zoom, 1)); }

@@ -3,7 +3,7 @@
 // 境目を引いて大きさを変える。トラックリストの幅と、ピアノロールの高さ。ダブルクリックで元に戻す
 const remSize = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
-let headWidth = load("headWidth", 13.5);   // rem
+let headWidth = Math.max(9, load("headWidth", 13.5));   // rem。これより狭いと中身が重なる
 let rollShare = load("rollShare", 0.58);  // 画面の高さに対する割合
 
 function applyPanels() {
@@ -30,7 +30,7 @@ function grip(node, measure, onDrag, reset, key, value) {
 }
 
 grip($("head-grip"), () => $("lane-head").offsetWidth / remSize(),
-  (start, dx) => { headWidth = clamp(start + dx / remSize(), 7, 24); },
+  (start, dx) => { headWidth = clamp(start + dx / remSize(), 9, 24); },
   () => { headWidth = 13.5; }, "headWidth", () => headWidth);
 grip($("roll-grip"), () => $("roll").offsetHeight / $("editor").clientHeight,
   (start, dx, dy) => { rollShare = clamp(start - dy / $("editor").clientHeight, 0.25, 0.85); },

@@ -204,7 +204,6 @@ const splitDrums = (track) => send({ type: "splitDrums", id: track.id,
   groups: kDrumGroups.map(([key, pitches]) => ({ name: t(`drum.group.${key}`), pitches })) });
 
 function buildDrums() {
-  $("instrument").addEventListener("click", () => { if (rollTrack()) openSoundPicker(rollTrack().id); });
   $("split").addEventListener("click", () => { const track = rollTrack(); if (track) splitDrums(track); });
   $("sample-file").addEventListener("change", (event) => loadFiles([...event.target.files], pickFor));
   // ファイルを落とした時に、画面がそのファイルへ切り替わらないようにする

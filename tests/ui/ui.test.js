@@ -470,24 +470,21 @@ test("switching over and over never piles up screens or animations", async () =>
   assert.deepEqual(page.errors, []);
 });
 
-test("sounds are picked from a browser with categories, search and favorites", async () => {
+test("sounds are switched in one click on the track or the roll, without a popup", async () => {
   for (const size of [{ width: 1280, height: 720 }, { width: 800, height: 500 }, { width: 480, height: 700 }]) {
     const page = await app.open(size);
-    await page.evaluate(() => openSoundPicker(project.tracks[1].id));
-    const names = () => page.locator(".sound-text b").allInnerTexts();
-    assert.deepEqual(await names(), ["仮音源", "808ベース", "ドラムサンプラー"]);
-    await page.click('.sound-tabs [data-category="bass"]');
-    assert.deepEqual(await names(), ["808ベース"]);
-    await page.click('.sound-tabs [data-category="all"]');
-    await page.fill(".sound-search", "重低音");
-    assert.deepEqual(await names(), ["808ベース"]);
+    await page.evaluate(() => { setFocus(project.tracks[1].id, 0, 4); openRoll(); window.sent.length = 0; });
+    const head = page.locator(".track").nth(1).locator(".sound-switch");
+    assert.equal(await head.locator('[aria-pressed="true"]').getAttribute("data-sound"), "synth");
+    const single = (await head.locator("button:visible").count()) === 1;
+    await head.locator(single ? '[data-sound="synth"]' : '[data-sound="808"]').click();
+    assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true/);
     await page.evaluate(() => { window.sent.length = 0; });
-    await page.click('[data-sound="808"]');
-    assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true.*"padAudio"/);
-    assert.ok(await page.locator(".sound-card.chosen").isVisible());
-    assert.equal(await page.evaluate(() => { const box = document.querySelector(".sound-box"); return box.scrollWidth - box.clientWidth + box.scrollHeight - box.clientHeight; }), 0);
-    await page.keyboard.press("Escape");
-    assert.equal(await page.locator("#sound-picker").count(), 0);
+    await page.locator('#sound-bar [data-sound="drum"]').click();
+    assert.match(await page.evaluate(() => window.sent.join()), /"setDrum".*"drum":true/);
+    const over = await page.evaluate(() => [...document.querySelectorAll(".track-head, #roll-bar")].map((n) => n.scrollWidth - n.clientWidth));
+    assert.deepEqual(over.filter((v) => v > 0), []);
+    assert.equal(await page.locator("[role=dialog]:visible").count(), 0);
     assert.deepEqual(page.errors, []);
   }
 });

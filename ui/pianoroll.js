@@ -388,7 +388,9 @@ function buildRows(track) {
   const shift = viewShift(track, focus.from);  // 鍵盤は、範囲の先頭のキーに合わせる
   const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)]) : `keys:${shift}`;
   $("roll").classList.toggle("drum", drum);
-  $("instrument").querySelector("span").textContent = t(`sound.${soundOf(track)}`);
+  const bar = $("sound-bar");  // 言葉と音源の一覧が読み込まれてから作る
+  if (!bar.firstChild) bar.append(soundSwitch(track.id, true));
+  showSound(bar.firstChild, track);
   if (signature === builtPads) return;
   builtPads = signature;
   if (drum !== drumRoll) $("notes").replaceChildren();
