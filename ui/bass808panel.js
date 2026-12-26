@@ -36,15 +36,15 @@ function printBassFace() {
   g.fillRect(-336, -78, 672, 6);
   g.fillStyle = "#d8dade";
   g.fillRect(-336, -68, 672, 1.5);
-  // ロゴ: しずくの中に波
+  // ロゴ: アプリのアイコン(icon.svg)の雫。星は省き、色だけ筐体に合わせる
   g.save();
-  g.translate(-294, -126);
+  g.translate(-295, -130);
+  g.scale(0.073, 0.073);
+  g.translate(-100, -80);
+  g.fillStyle = "#ffc48a";
+  g.fill(new Path2D("M300 80L333 172.5L119.6 623.5A177 177 0 0 1 117 466Z"));
   g.fillStyle = "#f47321";
-  g.fill(new Path2D("M15 0C15 0 31 16 31 25a16 15 0 0 1-32 0C-1 16 15 0 15 0Z"));
-  g.strokeStyle = "#17181c";
-  g.lineWidth = 3.6;
-  g.lineCap = "round";
-  g.stroke(new Path2D("M5 26q5-8 10 0t10 0"));
+  g.fill(new Path2D("M340.7 194.3L443.7 482.5A177 177 0 0 1 129.7 640Z"));
   g.restore();
   words("Dropa", -256, -105, "italic 900 38px 'Segoe UI', sans-serif", "#f47321", "left", -0.5);
   words("DR-808", -128, -112, "800 17px 'Segoe UI', sans-serif", "#e4e6ea", "left", 2);
