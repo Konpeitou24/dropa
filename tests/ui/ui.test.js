@@ -1,0 +1,94 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { start } = require("./harness");
+
+let app;
+test.before(async () => { app = await start(); });
+test.after(() => app.stop());
+
+const settle = (page) => page.waitForTimeout(500);  // animations are short
+
+async function openRoll(page, lane) {
+  await page.locator(".lane").nth(lane).click({ position: { x: 8, y: 8 } });
+  await settle(page);
+}
+
+// How many bars fit in the visible width of the piano roll
+const visibleBars = (page) => page.evaluate(() => {
+  const view = document.querySelector("#roll-scroll").clientWidth - document.querySelector("#keys").offsetWidth;
+  return view / (document.querySelector("#grid").offsetWidth / ((focus.to - focus.from) / 4));
+});
+
+for (const [width, height] of [[800, 500], [1280, 720], [1366, 768], [1920, 1080]]) {
+  test(`no stray scrolling at ${width}x${height}`, async () => {
+    const page = await app.open({ width, height });
+    await openRoll(page, 1);
+    const overflow = await page.evaluate(() => [document.body, document.querySelector("#roll")]
+      .map((node) => [node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight]));
+    assert.deepEqual(overflow, [[0, 0], [0, 0]]);
+    assert.deepEqual(page.errors, []);
+  });
+}
+
+test("a long range starts with 8 bars in view, and the setting changes it", async () => {
+  const page = await app.open();
+  await openRoll(page, 1);
+  await page.evaluate(() => { setFocus(focus.track, 0, 96); openRoll(); });
+  await settle(page);
+  assert.ok(Math.abs((await visibleBars(page)) - 8) < 0.2);
+  await page.click("#settings-button");
+  await page.click('[data-bars="16"]');
+  assert.ok(Math.abs((await visibleBars(page)) - 16) < 0.3);
+});
+
+test("a cymbal rings as a tail until you drag where it stops", async () => {
+  const page = await app.open();
+  await openRoll(page, 0);
+  await page.evaluate(() => {
+    Object.assign(project.tracks[0], { drum: true, pads: {}, ring: { 49: 2.2 }, notes: [[49, 0, 0.25, 0]] });
+    openRoll();
+  });
+  await settle(page);
+  const grid = await page.locator("#grid").boundingBox();
+  const grip = await page.locator(".note.cymbal > .grip:not(.start)").boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grid.x + grid.width * (1.5 / 4), grip.y + grip.height / 2, { steps: 5 });
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(() => notes[0]), [49, 0, 1.5, 1]);
+  assert.deepEqual(page.errors, []);
+});
+
+test("right drag selects bars, and a right click on them opens the menu", async () => {
+  const page = await app.open();
+  const lane = await page.locator(".lane").nth(1).boundingBox();
+  await page.mouse.move(lane.x + 10, lane.y + 10);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(lane.x + 200, lane.y + 10, { steps: 5 });
+  await page.mouse.up({ button: "right" });
+  assert.equal(await page.locator(".menu").count(), 0);
+  await page.mouse.click(lane.x + 100, lane.y + 10, { button: "right" });
+  await page.locator(".menu").waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
+test("Tab opens and closes the mixer", async () => {
+  const page = await app.open();
+  await page.keyboard.press("Tab");
+  assert.ok(await page.evaluate(() => mixerOpen()));
+  await page.keyboard.press("Tab");
+  assert.ok(!(await page.evaluate(() => mixerOpen())));
+});
+
+test("the plug-in manager lists, filters, stars and closes", async () => {
+  const page = await app.open();
+  await page.click("#plugins-button");
+  await page.locator("#plugin-list li").first().waitFor();
+  await page.locator("#plugin-list .star").first().click();
+  assert.equal(await page.locator('[data-tab="favorite"] small').innerText(), "1");
+  await page.fill("#plugins-search", "syn");
+  assert.equal(await page.locator("#plugin-list li").count(), 1);
+  await page.keyboard.press("Escape");
+  assert.ok(await page.locator("#plugins").isHidden());
+  assert.deepEqual(page.errors, []);
+});

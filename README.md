@@ -20,7 +20,14 @@ build.bat
 The first run downloads the libraries into `third_party/`, runs the C++ tests, builds `bin\Dropa.exe` and starts it.
 `watch.bat` rebuilds whenever a file named `build.request` appears.
 
-The chord estimation has its own test (Node.js): `node tests/chords_test.js`
+## Tests
+| What | How |
+|---|---|
+| C++ (core, viewmodel) | runs as part of `build.bat` |
+| Chord estimation | `node tests/chords_test.js` |
+| UI in a real browser | `cd tests/ui`, `npm run setup` once, then `npm test` |
+
+The last two need Node.js 22 or later. The UI tests replace the C++ side with a stub, so they run on any OS.
 
 ## Layout
 | Folder | Role |

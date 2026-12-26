@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "description": "Browser tests for the Dropa UI. C++ is replaced by a small stub.",
+  "scripts": {
+    "setup": "npm install && npx playwright install chromium",
+    "test": "node --test ui.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

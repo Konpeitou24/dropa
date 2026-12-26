@@ -13,3 +13,13 @@ jobs:
         with:
           name: Dropa
           path: bin/
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/chords_test.js
+      - run: npm ci && npx playwright install --with-deps chromium && npm test
+        working-directory: tests/ui
