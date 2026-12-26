@@ -84,8 +84,10 @@ function renderRoll() {
   notes = inRange.filter((n) => rowOf(n[0]) >= 0);
   unplayed = inRange.filter((n) => rowOf(n[0]) < 0);
   const firstBar = focus.from / 4 + 1, lastBar = focus.to / 4;
-  const bars = firstBar === lastBar ? t("roll.bar", firstBar) : t("roll.bars", firstBar, lastBar);
-  $("roll-name").textContent = `${trackName(track)} ・ ${bars}`;
+  // 名前を主役に、小節は再生位置と同じ書き方(小さな見出し+数字)で添える
+  const bars = element("span", "roll-bars");
+  bars.append(element("small", "", t("roll.bar")), element("b", "", firstBar === lastBar ? `${firstBar}` : `${firstBar}–${lastBar}`));
+  $("roll-name").replaceChildren(element("span", "roll-track", trackName(track)), bars);
   $("roll").dataset.color = (track.id - 1) % 6;  // ノートはトラックの色にする
   const grid = $("grid");
   grid.style.setProperty("--beats", length);

@@ -207,7 +207,11 @@ header { white-space: nowrap; }
 /* ピアノロール */
 #roll { --keys: 8rem; position: relative; height: var(--roll-h, 58%); flex-shrink: 0; display: flex; flex-direction: column; margin-top: 0.3rem; border-radius: 0.4rem; background: var(--panel); border-top: 2px solid var(--accent); animation: rise 0.11s ease-out; }
 #roll-bar { display: flex; align-items: center; gap: 0.2rem; padding: 0.15rem 0.5rem; }
-#roll-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#roll-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; overflow: hidden; }
+.roll-track { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; letter-spacing: 0.04em; }
+.roll-bars { display: flex; flex-shrink: 0; align-items: baseline; gap: 0.35rem; padding-left: 0.6rem; border-left: 1px solid color-mix(in srgb, var(--text) 22%, transparent); }
+.roll-bars small { font-size: 0.58rem; letter-spacing: 0.22em; opacity: 0.5; }
+.roll-bars b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.95rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 #roll-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-right: 0.25rem; }
 #keys { width: var(--keys); flex-shrink: 0; }
 .key { height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; padding-right: 0.3rem; font-size: 0.7rem; font-weight: 600; background: #eceef6; color: #333a55; }
