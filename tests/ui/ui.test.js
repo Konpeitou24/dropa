@@ -288,3 +288,19 @@ test("note size stays put when panels resize, and Ctrl+wheel zooms both ways", a
   assert.ok((await zoom(-100, true))[1] > before[1] - 2, "and widened");
   assert.deepEqual(page.errors, []);
 });
+
+test("text uses only the four sizes of the type scale", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await openRoll(page, 0);
+  const odd = await page.evaluate(() => {
+    const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const steps = [0.75, 0.85, 1, 1.3].map((step) => step * root);
+    return [...document.querySelectorAll("body *")]
+      .filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim()))
+      // hidden pages too: their computed size is already what they will show
+      .filter((el) => !el.closest("svg, script, style"))
+      .map((el) => [el.id || el.className || el.tagName, parseFloat(getComputedStyle(el).fontSize)])
+      .filter(([, size]) => !steps.some((step) => Math.abs(step - size) < 0.05));
+  });
+  assert.deepEqual(odd, []);
+});

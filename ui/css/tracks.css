@@ -2,7 +2,7 @@
 #island { display: contents; }
 .cell:not(.bpm) { display: contents; }
 .cell small { display: none; }
-.ms { flex-shrink: 0; width: 1.05rem; height: 1.05rem; font-size: 0.62rem; font-weight: 700; border-radius: 0.25rem; opacity: 0.45; }
+.ms { flex-shrink: 0; width: 1.05rem; height: 1.05rem; font-size: var(--fs-s); font-weight: 700; border-radius: 0.25rem; opacity: 0.45; }
 .ms:hover { opacity: 1; }
 .ms[aria-pressed="true"] { opacity: 1; background: var(--accent2); color: var(--bg); }
 .ms.solo[aria-pressed="true"] { background: #ffd84d; color: #222; }

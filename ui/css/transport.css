@@ -9,7 +9,7 @@ header { white-space: nowrap; }
 /* 時間の目盛り: 小節番号と、長い・短い・中くらい・短い の4本で拍を表す */
 #ruler { display: flex; flex: 1; min-width: 0; height: 2rem; background: var(--panel); border-radius: 0.3rem; padding-inline: 0.25rem; overflow: hidden; clip-path: inset(0 0.25rem); }
 .bar { flex: 0 0 calc(100% / var(--bars, 1)); transform: translateX(calc(var(--shift, 0) * -100%)); min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 0.8rem; }
-.bar b { grid-column: 1 / -1; font-size: 0.8rem; font-weight: 600; line-height: 1.1rem; font-variant-numeric: tabular-nums; }
+.bar b { grid-column: 1 / -1; font-size: var(--fs-m); font-weight: 600; line-height: 1.1rem; font-variant-numeric: tabular-nums; }
 .bar i { align-self: end; width: 1px; height: 40%; background: color-mix(in srgb, var(--text) 60%, transparent); }
 .bar i:nth-of-type(1) { height: 100%; background: var(--text); }
 .bar i:nth-of-type(3) { height: 62%; background: color-mix(in srgb, var(--text) 70%, transparent); }

@@ -12,7 +12,7 @@
   /* 上の帯: 中央に再生まわりの操作盤 */
   header { position: relative; gap: 0.7rem; border-bottom: 1px solid var(--line); }
   .logo { filter: grayscale(1) brightness(1.8); margin-right: -0.2rem; }
-  h1 { background: none; color: var(--text); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; font-size: 0.85rem; }
+  h1 { background: none; color: var(--text); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; font-size: var(--fs-m); }
   .toolbar { gap: 0.6rem; }
   #home { order: -1; }
   #title { font-weight: 400; opacity: 0.65; padding-left: 0.7rem; border-left: 1px solid var(--line); max-width: clamp(3rem, calc(50vw - 37rem), 12rem); overflow: hidden; text-overflow: ellipsis; }
@@ -26,9 +26,9 @@
   #island button:hover { background: #ffffff10; }
   #island #metronome[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
   .cell, .cell.bpm { display: flex; flex-direction: column; line-height: 1.05; min-width: 6.2rem; padding: 0 0.6rem; gap: 0; }
-  .cell small { display: block; font-size: 0.52rem; letter-spacing: 0.25em; opacity: 0.45; }
+  .cell small { display: block; font-size: var(--fs-s); letter-spacing: 0.14em; opacity: 0.45; }
   .cell.bpm > span { display: none; }
-  #position, #bpm { font: 300 1.3rem var(--mono); letter-spacing: 0.06em; border: 0; background: none; width: 5rem; min-width: 0; text-align: center; padding: 0; color: var(--text); }
+  #position, #bpm { font: 300 var(--fs-xl) var(--mono); letter-spacing: 0.06em; border: 0; background: none; width: 5rem; min-width: 0; text-align: center; padding: 0; color: var(--text); }
 
   #nav-areas { border-radius: 4px; background: var(--well); border: 1px solid var(--line); }
   #nav-areas button { border-radius: 2px; }
@@ -38,7 +38,7 @@
   main { padding: 0; }
   #ruler-row { margin: 0; border-bottom: 1px solid var(--line); }
   #ruler { border-radius: 0; background: var(--bg); }
-  #ruler .bar b { font-size: 0.68rem; font-weight: 400; opacity: 0.55; }
+  #ruler .bar b { font-size: var(--fs-s); font-weight: 400; opacity: 0.55; }
   #tracks { gap: 0; counter-reset: track; }
   .track { height: 3.3rem; counter-increment: track; border-bottom: 1px solid var(--line); }
   .track[data-color="0"], #roll[data-color="0"] { --tc: #6fb7d6; }
@@ -52,12 +52,12 @@
     column-gap: 0.3rem; align-items: center; padding: 0.25rem 0.5rem 0.35rem 0;
     border-radius: 0; border-left: 3px solid var(--tc, var(--text));
   }
-  .track .track-head::before { content: counter(track); grid-area: 1 / 1 / 3 / 2; text-align: center; font: 0.7rem var(--mono); opacity: 0.35; }
+  .track .track-head::before { content: counter(track); grid-area: 1 / 1 / 3 / 2; text-align: center; font: var(--fs-s) var(--mono); opacity: 0.35; }
   /* 持ち手は番号の欄いっぱい。番号は中央のまま、点々はその下に */
   .track .track-grip { position: absolute; inset: 0 auto 0 0; width: 1.5rem; margin: 0; }
   .track .track-grip::after { top: auto; bottom: 0.3rem; translate: -50% 0; }
   .track .track-grip:hover { background: #ffffff10; }
-  .track .name, .track .name-input { grid-area: 1 / 2 / 2 / 5; min-width: 0; font-weight: 600; font-size: 0.85rem; }
+  .track .name, .track .name-input { grid-area: 1 / 2 / 2 / 5; min-width: 0; font-weight: 600; font-size: var(--fs-m); }
   .ms { grid-row: 2; width: 1.35rem; height: 1rem; border: 1px solid var(--line); border-radius: 2px; opacity: 0.7; }
   .ms.mute { grid-column: 2; } .ms.solo { grid-column: 3; }
   .ms.mute[aria-pressed="true"] { background: #d98f6b; border-color: #d98f6b; color: #141518; }
@@ -79,15 +79,17 @@
 
   /* ピアノロール */
   #roll { border-radius: 0; border-top: 1px solid var(--line); }
-  #roll-bar { padding: 0.3rem 0.6rem; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 0.85rem; box-shadow: inset 3px 0 var(--tc); }
+  #roll-bar { padding: 0.3rem 0.6rem; background: var(--panel); border-bottom: 1px solid var(--line); font-size: var(--fs-m); box-shadow: inset 3px 0 var(--tc); }
   .key { background: #b9bcc3; color: #222; }
   .key.c, .key.f { border-bottom: 1px solid #6b6e76; }
   .key.black { background: linear-gradient(90deg, #1d1f24 62%, transparent 62%), linear-gradient(180deg, #b9bcc3 calc(50% - 0.5px), #6b6e76 0, #6b6e76 calc(50% + 0.5px), #b9bcc3 0); }
-  .note { border: 0; border-radius: 2px; background: var(--tc); }
+  .note { border: 0; border-radius: 2px; background: var(--tc); container-type: inline-size; }
   .note::after {
     content: attr(data-name); position: absolute; left: 0.7rem; right: 0.6rem; top: 50%; transform: translateY(-50%);
-    overflow: hidden; white-space: nowrap; font-size: min(0.62rem, calc(var(--row-h) * 0.7)); font-weight: 600; color: #101418; pointer-events: none;
+    overflow: hidden; white-space: nowrap; font-size: min(var(--fs-s), calc(var(--row-h) * 0.7)); font-weight: 600; color: #101418; pointer-events: none;
   }
+  /* 名前が入りきらない短いノートには書かない(文字の切れ端を出さない) */
+  @container (max-width: 2.6rem) { .note::after { content: none; } }
 
   input { border-radius: 2px; }
 
@@ -108,7 +110,7 @@
     h1 { display: none; }
     .cell small { display: none; }
     .cell, .cell.bpm { min-width: 0; padding: 0 0.3rem; }
-    #position { width: 3.4rem; font-size: 0.95rem; } #bpm { width: 3rem; font-size: 0.95rem; }
+    #position { width: 3.4rem; font-size: var(--fs-l); } #bpm { width: 3rem; font-size: var(--fs-l); }
     #island button { width: 2rem; }
   }
   @media (max-width: 34rem) {

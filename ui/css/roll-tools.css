@@ -25,7 +25,7 @@
 /* 大きさの変更: 鍵盤は左に残し、横に広げた分は横へ送る */
 #keys { position: sticky; left: 0; z-index: 2; }
 #grid { flex: 0 0 auto; width: calc((100% - var(--keys)) * var(--zoom-x, 1)); }
-.key { overflow: hidden; line-height: 1; font-size: min(0.7rem, calc(var(--row-h) * 0.75)); }
+.key { overflow: hidden; line-height: 1; font-size: min(var(--fs-s), calc(var(--row-h) * 0.75)); }
 /* 全体の音量: トラックリストの一番下に、いつも見える */
 #master-track { display: flex; flex-shrink: 0; height: 3.4rem; margin-top: auto; padding-right: 0.6rem; }
 #master-track .track-head { position: relative; border-left-color: var(--accent2); padding-bottom: 0.9rem; }

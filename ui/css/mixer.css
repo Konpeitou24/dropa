@@ -20,7 +20,7 @@
 #cells .strip-title { cursor: grab; }
 .carried .strip-title { cursor: grabbing; border-top-color: var(--accent2); }
 .toggles { display: flex; justify-content: center; gap: 0.3rem; flex-shrink: 0; }
-.toggle { width: 1.6rem; font-size: 0.75rem; font-weight: 700; line-height: 1.25rem; border-radius: 0.25rem; background: var(--bg); }
+.toggle { width: 1.6rem; font-size: var(--fs-s); font-weight: 700; line-height: 1.25rem; border-radius: 0.25rem; background: var(--bg); }
 .toggle.mute[aria-pressed="true"] { background: #e5484d; color: #fff; }
 .toggle.solo[aria-pressed="true"] { background: #ffd24a; color: #3a2c00; }
 .level { flex: 1; min-height: 0; display: flex; justify-content: center; gap: 0.3rem; padding-block: 0.5rem; }
@@ -41,7 +41,7 @@
 .meter { position: relative; width: 0.4rem; border-radius: 0.2rem; overflow: hidden; background: var(--bg); }
 .meter i { position: absolute; inset: 0; transform: scaleY(var(--level, 0)); transform-origin: bottom; background: linear-gradient(0deg, var(--accent), var(--accent2) 85%, #e5484d); }
 .meter.hot { box-shadow: 0 0 0.4rem #e5484d; }
-.db { text-align: center; flex-shrink: 0; font-size: 0.75rem; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.db { text-align: center; flex-shrink: 0; font-size: var(--fs-s); font-variant-numeric: tabular-nums; opacity: 0.75; }
 #cells > .strip.silent .level, #cells > .strip.silent .pan, #cells > .strip.silent .db { opacity: 0.4; }
 .level, .pan, .db { transition: opacity 0.1s; }
 #mixer-side { width: 7rem; flex-shrink: 0; display: flex; flex-direction: column; gap: 0.3rem; min-height: 0; }

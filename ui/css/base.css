@@ -6,11 +6,13 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 /* 画面の大きさに合わせ、さらに設定の「大きさ」を掛ける */
 html { --scale: 1.16; font-size: calc(clamp(12px, 0.3vw + 0.9vh, 14px) * var(--scale)); }
+/* 文字の大きさはこの4段階だけを使う: 補足・本文・見出し・大きな数字 */
+:root { --fs-s: 0.75rem; --fs-m: 0.85rem; --fs-l: 1rem; --fs-xl: 1.3rem; }
 :root[data-size="small"] { --scale: 1; }
 :root[data-size="large"] { --scale: 1.32; }
 body {
   height: 100vh; overflow: hidden; display: flex; flex-direction: column;
-  background: var(--bg); color: var(--text);
+  background: var(--bg); color: var(--text); font-size: var(--fs-m);
   font-family: "Dropa Latin", "Dropa JP", "Segoe UI", "Yu Gothic UI", sans-serif; user-select: none;
 }
 :root { --header: 2.4rem; }
@@ -20,7 +22,7 @@ header {
   app-region: drag;
 }
 h1 {
-  align-self: center; font-size: 1.1rem; letter-spacing: 0.08em;
+  align-self: center; font-size: var(--fs-l); letter-spacing: 0.08em;
   background: linear-gradient(90deg, var(--accent), var(--accent2));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }

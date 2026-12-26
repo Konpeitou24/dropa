@@ -4,11 +4,11 @@
 #roll-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; overflow: hidden; }
 .roll-track { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; letter-spacing: 0.04em; }
 .roll-bars { display: flex; flex-shrink: 0; align-items: baseline; gap: 0.35rem; padding-left: 0.6rem; border-left: 1px solid color-mix(in srgb, var(--text) 22%, transparent); }
-.roll-bars small { font-size: 0.58rem; letter-spacing: 0.22em; opacity: 0.5; }
-.roll-bars b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.95rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.roll-bars small { font-size: var(--fs-s); letter-spacing: 0.14em; opacity: 0.5; }
+.roll-bars b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--fs-m); font-weight: 500; font-variant-numeric: tabular-nums; }
 #roll-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-right: 0.25rem; }
 #keys { width: var(--keys); flex-shrink: 0; }
-.key { height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; padding-right: 0.3rem; font-size: 0.7rem; font-weight: 600; background: #eceef6; color: #333a55; }
+.key { height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; padding-right: 0.3rem; font-size: var(--fs-s); font-weight: 600; background: #eceef6; color: #333a55; }
 .key.c, .key.f { border-bottom: 1px solid #9ea4bd; }
 /* 黒鍵の右側には、両隣の白鍵の境目を引く */
 .key.black { background: linear-gradient(90deg, #262a3d 62%, transparent 62%), linear-gradient(180deg, #eceef6 calc(50% - 0.5px), #9ea4bd 0, #9ea4bd calc(50% + 0.5px), #eceef6 0); }
