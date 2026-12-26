@@ -317,8 +317,8 @@ button:active:not(:disabled) { transform: scale(0.9); }
 #preview[aria-pressed="false"] { opacity: 0.45; }
 #preview { margin-right: 0.6rem; }
 /* 両端のつまみ。色の違う帯にして、どこから伸び縮みになるかを見せる */
-/* 端ほど濃く、内側へ急に消える */
-.note .grip { --g: #ffffffe6; --to: to left; width: min(0.85rem, 30%); border-radius: 0 0.15rem 0.15rem 0;
+/* 端ほど暗く、内側へ急に消える */
+.note .grip { --g: #000000a6; --to: to left; width: min(0.85rem, 30%); border-radius: 0 0.15rem 0.15rem 0;
   background: linear-gradient(var(--to), var(--g), color-mix(in srgb, var(--g) 55%, transparent) 30%, color-mix(in srgb, var(--g) 12%, transparent) 65%, transparent); }
 .note .grip.start { --to: to right; left: 0; right: auto; border-radius: 0.15rem 0 0 0.15rem; }
 .note .grip:hover { --g: #ffd84d; }
