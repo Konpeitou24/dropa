@@ -34,6 +34,14 @@ if not exist "%JS%\nlohmann\json.hpp" (
   curl -L --fail -o "%JS%\nlohmann\json.hpp" https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp || exit /b 1
 )
 
+rem VST3 interfaces (MIT). Not compiled yet, so a failed download does not stop the build.
+set "VST=third_party\vst3\pluginterfaces"
+if not exist "%VST%\base\funknown.h" (
+  if not exist "%VST%" mkdir "%VST%"
+  curl -L --fail -o third_party\vst3.zip https://github.com/steinbergmedia/vst3_pluginterfaces/archive/refs/tags/v3.8.1_build_84.zip && tar -xf third_party\vst3.zip -C "%VST%" --strip-components=1 || echo WARNING: VST3 interfaces were not downloaded
+  if exist third_party\vst3.zip del third_party\vst3.zip
+)
+
 if not exist bin mkdir bin
 if not exist obj mkdir obj
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /Fo"obj\\""

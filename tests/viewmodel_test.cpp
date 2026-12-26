@@ -18,6 +18,21 @@ using nlohmann::json;
 
 namespace {
 
+// 押さえている間だけ 0.5 を出す、差し込み口の確認用の音源
+struct FakeInstrument : dropa::IInstrument {
+    int held = 0, resets = 0;
+    float value = 0.5f;
+    void prepare(double, int) override {}
+    void reset() override { held = 0; ++resets; }
+    void process(const dropa::NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override {
+        std::size_t next = 0;
+        for (int i = 0; i < frames; ++i) {
+            for (; next < count && events[next].offset == i; ++next) held += events[next].on ? 1 : -1;
+            if (held > 0) left[i] = right[i] = value;
+        }
+    }
+};
+
 struct FakeView : dropa::IViewChannel {
     json state, folder, error;
     void send(const std::string& text) override {
@@ -376,6 +391,28 @@ int main() {
     }
 
     fs::remove_all(root);
+    {
+        auto fake = std::make_shared<FakeInstrument>();
+        const auto play = [&](float gain) {
+            dropa::Player player;
+            player.metronome().setClickEnabled(false);
+            player.metronome().setBpm(120);  // 1拍 = 24000サンプル
+            player.setInstruments({{1, fake}});
+            player.setMix({{{1, gain, gain}}, 1.0f});
+            player.setNotes({{0.5, 1.0, 60, 1}});
+            player.start(48000.0);
+            std::vector<float> out(48000);
+            player.render(out.data(), 48000, 1);
+            return out;
+        };
+        const auto out = play(1.0f);
+        check(out[11999] == 0.0f && out[12000] == 0.5f && out[23999] == 0.5f && out[24000] == 0.0f,
+              "an instrument gets note on and off at the exact sample");
+        check(play(0.0f)[13000] == 0.0f, "the track volume applies to an instrument");
+        fake->value = std::nanf("");
+        check(play(1.0f)[13000] == 0.0f && fake->resets == 3, "broken instrument output is silenced");
+    }
+
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");
     return failures == 0 ? 0 : 1;
 }

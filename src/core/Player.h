@@ -1,11 +1,14 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <utility>
 #include <vector>
 
+#include "Instrument.h"
 #include "Metronome.h"
 #include "Schedule.h"
 
@@ -21,6 +24,9 @@ struct Levels {
 
 constexpr int kWavePerBeat = 32;  // 画面側(wave.js)と合わせる
 
+// トラックに差し込む音源。無いトラックは仮音源で鳴る
+using Instruments = std::map<int, std::shared_ptr<IInstrument>>;
+
 // 再生中の音を作る。メトロノームと仮音源を混ぜる。OS に依存しないのでそのままテストできる。
 class Player {
 public:
@@ -30,6 +36,7 @@ public:
     void start(double sampleRate, double from = 0.0);
     void setNotes(std::vector<PlayNote> notes);  // 画面側のスレッドから。再生中でも差し替えられる
     void setMix(Mix mix);                        // 同上
+    void setInstruments(const Instruments& instruments);  // 同上
     Levels takeLevels();                          // 画面側のスレッドから
     void render(float* interleaved, int frames, int channels);
 
@@ -52,10 +59,30 @@ private:
         double fade = 0.0;    // 止めている途中なら、1サンプルで下げる量
     };
     static constexpr std::size_t kMeters = 64;
+    static constexpr int kBlock = 256;           // 音源へは、この長さまでのまとまりで頼む
+    static constexpr std::size_t kHeld = 64;     // 音源1つで同時に押さえられる音
+
+    // 差し込んだ音源1つ分。音量と左右は、仮音源の音と同じ扱いにする
+    struct Slot {
+        std::shared_ptr<IInstrument> instrument;
+        Voice strip;
+        std::array<NoteEvent, kHeld * 4> events{};
+        std::size_t eventCount = 0;
+        std::array<std::pair<double, int>, kHeld> held{};  // {離す拍, 高さ}
+        std::size_t heldCount = 0;
+        std::array<float, kBlock> left{}, right{};
+
+        void push(int offset, int pitch, bool on) {
+            if (eventCount < events.size()) events[eventCount++] = {offset, pitch, on};
+        }
+    };
 
     void takePending();
     void seekNotes(double position);
-    void startVoice(const PlayNote& note);
+    void startVoice(const PlayNote& note, int offset);
+    bool startOnInstrument(const PlayNote& note, int offset);
+    void releaseDue(double position, int offset);
+    void playInstruments(int frames, float* left, float* right);
     void synthSample(double position, float& left, float& right);
     bool sampleSample(Voice& voice, double position, float& left, float& right);  // false で鳴り終わり
     void choke(const PlayNote& note);
@@ -73,6 +100,9 @@ private:
     std::vector<PlayNote> pending_;
     std::set<SamplePtr> retained_;  // 鳴っているかもしれない音を、音声スレッドで解放しないように持っておく
     bool changed_ = false;
+    std::vector<std::unique_ptr<Slot>> slots_;         // 音声スレッドが使う
+    std::vector<std::unique_ptr<Slot>> pendingSlots_;  // 差し替え待ち。古い方は次の setInstruments で解放する
+    bool slotsChanged_ = false;
     Mix pendingMix_;
     bool mixChanged_ = false;
     Mix mix_;  // 音声スレッドが使う
