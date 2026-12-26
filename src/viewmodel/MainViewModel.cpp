@@ -72,6 +72,10 @@ void MainViewModel::setDrum(const json& r) {
 }
 
 // pcm があれば読み込み、無ければ内蔵の音に戻す
+void MainViewModel::setRows(const json& r) {
+    if (project_->setRows(r.at("id").get<int>(), r.at("rows").get<std::vector<int>>())) changed();
+}
+
 void MainViewModel::setSample(const json& r) {
     SamplePtr loaded;
     if (r.contains("pcm")) {
@@ -372,13 +376,13 @@ void MainViewModel::publishState() {
             json pads = json::object();
             for (const auto& [pitch, sample] : track.pads) pads[std::to_string(pitch)] = {sample->id, sample->name};
             json ring = json::object();  // シンバルが鳴り続ける秒数(画面の余韻の帯)
-            for (const int pitch : {46, 49, 51}) {
+            for (const int pitch : {46, 49, 51, 52, 55}) {
                 if (!track.drum) break;
                 const auto loaded = track.pads.find(pitch);
                 const SamplePtr sample = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
                 if (sample) ring[std::to_string(pitch)] = drums::seconds(*sample);
             }
-            tracks.push_back({{"drum", track.drum}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
+            tracks.push_back({{"drum", track.drum}, {"rows", track.rows}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
         state["project"] = {{"name", project_->name},

@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "Drums.h"
 
 #include <algorithm>
 
@@ -70,6 +71,17 @@ bool Project::setSample(int id, int pitch, SamplePtr sample) {
     if (!track || !track->drum || pitch < 0 || pitch > 127) return false;
     if (sample) track->pads[pitch] = std::move(sample);
     else if (track->pads.erase(pitch) == 0) return false;
+    return true;
+}
+
+bool Project::setRows(int id, std::vector<int> rows) {
+    Track* track = findTrack(id);
+    if (!track || !track->drum) return false;
+    std::sort(rows.begin(), rows.end());
+    rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+    rows.erase(std::remove_if(rows.begin(), rows.end(), [](int pitch) { return !drums::isPad(pitch); }), rows.end());
+    if (track->rows == rows) return false;
+    track->rows = std::move(rows);
     return true;
 }
 

@@ -368,6 +368,16 @@ int main() {
         };
         check(ring(42) < ring(0) * 0.6f || ring(42) < ring(36), "closed hat stops the open hat");
         check(ring(0) > 0.0f, "built-in drum sounds");
+        {
+            dropa::Project kit;
+            const int id = kit.addInstrumentTrack().id;
+            kit.setDrum(id, true);
+            check(kit.setRows(id, {54, 36, 54, 3}) && kit.tracks()[0].rows == std::vector<int>({36, 54}), "drum rows drop unknown and repeated pitches");
+        }
+        for (const int pitch : {52, 54, 55, 81, 82}) {
+            const auto sound = dropa::drums::builtin(pitch);
+            check(sound && dropa::drums::seconds(*sound) > 0.05, "percussion has a built-in sound");
+        }
         check(dropa::drums::seconds(dropa::Sample{"a", "", 10, 1, {1.0f, 0.5f, 0.0f, 0.0f}}) == 0.2, "silent tail is not counted");
 
         viewModel.handle(command({{"type", "create"}, {"name", "kit"}, {"bpm", 120}}));

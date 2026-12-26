@@ -11,7 +11,7 @@ namespace {
 
 constexpr int kRate = 48000;
 constexpr double kTau = 6.283185307179586;
-constexpr int kPads[] = {36, 37, 38, 39, 42, 44, 45, 46, 47, 49, 50, 51};
+constexpr int kPads[] = {36, 37, 38, 39, 42, 44, 45, 46, 47, 49, 50, 51, 52, 54, 55, 81, 82};
 
 // 毎回同じ音になるように、乱数は自前で持つ
 struct Noise {
@@ -44,10 +44,10 @@ double metal(double t, double base) {
 
 std::vector<float> render(int pitch) {
     const bool cymbal = isCymbal(pitch);
-    const double seconds = pitch == 49 ? 2.2 : pitch == 51 ? 1.8 : cymbal ? 0.9 : 0.6;
+    const double seconds = pitch == 49 ? 2.2 : pitch == 51 ? 1.8 : pitch == 52 ? 1.6 : pitch == 81 ? 1.4 : cymbal ? 0.9 : 0.6;
     std::vector<float> data(static_cast<std::size_t>(seconds * kRate));
     Noise noise;
-    HighPass high(pitch == 39 ? 900 : pitch == 38 ? 1400 : 7000), again(7000);
+    HighPass high(pitch == 39 ? 900 : pitch == 38 ? 1400 : pitch == 52 ? 3000 : 7000), again(pitch == 52 ? 3000 : 7000);
     double phase = 0.0;
     for (std::size_t i = 0; i < data.size(); ++i) {
         const double t = static_cast<double>(i) / kRate;
@@ -77,9 +77,20 @@ std::vector<float> render(int pitch) {
                 v = std::sin(kTau * phase) * 0.85 * decay(0.16) + noise.next() * 0.12 * decay(0.02);
                 break;
             }
+            case 54: {  // タンバリン: 小さな円盤が2回鳴る
+                const double hit = decay(0.07) + (t > 0.025 ? 0.7 * std::exp(-(t - 0.025) / 0.05) : 0.0);
+                v = (high.next(noise.next()) * 0.35 + again.next(metal(t, 2900)) * 0.4) * hit;
+                break;
+            }
+            case 81:  // トライアングル: 割り切れない倍音が長く伸びる
+                v = (std::sin(kTau * 1760 * t) * 0.3 + std::sin(kTau * 4781 * t) * 0.2 + std::sin(kTau * 7902 * t) * 0.1) * decay(0.4);
+                break;
+            case 82:  // シェイカー: 粒がふくらんで消える
+                v = high.next(noise.next()) * 0.55 * std::min(1.0, t / 0.025) * decay(0.04);
+                break;
             default: {  // 金物
-                const double length = pitch == 42 ? 0.022 : pitch == 44 ? 0.035 : pitch == 46 ? 0.24 : pitch == 49 ? 0.6 : 0.5;
-                const double bed = again.next(high.next(noise.next() * 0.6 + metal(t, pitch == 51 ? 520 : 405)));
+                const double length = pitch == 42 ? 0.022 : pitch == 44 ? 0.035 : pitch == 46 ? 0.24 : pitch == 49 ? 0.6 : pitch == 52 ? 0.38 : pitch == 55 ? 0.2 : 0.5;
+                const double bed = again.next(high.next(noise.next() * 0.6 + metal(t, pitch == 51 ? 520 : pitch == 52 ? 297 : pitch == 55 ? 540 : 405)));
                 v = bed * (pitch == 51 ? 0.3 : 0.55) * decay(length);
                 if (pitch == 51) v += std::sin(kTau * 3150 * t) * 0.16 * decay(0.25);  // ライドの芯の音
                 break;
@@ -94,11 +105,14 @@ std::vector<float> render(int pitch) {
 
 }  // namespace
 
-bool isPad(int pitch) { return std::find(std::begin(kPads), std::end(kPads), pitch) != std::end(kPads); }
+bool isPad(int pitch) {
+    if (pitch >= kFirstCustom && pitch <= kLastCustom) return true;
+    return std::find(std::begin(kPads), std::end(kPads), pitch) != std::end(kPads);
+}
 
 bool chokes(int pitch, int ringing) { return (pitch == 42 || pitch == 44) && ringing == 46; }
 
-bool isCymbal(int pitch) { return pitch == 46 || pitch == 49 || pitch == 51; }
+bool isCymbal(int pitch) { return pitch == 46 || pitch == 49 || pitch == 51 || pitch == 52 || pitch == 55; }
 
 double seconds(const Sample& sample) {
     if (sample.rate <= 0 || sample.channels <= 0) return 0.0;

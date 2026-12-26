@@ -5,6 +5,11 @@
 //   パラアウト: まとまりごとのトラックに分ける
 // 上の段から順に並べる。words はファイル名から段を当てる手がかり。cymbal は手で止められる段
 const kDrumPads = [
+  { pitch: 81, key: "triangle", words: /triangle|トライアングル/i },
+  { pitch: 82, key: "shaker", words: /shak|maraca|シェイカー|マラカス/i },
+  { pitch: 54, key: "tambourine", words: /tamb|タンバリン/i },
+  { pitch: 52, key: "china", cymbal: true, words: /china|チャイナ/i },
+  { pitch: 55, key: "splash", cymbal: true, words: /splash|スプラッシュ/i },
   { pitch: 49, key: "crash", cymbal: true, words: /crash|クラッシュ/i },
   { pitch: 51, key: "ride", cymbal: true, words: /ride|ライド/i },
   { pitch: 46, key: "openHat", cymbal: true, words: /open.?h|h.*open|(^|[^a-z])oh([^a-z]|$)|オープン/i },
@@ -19,23 +24,63 @@ const kDrumPads = [
   { pitch: 36, key: "kick", words: /kick|bass.?drum|(^|[^a-z])(bd|kd)([^a-z]|$)|キック|バスドラ/i },
 ];
 const kDrumGroups = [["kick", [36]], ["snare", [38, 37]], ["clap", [39]], ["hat", [42, 44, 46]],
-  ["tom", [45, 47, 50]], ["crash", [49]], ["ride", [51]]];
+  ["tom", [45, 47, 50]], ["crash", [49, 52, 55]], ["ride", [51]], ["perc", [54, 81, 82]]];
 const kMaxSampleSeconds = 30;
+// 最初から並べる楽器。ほかは「楽器」ボタンで足す
+const kBasicRows = [49, 51, 46, 42, 45, 39, 38, 36];
+let pads = kDrumPads.filter((pad) => kBasicRows.includes(pad.pitch));  // いま並んでいる段
 
-const drumPad = (pitch) => kDrumPads.find((pad) => pad.pitch === pitch);
+// 選んだ楽器(無ければ基本)に、音が置いてある段と音を差し替えた段を必ず加える
+const usedRows = (track) => new Set([...track.notes.map((n) => n[0]), ...Object.keys(track.pads ?? {}).map(Number)]);
+function shownPads(track) {
+  const chosen = new Set(track.rows?.length ? track.rows : kBasicRows);
+  const used = usedRows(track);
+  const own = [...used].filter((pitch) => pitch >= kFirstCustom && pitch <= kLastCustom).sort((a, b) => b - a);
+  return [...own.map(customPad), ...kDrumPads.filter((pad) => chosen.has(pad.pitch) || used.has(pad.pitch))];
+}
+
+// 空いている高さを選んで、ファイルを読み込む
+function addOwnSound(track) {
+  const used = usedRows(track);
+  for (let pitch = kFirstCustom; pitch <= kLastCustom; pitch++) {
+    if (!used.has(pitch)) return pickSample(pitch);
+  }
+  notify("error.padFull", true);
+}
+
+// 楽器の出し入れ。音がある段は外せない
+function openRowMenu() {
+  const track = rollTrack();
+  if (!track?.drum) return;
+  const used = usedRows(track);
+  const shownNow = pads.map((pad) => pad.pitch);
+  const box = $("add-row").getBoundingClientRect();
+  openMenu(box.left, box.bottom + 4, [{ label: t("drum.addOwn"), icon: "folder", run: () => addOwnSound(track) }, "-", ...kDrumPads.map((pad) => {
+    const on = shownNow.includes(pad.pitch);
+    return { label: t(`drum.${pad.key}`), icon: on ? "check" : "none", disabled: on && (used.has(pad.pitch) || pads.length === 1),
+      run: () => send({ type: "setRows", id: track.id,
+        rows: on ? shownNow.filter((p) => p !== pad.pitch) : [...shownNow, pad.pitch] }) };
+  })]);
+}
+
+// 自分の音を足した楽器。高さは src/core/Drums.h の kFirstCustom 〜 kLastCustom と合わせる
+const kFirstCustom = 84, kLastCustom = 107;
+const customPad = (pitch) => ({ pitch, custom: true, cymbal: false });
+const drumPad = (pitch) => kDrumPads.find((pad) => pad.pitch === pitch) ?? customPad(pitch);
+const padLabel = (pad, own) => (pad.custom ? own?.[1].replace(/\.[^.]*$/, "") ?? t("drum.empty") : t(`drum.${pad.key}`));
 // ファイル名から段を当てる。具体的な名前(open hat など)を先に見る
-const guessPad = (name) => [36, 38, 46, 44, 42, 37, 39, 45, 50, 47, 49, 51]
+const guessPad = (name) => [81, 82, 54, 52, 55, 36, 38, 46, 44, 42, 37, 39, 45, 50, 47, 49, 51]
   .map(drumPad).find((pad) => pad.words.test(name.replace(/\.[^.]*$/, "").replace(/_/g, " ")));
 
 // ---- パッドの列 ----
 function buildPads(track) {
-  $("keys").replaceChildren(...kDrumPads.map((pad) => {
+  $("keys").replaceChildren(...pads.map((pad) => {
     const row = element("div", "pad");
     row.dataset.pitch = pad.pitch;
     const own = track.pads?.[pad.pitch];
     row.classList.toggle("own", !!own);
-    const name = element("span", "pad-name", t(`drum.${pad.key}`));
-    row.title = own ? own[1] : t("drum.builtin");
+    const name = element("span", "pad-name", padLabel(pad, own));
+    row.title = own ? own[1] : pad.custom ? t("drum.empty") : t("drum.builtin");
     const loadButton = element("button", "pad-load");
     loadButton.title = t("drum.load");
     loadButton.append(icon("folder"));
@@ -43,7 +88,7 @@ function buildPads(track) {
     row.append(name, loadButton);
     if (own) {
       const reset = element("button", "pad-reset");
-      reset.title = t("drum.reset");
+      reset.title = t(pad.custom ? "drum.removeOwn" : "drum.reset");
       reset.append(icon("cross"));
       reset.addEventListener("click", () => send({ type: "setSample", id: track.id, pitch: pad.pitch }));
       row.append(reset);
@@ -90,7 +135,7 @@ function loadFiles(files, pitch) {
     if (pad && !taken.has(pad.pitch)) { taken.add(pad.pitch); loadSample(track.id, pad.pitch, file); }
     else rest.push(file);
   }
-  const free = [36, 38, 42, 46, 45, 47, 50, 39, 37, 44, 49, 51].filter((p) => !taken.has(p));
+  const free = [36, 38, 42, 46, 45, 47, 50, 39, 37, 44, 49, 51, 55, 52, 54, 82, 81].filter((p) => !taken.has(p));
   rest.slice(0, free.length).forEach((file, i) => loadSample(track.id, free[i], file));
 }
 
@@ -105,8 +150,8 @@ function pickSample(pitch) {
 function dropPitch(event) {
   if (!event.target.closest("#roll-scroll")) return undefined;
   const box = $("grid").getBoundingClientRect();
-  const row = Math.floor((event.clientY - box.y) / (box.height / kDrumPads.length));
-  return kDrumPads[row]?.pitch;
+  const row = Math.floor((event.clientY - box.y) / (box.height / pads.length));
+  return pads[row]?.pitch;
 }
 
 function showDropRow(pitch) {
@@ -156,6 +201,7 @@ const splitDrums = (track) => send({ type: "splitDrums", id: track.id,
 
 function buildDrums() {
   $("instrument").addEventListener("click", () => { const track = rollTrack(); if (track) setDrum(track, !track.drum); });
+  $("add-row").addEventListener("click", openRowMenu);
   $("split").addEventListener("click", () => { const track = rollTrack(); if (track) splitDrums(track); });
   $("sample-file").addEventListener("change", (event) => loadFiles([...event.target.files], pickFor));
   // ファイルを落とした時に、画面がそのファイルへ切り替わらないようにする

@@ -94,6 +94,7 @@ void writeInto(json& document, const Project& project) {
                                            {"rate", sample->rate}, {"channels", sample->channels}};
         }
         item["pads"] = std::move(pads);
+        item["rows"] = track.rows;
         json notes = json::array();
         for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord});
         item["notes"] = std::move(notes);
@@ -131,6 +132,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                                mix->value("solo", false), mix->value("column", -1), mix->value("row", -1)};
             }
             track.drum = item.value("type", "") == "drum";
+            track.rows = item.value("rows", std::vector<int>{});  // 以前の曲には無い
             const json pads = item.value("pads", json::object());
             for (const auto& pad : pads.items()) {
                 const int pitch = std::atoi(pad.key().c_str());

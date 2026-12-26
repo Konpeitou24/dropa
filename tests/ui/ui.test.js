@@ -43,6 +43,37 @@ test("a long range starts with 8 bars in view, and the setting changes it", asyn
   assert.ok(Math.abs((await visibleBars(page)) - 16) < 0.3);
 });
 
+test("a one-bar range is not stretched into huge drum cells", async () => {
+  const page = await app.open({ width: 1920, height: 1080 });
+  await openRoll(page, 0);
+  await page.evaluate(() => { project.tracks[0].drum = true; project.tracks[0].pads = {}; setFocus(focus.track, 4, 8); openRoll(); });
+  await settle(page);
+  const size = await page.evaluate(() => ({
+    bar: document.querySelector("#grid").offsetWidth / document.querySelector("#roll-scroll").clientWidth,
+    row: parseFloat(getComputedStyle(document.querySelector("#keys").firstElementChild).height) / parseFloat(getComputedStyle(document.documentElement).fontSize),
+    scroll: document.querySelector("#roll-scroll").scrollHeight - document.querySelector("#roll-scroll").clientHeight,
+  }));
+  assert.ok(size.bar < 0.55 && size.row <= 2.61 && size.scroll === 0, JSON.stringify(size));
+  assert.deepEqual(page.errors, []);
+});
+
+test("drum rows start small and can be added from the menu", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await openRoll(page, 0);
+  await page.evaluate(() => { project.tracks[0].drum = true; project.tracks[0].pads = {}; setFocus(focus.track, 4, 8); openRoll(); });
+  await settle(page);
+  const count = () => page.locator("#keys > .pad").count();
+  assert.equal(await count(), 8);
+  await page.click("#add-row");
+  await page.getByRole("menuitem", { name: "タンバリン" }).click();
+  await page.evaluate(() => { project.tracks[0].rows = [36, 38, 54]; openRoll(); });
+  assert.ok((await count()) >= 3);
+  assert.equal(await page.locator('#keys > .pad[data-pitch="54"]').count(), 1);
+  await page.evaluate(() => { project.tracks[0].pads = { 84: ["id", "my_hit.wav"] }; openRoll(); });
+  assert.equal(await page.locator('#keys > .pad[data-pitch="84"] .pad-name').textContent(), "my_hit");
+  assert.deepEqual(page.errors, []);
+});
+
 test("a cymbal rings as a tail until you drag where it stops", async () => {
   const page = await app.open();
   await openRoll(page, 0);

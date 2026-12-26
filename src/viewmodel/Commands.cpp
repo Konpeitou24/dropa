@@ -38,6 +38,7 @@ void MainViewModel::handle(const std::string& message) {
         {"setNotes", [](MainViewModel& self, const json& r) { self.setNotes(r); }},
         {"setRanges", [](MainViewModel& self, const json& r) { self.setRanges(r); }},
         {"setDrum", [](MainViewModel& self, const json& r) { self.setDrum(r); }},
+        {"setRows", [](MainViewModel& self, const json& r) { self.setRows(r); }},
         {"setSample", [](MainViewModel& self, const json& r) { self.setSample(r); }},
         {"splitDrums", [](MainViewModel& self, const json& r) { self.splitDrums(r); }},
         {"padAudio", [](MainViewModel& self, const json& r) { self.publishPadAudio(r); }},

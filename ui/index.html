@@ -27,6 +27,8 @@
     <symbol id="i-mute" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 6h2l3-2.5v9l-3-2.5h-2z M10 6l4 4 M14 6l-4 4"/></symbol>
     <symbol id="i-solo" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10V8a5 5 0 0110 0v2 M3 9.5h2v3.5H3z M11 9.5h2v3.5h-2z"/></symbol>
     <symbol id="i-drum" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="8" cy="7" rx="5.5" ry="2.3"/><path d="M2.5 7v4c0 1.3 2.5 2.3 5.5 2.3s5.5-1 5.5-2.3V7 M3 2l4 3.6 M13 2L9 5.6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8.5l3.2 3L13 4.5"/></symbol>
+    <symbol id="i-none" viewBox="0 0 16 16"></symbol>
     <symbol id="i-split" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2 8h3c3 0 3-5 6-5h2.500 M5 8c3 0 3 5 6 5h2.500 M5 8h8.500 M12 1.500L13.500 3 12 4.500 M12 11.500L13.500 13 12 14.500"/></symbol>
     <symbol id="i-hand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9V4a1 1 0 012 0v3.500V3a1 1 0 012 0v4.500V4a1 1 0 012 0v4V6a1 1 0 012 0v4c0 3-2 4.500-4.500 4.500S5 13.500 3 9.500c-.500-1.200 1-2 2-.500"/></symbol>
     <symbol id="i-peek" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M2 6.5h9V10H2z" stroke-width="1.4"/><path d="M5 3h9v3.5h-3" stroke-width="1.1" opacity="0.6"/><path d="M4 12.5h7" stroke-width="1.4"/></symbol>
@@ -210,6 +212,7 @@
       <div id="roll-grip" data-i18n-title="panel.roll"></div>
       <div id="roll-bar">
         <span id="roll-name"></span>
+        <button id="add-row" data-i18n-title="drum.rows.tip" hidden><svg><use href="#i-plus"/></svg><span data-i18n="drum.rows"></span></button>
         <button id="split" data-i18n-title="drum.split.tip"><svg><use href="#i-split"/></svg><span data-i18n="drum.split"></span></button>
         <button id="instrument" aria-pressed="false" data-i18n-title="drum.toggle.tip"><svg><use href="#i-drum"/></svg><span data-i18n="drum.toggle"></span></button>
         <input id="sample-file" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" multiple hidden>

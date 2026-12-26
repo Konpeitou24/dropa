@@ -53,6 +53,7 @@ private:
     bool replaceNotes(const nlohmann::json& request);
     void setChannel(const nlohmann::json& request);
     void setDrum(const nlohmann::json& request);
+    void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);
     void splitDrums(const nlohmann::json& request);
     void publishPadAudio(const nlohmann::json& request);

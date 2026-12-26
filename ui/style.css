@@ -429,8 +429,8 @@ body.panning #playhead, body.panning .focus { transition: none; }
 .fader.wide .knob::after { left: calc(50% - 1px); right: auto; top: 15%; bottom: 15%; width: 2px; height: auto; }
 
 /* ドラムサンプラー: 鍵盤の代わりにパッドの名前。叩いた所は1マス */
-#roll-bar :is(#instrument, #split) { display: flex; align-items: center; gap: 0.25rem; padding: 0.05rem 0.45rem; background: none; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.25rem; color: inherit; font: inherit; font-size: 0.72rem; white-space: nowrap; cursor: pointer; }
-#roll-bar :is(#instrument, #split) svg { width: 0.95rem; height: 0.95rem; }
+#roll-bar :is(#instrument, #split, #add-row) { display: flex; align-items: center; gap: 0.25rem; padding: 0.05rem 0.45rem; background: none; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.25rem; color: inherit; font: inherit; font-size: 0.72rem; white-space: nowrap; cursor: pointer; }
+#roll-bar :is(#instrument, #split, #add-row) svg { width: 0.95rem; height: 0.95rem; }
 #roll-bar #instrument[aria-pressed="true"] { border-color: var(--accent2); color: var(--accent2); }
 #roll:not(.drum) #split, #roll.drum #chord-lane { display: none; }
 .pad { height: var(--row-h); box-sizing: border-box; display: flex; align-items: center; gap: 0.15rem; padding: 0 0.3rem 0 0.45rem; overflow: hidden; background: var(--panel); border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent); border-left: 3px solid color-mix(in srgb, var(--text) 16%, transparent); font-size: min(0.72rem, calc(var(--row-h) * 0.6)); cursor: pointer; transition: background-color 0.1s, box-shadow 0.1s; }
@@ -445,11 +445,13 @@ body.panning #playhead, body.panning .focus { transition: none; }
 .note.hit .grip { display: none; }
 .note.hit.cymbal .grip:not(.start) { display: block; }
 .note.hit.stopped::before { content: ""; position: absolute; top: -1px; bottom: -1px; right: -2px; width: 3px; border-radius: 1px; background: #ffd84d; }
-@media (max-width: 40rem) { #roll-bar :is(#instrument, #split) span { display: none; } }
+@media (max-width: 40rem) { #roll-bar :is(#instrument, #split, #add-row) span { display: none; } }
 /* ドラムの段は、空いている高さを分け合う。狭い時は読める高さを保ってスクロール */
 #roll.drum { --keys: 11rem; }
 #roll.drum #roll-scroll { container-type: size; }
-#roll.drum :is(#keys, #grid) { --row-h: calc(clamp(1.6rem, round(down, 100cqh / 12, 1px), 3.2rem) * var(--drum-zoom, 1)); }
+#roll.drum :is(#keys, #grid) { --row-h: calc(clamp(1.6rem, round(down, 100cqh / var(--drum-rows), 1px), 2.6rem) * var(--drum-zoom, 1)); }
+/* 段が大きくなりすぎないので、パネルも段の数ぶんまでにして、残りはトラックの一覧に使う */
+#roll.drum { max-height: calc(var(--drum-rows) * 2.6rem * var(--drum-zoom, 1) + 5rem); }
 #roll.drum .pad { font-size: min(0.95rem, calc(var(--row-h) * 0.55)); gap: 0.35rem; }
 #roll.drum .pad svg { width: 1.1rem; height: 1.1rem; }
 /* シンバルの余韻: 鳴り続ける所を薄い帯で見せ、右端を引くとそこで止まる */
@@ -499,3 +501,7 @@ body.panning #playhead, body.panning .focus { transition: none; }
 }
 [role="tablist"].slides::after { transition: translate 0.16s var(--ease), width 0.16s var(--ease); }
 #nav-areas::after { top: 2px; bottom: 2px; height: auto; z-index: -1; border-radius: 0.25rem; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* 短い範囲を開いた時の右側は、範囲の外だと分かる斜線にする(空白に見えないように) */
+#roll-scroll::after { content: ""; flex: 1; min-width: 0; align-self: stretch; background: repeating-linear-gradient(135deg, transparent 0 0.45rem, color-mix(in srgb, var(--text) 5%, transparent) 0.45rem 0.5rem); }
+
+#roll-bar [hidden] { display: none; }

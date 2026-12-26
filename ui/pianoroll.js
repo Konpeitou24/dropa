@@ -18,9 +18,9 @@ const rollLength = () => focus.to - focus.from;
 let drumRoll = false;
 let unplayed = [];  // ドラムの段に無い高さのノート。見せないが、消さずに送り返す
 let builtPads = "";
-const rowCount = () => (drumRoll ? kDrumPads.length : kHighPitch - kLowPitch + 1);
-const rowOf = (pitch) => (drumRoll ? kDrumPads.findIndex((pad) => pad.pitch === pitch) : kHighPitch - pitch);
-const pitchOf = (row) => (drumRoll ? kDrumPads[row].pitch : kHighPitch - row);
+const rowCount = () => (drumRoll ? pads.length : kHighPitch - kLowPitch + 1);
+const rowOf = (pitch) => (drumRoll ? pads.findIndex((pad) => pad.pitch === pitch) : kHighPitch - pitch);
+const pitchOf = (row) => (drumRoll ? pads[row].pitch : kHighPitch - row);
 const isBlackKey = (pitch) => [1, 3, 6, 8, 10].includes(pitch % 12);
 const snap = (beat) => Math.floor(beat / kStep + 1e-6) * kStep;
 
@@ -349,16 +349,19 @@ function resizeFocus(delta) {
 // 段の種類が変わった時だけ作り直す(ドラムは読み込んだ音が変わった時も)
 function buildRows(track) {
   const drum = !!track.drum;
-  const signature = drum ? JSON.stringify([track.id, track.pads]) : "keys";
+  const signature = drum ? JSON.stringify([track.id, track.pads, shownPads(track).map((pad) => pad.pitch)]) : "keys";
   $("roll").classList.toggle("drum", drum);
   $("instrument").setAttribute("aria-pressed", String(drum));
   if (signature === builtPads) return;
   builtPads = signature;
   if (drum !== drumRoll) $("notes").replaceChildren();
   drumRoll = drum;
+  $("add-row").hidden = !drum;
+  if (drum) pads = shownPads(track);
+  $("roll").style.setProperty("--drum-rows", pads.length);
   if (drum) {
     buildPads(track);
-    $("rows").replaceChildren(...kDrumPads.map((pad, i) => element("div", `pitch-row${i % 2 ? " black" : ""}`)));
+    $("rows").replaceChildren(...pads.map((pad, i) => element("div", `pitch-row${i % 2 ? " black" : ""}`)));
   } else {
     buildKeyboard();
   }
