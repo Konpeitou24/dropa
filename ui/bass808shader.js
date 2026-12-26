@@ -1,8 +1,8 @@
 "use strict";
 
 // 808パネルの立体を描くシェーダー。単位は筐体の寸法(720×300、中心が原点、y は上、z は手前)。
-// 少し下から見上げる平行投影なので、高さ z の点は画面上で TILT×z だけ上にずれる
-const BASS_TILT = 0.3;
+// ほぼ正面からで、厚みがわずかに見える平行投影なので、高さ z の点は画面上で TILT×z だけ上にずれる
+const BASS_TILT = 0.09;
 const bassVertex = `#version 300 es
 void main() { gl_Position = vec4((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 2 - 1, 0, 1); }`;
 
