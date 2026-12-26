@@ -198,14 +198,14 @@ function onGridPointer(event) {
     }
     let delta, up, along;
     if (fromStart) {
-      // 左端は、マウスのあるマスの頭(右へ行き過ぎても1マスは残る)
+      // 左端は、マウスに近い方の区切り(右へ行き過ぎても1マスは残る)
       const head = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
-      delta = within(snap(head) - start, -start, noteWidth - kStep);
+      delta = within(Math.round(head / kStep) * kStep - start, -start, noteWidth - kStep);
       along = head - start;
     } else if (resizing) {
-      // 右端はマウスの位置。影は、マウスのあるマスの終わりまで(左へ行き過ぎても1マスは残る)
+      // 右端はマウスの位置。影は、マウスに近い方の区切りまで(左へ行き過ぎても1マスは残る)
       const end = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
-      delta = within(Math.ceil(end / kStep - 1e-6) * kStep - start, kStep, length - start) - noteWidth;
+      delta = within(Math.round(end / kStep) * kStep - start, kStep, length - start) - noteWidth;
       along = end - start - noteWidth;
     } else {
       up = rowsWithin(-Math.round(dy / rowHeight));
