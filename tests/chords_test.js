@@ -1,6 +1,7 @@
 // 和音名の予想の確認: node tests/chords_test.js
 const src = require("fs").readFileSync(`${__dirname}/../ui/chords.js`, "utf8");
-const chordName = new Function(`${src.split("// 1トラックの音")[0].replace(/let autoSkip.*\n/, "")}; return chordName;`)();
+const pure = src.split("function renderChords")[0].replace(/let autoSkip.*\n/, "const autoSkip = false;\n");
+const { chordName, estimateChords } = new Function(`${pure}; return { chordName, estimateChords };`)();
 const n = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
 // [期待する名前, 下から順の音]
 const cases = [["C", "C E G"], ["Am", "A C E"], ["C7", "C E G Bb"], ["CM7", "C E G B"], ["Dm7", "D F A C"],
@@ -16,5 +17,18 @@ for (const [expected, notes] of cases) {
   const got = chordName(notes.split(" ").map((name, i) => (i ? 60 : 48) + n[name]));
   if (got !== expected) { failed++; console.log(`${notes}: ${expected} -> ${got}`); }
 }
-console.log(failed ? `${failed} failed` : `${cases.length} chords OK`);
+// ベーストラックを重ねた時。音は [高さ, 開始拍, 長さ, 指定]
+const block = (pitches, start, length) => pitches.map((p) => [p, start, length, 0]);
+const names = (lists) => estimateChords(lists, 0, 4).map((s) => `${s.name}@${s.from}-${s.to}`).join(" ");
+const songs = [
+  ["歩くベース", "C@0-4", [block([60, 64, 67], 0, 4), [[36, 0, 1, 0], [40, 1, 1, 0], [43, 2, 1, 0], [45, 3, 1, 0]]]],
+  ["短く切るベース", "Am7@0-4", [block([60, 64, 67], 0, 4), [[45, 0, 0.5, 0]]]],
+  ["拍ごとの変化", "C@0-1 G/B@1-2 Am@2-4", [[...block([60, 64, 67], 0, 1), ...block([62, 67, 71], 1, 1), ...block([60, 64, 69], 2, 2)],
+    [[36, 0, 1, 0], [35, 1, 1, 0], [33, 2, 2, 0]]]],
+  ["旋律はベースにしない", "C@0-4", [block([60, 64, 67], 0, 4), block([72], 0, 4)]]];
+for (const [label, expected, lists] of songs) {
+  const got = names(lists);
+  if (got !== expected) { failed++; console.log(`${label}: ${expected} -> ${got}`); }
+}
+console.log(failed ? `${failed} failed` : `${cases.length + songs.length} chords OK`);
 process.exit(failed ? 1 : 0);

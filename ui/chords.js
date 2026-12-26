@@ -37,10 +37,10 @@ function readChord(classes, bass, spare) {
 }
 
 // 高さの並びから和音名。分からなければ ""
-function chordName(pitches) {
+function chordName(pitches, low = null) {
   const classes = new Set(pitches.map((p) => p % 12));
   if (classes.size < 2) return "";
-  const bass = Math.min(...pitches) % 12;
+  const bass = (low ?? Math.min(...pitches)) % 12;
   const over = (chord) => `${chord.name}/${kNoteNames[bass]}`;
   const slash = (chord) => (chord.root === bass ? chord.name : over(chord));
   // ベースを除いた上の音だけでの読み
@@ -81,22 +81,55 @@ function excludedNotes(list) {
   return out;
 }
 
+// 重ねたトラックの中のベース。平均が一番低く、低音域にあるもの。無ければ null
+function bassLine(lists) {
+  if (lists.length < 2) return null;
+  const mean = (list) => list.reduce((sum, n) => sum + n[0], 0) / list.length;
+  const low = lists.reduce((best, list) => (mean(list) < mean(best) ? list : best));
+  return mean(low) < 52 ? low : null;  // E3より下
+}
+
 // 範囲を拍ごとに区切って和音名を付ける。同じ名前が続く所はまとめる
 function estimateChords(sources, from, to) {
-  const sounding = sources.flatMap((list) => {
+  const lists = sources.map((list) => {
     const out = excludedNotes(list);
     return list.filter((_, i) => !out.has(i));
-  });
-  const within = (begin, end) => sounding.filter(([, s, l]) => Math.min(end, s + l) - Math.max(begin, s) >= 0.2).map((n) => n[0]);
+  }).filter((list) => list.length);
+  const low = bassLine(lists);
+  const upper = lists.filter((list) => list !== low).flat();
+  const within = (list, begin, end) => list.filter(([, s, l]) => Math.min(end, s + l) - Math.max(begin, s) >= 0.2).map((n) => n[0]);
+  const classesOf = (pitches) => new Set(pitches.map((p) => p % 12));
+  // その拍の上の音。分散和音で1拍に3音そろわない時は、2拍まとめて見る
+  const chordAt = (beat) => {
+    const one = within(upper, beat, beat + 1);
+    if (!one.length || classesOf(one).size >= (low ? 2 : 3)) return one;
+    const half = from + Math.floor((beat - from) / 2) * 2;
+    return within(upper, half, half + 2);
+  };
+  const chordKey = (beat) => [...classesOf(chordAt(beat))].sort().join();
+  const lowAt = (at) => {
+    const heard = within(low, at, at + 1);
+    if (heard.length) return Math.min(...heard);
+    // 短く切るベースは、同じ小節で直前に鳴った音を引き継ぐ
+    const before = low.filter(([, s]) => s < at && s >= from + Math.floor((at - from) / 4) * 4);
+    return before.length ? before.reduce((last, n) => (n[1] >= last[1] ? n : last))[0] : null;
+  };
+  // ベースの音。歩くベースの経過音に引きずられないよう、上の和音が変わらない間は2拍の頭の音を保つ。
+  // 根音と5度を行き来するだけなら、小節の頭の音を根音のままにする
+  const bassAt = (beat) => {
+    const half = from + Math.floor((beat - from) / 2) * 2;
+    if (chordKey(beat) !== chordKey(half)) return lowAt(beat);
+    const bar = from + Math.floor((beat - from) / 4) * 4;
+    const first = chordKey(bar) === chordKey(half) ? lowAt(bar) : null;
+    const bass = lowAt(half);
+    return first !== null && bass !== null && (bass - first + 120) % 12 === 7 ? first : bass;
+  };
   const spans = [];
   for (let beat = from; beat < to; beat++) {
-    let pitches = within(beat, beat + 1);
-    // 分散和音: 1拍に3音そろわない時は、2拍まとめて見る
-    if (pitches.length && new Set(pitches.map((p) => p % 12)).size < 3) {
-      const half = from + Math.floor((beat - from) / 2) * 2;
-      pitches = within(half, half + 2);
-    }
-    const name = chordName(pitches) || (new Set(pitches.map((p) => p % 12)).size >= 3 ? "？" : "");
+    let pitches = chordAt(beat);
+    const bass = low && pitches.length ? bassAt(beat) : null;
+    if (bass !== null) pitches = [...pitches, bass];
+    const name = chordName(pitches, bass) || (classesOf(pitches).size >= 3 ? "？" : "");
     const last = spans[spans.length - 1];
     if (last && last.name === name) last.to = beat + 1;
     else spans.push({ name, from: beat, to: beat + 1 });
