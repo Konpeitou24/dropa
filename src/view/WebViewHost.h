@@ -21,6 +21,8 @@ public:
     void resize();
     void setVisible(bool visible);  // 最小化中は描画を止めて軽くする
     void close();
+    void focus();  // キーの行き先を、この画面にする
+    ICoreWebView2Environment* environment() const { return environment_.Get(); }
     void send(const std::string& json) override;
 
 private:
@@ -30,6 +32,7 @@ private:
     IErrorLog& log_;
     HWND window_ = nullptr;
     CommandHandler onCommand_;
+    Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_;
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller_;
     Microsoft::WRL::ComPtr<ICoreWebView2> webview_;
 };

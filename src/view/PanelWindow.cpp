@@ -1,0 +1,200 @@
+#include "PanelWindow.h"
+
+#include <dwmapi.h>
+
+#include "WebViewText.h"
+
+using Microsoft::WRL::Callback;
+
+namespace dropa {
+namespace {
+
+constexpr wchar_t kClass[] = L"DropaPanelWindow";
+constexpr int kWidth = 736;  // 96dpi の時の幅。高さは筐体の比(12:5)
+constexpr DWORD kCornerAttribute = 33;  // DWMWA_WINDOW_CORNER_PREFERENCE (古い SDK には無い)
+constexpr DWORD kRoundCorner = 2;       // DWMWCP_ROUND
+
+}  // namespace
+
+bool PanelWindow::command(const std::string& command) {
+    if (command.rfind("panel ", 0) != 0) return false;
+    const std::string action = command.substr(6);
+    if (action.rfind("show ", 0) == 0) {
+        state_ = action.substr(5);
+        wanted_ = true;
+        if (!window_) create();
+        else if (ready_) {
+            send(state_);
+            show();
+        }
+    } else if (action == "hide") {
+        wanted_ = false;
+        if (window_) ShowWindow(window_, SW_HIDE);
+    } else if (action == "led") {
+        if (ready_) send("{\"type\":\"led\"}");
+    }
+    return true;
+}
+
+void PanelWindow::create() {
+    if (!main_.environment()) return;
+    HINSTANCE instance = GetModuleHandleW(nullptr);
+    WNDCLASSW windowClass{};
+    windowClass.lpfnWndProc = procedure;
+    windowClass.hInstance = instance;
+    windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    windowClass.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+    windowClass.lpszClassName = kClass;
+    RegisterClassW(&windowClass);
+
+    // WS_POPUP: 枠もタイトルバーも無い。持ち主がいるので本体より手前に出て、最小化も一緒
+    window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClass, L"DR-808 BASS", WS_POPUP, 0, 0, 1, 1,
+                              owner_, nullptr, instance, this);
+    if (!window_) {
+        log_.write("panel", "window not created, error " + std::to_string(GetLastError()));
+        return;
+    }
+    const DWORD corner = kRoundCorner;
+    DwmSetWindowAttribute(window_, kCornerAttribute, &corner, sizeof corner);
+    placeDefault();
+
+    main_.environment()->CreateCoreWebView2Controller(
+        window_, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+                     [this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
+                         if (FAILED(result) || !controller) {
+                             log_.write("panel", "webview not created, code " + std::to_string(result));
+                             return S_OK;
+                         }
+                         onControllerCreated(controller);
+                         return S_OK;
+                     })
+                     .Get());
+}
+
+void PanelWindow::onControllerCreated(ICoreWebView2Controller* controller) {
+    controller_ = controller;
+    controller_->get_CoreWebView2(&webview_);
+
+    Microsoft::WRL::ComPtr<ICoreWebView2Settings> settings;
+    webview_->get_Settings(&settings);
+    settings->put_AreDefaultContextMenusEnabled(FALSE);
+    settings->put_IsStatusBarEnabled(FALSE);
+    settings->put_IsZoomControlEnabled(FALSE);
+
+    Microsoft::WRL::ComPtr<ICoreWebView2_3> webview3;
+    if (FAILED(webview_.As(&webview3))) return;
+    webview3->SetVirtualHostNameToFolderMapping(L"dropa.ui", (exeFolder() / L"ui").c_str(),
+                                                COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
+    EventRegistrationToken token{};
+    webview_->add_WebMessageReceived(
+        Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+            [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+                LPWSTR message = nullptr;
+                if (SUCCEEDED(args->TryGetWebMessageAsString(&message)) && message) onMessage(narrow(message));
+                CoTaskMemFree(message);
+                return S_OK;
+            })
+            .Get(),
+        &token);
+    RECT bounds{};
+    GetClientRect(window_, &bounds);
+    controller_->put_Bounds(bounds);
+    webview_->Navigate(L"https://dropa.ui/panel.html");
+}
+
+void PanelWindow::onMessage(const std::string& message) {
+    if (message.rfind("{", 0) == 0) return main_.send(message);  // 操作は本体の画面へ
+    if (message == "ready") {
+        ready_ = true;
+        send(state_);
+        if (wanted_) show();
+    } else if (message == "drag") {
+        RECT box{};
+        GetWindowRect(window_, &box);
+        dragFrom_ = {box.left, box.top};
+        GetCursorPos(&dragCursor_);
+    } else if (message == "move") {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        place(dragFrom_.x + cursor.x - dragCursor_.x, dragFrom_.y + cursor.y - dragCursor_.y);
+    } else if (message == "release") {
+        if (GetForegroundWindow() == window_) SetForegroundWindow(owner_);
+        main_.focus();
+    }
+}
+
+void PanelWindow::send(const std::string& json) {
+    if (webview_ && !json.empty()) webview_->PostWebMessageAsJson(toWide(json).c_str());
+}
+
+void PanelWindow::show() {
+    if (controller_) controller_->put_IsVisible(TRUE);
+    ShowWindow(window_, SW_SHOWNOACTIVATE);
+}
+
+void PanelWindow::place(int x, int y) {
+    SetWindowPos(window_, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    RECT owner{};
+    GetWindowRect(owner_, &owner);
+    offset_ = {x - owner.left, y - owner.top};
+}
+
+// 本体の下の中央に置く
+void PanelWindow::placeDefault() {
+    const int width = MulDiv(kWidth, GetDpiForWindow(owner_), 96), height = width * 5 / 12;
+    RECT owner{};
+    GetWindowRect(owner_, &owner);
+    SetWindowPos(window_, nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    place(owner.left + (owner.right - owner.left - width) / 2, owner.bottom - height - MulDiv(24, GetDpiForWindow(owner_), 96));
+    placed_ = true;
+}
+
+void PanelWindow::follow() {
+    if (!window_ || !placed_ || IsIconic(owner_)) return;
+    RECT owner{}, box{};
+    GetWindowRect(owner_, &owner);
+    GetWindowRect(window_, &box);
+    OffsetRect(&box, owner.left + offset_.x - box.left, owner.top + offset_.y - box.top);
+    if (!MonitorFromRect(&box, MONITOR_DEFAULTTONULL)) return placeDefault();  // どの画面にも映らなくなる時
+    SetWindowPos(window_, nullptr, box.left, box.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void PanelWindow::close() {
+    if (controller_) controller_->Close();
+    controller_.Reset();
+    webview_.Reset();
+    if (window_) DestroyWindow(window_);
+    window_ = nullptr;
+}
+
+LRESULT CALLBACK PanelWindow::procedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_NCCREATE) {
+        SetWindowLongPtrW(window, GWLP_USERDATA,
+                          reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(lParam)->lpCreateParams));
+    }
+    auto* self = reinterpret_cast<PanelWindow*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+    switch (message) {
+    case WM_MOUSEACTIVATE:
+        return MA_NOACTIVATE;  // クリックは受けるが、手前(操作中)は本体のまま
+    case WM_SIZE:
+        if (self && self->controller_) {
+            RECT bounds{};
+            GetClientRect(window, &bounds);
+            self->controller_->put_Bounds(bounds);
+        }
+        return 0;
+    case WM_DPICHANGED: {  // 拡大率の違う画面へ移ったら、大きさを合わせる
+        const RECT* next = reinterpret_cast<const RECT*>(lParam);
+        SetWindowPos(window, nullptr, next->left, next->top, next->right - next->left, next->bottom - next->top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
+    case WM_CLOSE:  // Alt+F4。閉じたことを本体に伝えて、隠すだけにする
+        if (self) self->main_.send("{\"type\":\"panel\",\"action\":\"close\"}");
+        return 0;
+    default:
+        return DefWindowProcW(window, message, wParam, lParam);
+    }
+}
+
+}  // namespace dropa

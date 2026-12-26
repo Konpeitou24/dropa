@@ -1,0 +1,46 @@
+"use strict";
+
+// パネルのウィンドウ。筐体を映し、操作を本体へ伝える。窓の移動や手前に出す扱いは C++ が受け持つ
+const host = window.chrome?.webview;
+const post = (message) => host?.postMessage(typeof message === "string" ? message : JSON.stringify(message));
+let shownId = null;
+
+const tell = (action, detail = {}) => post({ type: "panel", action, id: shownId, ...detail });
+const preview = () => tell("preview", { values: [...view.state.values] });
+const view = createBassView({
+  change: (index, value) => tell("knob", { index, value }),
+  preview,
+  test: preview,
+  close: () => tell("close"),
+});
+document.body.append(view.node);
+
+// 上の帯を持つと、ウィンドウごと動く
+view.node.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || event.target.closest(".bass-knob, .bass-pad, .bass-close")) return;
+  if (event.clientY > view.node.getBoundingClientRect().height * 0.25) return;
+  view.node.setPointerCapture(event.pointerId);
+  post("drag");
+  const move = () => post("move");
+  view.node.addEventListener("pointermove", move);
+  view.node.addEventListener("lostpointercapture", () => view.node.removeEventListener("pointermove", move), { once: true });
+});
+
+// 操作し終えたら、キーの行き先を本体に戻す
+addEventListener("pointerup", () => setTimeout(() => post("release"), 0));
+addEventListener("keydown", (event) => {
+  if (event.defaultPrevented) return;
+  event.preventDefault();
+  const { code, key, ctrlKey, shiftKey, altKey, metaKey, repeat } = event;
+  tell("key", { key: { code, key, ctrlKey, shiftKey, altKey, metaKey, repeat } });
+});
+addEventListener("contextmenu", (event) => event.preventDefault());
+
+host?.addEventListener("message", ({ data }) => {
+  if (data.type === "led") return view.flash();
+  if (data.type !== "state") return;
+  const fresh = data.id !== shownId;
+  shownId = data.id;
+  view.show(data.values, fresh);
+});
+post("ready");

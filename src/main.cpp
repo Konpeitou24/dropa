@@ -7,6 +7,7 @@
 #include "platform/FileLog.h"
 #include "platform/Places.h"
 #include "platform/WasapiEngine.h"
+#include "view/PanelWindow.h"
 #include "view/WebViewHost.h"
 #include "view/WindowFrame.h"
 #include "viewmodel/MainViewModel.h"
@@ -20,6 +21,7 @@ constexpr UINT kPickFolder = WM_APP + 1;  // 画面からの通知を抜けて�
 struct AppContext {
     dropa::WebViewHost* view;
     dropa::MainViewModel* viewModel;
+    dropa::PanelWindow* panel;
 };
 
 // 最大化ボタンの見た目を合わせるために状態を画面へ送る
@@ -45,8 +47,18 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             app->view->setVisible(wParam != SIZE_MINIMIZED);
             app->view->resize();
             sendWindowState(window, *app->view);
+            app->panel->follow();
         }
         return 0;
+    case WM_MOVE:
+        if (app) app->panel->follow();
+        return 0;
+    case WM_ACTIVATE:  // パネルを触っても、本体のタイトルバーを非アクティブの見た目にしない
+        if (app && LOWORD(wParam) == WA_INACTIVE && app->panel->handle() &&
+            reinterpret_cast<HWND>(lParam) == app->panel->handle()) {
+            PostMessageW(window, WM_NCACTIVATE, TRUE, 0);
+        }
+        return DefWindowProcW(window, message, wParam, lParam);
     case WM_TIMER:
         if (app && wParam == dropa::platform::AutoSaveTimer::kId) app->viewModel->save();
         if (app && wParam == kTransportTimer) {
@@ -70,6 +82,7 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     case WM_DESTROY:
         if (app) {
             app->viewModel->discardProject();
+            app->panel->close();
             app->view->close();
         }
         PostQuitMessage(0);
@@ -117,20 +130,22 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
                                    dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder(), log);
     viewModel.setStandardPluginFolders(dropa::platform::standardPluginFolders());
-    AppContext app{&view, &viewModel};
+    dropa::PanelWindow panel(window, view, log);
+    AppContext app{&view, &viewModel, &panel};
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));
 
     dropa::frame::apply(window);
     ShowWindow(window, showCommand);
 
     // ウィンドウ操作は View 側で、曲の操作は ViewModel で処理する
-    const auto onCommand = [&viewModel, &view, window](const std::string& command) {
+    const auto onCommand = [&viewModel, &view, &panel, window](const std::string& command) {
         if (command == "window ready") return sendWindowState(window, view);
         if (command == "window pickFolder") {
             PostMessageW(window, kPickFolder, 0, 0);
             return;
         }
         if (dropa::frame::runCommand(window, command)) return;
+        if (panel.command(command)) return;
         viewModel.handle(command);
         if (viewModel.isPlaying()) SetTimer(window, kTransportTimer, 30, nullptr);
     };

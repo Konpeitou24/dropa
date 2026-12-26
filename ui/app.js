@@ -74,6 +74,7 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "state") renderState(data.project);
   if (data.type === "transport") renderTransport(data);
   if (data.type === "padAudio") receivePad(data);
+  if (data.type === "panel") receivePanel(data);
   if (data.type === "meters") { renderMeters(data); window.addWave?.(data.wave); }
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }

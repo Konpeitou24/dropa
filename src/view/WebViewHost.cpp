@@ -5,34 +5,13 @@
 #include <filesystem>
 
 #include "../platform/LangJa.h"
+#include "WebViewText.h"
 
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
 
 namespace dropa {
 namespace {
-
-std::string narrow(const wchar_t* text) {
-    const int size = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
-    if (size <= 1) return {};
-    std::string out(size - 1, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, text, -1, out.data(), size, nullptr, nullptr);
-    return out;
-}
-
-std::wstring toWide(const std::string& text) {
-    const int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
-    if (size <= 1) return {};
-    std::wstring out(size - 1, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, out.data(), size);
-    return out;
-}
-
-std::filesystem::path exeFolder() {
-    wchar_t path[MAX_PATH] = {};
-    GetModuleFileNameW(nullptr, path, MAX_PATH);
-    return std::filesystem::path(path).parent_path();
-}
 
 // 画面の設定(テーマなど)の保存先
 std::filesystem::path userDataFolder() {
@@ -59,6 +38,7 @@ bool WebViewHost::create(HWND window, CommandHandler onCommand) {
                     fail(lang::kWebViewStartFailed);
                     return S_OK;
                 }
+                environment_ = environment;
                 environment->CreateCoreWebView2Controller(
                     window_,
                     Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
@@ -137,6 +117,10 @@ void WebViewHost::resize() {
     RECT bounds{};
     GetClientRect(window_, &bounds);
     controller_->put_Bounds(bounds);
+}
+
+void WebViewHost::focus() {
+    if (controller_) controller_->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
 }
 
 void WebViewHost::setVisible(bool visible) {

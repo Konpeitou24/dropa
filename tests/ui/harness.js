@@ -28,6 +28,7 @@ function stub({ project, plugins }) {
   let listener;
   const reply = (data) => setTimeout(() => listener({ data }), 0);
   window.sent = [];
+  window.deliver = reply;
   window.chrome = { webview: {
     addEventListener: (type, handler) => { listener = handler; },
     postMessage: (message) => {
@@ -55,14 +56,14 @@ async function start() {
 
   return {
     // A fresh page with the editor open. Page errors are collected in page.errors.
-    async open(size = { width: 1280, height: 720 }) {
+    async open(size = { width: 1280, height: 720 }, file = "index.html") {
       const context = await browser.newContext({ viewport: size });
       const page = await context.newPage();
       page.errors = [];
       page.on("pageerror", (error) => page.errors.push(error.message));
       await page.addInitScript(stub, { project: demoProject(), plugins });
-      await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
-      await page.locator(".lane").first().waitFor();
+      await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
+      if (file === "index.html") await page.locator(".lane").first().waitFor();
       return page;
     },
     async stop() {

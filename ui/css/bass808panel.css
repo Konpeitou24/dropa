@@ -1,11 +1,10 @@
-/* ---- 808ベースの操作パネル ---- */
-#bass-panel { position: fixed; left: 50%; bottom: 1rem; z-index: 15; width: min(46rem, 96vw, 150vh); aspect-ratio: 12 / 5; translate: -50% 0; filter: drop-shadow(0 1.2rem 1.6rem #000d); user-select: none; touch-action: none; }
+/* ---- 808ベースの操作パネル(別ウィンドウ。panel.html だけが読む) ---- */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #17181c; }
+#bass-panel { position: relative; width: 100%; aspect-ratio: 12 / 5; user-select: none; touch-action: none; }
 #bass-panel canvas, #bass-panel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #bass-panel svg { stroke: none; fill: transparent; cursor: grab; }
 .bass-knob { cursor: ns-resize; outline: none; }
 .bass-pad, .bass-close { cursor: pointer; outline: none; }
 .bass-knob:focus-visible circle, .bass-pad:focus-visible rect, .bass-close:focus-visible rect { stroke: #ffb27a; stroke-width: 2; }
 .bass-close:hover rect { fill: #fff2; }
-#bass-panel.flat svg { background: #1d1f24; border-radius: 0.6rem; stroke: #f47321; }
-#instrument-ui[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-#instrument-ui[hidden] { display: none; }
+#bass-panel.flat svg { background: #1d1f24; stroke: #f47321; }

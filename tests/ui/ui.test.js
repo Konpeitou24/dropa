@@ -507,31 +507,41 @@ test("renaming a track shows the old name selected, and typing replaces it visib
   assert.deepEqual(page.errors, []);
 });
 
-test("the 808 panel turns knobs, shows and hides, and fits any screen", async () => {
-  for (const size of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 480, height: 700 }]) {
-    const page = await app.open(size);
-    await page.evaluate(() => { project.tracks[1].bass808 = true; setFocus(project.tracks[1].id, 0, 16); openRoll(); });
-    const panel = page.locator("#bass-panel");
-    await panel.waitFor();
-    await page.waitForFunction(() => bassPanel.renderer && !bassPanel.frame);
+test("the 808 track asks for its panel window and applies what is done there", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await page.evaluate(() => { window.sent.length = 0; project.tracks[1].bass808 = true; setFocus(project.tracks[1].id, 0, 16); openRoll(); });
+  const sent = () => page.evaluate(() => window.sent.join("\n"));
+  assert.match(await sent(), /panel show \{"type":"state","id":/);
+  await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "knob", id: project.tracks[1].id, index: 3, value: 0.5 }); });
+  await page.waitForFunction(() => window.sent.some((m) => m.includes('"set808"')));
+  await page.click("#instrument-ui");
+  assert.match(await sent(), /panel hide/);
+  await page.click("#instrument-ui");
+  await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "close" }); });
+  await page.waitForFunction(() => window.sent.includes("panel hide"));
+  assert.deepEqual(page.errors, []);
+});
+
+test("the panel window draws the 808, turns knobs and hands keys back", async () => {
+  for (const size of [{ width: 736, height: 307 }, { width: 1104, height: 460 }, { width: 480, height: 200 }]) {
+    const page = await app.open(size, "panel.html");
+    await page.evaluate(() => window.deliver({ type: "state", id: 2, values: [0.5, 0.5, 0.5, 0.5, 0.5] }));
+    await page.waitForFunction(() => view.state.renderer && !view.state.frame && view.state.lcd === "READY");
     assert.ok(await page.evaluate(() => {  // 立体が実際に描けている(真ん中の画素が塗られている)
-      const gl = bassPanel.node.querySelector("canvas").getContext("webgl2"), pixel = new Uint8Array(4);
+      const gl = view.node.querySelector("canvas").getContext("webgl2"), pixel = new Uint8Array(4);
       gl.readPixels(720, 300, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       return pixel[3] === 255;
     }));
-    const box = await panel.boundingBox();
-    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 0.5 && box.y + box.height <= size.height);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth + document.documentElement.scrollHeight - innerHeight), 0);
     await page.evaluate(() => { window.sent.length = 0; });
     await page.focus('[data-knob="drive"]');
     await page.keyboard.press("ArrowUp");
-    assert.match(await page.evaluate(() => window.sent.join()), /"set808".*"knob":3,"value":0.43/);
-    await page.click("#instrument-ui");
-    assert.equal(await panel.count(), 0);
-    await page.click("#instrument-ui");
-    assert.equal(await panel.count(), 1);
+    await page.keyboard.press("Space");
     await page.click(".bass-close");
-    assert.equal(await panel.count(), 0);
-    await page.click("#instrument-ui");
+    const sent = await page.evaluate(() => window.sent.join("\n"));
+    assert.match(sent, /"action":"knob","id":2,"index":3,"value":0.52/);
+    assert.match(sent, /"action":"key".*"code":"Space"/);
+    assert.match(sent, /"action":"close"/);
     assert.deepEqual(page.errors, []);
   }
 });
