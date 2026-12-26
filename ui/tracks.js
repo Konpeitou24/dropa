@@ -95,7 +95,11 @@ function createTrackElement(track) {
   item.dataset.name = trackName(track);
   item.classList.toggle("selected", track.id === selectedTrack);
   item.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".ms") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) selectTrack(track.id);
+    if (!event.target.closest(".ms") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) {
+      selectTrack(track.id);
+      // 名前などを押して選んだ時も、開いている鍵盤は同じ幅でそのトラックへ(レーンは自分で扱う)
+      if (event.button === 0 && !event.target.closest(".lane") && rollOpen() && focus && focus.track !== track.id) moveFocus(track.id);
+    }
   });
   return item;
 }

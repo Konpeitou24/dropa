@@ -27,6 +27,15 @@
 #roll-head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent2); box-shadow: 0 0 0.4rem var(--accent2); pointer-events: none; }
 .note.carried { opacity: 0.35; pointer-events: none; }
 
+/* 前後の小節: 盤を中ほどに寄せ、空いた所に薄く出す */
+#grid, #roll-ruler, #chords { margin-left: var(--before, 0px); }
+#rows { margin: 0 calc(-1 * var(--after, 0px)) 0 calc(-1 * var(--before, 0px)); }
+.aside-area { position: absolute; top: 0; bottom: 0; overflow: hidden; background: color-mix(in srgb, var(--bg) 62%, transparent); cursor: default; }
+#aside-before { right: 100%; width: var(--before, 0px); }
+#aside-after { left: 100%; width: var(--after, 0px); }
+.aside-area .line { opacity: 0.45; transition: none; }
+.note.aside { opacity: 0.28; pointer-events: none; transition: none; }
+
 /* ---- 動き ---- */
 :root { --ease: cubic-bezier(0.16, 1, 0.3, 1); }
 .note { transition: left 0.09s var(--ease), width 0.09s var(--ease), top 0.09s var(--ease), box-shadow 0.08s, filter 0.08s, transform 0.09s var(--ease); }

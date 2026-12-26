@@ -30,6 +30,13 @@ function placeFocus(box, trackId) {
   box.classList.toggle("on", on);
 }
 
+// 別のトラックを選んだ時は、幅を保ったまま移る。bar が今の範囲の外なら、そこから始める
+function moveFocus(track, bar = focus.from) {
+  const from = bar >= focus.from && bar < focus.to ? focus.from : bar;
+  setFocus(track, from, from + focus.to - focus.from);
+  openRoll();
+}
+
 function showFocus() {
   for (const item of $("tracks").children) placeFocus(item.querySelector(".focus"), Number(item.dataset.id));
 }
@@ -78,6 +85,7 @@ function createLane(track) {
     const first = Number($("ruler").dataset.first ?? 0) * 4;
     const beatAt = (x) => first + (Math.min(rect.width - 1, Math.max(0, x - rect.x)) / rect.width) * count;
     const anchor = barStart(beatAt(event.clientX));
+    let picking = !(rollOpen() && focus && focus.track !== track.id);  // 別のトラックは、引くまで幅を保つ
     const pick = (x) => {
       const bar = barStart(beatAt(x));
       const from = Math.min(anchor, bar), to = Math.max(anchor, bar) + 4;
@@ -85,9 +93,13 @@ function createLane(track) {
       setFocus(track.id, from, to);
       openRoll();  // 引いている間も、下の表示がついてくる
     };
-    pick(event.clientX);
+    if (picking) pick(event.clientX);
+    else moveFocus(track.id, anchor);
     const x = event.clientX;
-    drag(lane, event, (dx) => pick(x + dx), () => {});
+    drag(lane, event, (dx) => {
+      picking ||= barStart(beatAt(x + dx)) !== anchor;
+      if (picking) pick(x + dx);
+    }, () => {});
   });
   return lane;
 }

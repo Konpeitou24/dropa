@@ -116,6 +116,7 @@ function renderRoll() {
   renderRollRuler();
   renderPeek();
   renderNotes();
+  placeAround();
   moveRollHead(transport.beat);
 }
 

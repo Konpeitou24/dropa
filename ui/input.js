@@ -55,7 +55,7 @@ function pointOnGrid(event) {
 }
 
 function showHover(event) {
-  if (!rollOpen() || event.buttons || event.target.closest(".note:not(.carried)")) return hideHover();
+  if (!rollOpen() || event.buttons || event.target.closest(".note:not(.carried), .aside-area")) return hideHover();
   const { pitch, beat } = pointOnGrid(event);
   if (beat >= rollLength()) return hideHover();
   hoverBeat = focus.from + beat;
@@ -117,6 +117,7 @@ function zoomRoll(event, sideways) {
   else store("rowHeight", rowHeight = within(rowHeight * factor, kRowMin, kRowMax));
   hideHover();
   applyZoom();
+  placeAround();
   const after = $("grid").getBoundingClientRect();
   scroller.scrollLeft += after.x + atX * after.width - event.clientX;
   scroller.scrollTop += after.y + atY * after.height - event.clientY;
