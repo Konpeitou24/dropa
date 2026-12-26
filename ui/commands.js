@@ -31,6 +31,7 @@ const commands = {
   "edit.selectAll": { enabled: () => !mixerOpen() && rollOpen(), run: () => selectAll() },
   "edit.duplicate": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? duplicateRegion() : duplicate("after")) },
   "edit.duplicateBar": { enabled: () => !mixerOpen() && !region && hasSelection(), run: () => duplicate("bar") },
+  "plugins.close": { enabled: () => pluginsOpen(), run: () => showPlugins(false) },
   "settings.close": { enabled: () => !$("settings").hidden, run: () => showSettings(false) },
 };
 
@@ -40,6 +41,7 @@ function runCommand(id, value) {
   if (!command || command.enabled?.() === false) return false;
   // ノートを引いている間は、消す・戻す・閉じるなどで一覧が変わらないようにする
   if (holding && /^(edit\.|roll\.)/.test(id)) return false;
+  if (pluginsOpen() && /^(edit\.|roll\.|mixer\.|region\.|transport\.)/.test(id)) return false;
   command.run(value);
   return true;
 }

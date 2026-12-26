@@ -23,6 +23,7 @@ void MainViewModel::handle(const std::string& message) {
         {"home", [](MainViewModel& self, const json&) { self.goHome(); }},
         {"logError", [](MainViewModel& self, const json& r) { self.log_.write("ui", r.at("detail").get<std::string>()); }},
         {"setMetronome", [](MainViewModel& self, const json& r) { self.setMetronome(r.at("on").get<bool>()); }},
+        {"scanPlugins", [](MainViewModel& self, const json& r) { self.publishPlugins(r); }},
     };
 
     // 曲を開いている時だけ使える命令

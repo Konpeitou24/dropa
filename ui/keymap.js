@@ -20,6 +20,7 @@ const keymap = [
   { code: "KeyD", ctrl: true, shift: false, command: "edit.duplicate" },
   { code: "KeyD", ctrl: true, shift: true, command: "edit.duplicateBar" },
   { code: "Escape", command: "settings.close", typing: true },
+  { code: "Escape", command: "plugins.close", typing: true },
   { code: "Escape", command: "mixer.close" },
   { code: "Escape", command: "region.clear" },
   { code: "Escape", command: "roll.close" },

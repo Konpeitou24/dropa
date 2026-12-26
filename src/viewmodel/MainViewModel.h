@@ -24,6 +24,9 @@ public:
         : store_(store), view_(view), autoSaver_(autoSaver), audio_(audio),
           places_(std::move(places)), folder_(std::move(startFolder)), log_(log) {}
 
+    void setStandardPluginFolders(std::vector<std::filesystem::path> folders) { pluginFolders_ = std::move(folders); }
+    void publishPickedFolder(const std::filesystem::path& folder);  // フォルダ選択の窓で選ばれた
+
     void handle(const std::string& message);
     bool save();          // 未保存の変更があれば保存する
     bool closeProject();  // 保存してから閉じる。保存できなければ閉じない
@@ -68,6 +71,7 @@ private:
     void publishFolder();
     void publishPlaces();
     void publishInfo(const std::filesystem::path& file);
+    void publishPlugins(const nlohmann::json& request);
     void publishError(const char* where);
     void recover();  // 思わぬ失敗の後: 知らせて、画面を今の状態に合わせ直す
 
@@ -80,6 +84,7 @@ private:
     bool metronome_ = true;
     long long sentBeat_ = -1;
     std::vector<Place> places_;
+    std::vector<std::filesystem::path> pluginFolders_;  // VST3 の標準の置き場所
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
     IErrorLog& log_;
     std::optional<Project> project_;

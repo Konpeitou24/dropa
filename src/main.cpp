@@ -14,6 +14,7 @@
 namespace {
 
 constexpr UINT_PTR kTransportTimer = 2;  // 再生中の位置表示の更新
+constexpr UINT kPickFolder = WM_APP + 1;  // 画面からの通知を抜けてから、フォルダ選択の窓を開く
 
 // ウィンドウの出来事を届ける相手
 struct AppContext {
@@ -51,6 +52,12 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         if (app && wParam == kTransportTimer) {
             app->viewModel->tick();
             if (!app->viewModel->isPlaying()) KillTimer(window, kTransportTimer);
+        }
+        return 0;
+    case kPickFolder:
+        if (app) {
+            const auto folder = dropa::platform::pickFolder(window);
+            if (!folder.empty()) app->viewModel->publishPickedFolder(folder);
         }
         return 0;
     case WM_CLOSE:
@@ -109,6 +116,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     dropa::MainViewModel viewModel(store, view, autoSaver, audio,
                                    dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder(), log);
+    viewModel.setStandardPluginFolders(dropa::platform::standardPluginFolders());
     AppContext app{&view, &viewModel};
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));
 
@@ -118,6 +126,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     // ウィンドウ操作は View 側で、曲の操作は ViewModel で処理する
     const auto onCommand = [&viewModel, &view, window](const std::string& command) {
         if (command == "window ready") return sendWindowState(window, view);
+        if (command == "window pickFolder") {
+            PostMessageW(window, kPickFolder, 0, 0);
+            return;
+        }
         if (dropa::frame::runCommand(window, command)) return;
         viewModel.handle(command);
         if (viewModel.isPlaying()) SetTimer(window, kTransportTimer, 30, nullptr);

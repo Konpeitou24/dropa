@@ -535,6 +535,8 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }
   if (data.type === "info") renderInfo(data);
+  if (data.type === "plugins") receivePlugins(data);
+  if (data.type === "pluginFolder") addPluginFolder(data.path);
   if (data.type === "notice") notify(data.key, data.failed);
   if (data.type === "error") showError(data.where);
   if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);

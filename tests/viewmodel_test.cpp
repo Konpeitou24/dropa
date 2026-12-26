@@ -7,6 +7,7 @@
 
 #include "../src/core/Drums.h"
 #include "../src/core/PathText.h"
+#include "../src/core/PluginCatalog.h"
 #include "../src/core/ProjectArchive.h"
 #include "../src/core/ProjectStore.h"
 #include "../src/core/Metronome.h"
@@ -411,6 +412,20 @@ int main() {
         check(play(0.0f)[13000] == 0.0f, "the track volume applies to an instrument");
         fake->value = std::nanf("");
         check(play(1.0f)[13000] == 0.0f && fake->resets == 3, "broken instrument output is silenced");
+    }
+
+    {
+        const fs::path root = fs::temp_directory_path() / "dropa-plugin-test";
+        fs::remove_all(root);
+        fs::create_directories(root / "Maker" / "Synth.VST3" / "Contents");
+        std::ofstream(root / "Maker" / "Synth.VST3" / "Contents" / "inner.vst3") << "x";
+        std::ofstream(root / "amp.vst3") << "x";
+        std::ofstream(root / "readme.txt") << "x";
+        const auto scan = dropa::scanPlugins({root, root / "nothing", root});
+        check(scan.plugins.size() == 2 && scan.plugins[0].path.stem() == "amp" && scan.plugins[1].path.stem() == "Synth",
+              "VST3 files and bundles are listed once, by name");
+        check(scan.missing.size() == 1, "a folder that cannot be opened is reported");
+        fs::remove_all(root);
     }
 
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");

@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 
 #include <string>
 
@@ -44,6 +45,32 @@ std::vector<Place> standardPlaces() {
         places.push_back({letter + ":", "drive", fs::path(letter + ":\\")});
     }
     return places;
+}
+
+std::vector<fs::path> standardPluginFolders() {
+    std::vector<fs::path> folders;
+    for (const auto& base : {knownFolder(FOLDERID_ProgramFilesCommon), knownFolder(FOLDERID_UserProgramFilesCommon)}) {
+        if (!base.empty()) folders.push_back(base / L"VST3");
+    }
+    return folders;
+}
+
+fs::path pickFolder(void* ownerWindow) {
+    fs::path result;
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return result;
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(dialog->Show(static_cast<HWND>(ownerWindow))) && SUCCEEDED(dialog->GetResult(&item))) {
+        PWSTR raw = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &raw))) result = raw;
+        CoTaskMemFree(raw);
+        item->Release();
+    }
+    dialog->Release();
+    return result;
 }
 
 }  // namespace dropa::platform

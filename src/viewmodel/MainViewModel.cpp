@@ -7,6 +7,7 @@
 
 #include "../core/Drums.h"
 #include "../core/PathText.h"
+#include "../core/PluginCatalog.h"
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -110,6 +111,24 @@ void MainViewModel::publishPadAudio(const json& r) {
                                              sample->data.size() * sizeof(float))}}
                        .dump());
     }
+}
+
+// 標準の場所と、画面で足した場所を調べる
+void MainViewModel::publishPlugins(const json& r) {
+    std::vector<std::filesystem::path> folders = pluginFolders_;
+    for (const json& folder : r.at("folders")) folders.push_back(fromUtf8(folder.get<std::string>()));
+    const PluginScan scan = scanPlugins(folders);
+    json plugins = json::array(), standard = json::array(), missing = json::array();
+    for (const PluginFile& plugin : scan.plugins) {
+        plugins.push_back({{"name", toUtf8(plugin.path.stem())}, {"path", toUtf8(plugin.path)}});
+    }
+    for (const auto& folder : pluginFolders_) standard.push_back(toUtf8(folder));
+    for (const auto& folder : scan.missing) missing.push_back(toUtf8(folder));
+    view_.send(json{{"type", "plugins"}, {"plugins", plugins}, {"standard", standard}, {"missing", missing}}.dump());
+}
+
+void MainViewModel::publishPickedFolder(const std::filesystem::path& folder) {
+    view_.send(json{{"type", "pluginFolder"}, {"path", toUtf8(folder)}}.dump());
 }
 
 void MainViewModel::createProject(const json& message) {

@@ -44,6 +44,11 @@
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></symbol>
     <symbol id="i-drive" viewBox="0 0 24 24"><path d="M4 13l3-7h10l3 7v5H4zM4 13h16M16 15.500h1"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><path d="M18.8 10.3 L21.7 10.5 L21.7 13.5 L18.8 13.7 L18.0 15.6 L19.9 17.8 L17.8 19.9 L15.6 18.0 L13.7 18.8 L13.5 21.7 L10.5 21.7 L10.3 18.8 L8.4 18.0 L6.2 19.9 L4.1 17.8 L6.0 15.6 L5.2 13.7 L2.3 13.5 L2.3 10.5 L5.2 10.3 L6.0 8.4 L4.1 6.2 L6.2 4.1 L8.4 6.0 L10.3 5.2 L10.5 2.3 L13.5 2.3 L13.7 5.2 L15.6 6.0 L17.8 4.1 L19.9 6.2 L18.0 8.4z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M5.5 1.5v3.5M10.5 1.5v3.5M3.5 5h9v2a4.500 4.500 0 01-9 0zM8 11.500v3"/></symbol>
+    <symbol id="i-star" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M8 1.8l1.9 4 4.3.5-3.2 3 .9 4.3L8 11.4l-3.9 2.2.9-4.3-3.2-3 4.3-.5z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 8q2.7-4.500 6.500-4.500T14.500 8q-2.7 4.500-6.500 4.500T1.500 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 8q2.7-4.500 6.500-4.500T14.500 8q-2.7 4.500-6.500 4.500T1.500 8zM2.500 13.500l11-11"/></symbol>
+    <symbol id="i-rescan" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M13.500 8a5.500 5.500 0 11-1.700-4M12.500 1.500v3h-3"/></symbol>
   </svg>
 
   <div id="resize-top"></div>
@@ -63,6 +68,7 @@
       </div>
     </div>
     <div class="tools">
+      <button id="plugins-button" data-i18n-title="plugins.title" data-i18n-label="plugins.title" aria-expanded="false" aria-controls="plugins"><svg><use href="#i-plug"/></svg></button>
       <button id="settings-button" data-i18n-title="settings.title" aria-expanded="false" aria-controls="settings"><svg><use href="#i-gear"/></svg></button>
       <div class="window-buttons">
         <button data-window="minimize" data-i18n-title="window.minimize"><svg><use href="#i-min"/></svg></button>
@@ -74,6 +80,31 @@
       </div>
     </div>
   </header>
+
+  <section id="plugins" hidden>
+    <div class="plugins-bar">
+      <h2 data-i18n="plugins.title"></h2>
+      <input id="plugins-search" type="search" autocomplete="off" data-i18n-placeholder="plugins.search">
+      <button id="plugins-rescan" class="chip" data-i18n-title="plugins.rescan"><svg><use href="#i-rescan"/></svg><span data-i18n="plugins.rescan"></span></button>
+      <button id="plugins-close" class="icon" data-i18n-title="plugins.close" data-i18n-label="plugins.close"><svg><use href="#i-cross"/></svg></button>
+    </div>
+    <div class="plugins-body">
+      <aside>
+        <h3 data-i18n="plugins.folders"></h3>
+        <ul id="plugin-folders"></ul>
+        <button id="plugins-add" class="chip"><svg><use href="#i-plus"/></svg><span data-i18n="plugins.addFolder"></span></button>
+      </aside>
+      <div class="plugins-main">
+        <div id="plugins-tabs" role="tablist">
+          <button role="tab" data-tab="all"><span data-i18n="plugins.all"></span><small></small></button>
+          <button role="tab" data-tab="favorite"><span data-i18n="plugins.favorite"></span><small></small></button>
+          <button role="tab" data-tab="hidden"><span data-i18n="plugins.hidden"></span><small></small></button>
+        </div>
+        <ul id="plugin-list"></ul>
+        <p id="plugins-empty" hidden></p>
+      </div>
+    </div>
+  </section>
 
   <section id="settings" hidden>
     <h2 data-i18n="settings.title"></h2>
@@ -216,6 +247,7 @@
   <script src="peek.js"></script>
   <script src="panels.js"></script>
   <script src="pan.js"></script>
+  <script src="plugins.js"></script>
   <script src="boot.js"></script>
   <script src="keymap.js"></script>
 </body>
