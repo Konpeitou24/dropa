@@ -58,6 +58,7 @@ function closeRoll(immediately = false) {
   selection.clear();
   closeMenu();
   shown = "";
+  syncBassPanel(null);
   const panel = $("roll");
   const wasOpen = rollOpen();
   if (wasOpen && !immediately) {
@@ -79,6 +80,7 @@ function renderRoll() {
   if (!track) return closeRoll();
   const length = rollLength();
   buildRows(track);
+  syncBassPanel(track);
   const inRange = track.notes.filter((n) => n[1] >= focus.from && n[1] < focus.to)
     .map(([p, s, l, c]) => [p, s - focus.from, l, c ?? 0]);
   notes = inRange.filter((n) => rowOf(n[0]) >= 0);

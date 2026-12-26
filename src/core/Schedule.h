@@ -14,6 +14,7 @@ struct PlayNote {
     SamplePtr sample{};  // あればサンプルを鳴らす(無ければ仮音源)
     bool stop = false;   // サンプルを end で止める(手で押さえる)
     bool bass808 = false;
+    Bass808Knobs knobs808 = kBass808Knobs;
 };
 
 // トラックごとの左右の音量。ミュートとソロはここで反映する

@@ -74,6 +74,15 @@ bool Project::setBass808(int id, bool bass808) {
     return true;
 }
 
+bool Project::setKnob808(int id, int knob, double value) {
+    Track* track = findTrack(id);
+    if (!track || knob < 0 || knob >= static_cast<int>(track->knobs808.size())) return false;
+    value = std::clamp(value, 0.0, 1.0);
+    if (track->knobs808[knob] == value) return false;
+    track->knobs808[knob] = value;
+    return true;
+}
+
 bool Project::setSample(int id, int pitch, SamplePtr sample) {
     Track* track = findTrack(id);
     if (!track || !track->drum || pitch < 0 || pitch > 127) return false;

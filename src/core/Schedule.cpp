@@ -19,6 +19,7 @@ std::vector<PlayNote> schedule(const Project& project) {
                 play.stop = note.chord == 1 && drums::isCymbal(note.pitch);
             }
             play.bass808 = !track.drum && track.bass808;
+            play.knobs808 = track.knobs808;
             result.push_back(std::move(play));
         }
     }

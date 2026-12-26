@@ -166,10 +166,11 @@ let wantedPad = null;
 
 function previewPad(track, pitch) {
   if (!previewOn || !window.AudioContext) return;
-  const key = track.drum ? track.pads?.[pitch]?.[0] ?? `builtin-${pitch}` : `808-${pitch}`;
+  const key = track.drum ? track.pads?.[pitch]?.[0] ?? `builtin-${pitch}` : bassKey(track, pitch);
+  if (!track.drum) flashBass(track.id);
   if (padBuffers.has(key)) return playPad(padBuffers.get(key), track);
   wantedPad = key;
-  send({ type: "padAudio", id: track.id, pitch });
+  send({ type: "padAudio", id: track.id, pitch, key });
 }
 
 function playPad(buffer, track) {

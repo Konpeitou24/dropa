@@ -23,10 +23,10 @@ function closeSoundPicker() {
 function auditionSound(sound, track) {
   if (!previewOn || !window.AudioContext) return;
   if (sound.key === "synth") return playTone(sound.pitch, track);
-  const key = sound.key === "808" ? `808-${sound.pitch}` : track.pads?.[sound.pitch]?.[0] ?? `builtin-${sound.pitch}`;
+  const key = sound.key === "808" ? bassKey(track, sound.pitch) : track.pads?.[sound.pitch]?.[0] ?? `builtin-${sound.pitch}`;
   if (padBuffers.has(key)) return playPad(padBuffers.get(key), track);
   wantedPad = key;
-  send({ type: "padAudio", id: track.id, pitch: sound.pitch });
+  send({ type: "padAudio", id: track.id, pitch: sound.pitch, key });
 }
 
 function chooseSound(sound) {

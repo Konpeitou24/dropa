@@ -238,7 +238,7 @@ void Player::startVoice(const PlayNote& note, int offset) {
     }
     if (note.bass808) {
         voice->is808 = true;
-        voice->bass.start(frequency, sampleRate_);
+        voice->bass.start(frequency, sampleRate_, note.knobs808);
     }
     aim(*voice);
     voice->left = voice->toLeft;

@@ -100,6 +100,16 @@ void test808() {
     assert(project.setBass808(id, true) && !project.setBass808(id, true));
     assert(project.setNotes(id, 0.0, 4.0, {{36, 0.0, 1.0, 0}}));
     assert(dropa::schedule(project).front().bass808);
+    assert(project.setKnob808(id, 3, 2.0) && project.tracks().front().knobs808[3] == 1.0 && !project.setKnob808(id, 9, 0.5));
+    assert(dropa::schedule(project).front().knobs808[3] == 1.0);
+    // つまみをどこへ回しても、音は壊れず割れない
+    for (int bits = 0; bits < 32; ++bits) {
+        dropa::Bass808Knobs knobs{};
+        for (int k = 0; k < 5; ++k) knobs[k] = (bits >> k) & 1;
+        dropa::Bass808 extreme;
+        extreme.start(41.2, 48000, knobs);
+        for (int i = 0; i < 24000; ++i) assert(std::abs(extreme.next(true)) < 1.0f);
+    }
     assert(project.setDrum(id, true) && project.setBass808(id, false) && !project.tracks().front().drum);
 }
 

@@ -475,7 +475,7 @@ test("sounds are picked from a browser with categories, search and favorites", a
     const page = await app.open(size);
     await page.evaluate(() => openSoundPicker(project.tracks[1].id));
     const names = () => page.locator(".sound-text b").allInnerTexts();
-    assert.deepEqual(await names(), ["仮音源", "808ベース", "ドラム"]);
+    assert.deepEqual(await names(), ["仮音源", "808ベース", "ドラムサンプラー"]);
     await page.click('.sound-tabs [data-category="bass"]');
     assert.deepEqual(await names(), ["808ベース"]);
     await page.click('.sound-tabs [data-category="all"]');
@@ -505,4 +505,27 @@ test("renaming a track shows the old name selected, and typing replaces it visib
     await page.keyboard.press("Escape");
   }
   assert.deepEqual(page.errors, []);
+});
+
+test("the 808 panel turns knobs, shows and hides, and fits any screen", async () => {
+  for (const size of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 480, height: 700 }]) {
+    const page = await app.open(size);
+    await page.evaluate(() => { project.tracks[1].bass808 = true; setFocus(project.tracks[1].id, 0, 16); openRoll(); });
+    const panel = page.locator("#bass-panel");
+    await panel.waitFor();
+    const box = await panel.boundingBox();
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 0.5 && box.y + box.height <= size.height);
+    await page.evaluate(() => { window.sent.length = 0; });
+    await page.focus('[data-knob="drive"]');
+    await page.keyboard.press("ArrowUp");
+    assert.match(await page.evaluate(() => window.sent.join()), /"set808".*"knob":3,"value":0.43/);
+    await page.click("#instrument-ui");
+    assert.equal(await panel.count(), 0);
+    await page.click("#instrument-ui");
+    assert.equal(await panel.count(), 1);
+    await page.click(".bass-close");
+    assert.equal(await panel.count(), 0);
+    await page.click("#instrument-ui");
+    assert.deepEqual(page.errors, []);
+  }
 });

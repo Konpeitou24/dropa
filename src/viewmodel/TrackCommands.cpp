@@ -20,6 +20,10 @@ void MainViewModel::setDrum(const json& r) {
     if (project_->setDrum(r.at("id").get<int>(), r.at("drum").get<bool>())) changed();
 }
 
+void MainViewModel::setKnob808(const json& r) {
+    if (project_->setKnob808(r.at("id").get<int>(), r.at("knob").get<int>(), r.at("value").get<double>())) changed();
+}
+
 void MainViewModel::setBass808(const json& r) {
     if (project_->setBass808(r.at("id").get<int>(), r.at("bass808").get<bool>())) changed();
 }

@@ -88,6 +88,7 @@ void writeInto(json& document, const Project& project) {
         item["id"] = track.id;
         item["name"] = track.name;
         item["type"] = track.drum ? "drum" : track.bass808 ? "808" : "placeholder";
+        item["knobs808"] = track.knobs808;
         json pads = json::object();
         for (const auto& [pitch, sample] : track.pads) {
             pads[std::to_string(pitch)] = {{"id", sample->id}, {"name", sample->name},
@@ -136,6 +137,11 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             }
             track.drum = item.value("type", "") == "drum";
             track.bass808 = item.value("type", "") == "808";
+            if (const auto knobs = item.find("knobs808"); knobs != item.end()) {  // 以前の曲には無い
+                for (std::size_t i = 0; i < knobs->size() && i < track.knobs808.size(); ++i) {
+                    track.knobs808[i] = std::clamp(knobs->at(i).get<double>(), 0.0, 1.0);
+                }
+            }
             track.rows = item.value("rows", std::vector<int>{});  // 以前の曲には無い
             const json names = item.value("padNames", json::object());
             for (const auto& entry : names.items()) track.padNames[std::atoi(entry.key().c_str())] = entry.value().get<std::string>();
