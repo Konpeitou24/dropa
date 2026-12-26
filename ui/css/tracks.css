@@ -1,0 +1,18 @@
+/* kawaii は css/ の見た目のまま。標準スタイルの上書きは studio.css */
+#island { display: contents; }
+.cell:not(.bpm) { display: contents; }
+.cell small { display: none; }
+.ms { flex-shrink: 0; width: 1.05rem; height: 1.05rem; font-size: 0.62rem; font-weight: 700; border-radius: 0.25rem; opacity: 0.45; }
+.ms:hover { opacity: 1; }
+.ms[aria-pressed="true"] { opacity: 1; background: var(--accent2); color: var(--bg); }
+.ms.solo[aria-pressed="true"] { background: #ffd84d; color: #222; }
+.track.silent .mini { opacity: 0.3; }
+.vol:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.volume-popup { position: fixed; z-index: 20; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.6rem 0.3rem 0.3rem; background: var(--panel); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 0.45rem; box-shadow: 0 0.5rem 1.4rem #0009; pointer-events: none; }
+.volume-popup .db { width: 2.8rem; opacity: 1; }
+.volume-popup.wide { transform: none; flex-direction: row; gap: 0.4rem; padding: 0.3rem 0.4rem 0.3rem 0.8rem; }
+.fader.wide { width: auto; height: 1.6rem; cursor: ew-resize; }
+.fader.wide .rail { left: 0; right: 0; width: auto; top: calc(50% - 0.15rem); bottom: auto; height: 0.3rem; }
+.fader.wide .knob { top: 0.1rem; bottom: 0.1rem; right: auto; width: 0.95rem; height: auto; margin: 0 0 0 -0.475rem; left: calc(var(--v) * 100%); }
+.fader.wide .knob::after { left: calc(50% - 1px); right: auto; top: 15%; bottom: 15%; width: 2px; height: auto; }
+

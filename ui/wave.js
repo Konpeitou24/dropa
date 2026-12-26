@@ -31,7 +31,7 @@ function paintWave() {
   const count = barsInView() * 4;
   if (!count || !canvas.width || !bins.size) return;
 
-  // 再生バー(style.css の #arrange #playhead)と同じ式で、拍を横の位置にする
+  // 再生バー(css/roll-tools.css の #arrange #playhead)と同じ式で、拍を横の位置にする
   const arrange = $("arrange").getBoundingClientRect();
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const head = document.querySelector("#master-track .track-head").getBoundingClientRect().width;

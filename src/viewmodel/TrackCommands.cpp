@@ -1,0 +1,121 @@
+// 曲の中身を変える命令(トラック・ノート・ドラム・ミキサー)
+#include "MainViewModel.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "../core/Base64.h"
+#include "../core/Drums.h"
+
+using nlohmann::json;
+
+namespace dropa {
+namespace {
+
+constexpr std::size_t kMaxSampleValues = 48000 * 2 * 60;  // 左右あわせて60秒まで
+
+}  // namespace
+
+void MainViewModel::setDrum(const json& r) {
+    if (project_->setDrum(r.at("id").get<int>(), r.at("drum").get<bool>())) changed();
+}
+
+// pcm があれば読み込み、無ければ内蔵の音に戻す
+void MainViewModel::setRows(const json& r) {
+    if (project_->setRows(r.at("id").get<int>(), r.at("rows").get<std::vector<int>>())) changed();
+}
+
+void MainViewModel::setSample(const json& r) {
+    SamplePtr loaded;
+    if (r.contains("pcm")) {
+        const auto bytes = decodeBase64(r.at("pcm").get<std::string>());
+        const std::size_t count = bytes.size() / sizeof(float);
+        if (count == 0 || count > kMaxSampleValues) return publishError("sample");
+        Sample sample;
+        const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+        sample.id = "s" + std::to_string(stamp) + "-" + std::to_string(++sampleCount_);
+        sample.name = r.value("name", "");
+        sample.rate = std::clamp(r.value("rate", 48000), 8000, 192000);
+        sample.channels = r.value("channels", 1) == 2 ? 2 : 1;
+        sample.data.resize(count);
+        std::memcpy(sample.data.data(), bytes.data(), count * sizeof(float));
+        for (float& v : sample.data) v = std::isfinite(v) ? std::clamp(v, -1.0f, 1.0f) : 0.0f;  // 耳を守る
+        loaded = std::make_shared<const Sample>(std::move(sample));
+    }
+    if (project_->setSample(r.at("id").get<int>(), r.at("pitch").get<int>(), std::move(loaded))) changed();
+}
+
+void MainViewModel::splitDrums(const json& r) {
+    std::vector<std::pair<std::string, std::vector<int>>> groups;
+    for (const json& g : r.at("groups")) groups.emplace_back(g.at("name").get<std::string>(), g.at("pitches").get<std::vector<int>>());
+    if (project_->splitDrums(r.at("id").get<int>(), groups)) changed();
+}
+
+void MainViewModel::addTrack() {
+    project_->addInstrumentTrack();
+    changed();
+}
+
+void MainViewModel::removeTrack(int id) {
+    if (project_->removeTrack(id)) changed();
+}
+
+void MainViewModel::setBpm(double bpm) {
+    const double before = project_->bpm;
+    project_->setBpm(bpm);
+    if (project_->bpm == before) return publishState();  // 変わらないなら履歴に残さない
+    audio_.setBpm(project_->bpm);
+    changed();
+}
+
+void MainViewModel::renameTrack(int id, const std::string& name) {
+    if (project_->renameTrack(id, name)) changed();
+}
+
+bool MainViewModel::replaceNotes(const json& request) {
+    std::vector<Note> notes;
+    for (const json& item : request.at("notes")) {
+        notes.push_back({item.at(0).get<int>(), item.at(1).get<double>(), item.at(2).get<double>(),
+                         item.size() > 3 ? item.at(3).get<int>() : 0});
+    }
+    return project_->setNotes(request.at("track").get<int>(), request.at("from").get<double>(),
+                              request.at("to").get<double>(), notes);
+}
+
+void MainViewModel::setNotes(const json& request) {
+    if (replaceNotes(request)) changed();
+}
+
+// 複数のトラックにまたがる操作も、元に戻す時は1回で戻る
+void MainViewModel::setRanges(const json& request) {
+    bool any = false;
+    for (const json& range : request.at("ranges")) any = replaceNotes(range) || any;
+    if (any) changed();
+}
+
+void MainViewModel::setChannel(const json& r) {
+    if (project_->setChannel(r.at("id").get<int>(), r.at("volume").get<double>(), r.at("pan").get<double>(),
+                             r.at("mute").get<bool>(), r.at("solo").get<bool>())) {
+        mixChanged(r.value("commit", true));
+    }
+}
+
+void MainViewModel::setMaster(const json& r) {
+    project_->setMaster(r.at("volume").get<double>());
+    mixChanged(r.value("commit", true));
+}
+
+void MainViewModel::placeStrips(const json& request) {
+    bool placed = false;
+    for (const json& s : request.at("strips")) {
+        placed |= project_->placeStrip(s.at(0).get<int>(), s.at(1).get<int>(), s.at(2).get<int>());
+    }
+    if (placed) changed();
+}
+
+void MainViewModel::mixChanged(bool commit) {
+    if (commit) return changed();
+    audio_.setMix(mixdown(*project_));
+}
+
+}  // namespace dropa

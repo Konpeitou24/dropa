@@ -1,0 +1,200 @@
+"use strict";
+
+// ---- 編集画面 ----
+// 選択は画面だけの状態なので、曲には保存しない
+let selectedTrack = null;
+
+function selectTrack(id) {
+  selectedTrack = id;
+  for (const item of $("tracks").children) item.classList.toggle("selected", Number(item.dataset.id) === id);
+}
+
+// 名前の変更中の状態。一覧が描き直されても入力は続けられる
+let renaming = null;  // { id, text }
+let rebuildingTracks = false;
+
+const defaultName = (track) => t(track.drum ? "track.drum" : "track.placeholder", track.id);
+const trackName = (track) => track.name || defaultName(track);
+
+function nameEditor(track) {
+  const input = element("input", "name-input");
+  input.value = renaming.text;
+  input.maxLength = 60;
+  input.setAttribute("aria-label", t("track.rename"));
+  const finish = (commit) => {
+    if (renaming?.id !== track.id) return;
+    const name = renaming.text.trim();
+    renaming = null;
+    input.replaceWith(nameLabel(track, commit && name !== defaultName(track) ? name : track.name));
+    if (commit && name !== trackName(track)) send({ type: "renameTrack", id: track.id, name });
+  };
+  input.addEventListener("input", () => { renaming.text = input.value; });
+  input.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;  // 日本語変換の確定の Enter は無視する
+    if (event.key === "Enter" || event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      finish(event.key === "Enter");
+    }
+  });
+  input.addEventListener("blur", () => { if (!rebuildingTracks) finish(true); });
+  return input;
+}
+
+function nameLabel(track, name = track.name) {
+  const label = element("span", "name", name || defaultName(track));
+  label.title = t("track.rename");
+  label.addEventListener("dblclick", () => {
+    renaming = { id: track.id, text: label.textContent };
+    const input = nameEditor({ ...track, name });
+    label.replaceWith(input);
+    input.focus();
+    input.select();
+  });
+  return label;
+}
+
+function createTrackElement(track) {
+  const item = element("li", knownIds.has(track.id) ? "track" : "track new");
+  const remove = element("button", "remove");
+  remove.title = t("track.remove");
+  remove.append(icon("cross"));
+  remove.addEventListener("click", () => send({ type: "removeTrack", id: track.id }));
+  const peek = element("button", "peek");
+  peek.title = t("track.peek");
+  peek.setAttribute("aria-pressed", String(peeked().has(track.id)));
+  peek.append(icon("peek"));
+  peek.addEventListener("click", () => togglePeek(track.id));
+  // 左は名前と操作、右は時間軸のレーン(MIDI などを置く場所)
+  const head = element("div", "track-head");
+  const volume = trackVolume(track.id);
+  item.showVolume = volume.show;
+  const toggles = ["mute", "solo"].map((key) => {
+    const button = element("button", `ms ${key}`, key[0].toUpperCase());
+    button.type = "button";
+    button.title = t(`mixer.${key}`);
+    button.addEventListener("click", () => {
+      const now = project.tracks.find((other) => other.id === track.id);
+      if (!now) return;
+      const { volume, pan, mute, solo } = now;
+      send({ type: "setChannel", id: track.id, volume, pan, mute, solo, [key]: !now[key], commit: true });
+    });
+    return button;
+  });
+  item.showMix = (now) => {
+    const soloing = project.tracks.some((other) => other.solo);
+    toggles[0].setAttribute("aria-pressed", String(!!now.mute));
+    toggles[1].setAttribute("aria-pressed", String(!!now.solo));
+    item.classList.toggle("silent", !!(now.mute || (soloing && !now.solo)));
+  };
+  item.showMix(track);
+  item.dataset.color = (track.id - 1) % 6;
+  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, volume.node, peek, remove);
+  item.append(head, createLane(track));
+  item.dataset.id = track.id;
+  item.dataset.name = trackName(track);
+  item.classList.toggle("selected", track.id === selectedTrack);
+  item.addEventListener("pointerdown", (event) => {
+    if (!event.target.closest(".ms") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) selectTrack(track.id);
+  });
+  return item;
+}
+
+// 残るトラックの部品はそのまま使う。消えるものは畳んでから取り除く
+function renderTracks() {
+  const list = $("tracks");
+  const old = new Map([...list.querySelectorAll(".track:not(.leaving)")].map((item) => [Number(item.dataset.id), item]));
+  rebuildingTracks = true;
+  let at = 0;
+  for (const track of project.tracks) {
+    let item = old.get(track.id);
+    old.delete(track.id);
+    if (item) {
+      updateLane(item.querySelector(".lane"), track);
+      item.showVolume(track.volume);
+      item.showMix(track);
+      if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
+        item.dataset.name = trackName(track);
+        const label = nameLabel(track);
+        item.querySelector(".name, .name-input").replaceWith(label);
+        animate(label, [{ opacity: 0 }, { opacity: 1 }], 220);
+      }
+    } else {
+      item = createTrackElement(track);
+    }
+    while (list.children[at]?.classList.contains("leaving")) at++;
+    if (list.children[at] !== item) list.insertBefore(item, list.children[at] ?? null);
+    at++;
+  }
+  for (const [id, item] of old) {
+    if (renaming?.id === id) renaming = null;
+    leave(item, [{ height: `${item.offsetHeight}px`, opacity: 1, transform: "none" },
+      { height: "0px", opacity: 0, transform: "translateX(-1.5rem)", marginTop: "-0.15rem" }], 220);
+  }
+  rebuildingTracks = false;
+  showFocus();
+  window.pruneRegion?.();
+  window.showPeekButtons?.();
+}
+
+function renderState(next) {
+  const opened = next && next.path !== project?.path;
+  if (opened) {
+    selectedTrack = null;
+    window.clearRegion?.();
+    closeRoll(true);
+    for (const strip of strips.values()) { meters.delete(strip.meter); strip.node.remove(); }
+    strips.clear();
+    renaming = null;
+    $("tracks").replaceChildren();
+    animate($("editor"), [{ opacity: 0, transform: "translateY(0.6rem)" }, { opacity: 1, transform: "none" }], 260);
+    knownIds = new Set(next.tracks.map((t) => t.id));
+    store("recent", [{ name: next.name, path: next.path },
+      ...load("recent", []).filter((p) => p.path !== next.path)].slice(0, 8));
+  }
+  if (opened || (!next && project)) resetPages();
+  if (!next && project) { $("name").value = ""; renderRecent(); checkName(); }
+  project = next;
+
+  document.body.classList.toggle("has-project", !!project);
+  $("start").hidden = !!project;
+  $("editor").hidden = !project;
+  document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
+  if (!project) { window.drawWave?.(); return closeRoll(true); }
+
+  $("title").textContent = project.name;
+  $("title").title = project.path;
+  $("dirty").classList.toggle("on", project.dirty);
+  $("dirty").classList.toggle("failed", project.saveFailed);
+  $("dirty").title = t(project.saveFailed ? "status.saveFailed" : "status.dirty");
+  if (document.activeElement !== $("bpm")) $("bpm").value = project.bpm;
+
+  const added = project.tracks.some((t) => !knownIds.has(t.id));
+  renderTracks();
+  renderMaster();
+  knownIds = new Set(project.tracks.map((t) => t.id));
+  if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
+  renderRoll();
+  renderMixer();
+}
+
+function shake(node) {
+  node.classList.remove("shake");
+  void node.offsetWidth;  // アニメーションをやり直す
+  node.classList.add("shake");
+}
+
+function showError(where) {
+  notify(where === "audio" ? "status.audioFailed" : `error.${where}`, true);
+  if (where === "audio") {
+    shake($("play"));
+    $("play").title = t("status.audioFailed");
+  }
+  if (where === "create") shake($("create-form"));
+  if (where === "newFolder") shake($("folder-form"));
+  if (where === "folder" || where === "open") {
+    shake($("start"));
+    if (folder) send({ type: "browse", path: folder.path });
+  }
+}
+

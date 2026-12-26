@@ -1,0 +1,54 @@
+/* ピアノロール */
+#roll { --keys: 8rem; position: relative; height: var(--roll-h, 58%); flex-shrink: 0; display: flex; flex-direction: column; margin-top: 0.3rem; border-radius: 0.4rem; background: var(--panel); border-top: 2px solid var(--accent); animation: rise 0.11s ease-out; }
+#roll-bar { display: flex; align-items: center; gap: 0.2rem; padding: 0.15rem 0.5rem; }
+#roll-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; overflow: hidden; }
+.roll-track { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; letter-spacing: 0.04em; }
+.roll-bars { display: flex; flex-shrink: 0; align-items: baseline; gap: 0.35rem; padding-left: 0.6rem; border-left: 1px solid color-mix(in srgb, var(--text) 22%, transparent); }
+.roll-bars small { font-size: 0.58rem; letter-spacing: 0.22em; opacity: 0.5; }
+.roll-bars b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.95rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+#roll-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; padding-right: 0.25rem; }
+#keys { width: var(--keys); flex-shrink: 0; }
+.key { height: var(--row-h); display: flex; align-items: center; justify-content: flex-end; padding-right: 0.3rem; font-size: 0.7rem; font-weight: 600; background: #eceef6; color: #333a55; }
+.key.c, .key.f { border-bottom: 1px solid #9ea4bd; }
+/* 黒鍵の右側には、両隣の白鍵の境目を引く */
+.key.black { background: linear-gradient(90deg, #262a3d 62%, transparent 62%), linear-gradient(180deg, #eceef6 calc(50% - 0.5px), #9ea4bd 0, #9ea4bd calc(50% + 0.5px), #eceef6 0); }
+#grid { position: relative; flex: 1; min-width: 0; background: var(--bg); cursor: crosshair; touch-action: none; user-select: none; }
+.pitch-row { height: var(--row-h); border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.pitch-row.black { background: transparent; }
+.pitch-row.c { border-bottom-color: color-mix(in srgb, var(--text) 30%, transparent); }  /* オクターブの区切り */
+#grid-lines, #notes { position: absolute; inset: 0; pointer-events: none; }
+.line { position: absolute; top: 0; bottom: 0; width: 1px; }
+.step-line { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.beat-line { background: color-mix(in srgb, var(--text) 22%, transparent); }
+.bar-line { width: 2px; margin-left: -1px; background: color-mix(in srgb, var(--text) 58%, transparent); }
+.long .step-line { display: none; }
+.note { position: absolute; top: calc(var(--row) * var(--row-h) + 1px); height: calc(var(--row-h) - 2px); box-sizing: border-box; border-radius: 0.2rem; border: 1px solid color-mix(in srgb, #fff 55%, var(--accent)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); pointer-events: auto; cursor: grab; }
+.note.selected { background: linear-gradient(180deg, color-mix(in srgb, var(--accent2) 65%, #fff), var(--accent2)); box-shadow: 0 0 0.45rem var(--accent2); }
+#roll-head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent2); box-shadow: 0 0 0.4rem var(--accent2); pointer-events: none; }
+.note.carried { opacity: 0.35; pointer-events: none; }
+
+/* ---- 動き ---- */
+:root { --ease: cubic-bezier(0.16, 1, 0.3, 1); }
+.note { transition: left 0.09s var(--ease), width 0.09s var(--ease), top 0.09s var(--ease), box-shadow 0.08s, filter 0.08s, transform 0.09s var(--ease); }
+.note:hover { filter: brightness(1.12); }
+.note.dragging { transition: box-shadow 0.08s, transform 0.09s var(--ease); z-index: 1; cursor: grabbing; transform: scaleY(1.12); box-shadow: 0 0.3rem 0.8rem #0008, 0 0 0.5rem var(--accent2); }
+.note.ghost { background: color-mix(in srgb, var(--accent2) 18%, transparent); border: 1px dashed var(--accent2); box-shadow: none; pointer-events: none; transition: left 0.06s var(--ease), width 0.06s var(--ease), top 0.06s var(--ease); }
+.note.sounding { filter: brightness(1.3); box-shadow: 0 0 0.7rem var(--accent); }
+.key { transition: background-color 0.1s, box-shadow 0.1s; }
+.key.sounding { box-shadow: inset 0 0 0 2rem color-mix(in srgb, var(--accent2) 70%, transparent); transition: none; }
+.line { transition: left 0.12s var(--ease); }
+#roll { animation: none; overflow: hidden; }
+.track { transition: transform 0.11s var(--ease); }
+.track.leaving { overflow: hidden; pointer-events: none; }
+.leaving { pointer-events: none; }
+.track-head { transition: background-color 0.11s, border-color 0.11s; }
+.lane { transition: background-color 0.11s; }
+body:not(.playing) #playhead, body:not(.playing) #roll-head { transition: left 0.12s var(--ease); }
+button { transition: background-color 0.08s, color 0.08s, opacity 0.08s; }
+#settings { animation: rise 0.1s var(--ease); }
+#start { animation: rise 0.14s var(--ease); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+.name-input { flex: 1; min-width: 0; width: 0; padding: 0 0.25rem; line-height: 1.4; }
+

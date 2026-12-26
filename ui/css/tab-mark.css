@@ -1,0 +1,12 @@
+/* 切り替えの印: 選んだ項目の下へ、シュッと滑る(位置と幅は tabs.js が入れる) */
+[role="tablist"] { position: relative; isolation: isolate; }
+[role="tablist"]::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: var(--mark-w, 0px); height: 2px; background: var(--accent);
+  translate: var(--mark-x, 0px); pointer-events: none;
+}
+[role="tablist"].slides::after { transition: translate 0.16s var(--ease), width 0.16s var(--ease); }
+#nav-areas::after { top: 2px; bottom: 2px; height: auto; z-index: -1; border-radius: 0.25rem; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* 短い範囲を開いた時の右側は、範囲の外だと分かる斜線にする(空白に見えないように) */
+#roll-scroll::after { content: ""; flex: 1; min-width: 0; align-self: stretch; background: repeating-linear-gradient(135deg, transparent 0 0.45rem, color-mix(in srgb, var(--text) 5%, transparent) 0.45rem 0.5rem); }
+
+#roll-bar [hidden] { display: none; }

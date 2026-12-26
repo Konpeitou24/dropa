@@ -201,3 +201,13 @@ test("the plug-in manager lists, filters, stars and closes", async () => {
   assert.ok(await page.locator("#plugins").isHidden());
   assert.deepEqual(page.errors, []);
 });
+
+test("no source file grows past 600 lines", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const root = path.join(__dirname, "..", "..");
+  const long = ["ui", "src", "tests"].flatMap((folder) => fs.readdirSync(path.join(root, folder), { recursive: true })
+    .map((name) => path.join(folder, name)))
+    .filter((name) => !name.includes("node_modules") && /\.(cpp|h|js|css|html)$/.test(name))
+    .filter((name) => fs.readFileSync(path.join(root, name), "utf8").split("\n").length > 600);
+  assert.deepEqual(long, []);
+});

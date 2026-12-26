@@ -1,0 +1,40 @@
+/* テーマは色の変数だけを差し替える */
+:root { --bg: #11131f; --panel: #1c1f33; --text: #e9ebff; --accent: #8b9bff; --accent2: #ff8fd0; }
+:root[data-theme="candy"] { --bg: #fff5fb; --panel: #ffffff; --text: #4a2f55; --accent: #ff7ab8; --accent2: #7ac7ff; }
+:root[data-theme="mint"] { --bg: #0f1a19; --panel: #172826; --text: #e4fff8; --accent: #4fe0b6; --accent2: #ffe27a; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+/* 画面の大きさに合わせ、さらに設定の「大きさ」を掛ける */
+html { --scale: 1.16; font-size: calc(clamp(12px, 0.3vw + 0.9vh, 14px) * var(--scale)); }
+:root[data-size="small"] { --scale: 1; }
+:root[data-size="large"] { --scale: 1.32; }
+body {
+  height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  font-family: "Dropa Latin", "Dropa JP", "Segoe UI", "Yu Gothic UI", sans-serif; user-select: none;
+}
+:root { --header: 2.4rem; }
+header {
+  display: flex; align-items: stretch; flex-shrink: 0; gap: 1rem;
+  height: var(--header); padding-left: 0.8rem; background: var(--panel);
+  app-region: drag;
+}
+h1 {
+  align-self: center; font-size: 1.1rem; letter-spacing: 0.08em;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible { outline: 0.15rem solid var(--accent2); }
+svg { stroke-linejoin: round; }
+.toolbar { display: flex; align-items: center; gap: 0.3rem; app-region: no-drag; }
+.tools { display: flex; align-items: stretch; margin-left: auto; gap: 0.8rem; app-region: no-drag; }
+.window-buttons { display: flex; }
+.window-buttons button { display: flex; align-items: center; justify-content: center; width: 2.8rem; }
+.window-buttons button:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.window-buttons button[data-window="close"]:hover { background: #e5484d; color: #fff; }
+.window-buttons svg { width: 1rem; height: 1rem; stroke-width: 1.8; }
+.icon-restore, .maximized .icon-max { display: none; }
+.maximized .icon-restore { display: block; }
+#resize-top { position: fixed; inset: 0 0 auto 0; height: 0.3rem; cursor: ns-resize; app-region: no-drag; }
+.maximized #resize-top { display: none; }

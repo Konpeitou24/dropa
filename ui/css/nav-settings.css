@@ -1,0 +1,34 @@
+/* 画面の切り替え: タブは塗り、その中のページは下線。二段構えが一目で分かるように */
+#nav { display: flex; align-items: stretch; gap: 0.6rem; min-width: 0; app-region: no-drag; }
+#nav-areas { align-self: center; display: flex; gap: 2px; padding: 2px; border-radius: 0.35rem; background: color-mix(in srgb, var(--text) 8%, transparent); }
+#nav-pages { display: flex; border-left: 1px solid color-mix(in srgb, var(--text) 15%, transparent); padding-left: 0.3rem; }
+#nav button { display: flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; opacity: 0.6; }
+#nav button[hidden] { display: none; }
+#nav button:hover, #nav button[aria-selected="true"] { opacity: 1; }
+#nav svg { width: 0.95rem; height: 0.95rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; }
+#nav svg:has(use[href="#i-music"], use[href="#i-gear"], use[href="#i-desktop"]) { stroke-width: 1.8; }
+#nav-areas button { padding: 0.15rem 0.6rem; border-radius: 0.25rem; }
+#nav-pages button { padding: 0 0.55rem; }
+body:not(.has-project)[data-area="work"] #nav-pages { display: none; }
+.has-project h1 { display: none; }
+/* 「環境」のページは、上の帯の下を覆う */
+#settings, #plugins { position: fixed; inset: var(--header) 0 0 0; z-index: 9; background: var(--bg); }
+#settings[hidden], #plugins[hidden] { display: none; }
+#settings { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.4rem 0.9rem 0.7rem; }
+.settings-body {
+  min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+}
+#settings [role="group"] { padding: 0.6rem; background: var(--panel); border-radius: 0.3rem; }
+#settings h3 { font-size: 0.85rem; font-weight: 600; opacity: 0.7; margin-bottom: 0.2rem; }
+.swatch { width: 1rem; aspect-ratio: 1; border-radius: 50%; flex-shrink: 0; }
+[data-theme-name="night"] .swatch { background: linear-gradient(135deg, #11131f 50%, #8b9bff 50%); }
+[data-theme-name="candy"] .swatch { background: linear-gradient(135deg, #fff5fb 50%, #ff7ab8 50%); }
+[data-theme-name="mint"] .swatch { background: linear-gradient(135deg, #0f1a19 50%, #4fe0b6 50%); }
+#settings .choices { display: flex; gap: 0.2rem; }
+#settings .choices > button { flex: 1; justify-content: center; white-space: nowrap; }
+[data-theme-name][aria-pressed="true"], [data-size-name][aria-pressed="true"], [data-style-name][aria-pressed="true"], [data-bars][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.switch { width: 1.7rem; height: 0.95rem; border-radius: 1rem; flex-shrink: 0; position: relative; background: color-mix(in srgb, currentColor 25%, transparent); transition: background 0.1s var(--ease); }
+.switch::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: currentColor; transition: transform 0.1s var(--ease); }
+#auto-skip[aria-pressed="true"] .switch { background: var(--accent); }
+#auto-skip[aria-pressed="true"] .switch::after { transform: translateX(0.75rem); }

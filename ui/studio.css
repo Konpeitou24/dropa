@@ -1,5 +1,5 @@
 /* 標準スタイル。機材のような黒。色はここで決め、角は立てて、区切りは細い線。
-   kawaii(style.css のまま)を壊さないように、すべて :root[data-style="studio"] の下に書く */
+   kawaii(css/ のまま)を壊さないように、すべて :root[data-style="studio"] の下に書く */
 :root[data-style="studio"] {
   --bg: #141518; --panel: #1b1d21; --text: #d9dce1; --accent: #6fb7d6; --accent2: #e8eaed;
   --header: 3.3rem; --line: #2b2e34; --well: #0e0f12; --mono: Consolas, "Cascadia Mono", monospace;

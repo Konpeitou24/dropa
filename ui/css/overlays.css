@@ -1,0 +1,44 @@
+/* 右クリックのメニュー */
+.menu { position: fixed; z-index: 20; display: flex; flex-direction: column; padding: 0.25rem; min-width: 15rem; max-height: calc(100vh - 8px); overflow-y: auto; background: var(--panel); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 0.45rem; box-shadow: 0 0.5rem 1.4rem #0009; }
+.menu button { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.5rem; background: none; border: 0; border-radius: 0.3rem; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.menu button:disabled { opacity: 0.35; cursor: default; }
+.menu svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.menu .label { flex: 1; white-space: nowrap; }
+.menu .hint { font-size: 0.72rem; opacity: 0.55; }
+.menu hr { border: 0; border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent); margin: 0.2rem 0.3rem; }
+/* 範囲選択 */
+.select-box { position: absolute; z-index: 1; pointer-events: none; min-width: 0.6rem; min-height: 0.6rem; border: 1px solid var(--accent2); border-radius: 0.15rem; background: color-mix(in srgb, var(--accent2) 16%, transparent); }
+#grid.selecting, #grid.selecting .note { cursor: cell; }
+/* 和音名 */
+#chord-lane { display: flex; flex-shrink: 0; height: 1.4rem; margin-bottom: 0.1rem; }
+#chord-lane > span { width: var(--keys); flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 0.4rem; font-size: 0.72rem; opacity: 0.6; }
+#chord-view { flex: 1; min-width: 0; overflow: hidden; }
+#chords { position: relative; height: 100%; }
+.chord { position: absolute; top: 0; bottom: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 0.25rem; font-size: 0.82rem; font-weight: 700; line-height: 1.4rem; border-left: 2px solid var(--accent2); background: color-mix(in srgb, var(--accent2) 10%, transparent); }
+/* 和音に数えない音(奏法指示など)は斜線 */
+.note.off-chord { opacity: 0.6; background-image: repeating-linear-gradient(135deg, transparent 0 3px, #0007 3px 6px); }
+/* 薄く重ねた他のトラック */
+#peek-notes { position: absolute; inset: 0; pointer-events: none; }
+.shade { position: absolute; top: calc(var(--row) * var(--row-h) + 1px); height: calc(var(--row-h) - 2px); border-radius: 0.2rem; background: hsl(var(--hue) 70% 65% / 0.24); border: 1px solid hsl(var(--hue) 70% 70% / 0.45); }
+.track-head .peek { display: flex; padding: 0.1rem; background: none; border: 0; border-radius: 0.2rem; color: inherit; opacity: 0.4; cursor: pointer; }
+.track-head .peek svg { width: 1rem; height: 1rem; }
+.track-head .peek[aria-pressed="true"] { opacity: 1; color: var(--accent2); }
+
+/* 中ボタンで掴んで動かしている間 */
+#playhead.away { visibility: hidden; }
+body.panning, body.panning * { cursor: grabbing !important; }
+body.panning #playhead, body.panning .focus { transition: none; }
+
+/* 目盛りは押して再生位置を移せる */
+#ruler, #roll-ruler { cursor: pointer; }
+#roll-ruler-lane { display: flex; flex-shrink: 0; height: 2rem; margin-bottom: 0.1rem; }
+#roll-ruler-lane > span { width: var(--keys); flex-shrink: 0; }
+#roll-ruler-view { flex: 1; min-width: 0; overflow: hidden; background: var(--bg); }
+#roll-ruler { display: flex; height: 100%; }
+#roll-ruler .bar { flex: 1 1 0; transform: none; }
+#roll-ruler .bar b { text-align: left; padding-left: 0.15rem; }
+
+/* トラックリストの音量 */
+.vol { flex-shrink: 0; width: 2.5rem; font-size: 0.72rem; font-variant-numeric: tabular-nums; text-align: right; opacity: 0.75; border-radius: 0.3rem; cursor: ns-resize; touch-action: none; }
+.vol.wide { cursor: ew-resize; }
