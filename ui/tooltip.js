@@ -16,7 +16,11 @@ function hideTip() {
 function placeTip() {
   const owner = tip.owner;
   if (!owner?.isConnected) return hideTip();
-  tip.node.textContent = owner.dataset.tip;
+  // キーで呼べる操作は、薄い区切りの右にキーを並べる
+  const keys = (owner.dataset.keys ?? "").split(" ").filter(Boolean);
+  const row = element("span", "tip-keys");
+  row.append(...keys.map((key) => element("kbd", null, key)));
+  tip.node.replaceChildren(element("span", null, owner.dataset.tip), ...(keys.length ? [row] : []));
   tip.node.hidden = false;
   const own = tip.node.getBoundingClientRect(), gap = 6;
   // 部品ではなくカーソルを基準に、すぐ上へ。画面の上端で入らない時は、矢印のすぐ下へ

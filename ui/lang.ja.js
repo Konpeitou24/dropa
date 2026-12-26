@@ -23,8 +23,8 @@ window.LANG = {
   "toolbar.home": "保存して最初の画面へ",
   "toolbar.addTrack.tip": "仮音源トラックを追加",
 
-  "transport.play": "再生({0})",
-  "transport.stop": "停止({0})",
+  "transport.play": "再生",
+  "transport.stop": "停止",
   "transport.metronome": "メトロノーム",
   "status.audioFailed": "音声の出力先が使えません",
 
@@ -80,9 +80,9 @@ window.LANG = {
   "nav.env": "環境",
   "nav.env.tip": "環境: プラグインや表示の設定",
   "page.edit": "編集",
-  "page.edit.tip": "トラックとピアノロール({0} で切り替え)",
+  "page.edit.tip": "トラックとピアノロール",
   "page.mixer": "ミキサー",
-  "page.mixer.tip": "ミキサー({0} / {1})",
+  "page.mixer.tip": "ミキサー",
   "page.plugins": "プラグイン",
   "page.plugins.tip": "VST3 の管理",
   "page.look": "表示と操作",
@@ -152,7 +152,7 @@ window.LANG = {
   "roll.bar": "BAR",
   "roll.shorter": "範囲を1小節縮める",
   "roll.longer": "範囲を1小節広げる",
-  "roll.close": "閉じる(Esc)",
+  "roll.close": "閉じる",
 
   "status.dirty": "未保存の変更があります",
   "status.saveFailed": "保存できませんでした",

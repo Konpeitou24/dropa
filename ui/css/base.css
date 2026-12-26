@@ -33,6 +33,8 @@ button:focus-visible { outline: 0.15rem solid var(--accent2); }
 svg { stroke-linejoin: round; }
 #tooltip { position: fixed; z-index: 50; max-width: min(20rem, 90vw); padding: 0.25rem 0.55rem; background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); border-radius: 0.3rem; box-shadow: 0 0.3rem 0.8rem #0007; font-size: var(--fs-s); line-height: 1.5; pointer-events: none; animation: tip-in 0.1s ease-out; }
 #tooltip[hidden] { display: none; }
+.tip-keys { display: inline-flex; gap: 0.25rem; margin-left: 0.5rem; padding-left: 0.5rem; border-left: 1px solid color-mix(in srgb, var(--text) 18%, transparent); vertical-align: middle; }
+.tip-keys kbd { font: inherit; line-height: 1.3; padding: 0 0.3rem; border-radius: 0.2rem; background: color-mix(in srgb, var(--text) 10%, transparent); opacity: 0.75; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(0.2rem); } }
 .toolbar { display: flex; align-items: center; gap: 0.3rem; app-region: no-drag; }
 .tools { display: flex; align-items: stretch; margin-left: auto; gap: 0.8rem; app-region: no-drag; }

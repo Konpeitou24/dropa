@@ -335,6 +335,12 @@ test("hints use the app's own tooltip, never the system one", async () => {
     return { y, shown: await page.locator("#tooltip").boundingBox() };
   };
   const low = await near("#roll-close", 0.5, 0.8);
+  // shortcut keys sit apart from the text, and follow the current assignment
+  assert.deepEqual(await page.locator("#tooltip kbd").allInnerTexts(), ["Esc"]);
+  assert.equal(await page.locator("#tooltip > span").first().innerText(), "閉じる");
+  await page.evaluate(() => { customKeys = { "transport.toggle": ["KeyP"] }; showShortcutTitles(); });
+  await near("#play", 0.5, 0.5);
+  assert.deepEqual(await page.locator("#tooltip kbd").allInnerTexts(), ["P"]);
   assert.ok(Math.abs(low.y - (low.shown.y + low.shown.height) - 6) < 2);
   const high = await near("#metronome", 0.5, 0.3);
   assert.ok(Math.abs(high.shown.y - high.y - 22) < 2);

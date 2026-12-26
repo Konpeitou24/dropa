@@ -57,11 +57,19 @@ const shortcutText = (command) => (keysOf(command)[0] ? chordText(keysOf(command
 
 const wheelAction = (chord) => Object.keys(shortcutGroups.wheel).find((action) => keysOf(action).includes(chord));
 
-// 割り当てを書いてある説明を、今のキーに合わせる
+// 説明の吹き出しに添えるキー(data-keys)を、今の割り当てに合わせる。説明の文にはキーを書かない
 function showShortcutTitles() {
-  $("play").title = t(document.body.classList.contains("playing") ? "transport.stop" : "transport.play", shortcutText("transport.toggle"));
-  document.querySelector('[data-page="edit"]').title = t("page.edit.tip", shortcutText("page.next"));
-  document.querySelector('[data-page="mixer"]').title = t("page.mixer.tip", shortcutText("page.next"), shortcutText("mixer.toggle"));
+  $("play").title = t(document.body.classList.contains("playing") ? "transport.stop" : "transport.play");
+  const show = (node, ...commands) => {
+    node.dataset.keys = commands.filter((id) => keysOf(id).length).map(shortcutText).join(" ");
+  };
+  show($("play"), "transport.toggle");
+  const edit = document.querySelector('[data-page="edit"]'), mixer = document.querySelector('[data-page="mixer"]');
+  edit.title = t("page.edit.tip");
+  mixer.title = t("page.mixer.tip");
+  show(edit, "page.next");
+  show(mixer, "page.next", "mixer.toggle");
+  $("roll-close").dataset.keys = chordText("Escape");
 }
 
 function commandsFor(chord) {
