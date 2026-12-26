@@ -274,6 +274,17 @@ int main() {
     check(viewModel.isPlaying(), "plays again after failure");
     viewModel.closeProject();
 
+    viewModel.handle(command({{"type", "create"}, {"name", "marks"}, {"bpm", 120}}));
+    viewModel.handle(command({{"type", "addTrack"}}));
+    const int marked = view.state["tracks"][0]["id"];
+    viewModel.handle(command({{"type", "setNotes"}, {"track", marked}, {"from", 0}, {"to", 4},
+                              {"notes", json::array({json::array({24, 0.0, 1.0, 1}), json::array({60, 0.0, 1.0, 9})})}}));
+    viewModel.closeProject();
+    viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(folder / "marks.dropa")}}));
+    const json saved = view.state["tracks"][0]["notes"];
+    check(saved[0][3] == 1 && saved[1][3] == 2, "chord marks are saved and clamped");
+    viewModel.closeProject();
+
     std::ofstream(root / "broken.dropa") << "not a zip";
     viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(root / "broken.dropa")}}));
     check(view.error == "open" && view.state.is_null(), "broken file");

@@ -109,7 +109,8 @@ void MainViewModel::renameTrack(int id, const std::string& name) {
 void MainViewModel::setNotes(const json& request) {
     std::vector<Note> notes;
     for (const json& item : request.at("notes")) {
-        notes.push_back({item.at(0).get<int>(), item.at(1).get<double>(), item.at(2).get<double>()});
+        notes.push_back({item.at(0).get<int>(), item.at(1).get<double>(), item.at(2).get<double>(),
+                         item.size() > 3 ? item.at(3).get<int>() : 0});
     }
     if (project_->setNotes(request.at("track").get<int>(), request.at("from").get<double>(),
                            request.at("to").get<double>(), notes)) {
@@ -241,7 +242,7 @@ void MainViewModel::publishState() {
         json tracks = json::array();
         for (const Track& track : project_->tracks()) {
             json notes = json::array();
-            for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length});
+            for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord});
             const ChannelStrip& s = track.strip;
             tracks.push_back({{"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});

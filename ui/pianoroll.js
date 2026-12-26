@@ -2,10 +2,11 @@
 
 // ピアノロール。太い線が小節、中くらいの線が拍、細い線が16分。
 //   空きを押して引く: 押した所からマウスの位置までのノートを置く(押すだけなら1マス)
-//   ノートをドラッグ: 移動 / 右端をドラッグ: 長さ / 右クリックか Delete: 消す
+//   ノートをドラッグ: 移動 / 右端をドラッグ: 長さ / Ctrl+クリック: 選択に足す / Delete: 消す
+//   右ボタンの操作(メニューと範囲選択)は edit.js
 const kLowPitch = 0, kHighPitch = 127, kStep = 0.25;  // MIDI の全音域(C-1〜G9)
 let notes = [];     // 表示中の範囲で始まるノート [pitch, start(範囲の先頭から), length]
-let selectedNote = -1;
+let selection = new Set();  // 選んだノート(edit.js の keyOf)
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
 
 let closing = null;  // 閉じる動きの途中
@@ -23,7 +24,7 @@ function openRoll() {
   const wasClosed = !rollOpen();
   const key = `${focus.track}:${focus.from}`;
   const moved = key !== shown;
-  if (moved) selectedNote = -1;
+  if (moved) selection.clear();
   shown = key;
   closing?.cancel();
   closing = null;
@@ -44,7 +45,8 @@ function openRoll() {
 }
 
 function closeRoll(immediately = false) {
-  selectedNote = -1;
+  selection.clear();
+  closeMenu();
   shown = "";
   const panel = $("roll");
   const wasOpen = rollOpen();
@@ -65,7 +67,8 @@ function renderRoll() {
   const track = rollTrack();
   if (!track) return closeRoll();
   const length = rollLength();
-  notes = track.notes.filter((n) => n[1] >= focus.from && n[1] < focus.to).map(([p, s, l]) => [p, s - focus.from, l]);
+  notes = track.notes.filter((n) => n[1] >= focus.from && n[1] < focus.to)
+    .map(([p, s, l, c]) => [p, s - focus.from, l, c ?? 0]);
   const firstBar = focus.from / 4 + 1, lastBar = focus.to / 4;
   const bars = firstBar === lastBar ? t("roll.bar", firstBar) : t("roll.bars", firstBar, lastBar);
   $("roll-name").textContent = `${trackName(track)} ・ ${bars}`;
@@ -90,6 +93,7 @@ function renderRoll() {
     line.style.left = `${(beat / length) * 100}%`;
   }
   for (let step = count; step < kept.length; step++) leave(kept[step], [{ opacity: 1 }, { opacity: 0 }]);
+  renderPeek();
   renderNotes();
   moveRollHead();
 }
@@ -117,6 +121,7 @@ function renderNotes() {
     layer.append(node);
   }
   const { pairs, rest } = pairNodes(noteNodes(), notes);
+  const excluded = excludedNotes(notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]));
   notes.forEach((value, i) => {
     let node = pairs[i];
     if (!node) {
@@ -130,82 +135,104 @@ function renderNotes() {
     }
     node.value = [...value];
     node.dataset.index = i;
-    node.classList.toggle("selected", i === selectedNote);
+    node.classList.toggle("selected", selection.has(keyOf(value)));
+    node.classList.toggle("off-chord", excluded.has(i));
   });
   for (const node of rest) popOut(node);
+  renderChords();
 }
 
 const sendNotes = () => send({ type: "setNotes", track: focus.track, from: focus.from, to: focus.to,
-  notes: notes.map(([p, s, l]) => [p, focus.from + s, l]) });
-
-function deleteNote(index) {
-  notes.splice(index, 1);
-  selectedNote = -1;
-  renderNotes();
-  sendNotes();
-}
+  notes: notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]) });
 
 function onGridPointer(event) {
   if (!rollOpen()) return;
+  if (event.button === 2) return rightPress(event);
+  if (event.button !== 0) return;
+  event.preventDefault();
   const length = rollLength();
   const grid = $("grid"), box = grid.getBoundingClientRect();
   const rowHeight = box.height / (kHighPitch - kLowPitch + 1);
   const beatWidth = box.width / length;
   let node = event.target.closest(".note:not(.carried)");
-  if (event.button === 2) return erase(event);
-  if (event.button !== 0) return;
-  event.preventDefault();
 
   let resizing = event.target.classList.contains("grip");
   const created = !node;
+  let index;
   if (created) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
     const pitch = kHighPitch - Math.floor((event.clientY - box.y) / rowHeight);
-    notes.push([pitch, start, kStep]);
-    selectedNote = notes.length - 1;
+    index = notes.push([pitch, start, kStep, 0]) - 1;
+    selection = new Set([keyOf(notes[index])]);
     resizing = true;
   } else {
-    selectedNote = Number(node.dataset.index);
+    index = Number(node.dataset.index);
+    const key = keyOf(notes[index]);
+    if (event.ctrlKey || event.shiftKey) {  // 選択に足す・外す
+      if (!selection.delete(key)) selection.add(key);
+      return renderNotes();
+    }
+    if (!selection.has(key)) selection = new Set([key]);
   }
   renderNotes();
-  node = $("notes").querySelector(`[data-index="${selectedNote}"]`);
+  node = $("notes").querySelector(`[data-index="${index}"]`);
   if (!node) return;
 
-  // 引いている間は、ノートは指にそのままついてきて、置かれる場所を影で示す。離すと影へ滑り込む
-  const note = notes[selectedNote], [pitch, start, noteWidth] = note;
-  const ghost = element("div", "note ghost");
+  // 選んだ音はまとめて動く。引いている間は指にそのままついてきて、置かれる場所を影で示す
+  const group = notes.map((_, i) => i).filter((i) => selection.has(keyOf(notes[i])));
+  const nodes = group.map((i) => $("notes").querySelector(`[data-index="${i}"]`));
+  const origin = group.map((i) => [...notes[i]]);
+  const [pitch, start, noteWidth] = notes[index];
+  const ghosts = group.map(() => element("div", "note ghost"));
+  const within = (value, low, high) => Math.min(high, Math.max(low, value));
+  const bound = (pick, low, high) => (delta) => within(delta, low - Math.min(...origin.map(pick)), high - Math.max(...origin.map(pick)));
+  const rowsWithin = bound((n) => n[0], kLowPitch, kHighPitch), beatsWithin = bound((n) => n[1], 0, length - kStep);
   let changed = created;
   preview(pitch);
   let heard = pitch;
   drag(grid, event, (dx, dy) => {
-    if (!ghost.isConnected) {
-      $("notes").prepend(ghost);
-      jump(ghost, () => placeNote(ghost, note));
-      node.classList.add("dragging");
+    if (!ghosts[0].isConnected) {
+      $("notes").prepend(...ghosts);
+      group.forEach((i, k) => { jump(ghosts[k], () => placeNote(ghosts[k], notes[i])); nodes[k].classList.add("dragging"); });
     }
-    const beats = dx / beatWidth;
-    const steps = Math.round(beats / kStep) * kStep;
-    const within = (value, low, high) => Math.min(high, Math.max(low, value));
+    let delta, up, along;
     if (resizing) {
       // 右端はマウスの位置。影は、マウスのあるマスの終わりまで(左へ行き過ぎても1マスは残る)
       const end = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
-      note[2] = within(Math.ceil(end / kStep - 1e-6) * kStep - start, kStep, length - start);
-      placeNote(node, [pitch, start, within(end - start, kStep, length - start)]);
+      delta = within(Math.ceil(end / kStep - 1e-6) * kStep - start, kStep, length - start) - noteWidth;
+      along = end - start - noteWidth;
     } else {
-      const rows = dy / rowHeight;
-      note[0] = within(pitch - Math.round(rows), kLowPitch, kHighPitch);
-      note[1] = within(start + steps, 0, length - kStep);
-      placeNote(node, [within(pitch - rows, kLowPitch, kHighPitch), within(start + beats, 0, length - kStep), noteWidth]);
+      up = rowsWithin(-Math.round(dy / rowHeight));
+      along = beatsWithin(dx / beatWidth);
+      delta = beatsWithin(Math.round(dx / beatWidth / kStep) * kStep);
     }
-    placeNote(ghost, note);
-    if (note[0] !== heard) preview(heard = note[0]);  // 高さが変わるたびに鳴らす
+    group.forEach((i, k) => {
+      const [p, s, l] = origin[k];
+      if (resizing) {
+        notes[i][2] = within(l + delta, kStep, length - s);
+        placeNote(nodes[k], [p, s, within(l + along, kStep, length - s)]);
+      } else {
+        notes[i][0] = p + up;
+        notes[i][1] = s + delta;
+        placeNote(nodes[k], [p + rowsWithin(-dy / rowHeight), s + along, l]);
+      }
+      placeNote(ghosts[k], notes[i]);
+    });
+    selection = new Set(group.map((i) => keyOf(notes[i])));
+    if (notes[index][0] !== heard) preview(heard = notes[index][0]);  // 高さが変わるたびに鳴らす
     changed = true;
-  }, () => {
-    ghost.remove();
-    node.classList.remove("dragging");
-    placeNote(node, note);
-    node.value = [...note];
-    if (changed) sendNotes();
+  }, (moved) => {
+    ghosts.forEach((ghost) => ghost.remove());
+    group.forEach((i, k) => {
+      nodes[k].classList.remove("dragging");
+      placeNote(nodes[k], notes[i]);
+      nodes[k].value = [...notes[i]];
+    });
+    if (!moved && !created) {  // 動かさずに離したら、その音だけを選ぶ
+      selection = new Set([keyOf(notes[index])]);
+      renderNotes();
+    }
+    if (changed) { renderChords(); sendNotes(); }
   });
 }
 

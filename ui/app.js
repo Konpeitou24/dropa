@@ -208,15 +208,20 @@ function createTrackElement(track) {
   remove.title = t("track.remove");
   remove.append(icon("cross"));
   remove.addEventListener("click", () => send({ type: "removeTrack", id: track.id }));
+  const peek = element("button", "peek");
+  peek.title = t("track.peek");
+  peek.setAttribute("aria-pressed", String(peeked().has(track.id)));
+  peek.append(icon("peek"));
+  peek.addEventListener("click", () => togglePeek(track.id));
   // 左は名前と操作、右は時間軸のレーン(MIDI などを置く場所)
   const head = element("div", "track-head");
-  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), remove);
+  head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = track.name;
   item.classList.toggle("selected", track.id === selectedTrack);
   item.addEventListener("pointerdown", (event) => {
-    if (!remove.contains(event.target)) selectTrack(track.id);
+    if (!remove.contains(event.target) && !peek.contains(event.target)) selectTrack(track.id);
   });
   return item;
 }

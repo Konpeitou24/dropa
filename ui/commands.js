@@ -19,7 +19,14 @@ const commands = {
   "mixer.toggle": { enabled: () => !!project, run: () => showMixer(!mixerOpen()) },
   "mixer.close": { enabled: () => mixerOpen(), run: () => showMixer(false) },
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
-  "edit.delete": { enabled: () => rollOpen() && !mixerOpen() && selectedNote >= 0, run: () => deleteNote(selectedNote) },
+  "edit.delete": { enabled: () => !mixerOpen() && hasSelection(), run: () => deleteSelection() },
+  "edit.copy": { enabled: () => !mixerOpen() && hasSelection(), run: () => copySelection() },
+  "edit.cut": { enabled: () => !mixerOpen() && hasSelection(), run: () => cutSelection() },
+  "edit.paste": { enabled: () => !mixerOpen() && rollOpen() && clipboard.length > 0,
+    run: () => pasteAt(hoverBeat >= focus.from && hoverBeat < focus.to ? hoverBeat : focus.from) },
+  "edit.selectAll": { enabled: () => !mixerOpen() && rollOpen(), run: () => selectAll() },
+  "edit.duplicate": { enabled: () => !mixerOpen() && hasSelection(), run: () => duplicate("after") },
+  "edit.duplicateBar": { enabled: () => !mixerOpen() && hasSelection(), run: () => duplicate("bar") },
   "settings.close": { enabled: () => !$("settings").hidden, run: () => showSettings(false) },
 };
 

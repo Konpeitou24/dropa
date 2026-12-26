@@ -32,6 +32,8 @@ function showPreviewButton() {
 }
 
 // ---- 下書き: 押した所から置かれる(長さは引いて決める) ----
+let hoverBeat = null;  // 最後にマウスがあった拍(Ctrl+V の貼り先)
+
 function hideHover() {
   $("hover").hidden = true;
   for (const key of $("keys").querySelectorAll(".hovered")) key.classList.remove("hovered");
@@ -51,38 +53,12 @@ function showHover(event) {
   if (!rollOpen() || event.buttons || event.target.closest(".note:not(.carried)")) return hideHover();
   const { pitch, beat } = pointOnGrid(event);
   if (beat >= rollLength()) return hideHover();
+  hoverBeat = focus.from + beat;
   const ghost = $("hover");
   const apply = () => placeNote(ghost, [pitch, beat, kStep]);
   if (ghost.hidden) { ghost.hidden = false; jump(ghost, apply); }
   else apply();
   [...$("keys").children].forEach((key, row) => key.classList.toggle("hovered", row === kHighPitch - pitch));
-}
-
-// 右ボタンを押したままなぞると、触れたノートを続けて消す
-function erase(event) {
-  const grid = $("grid");
-  let removed = false;
-  const wipe = (e) => {
-    const node = document.elementFromPoint(e.clientX, e.clientY)?.closest("#notes .note:not(.carried):not(.leaving)");
-    if (!node) return;
-    notes.splice(Number(node.dataset.index), 1);
-    selectedNote = -1;
-    removed = true;
-    renderNotes();
-  };
-  grid.classList.add("erasing");
-  wipe(event);
-  grid.setPointerCapture(event.pointerId);
-  grid.addEventListener("pointermove", wipe);
-  const end = () => {
-    grid.removeEventListener("pointermove", wipe);
-    grid.removeEventListener("pointerup", end);
-    grid.removeEventListener("pointercancel", end);
-    grid.classList.remove("erasing");
-    if (removed) sendNotes();
-  };
-  grid.addEventListener("pointerup", end);
-  grid.addEventListener("pointercancel", end);
 }
 
 // ---- 大きさ: Ctrl+ホイールで縦、Ctrl+Shift+ホイールで横。指している場所は動かさない ----

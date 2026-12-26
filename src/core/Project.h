@@ -9,6 +9,7 @@ struct Note {
     int pitch;  // MIDI ノート番号(60 = C4)
     double start;
     double length;
+    int chord = 0;  // 和音の予想: 0=自動 / 1=外す / 2=入れる
 };
 
 constexpr double kMaxGain = 2.0;  // 約 +6dB
