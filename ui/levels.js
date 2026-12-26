@@ -4,7 +4,10 @@
 const kFloorDb = -48;  // メーターの下の端
 const kColorDefaults = { warn: -12, over: -3 };
 const meterColors = { ...kColorDefaults, ...load("meterColors", {}) };
-const kLampHold = 1500;  // 超えなくなってから消えるまで(ミリ秒)。一瞬の超えも見逃さない長さ
+// ランプの時間(秒)。hold は超えなくなってから点いている長さ、fade は徐々に消える長さ
+const kTimeDefaults = { hold: 0.5, fade: 0 };
+const kTimeLimits = { hold: [0.1, 3], fade: [0, 2] };
+const meterTimes = { ...kTimeDefaults, ...load("meterTimes", {}) };
 
 // メーターの中の高さ(0〜1)
 const meterAt = (db) => Math.min(1, Math.max(0, 1 - db / kFloorDb));
@@ -20,7 +23,7 @@ function lightLamp(node, truePeak) {
   if (!node || truePeak <= 1) return;
   node.classList.add("over");
   clearTimeout(node.holdTimer);
-  node.holdTimer = setTimeout(() => node.classList.remove("over"), kLampHold);
+  node.holdTimer = setTimeout(() => node.classList.remove("over"), meterTimes.hold * 1000);
 }
 
 // ---- 色が変わる位置の調整(環境) ----
@@ -52,6 +55,58 @@ function applyMeterColors() {
   window.drawWave?.();
 }
 
+// ---- ランプの時間の調整(環境) ----
+// 見本のランプを、今の設定で一度光らせる
+function tryLamp() {
+  lightLamp($("meter-sample"), 2);
+}
+
+function setMeterTime(name, seconds) {
+  const [low, high] = kTimeLimits[name];
+  meterTimes[name] = Math.round(Math.min(high, Math.max(low, seconds)) * 10) / 10;
+  applyMeterTimes();
+}
+
+function applyMeterTimes() {
+  document.documentElement.style.setProperty("--lamp-fade", `${meterTimes.fade}s`);
+  for (const name of ["hold", "fade"]) {
+    const track = $(`meter-${name}`);
+    track.style.setProperty("--v", meterTimes[name] / kTimeLimits[name][1]);
+    track.setAttribute("aria-valuenow", String(meterTimes[name]));
+    $(`meter-${name}-value`).textContent = t("meter.seconds", meterTimes[name].toFixed(1));
+  }
+}
+
+function commitMeterTimes() {
+  store("meterTimes", meterTimes);
+  tryLamp();
+}
+
+function buildMeterTimes() {
+  for (const name of ["hold", "fade"]) {
+    const track = $(`meter-${name}`);
+    track.setAttribute("aria-label", t(`meter.${name}`));
+    track.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const box = track.getBoundingClientRect();
+      const at = (x) => setMeterTime(name, ((x - box.x) / box.width) * kTimeLimits[name][1]);
+      at(event.clientX);
+      drag(track, event, (dx) => at(event.clientX + dx), commitMeterTimes);
+    });
+    track.addEventListener("keydown", (event) => {
+      const step = { ArrowLeft: -0.1, ArrowRight: 0.1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMeterTime(name, meterTimes[name] + step);
+      commitMeterTimes();
+    });
+  }
+  $("meter-sample").addEventListener("click", tryLamp);
+  applyMeterTimes();
+}
+
 function buildMeterColors() {
   for (const name of ["warn", "over"]) {
     const handle = $(`meter-${name}`);
@@ -74,9 +129,13 @@ function buildMeterColors() {
   }
   $("meter-reset").addEventListener("click", () => {
     Object.assign(meterColors, kColorDefaults);
+    Object.assign(meterTimes, kTimeDefaults);
     applyMeterColors();
+    applyMeterTimes();
+    store("meterTimes", meterTimes);
     store("meterColors", meterColors);
   });
   applyMeterColors();
 }
 buildMeterColors();
+buildMeterTimes();

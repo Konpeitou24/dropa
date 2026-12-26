@@ -44,7 +44,7 @@
 /* メーターの右の、割れたことを知らせるランプ */
 .lamps { display: flex; align-self: flex-start; gap: 0.15rem; margin-left: 0.1rem; }
 /* 縦横が同じ小さな丸。つく時はすぐ、消える時は少しだけなじませる */
-.lamp { flex-shrink: 0; width: 0.4rem; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--meter-over) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); transition: background-color 0.25s, box-shadow 0.25s; }
+.lamp { flex-shrink: 0; width: 0.4rem; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--meter-over) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); transition: background-color var(--lamp-fade, 0s) linear, box-shadow var(--lamp-fade, 0s) linear; }
 .lamp.over { transition: none; background: #ff1f3d; box-shadow: 0 0 0.45rem #ff1f3d; }
 .db { text-align: center; flex-shrink: 0; font-size: var(--fs-s); font-variant-numeric: tabular-nums; opacity: 0.75; }
 #cells > .strip.silent .level, #cells > .strip.silent .pan, #cells > .strip.silent .db { opacity: 0.4; }

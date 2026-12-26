@@ -174,7 +174,7 @@ test("the settings tabs show one group of settings at a time", async () => {
   await page.click('[data-area="env"]');
   await page.click('[data-page="look"]');
   const shown = () => page.locator("#settings [role=group]:visible h3").allInnerTexts();
-  assert.deepEqual(await shown(), ["スタイル", "大きさ", "レベルメーターの色"]);
+  assert.deepEqual(await shown(), ["スタイル", "大きさ", "レベルメーター"]);
   await page.click('[data-section="roll"]');
   assert.deepEqual(await shown(), ["表示する小節数"]);
   await page.click('[data-section="chord"]');
@@ -336,6 +336,22 @@ test("the peak lamp lights above 0 dB, per side, and goes out by itself shortly 
   await feed(1.05);
   await feed(0.2);
   assert.deepEqual(await lit(), [true, false]);  // still held, and only the left side
-  await page.waitForTimeout(1700);
+  await page.waitForTimeout(700);
   assert.deepEqual(await lit(), [false, false]);
+});
+
+test("lamp hold and fade times can be changed in the settings", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await page.click('[data-area="env"]');
+  await page.click('[data-page="look"]');
+  assert.equal(await page.locator("#meter-hold-value").innerText(), "0.5秒");
+  assert.equal(await page.locator("#meter-fade-value").innerText(), "0.0秒");
+  const box = await page.locator("#meter-hold").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
+  assert.equal(await page.locator("#meter-hold-value").innerText(), "1.5秒");
+  await page.locator("#meter-fade").press("ArrowRight");
+  assert.equal(await page.locator("#meter-fade-value").innerText(), "0.1秒");
+  await page.click("#meter-reset");
+  assert.equal(await page.locator("#meter-hold-value").innerText(), "0.5秒");
+  assert.deepEqual(page.errors, []);
 });

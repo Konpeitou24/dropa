@@ -160,6 +160,20 @@
           <i></i>
           <button type="button" id="meter-over" role="slider"><output></output></button>
         </div>
+        <div class="time-row">
+          <span data-i18n="meter.hold"></span>
+          <div class="time-track" id="meter-hold" role="slider" tabindex="0"><i></i><b></b></div>
+          <output id="meter-hold-value"></output>
+        </div>
+        <div class="time-row">
+          <span data-i18n="meter.fade"></span>
+          <div class="time-track" id="meter-fade" role="slider" tabindex="0"><i></i><b></b></div>
+          <output id="meter-fade-value"></output>
+        </div>
+        <div class="time-row">
+          <span data-i18n="meter.sample"></span>
+          <div><button type="button" class="lamp" id="meter-sample" data-i18n-title="meter.try"></button></div>
+        </div>
         <button type="button" class="row" id="meter-reset" data-i18n="meter.reset"></button>
     </div>
     <div role="group" data-section="roll" data-i18n-label="bars.group">
