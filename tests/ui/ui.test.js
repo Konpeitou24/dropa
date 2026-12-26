@@ -535,3 +535,14 @@ test("the 808 panel turns knobs, shows and hides, and fits any screen", async ()
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("text selection and caret follow the theme, not the browser default", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  const [selection, caret] = await page.evaluate(() => [
+    getComputedStyle(document.getElementById("bpm"), "::selection").backgroundColor,
+    getComputedStyle(document.getElementById("bpm")).caretColor,
+  ]);
+  assert.notEqual(selection, "rgba(0, 0, 0, 0)");
+  assert.notEqual(caret, "rgb(233, 235, 255)");
+  assert.deepEqual(page.errors, []);
+});

@@ -30,6 +30,9 @@ h1 {
 }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 button:focus-visible { outline: 0.15rem solid var(--accent2); }
+/* 文字の選択と入力の縦線も、ブラウザ標準のままにせず、テーマの色にそろえる */
+::selection { background: color-mix(in srgb, var(--accent) 42%, transparent); color: var(--text); }
+input { caret-color: var(--accent); accent-color: var(--accent); }
 svg { stroke-linejoin: round; }
 #tooltip { position: fixed; z-index: 50; max-width: min(20rem, 90vw); padding: 0.25rem 0.55rem; background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); border-radius: 0.3rem; box-shadow: 0 0.3rem 0.8rem #0007; font-size: var(--fs-s); line-height: 1.5; pointer-events: none; animation: tip-in 0.1s ease-out; }
 #tooltip[hidden] { display: none; }
