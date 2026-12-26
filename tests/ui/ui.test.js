@@ -237,7 +237,9 @@ test("tracks are reordered by dragging, swapping rows as you go", async () => {
   const x = name.x + name.width / 2;
   await page.mouse.move(x, name.y + name.height / 2);
   await page.mouse.down();
-  await page.mouse.move(x, second.y + second.height / 2 + 4, { steps: 6 });
+  await page.mouse.move(x + 500, second.y + second.height / 2 + 4, { steps: 6 });
+  const lefts = await page.locator("#tracks .track").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().x));
+  assert.equal(new Set(lefts).size, 1, "rows never move sideways");
   await page.waitForTimeout(300);
   const tops = await page.locator("#tracks .track").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().y));
   assert.ok(tops[0] > tops[1], "the rows have swapped before the button is released");
