@@ -64,4 +64,6 @@ A `.dropa` file is a zip containing `project.json` (tracks and notes) and `sampl
 VST is a trademark of Steinberg Media Technologies GmbH.
 
 ## License
-[MIT](LICENSE)
+Copyright (C) 2026 Konpeitou
+
+Dropa is licensed under the [GNU General Public License v3.0](LICENSE).
