@@ -1,4 +1,7 @@
 // 再生と停止
+#include <algorithm>
+
+#include "../core/Drums.h"
 #include "MainViewModel.h"
 
 #include <algorithm>
@@ -60,6 +63,32 @@ void MainViewModel::tick() {
 void MainViewModel::publishTransport() {
     sentBeat_ = playing_ ? audio_.beat() : static_cast<long long>(startBeat_);
     view_.send(json{{"type", "transport"}, {"playing", playing_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
+}
+
+// 打ち込み中の試し聞き。再生と同じ音源・同じ音量で鳴らす(ミュートとソロは効かせない)
+void MainViewModel::audition(const nlohmann::json& r) {
+    const int id = r.value("id", 0);
+    PlayNote note{0.0, 0.0, std::clamp(r.at("pitch").get<int>(), 0, 127), id};
+    double seconds = 0.25;
+    Mix mix;
+    mix.master = static_cast<float>(project_->master);
+    for (const Track& track : project_->tracks()) {
+        if (track.id != id) continue;
+        if (track.drum) {
+            if (!drums::isPad(note.pitch)) return;
+            const auto loaded = track.pads.find(note.pitch);
+            note.sample = loaded != track.pads.end() ? loaded->second : drums::builtin(note.pitch);
+            if (!note.sample) return;
+        } else if (track.bass808) {
+            note.bass808 = true;
+            note.knobs808 = track.knobs808;
+            seconds = 0.5;
+        }
+        const ChannelStrip& s = track.strip;
+        mix.channels.push_back({id, static_cast<float>(s.volume * std::min(1.0, 1.0 - s.pan)),
+                                static_cast<float>(s.volume * std::min(1.0, 1.0 + s.pan))});
+    }
+    audio_.audition(note, seconds, std::move(mix));
 }
 
 }  // namespace dropa

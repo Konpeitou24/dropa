@@ -46,7 +46,7 @@ void MainViewModel::handle(const std::string& message) {
         {"removePad", [](MainViewModel& self, const json& r) { self.removePad(r); }},
         {"setSample", [](MainViewModel& self, const json& r) { self.setSample(r); }},
         {"splitDrums", [](MainViewModel& self, const json& r) { self.splitDrums(r); }},
-        {"padAudio", [](MainViewModel& self, const json& r) { self.publishPadAudio(r); }},
+        {"audition", [](MainViewModel& self, const json& r) { self.audition(r); }},
         {"renameTrack", [](MainViewModel& self, const json& r) { self.renameTrack(r.at("id").get<int>(), r.at("name").get<std::string>()); }},
         {"setChannel", [](MainViewModel& self, const json& r) { self.setChannel(r); }},
         {"setMaster", [](MainViewModel& self, const json& r) { self.setMaster(r); }},

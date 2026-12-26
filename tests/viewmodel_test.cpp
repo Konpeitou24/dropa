@@ -67,6 +67,8 @@ struct FakeAudio : dropa::IAudioEngine {
     long long beat() const override { return 0; }
     std::vector<dropa::PlayNote> notes;
     void setMix(dropa::Mix m) override { mix = std::move(m); }
+    std::vector<dropa::PlayNote> auditions;
+    void audition(const dropa::PlayNote& note, double, dropa::Mix) override { auditions.push_back(note); }
     dropa::Levels takeLevels() override { return {}; }
     dropa::Mix mix;
     void setNotes(std::vector<dropa::PlayNote> value) override { notes = std::move(value); }
@@ -508,6 +510,24 @@ int main() {
               "playback is transposed, the written notes are not");
         project.setTransposes({{0.0, 99}});
         check(project.transposeAt(100.0) == dropa::kMaxTranspose, "transpose is limited");
+    }
+
+    {
+        // 試し聞き: 曲を再生せず、決めた秒数だけ鳴って消える
+        dropa::Player player;
+        player.metronome().setClickEnabled(false);
+        player.start(48000.0);
+        player.setMix({{}, 1.0f});
+        player.audition({0.0, 0.0, 60, 0}, 0.25);
+        std::vector<float> out(48000);
+        player.render(out.data(), 48000, 1);
+        const auto loud = [&](int from, int to) {
+            for (int i = from; i < to; ++i) {
+                if (std::abs(out[i]) > 0.01f) return true;
+            }
+            return false;
+        };
+        check(loud(0, 6000) && !loud(24000, 48000), "an auditioned note sounds at once and ends by itself");
     }
 
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");

@@ -2,35 +2,18 @@
 
 // マウスで打ち込むための道具: 置く場所の下書き / 音の試し聞き / 大きさの変更
 // ---- 試し聞き ----
-// 仮音源と同じ倍音の短い音。止まっている時もすぐ鳴るように画面側で作る
+// 音は再生と同じ C++ 側で鳴らす。画面は「どのトラックの、どの高さ」だけを頼む
 let previewOn = load("preview", true);
-let audio = null, wave = null;
 
 // pitch は盤の上の高さ(= 実際に鳴る高さ)
 function preview(pitch) {
-  if (!previewOn || !window.AudioContext) return;
-  if (rollTrack()?.drum || rollTrack()?.bass808) return previewPad(rollTrack(), pitch);
-  playTone(pitch, rollTrack());
+  audition(pitch, rollTrack());
 }
 
-// 仮音源の音を1つ鳴らす
-function playTone(pitch, track) {
-  audio ??= new AudioContext();
-  if (!wave) {
-    wave = audio.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 0.3, 0.12]), { disableNormalization: true });
-  }
-  audio.resume();
-  const level = 0.16 * (track?.volume ?? 1) * (project?.master ?? 1);
-  const now = audio.currentTime;
-  const tone = audio.createOscillator(), gain = audio.createGain();
-  tone.setPeriodicWave(wave);
-  tone.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
-  gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(level, now + 0.005);
-  gain.gain.setTargetAtTime(0, now + 0.12, 0.08);
-  tone.connect(gain).connect(audio.destination);
-  tone.start(now);
-  tone.stop(now + 0.6);
+function audition(pitch, track) {
+  if (!previewOn) return;
+  if (track?.bass808 && !track.drum) flashBass(track.id);
+  send({ type: "audition", id: track?.id ?? 0, pitch });
 }
 
 function showPreviewButton() {

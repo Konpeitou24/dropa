@@ -34,7 +34,7 @@ function laneBar(x) {
   return barStart(first + (Math.min(rect.width - 1, Math.max(0, x - rect.x)) / rect.width) * count);
 }
 const sectionStart = (beat) => shiftList().reduce((start, [at]) => (at <= beat ? at : start), 0);
-const hearKey = (semi) => { if (previewOn) playTone(60 + semi); };
+const hearKey = (semi) => audition(60 + semi);
 
 function pressKeyLane(event) {
   if (!project || event.button !== 0) return;

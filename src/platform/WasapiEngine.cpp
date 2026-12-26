@@ -13,6 +13,7 @@ namespace {
 
 constexpr int kSampleRate = 48000;
 constexpr int kChannels = 2;
+constexpr ULONGLONG kPreviewIdle = 30000;  // ミリ秒。試し聞きの出力を開けておく長さ
 constexpr REFERENCE_TIME kBufferDuration = 200000;  // 20ms(100ns 単位)
 
 struct Output {
@@ -72,7 +73,9 @@ bool WasapiEngine::play(double from) {
     player_.start(kSampleRate, from);
     std::promise<bool> started;
     std::future<bool> result = started.get_future();
-    thread_ = std::thread(&WasapiEngine::run, this, std::move(started));
+    thread_ = std::thread([this, started = std::move(started)]() mutable {
+        stream(player_, &playing_, [this] { return quit_.load(); }, std::move(started));
+    });
     if (result.get()) return true;
     stop();
     return false;
@@ -84,28 +87,71 @@ void WasapiEngine::stop() {
     playing_ = false;
 }
 
-void WasapiEngine::run(std::promise<bool> started) {
+bool WasapiEngine::previewIdle() {
+    std::lock_guard<std::mutex> lock(previewMutex_);
+    if (!previewQuit_ && GetTickCount64() < previewUntil_) return false;
+    previewAlive_ = false;
+    return true;
+}
+
+void WasapiEngine::closePreview() {
+    previewQuit_ = true;
+    if (previewThread_.joinable()) previewThread_.join();
+    previewQuit_ = false;
+}
+
+void WasapiEngine::audition(const PlayNote& note, double seconds, Mix mix) {
+    bool alive = false;
+    {
+        std::lock_guard<std::mutex> lock(previewMutex_);
+        previewUntil_ = GetTickCount64() + kPreviewIdle;
+        alive = previewAlive_;
+    }
+    if (!alive) {
+        if (previewThread_.joinable()) previewThread_.join();
+        preview_.metronome().setClickEnabled(false);
+        preview_.start(kSampleRate);
+    }
+    preview_.setMix(std::move(mix));
+    preview_.audition(note, seconds);
+    if (alive) return;
+    {
+        std::lock_guard<std::mutex> lock(previewMutex_);
+        previewAlive_ = true;
+    }
+    std::promise<bool> started;
+    std::future<bool> result = started.get_future();
+    previewThread_ = std::thread([this, started = std::move(started)]() mutable {
+        stream(preview_, nullptr, [this] { return previewIdle(); }, std::move(started));
+        std::lock_guard<std::mutex> lock(previewMutex_);
+        previewAlive_ = false;
+    });
+    result.get();
+}
+
+void WasapiEngine::stream(Player& source, std::atomic<bool>* playing, const std::function<bool()>& finished,
+                          std::promise<bool> started) {
     const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
     const HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     {
         Output out;
         const auto start = [&] {
             out = Output{};
-            return event && open(out, event) && fill(out, player_) && SUCCEEDED(out.client->Start());
+            return event && open(out, event) && fill(out, source) && SUCCEEDED(out.client->Start());
         };
         const bool ready = start();
         if (!ready) log_.write("audio", "could not open the default output");
-        playing_ = ready;
+        if (playing) *playing = ready;
         started.set_value(ready);
         if (ready) {
             DWORD taskIndex = 0;
             const HANDLE task = AvSetMmThreadCharacteristicsW(L"Pro Audio", &taskIndex);  // 音切れを防ぐ
-            while (!quit_) {
+            while (!finished()) {
                 WaitForSingleObject(event, 200);
-                if (quit_ || fill(out, player_)) continue;
+                if (finished() || fill(out, source)) continue;
                 // 出力先が抜けた・切り替わった: 既定の出力先へつなぎ直す(約3秒まで)
                 bool reopened = false;
-                for (int attempt = 0; attempt < 10 && !quit_ && !reopened; ++attempt) {
+                for (int attempt = 0; attempt < 10 && !finished() && !reopened; ++attempt) {
                     Sleep(300);
                     reopened = start();
                 }
@@ -118,7 +164,7 @@ void WasapiEngine::run(std::promise<bool> started) {
             if (task) AvRevertMmThreadCharacteristics(task);
         }
     }  // COM の後始末より先に出力を解放する
-    playing_ = false;
+    if (playing) *playing = false;
     if (event) CloseHandle(event);
     if (com) CoUninitialize();
 }

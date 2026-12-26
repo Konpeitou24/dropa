@@ -43,6 +43,7 @@ public:
     void setMix(Mix mix);                        // 同上
     void setInstruments(const Instruments& instruments);  // 同上
     Levels takeLevels();                          // 画面側のスレッドから
+    void audition(const PlayNote& note, double seconds);  // 試し聞き。曲の位置と関係なく、すぐに鳴らす
     void render(float* interleaved, int frames, int channels);
 
 private:
@@ -64,6 +65,7 @@ private:
         double fade = 0.0;    // 止めている途中なら、1サンプルで下げる量
         bool is808 = false;
         Bass808 bass{};
+        double hold = 0.0;  // 0 より大きければ、拍ではなくこの秒数だけ押さえる(試し聞き)
     };
     static constexpr std::size_t kMeters = 64;
     static constexpr int kBlock = 256;           // 音源へは、この長さまでのまとまりで頼む
@@ -86,7 +88,7 @@ private:
 
     void takePending();
     void seekNotes(double position);
-    void startVoice(const PlayNote& note, int offset);
+    Voice* startVoice(const PlayNote& note, int offset);  // 音源に頼んだ時は nullptr
     bool startOnInstrument(const PlayNote& note, int offset);
     void releaseDue(double position, int offset);
     void playInstruments(int frames, float* left, float* right);
@@ -108,6 +110,8 @@ private:
     std::vector<PlayNote> pending_;
     std::set<SamplePtr> retained_;  // 鳴っているかもしれない音を、音声スレッドで解放しないように持っておく
     bool changed_ = false;
+    static constexpr std::size_t kAuditions = 32;
+    std::vector<std::pair<PlayNote, double>> pendingAuditions_, auditions_;  // {音, 押さえる秒数}
     std::vector<std::unique_ptr<Slot>> slots_;         // 音声スレッドが使う
     std::vector<std::unique_ptr<Slot>> pendingSlots_;  // 差し替え待ち。古い方は次の setInstruments で解放する
     bool slotsChanged_ = false;

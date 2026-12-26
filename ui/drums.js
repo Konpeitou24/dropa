@@ -160,43 +160,6 @@ function showDropRow(pitch) {
   [...$("keys").children].forEach((row) => row.classList.toggle("dropping", Number(row.dataset.pitch) === pitch));
 }
 
-// ---- 試し聞き: 段の音を受け取って覚えておく ----
-const padBuffers = new Map();  // 音の名前 → AudioBuffer
-let wantedPad = null;
-
-function previewPad(track, pitch) {
-  if (!previewOn || !window.AudioContext) return;
-  const key = track.drum ? track.pads?.[pitch]?.[0] ?? `builtin-${pitch}` : bassKey(track, pitch);
-  if (!track.drum) flashBass(track.id);
-  if (padBuffers.has(key)) return playPad(padBuffers.get(key), track);
-  wantedPad = key;
-  send({ type: "padAudio", id: track.id, pitch, key });
-}
-
-function playPad(buffer, track) {
-  audio ??= new AudioContext();
-  audio.resume();
-  const source = audio.createBufferSource(), gain = audio.createGain();
-  source.buffer = buffer;
-  gain.gain.value = 0.55 * (track?.volume ?? 1) * (project?.master ?? 1);
-  source.connect(gain).connect(audio.destination);
-  source.start();
-}
-
-function receivePad({ key, rate, channels, pcm }) {
-  if (!window.AudioContext) return;
-  audio ??= new AudioContext();
-  const data = new Float32Array(Uint8Array.from(atob(pcm), (c) => c.charCodeAt(0)).buffer);
-  const buffer = audio.createBuffer(channels, data.length / channels, rate);
-  for (let c = 0; c < channels; c++) {
-    const target = buffer.getChannelData(c);
-    for (let i = 0; i < target.length; i++) target[i] = data[i * channels + c];
-  }
-  padBuffers.set(key, buffer);
-  if (wantedPad === key) playPad(buffer, rollTrack());
-  wantedPad = null;
-}
-
 // ---- 切り替えとパラアウト ----
 const setDrum = (track, drum) => send({ type: "setDrum", id: track.id, drum });
 

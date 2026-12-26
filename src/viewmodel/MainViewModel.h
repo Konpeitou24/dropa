@@ -61,8 +61,7 @@ private:
     void renamePad(const nlohmann::json& request);
     void removePad(const nlohmann::json& request);
     void splitDrums(const nlohmann::json& request);
-    void publishPadAudio(const nlohmann::json& request);
-    void send808(const Track& track, int pitch, const std::string& key);
+    void audition(const nlohmann::json& request);
     void setKnob808(const nlohmann::json& request);
     void setMaster(const nlohmann::json& request);
     void placeStrips(const nlohmann::json& request);

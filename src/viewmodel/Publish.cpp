@@ -3,10 +3,8 @@
 
 #include <algorithm>
 
-#include "../core/Base64.h"
 #include <cmath>
 
-#include "../core/Bass808.h"
 #include "../core/Drums.h"
 #include "../core/PathText.h"
 #include "../core/PluginCatalog.h"
@@ -38,37 +36,6 @@ json breadcrumbs(const fs::path& folder) {
 }
 
 }  // namespace
-
-// 808ベースの試し聞き。再生と同じ回路で短く作って送る
-void MainViewModel::send808(const Track& track, int pitch, const std::string& key) {
-    constexpr int kRate = 48000;
-    Bass808 bass;
-    bass.start(440.0 * std::pow(2.0, (pitch - 69) / 12.0), kRate, track.knobs808);
-    std::vector<float> data(kRate * 7 / 10);
-    for (std::size_t i = 0; i < data.size(); ++i) data[i] = 0.6f * bass.next(i < kRate / 2);
-    view_.send(json{{"type", "padAudio"}, {"key", key}, {"rate", kRate}, {"channels", 1},
-                    {"pcm", encodeBase64(reinterpret_cast<const unsigned char*>(data.data()), data.size() * sizeof(float))}}
-                   .dump());
-}
-
-// 画面での試し聞き用に、段の音を送る
-void MainViewModel::publishPadAudio(const json& r) {
-    const int id = r.at("id").get<int>(), pitch = r.at("pitch").get<int>();
-    for (const Track& track : project_->tracks()) {
-        if (track.id != id) continue;
-        if (!track.drum) {
-            if (track.bass808) send808(track, pitch, r.value("key", ""));
-            return;
-        }
-        const auto loaded = track.pads.find(pitch);
-        const SamplePtr sample = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
-        if (!sample) return;
-        view_.send(json{{"type", "padAudio"}, {"key", sample->id}, {"rate", sample->rate}, {"channels", sample->channels},
-                        {"pcm", encodeBase64(reinterpret_cast<const unsigned char*>(sample->data.data()),
-                                             sample->data.size() * sizeof(float))}}
-                       .dump());
-    }
-}
 
 // 標準の場所と、画面で足した場所を調べる
 void MainViewModel::publishPlugins(const json& r) {

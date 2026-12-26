@@ -40,7 +40,7 @@ function receivePanel({ action, id, index, value, values, key }) {
   const track = trackOf(id);
   if (!track) return;
   if (action === "knob") send({ type: "set808", id, knob: index, value });
-  if (action === "preview") previewPad({ ...track, knobs808: values }, 36);
+  if (action === "preview") audition(36, track);
 }
 
 $("instrument-ui").addEventListener("click", () => toggleBassPanel());

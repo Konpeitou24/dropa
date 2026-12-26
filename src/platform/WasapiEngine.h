@@ -1,6 +1,8 @@
 #pragma once
 #include <atomic>
+#include <functional>
 #include <future>
+#include <mutex>
 #include <thread>
 
 #include "../audio/IAudioEngine.h"
@@ -13,7 +15,10 @@ namespace dropa::platform {
 class WasapiEngine : public IAudioEngine {
 public:
     explicit WasapiEngine(IErrorLog& log) : log_(log) {}
-    ~WasapiEngine() override { stop(); }
+    ~WasapiEngine() override {
+        stop();
+        closePreview();
+    }
 
     bool play(double from) override;
     void stop() override;
@@ -24,15 +29,28 @@ public:
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
     void setMix(Mix mix) override { player_.setMix(std::move(mix)); }
     Levels takeLevels() override { return player_.takeLevels(); }
+    void audition(const PlayNote& note, double seconds, Mix mix) override;
 
 private:
-    void run(std::promise<bool> started);
+    // finished が true になるまで、source の音を既定の出力先へ流す
+    void stream(Player& source, std::atomic<bool>* playing, const std::function<bool()>& finished,
+                std::promise<bool> started);
+    bool previewIdle();
+    void closePreview();
 
     IErrorLog& log_;
     Player player_;
     std::thread thread_;
     std::atomic<bool> quit_{false};
     std::atomic<bool> playing_{false};
+
+    // 試し聞きは、再生とは別の出力で鳴らす(再生の動きを変えないため)。しばらく使わなければ閉じる
+    Player preview_;
+    std::thread previewThread_;
+    std::mutex previewMutex_;
+    bool previewAlive_ = false;            // previewMutex_ で守る
+    unsigned long long previewUntil_ = 0;  // 同上
+    std::atomic<bool> previewQuit_{false};
 };
 
 }  // namespace dropa::platform

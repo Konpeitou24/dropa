@@ -53,6 +53,11 @@ void Player::start(double sampleRate, double from) {
         // 音声スレッドが動く前なので、使い終わった音をここで手放せる
         std::lock_guard<std::mutex> lock(mutex_);
         retained_.clear();
+        auditions_.reserve(kAuditions);
+        pendingAuditions_.reserve(kAuditions);
+        for (const auto& [note, seconds] : pendingAuditions_) {
+            if (note.sample) retained_.insert(note.sample);
+        }
         for (const auto* list : {&notes_, &pending_}) {
             for (const PlayNote& n : *list) {
                 if (n.sample) retained_.insert(n.sample);
@@ -69,6 +74,13 @@ void Player::setNotes(std::vector<PlayNote> notes) {
     }
     pending_ = std::move(notes);
     changed_ = true;
+}
+
+void Player::audition(const PlayNote& note, double seconds) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (pendingAuditions_.size() >= kAuditions) return;
+    if (note.sample) retained_.insert(note.sample);
+    pendingAuditions_.emplace_back(note, seconds);
 }
 
 void Player::setMix(Mix mix) {
@@ -146,6 +158,11 @@ void Player::takePending() {
             slot->strip.right = slot->strip.toRight;
         }
     }
+    auditions_.swap(pendingAuditions_);
+    for (const auto& [note, seconds] : auditions_) {
+        if (Voice* voice = startVoice(note, 0)) voice->hold = seconds;
+    }
+    auditions_.clear();
     if (!changed_) return;
     notes_.swap(pending_);  // 古い方の解放は、次の setNotes(画面側)で行われる
     changed_ = false;
@@ -210,9 +227,9 @@ void Player::playInstruments(int frames, float* left, float* right) {
     }
 }
 
-void Player::startVoice(const PlayNote& note, int offset) {
+Player::Voice* Player::startVoice(const PlayNote& note, int offset) {
     if (note.sample) choke(note);
-    else if (startOnInstrument(note, offset)) return;
+    else if (startOnInstrument(note, offset)) return nullptr;
     if (note.bass808) {  // 808 は一度に1音。前の音は短く消す
         for (Voice& v : voices_) {
             if (v.active && v.is808 && v.track == note.track) v.bass.cut();
@@ -243,6 +260,7 @@ void Player::startVoice(const PlayNote& note, int offset) {
     aim(*voice);
     voice->left = voice->toLeft;
     voice->right = voice->toRight;
+    return voice;
 }
 
 void Player::synthSample(double position, float& left, float& right) {
@@ -252,14 +270,15 @@ void Player::synthSample(double position, float& left, float& right) {
             v.active = sampleSample(v, position, left, right);
             continue;
         }
+        const bool held = v.hold > 0.0 ? v.age < v.hold : position + 1e-9 < v.end;
         if (v.is808) {
-            const float sample = static_cast<float>(kBassGain) * v.bass.next(position + 1e-9 < v.end);
+            const float sample = static_cast<float>(kBassGain) * v.bass.next(held);
             mixVoice(v, sample, sample, left, right);
             v.active = !v.bass.done();
             v.age += 1.0 / sampleRate_;
             continue;
         }
-        if (position + 1e-9 < v.end) {
+        if (held) {
             v.level = v.age < kAttack ? v.age / kAttack
                                       : kSustain + (1.0 - kSustain) * std::exp(-(v.age - kAttack) / kDecay);
         } else {

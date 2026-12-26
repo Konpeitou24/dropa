@@ -13,21 +13,11 @@ const kSounds = [
 ];
 const soundOf = (track) => kSounds.find((sound) => sound.is(track)).key;
 
-// 選んだ音源の音を聴かせる。C++ は届いた順に処理するので、切り替えの直後に頼める
-function auditionSound(sound, track) {
-  if (!previewOn || !window.AudioContext) return;
-  if (sound.key === "synth") return playTone(sound.pitch, track);
-  const key = sound.key === "808" ? bassKey(track, sound.pitch) : track.pads?.[sound.pitch]?.[0] ?? `builtin-${sound.pitch}`;
-  if (padBuffers.has(key)) return playPad(padBuffers.get(key), track);
-  wantedPad = key;
-  send({ type: "padAudio", id: track.id, pitch: sound.pitch, key });
-}
-
 function chooseSound(trackId, key) {
   const track = trackOf(trackId), sound = kSounds.find((other) => other.key === key);
   if (!track || sound.is(track)) return;
   sound.use(track);
-  auditionSound(sound, track);
+  audition(sound.pitch, track);  // C++ は届いた順に処理するので、切り替えた後の音で鳴る
 }
 
 // 並んだボタン。狭くて1つしか見えない時は、押すたびに次の音源へ替わる
