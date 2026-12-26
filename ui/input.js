@@ -9,12 +9,16 @@ let audio = null, wave = null;
 function preview(pitch) {
   if (!previewOn || !window.AudioContext) return;
   if (rollTrack()?.drum || rollTrack()?.bass808) return previewPad(rollTrack(), pitch);
+  playTone(pitch, rollTrack());
+}
+
+// 仮音源の音を1つ鳴らす
+function playTone(pitch, track) {
   audio ??= new AudioContext();
   if (!wave) {
     wave = audio.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 0.3, 0.12]), { disableNormalization: true });
   }
   audio.resume();
-  const track = rollTrack();
   const level = 0.16 * (track?.volume ?? 1) * (project?.master ?? 1);
   const now = audio.currentTime;
   const tone = audio.createOscillator(), gain = audio.createGain();

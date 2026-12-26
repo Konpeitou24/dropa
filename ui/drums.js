@@ -199,23 +199,11 @@ function receivePad({ key, rate, channels, pcm }) {
 // ---- 切り替えとパラアウト ----
 const setDrum = (track, drum) => send({ type: "setDrum", id: track.id, drum });
 
-// このトラックの音源。一覧に足せば、右クリックと上の帯のメニューに出る
-const kSounds = [
-  { key: "synth", is: (track) => !track.drum && !track.bass808, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
-  { key: "808", is: (track) => !track.drum && !!track.bass808, use: (track) => send({ type: "setBass808", id: track.id, bass808: true }) },
-  { key: "drum", is: (track) => !!track.drum, use: (track) => setDrum(track, true) },
-];
-const soundOf = (track) => kSounds.find((sound) => sound.is(track)).key;
-const soundItems = (track) => kSounds.map((sound) => ({ label: t(`sound.${sound.key}`), icon: sound.is(track) ? "check" : "none",
-  run: () => { if (!sound.is(track)) sound.use(track); } }));
 const splitDrums = (track) => send({ type: "splitDrums", id: track.id,
   groups: kDrumGroups.map(([key, pitches]) => ({ name: t(`drum.group.${key}`), pitches })) });
 
 function buildDrums() {
-  $("instrument").addEventListener("click", () => {
-    const track = rollTrack(), box = $("instrument").getBoundingClientRect();
-    if (track) openMenu(box.left, box.bottom, soundItems(track));
-  });
+  $("instrument").addEventListener("click", () => { if (rollTrack()) openSoundPicker(rollTrack().id); });
   $("split").addEventListener("click", () => { const track = rollTrack(); if (track) splitDrums(track); });
   $("sample-file").addEventListener("change", (event) => loadFiles([...event.target.files], pickFor));
   // ファイルを落とした時に、画面がそのファイルへ切り替わらないようにする

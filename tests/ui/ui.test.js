@@ -470,15 +470,26 @@ test("switching over and over never piles up screens or animations", async () =>
   assert.deepEqual(page.errors, []);
 });
 
-test("the sound of a track is chosen from a menu", async () => {
-  const page = await app.open({ width: 1280, height: 720 });
-  await openRoll(page, 1);
-  assert.equal(await page.locator("#instrument span").innerText(), "仮音源");
-  await page.click("#instrument");
-  await page.evaluate(() => { window.sent.length = 0; });
-  await page.getByText("808ベース", { exact: true }).click();
-  assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true/);
-  assert.deepEqual(page.errors, []);
+test("sounds are picked from a browser with categories, search and favorites", async () => {
+  for (const size of [{ width: 1280, height: 720 }, { width: 800, height: 500 }, { width: 480, height: 700 }]) {
+    const page = await app.open(size);
+    await page.evaluate(() => openSoundPicker(project.tracks[1].id));
+    const names = () => page.locator(".sound-text b").allInnerTexts();
+    assert.deepEqual(await names(), ["仮音源", "808ベース", "ドラム"]);
+    await page.click('.sound-tabs [data-category="bass"]');
+    assert.deepEqual(await names(), ["808ベース"]);
+    await page.click('.sound-tabs [data-category="all"]');
+    await page.fill(".sound-search", "重低音");
+    assert.deepEqual(await names(), ["808ベース"]);
+    await page.evaluate(() => { window.sent.length = 0; });
+    await page.click('[data-sound="808"]');
+    assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true.*"padAudio"/);
+    assert.ok(await page.locator(".sound-card.chosen").isVisible());
+    assert.equal(await page.evaluate(() => { const box = document.querySelector(".sound-box"); return box.scrollWidth - box.clientWidth + box.scrollHeight - box.clientHeight; }), 0);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#sound-picker").count(), 0);
+    assert.deepEqual(page.errors, []);
+  }
 });
 
 test("renaming a track shows the old name selected, and typing replaces it visibly", async () => {
