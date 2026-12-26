@@ -2,12 +2,23 @@
 
 #include <algorithm>
 
+#include "Drums.h"
+
 namespace dropa {
 
 std::vector<PlayNote> schedule(const Project& project) {
     std::vector<PlayNote> result;
     for (const Track& track : project.tracks()) {
-        for (const Note& note : track.notes) result.push_back({note.start, note.start + note.length, note.pitch, track.id});
+        for (const Note& note : track.notes) {
+            PlayNote play{note.start, note.start + note.length, note.pitch, track.id};
+            if (track.drum) {
+                if (!drums::isPad(note.pitch)) continue;  // 段の無い高さは鳴らさない
+                const auto loaded = track.pads.find(note.pitch);
+                play.sample = loaded != track.pads.end() ? loaded->second : drums::builtin(note.pitch);
+                play.stop = note.chord == 1 && drums::isCymbal(note.pitch);
+            }
+            result.push_back(std::move(play));
+        }
     }
     std::sort(result.begin(), result.end(), [](const PlayNote& a, const PlayNote& b) { return a.start < b.start; });
     return result;

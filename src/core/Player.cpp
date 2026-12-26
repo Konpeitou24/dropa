@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Drums.h"
+
 namespace dropa {
 namespace {
 
@@ -13,6 +15,9 @@ constexpr double kSustain = 0.6;
 constexpr double kRelease = 0.08;   // 秒。ブツッと切れないようにする
 constexpr double kGain = 0.16;
 constexpr double kSmooth = 0.008;   // 秒。音量を変えた時になじませる
+constexpr float kDrumGain = 0.55f;
+constexpr double kChoke = 0.012;    // 秒。ハイハットを閉じた時
+constexpr double kHandStop = 0.06;  // 秒。シンバルを手で押さえた時
 
 // 音声スレッドだけが大きくし、画面側は読むと 0 に戻す
 void raise(std::atomic<float>& peak, float value) {
@@ -31,11 +36,24 @@ void Player::start(double sampleRate, double from) {
     master_ = mix_.master;
     waveWritten_ = waveRead_ = 0;
     waveBin_ = -1;
+    {
+        // 音声スレッドが動く前なので、使い終わった音をここで手放せる
+        std::lock_guard<std::mutex> lock(mutex_);
+        retained_.clear();
+        for (const auto* list : {&notes_, &pending_}) {
+            for (const PlayNote& n : *list) {
+                if (n.sample) retained_.insert(n.sample);
+            }
+        }
+    }
     seekNotes(from);
 }
 
 void Player::setNotes(std::vector<PlayNote> notes) {
     std::lock_guard<std::mutex> lock(mutex_);
+    for (const PlayNote& n : notes) {
+        if (n.sample) retained_.insert(n.sample);
+    }
     pending_ = std::move(notes);
     changed_ = true;
 }
@@ -95,7 +113,17 @@ void Player::seekNotes(double position) {
             notes_.begin();
 }
 
+// ハイハットを閉じたら、開いて鳴っている音を止める
+void Player::choke(const PlayNote& note) {
+    for (Voice& v : voices_) {
+        if (v.active && v.sample && v.track == note.track && drums::chokes(note.pitch, v.pitch)) {
+            v.fade = 1.0 / (kChoke * sampleRate_);
+        }
+    }
+}
+
 void Player::startVoice(const PlayNote& note) {
+    if (note.sample) choke(note);
     // 空きが無ければ、一番古い音を止めて使う
     Voice* voice = &voices_[0];
     for (Voice& v : voices_) {
@@ -107,15 +135,25 @@ void Player::startVoice(const PlayNote& note) {
     }
     const double frequency = 440.0 * std::pow(2.0, (note.pitch - 69) / 12.0);
     *voice = {true, 0.0, frequency / sampleRate_, note.end, 0.0, 0.0, note.track};
+    voice->pitch = note.pitch;
+    if (note.sample) {
+        voice->sample = note.sample.get();
+        voice->step = note.sample->rate / sampleRate_;
+        voice->level = 1.0;
+        voice->stop = note.stop;
+    }
     aim(*voice);
     voice->left = voice->toLeft;
     voice->right = voice->toRight;
 }
 
 void Player::synthSample(double position, float& left, float& right) {
-    const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
     for (Voice& v : voices_) {
         if (!v.active) continue;
+        if (v.sample) {
+            v.active = sampleSample(v, position, left, right);
+            continue;
+        }
         if (position + 1e-9 < v.end) {
             v.level = v.age < kAttack ? v.age / kAttack
                                       : kSustain + (1.0 - kSustain) * std::exp(-(v.age - kAttack) / kDecay);
@@ -129,17 +167,44 @@ void Player::synthSample(double position, float& left, float& right) {
         const double w = kTau * v.phase;
         const float sample = static_cast<float>(
             kGain * v.level * (std::sin(w) + 0.3 * std::sin(2 * w) + 0.12 * std::sin(3 * w)));
-        v.left += (v.toLeft - v.left) * smooth;
-        v.right += (v.toRight - v.right) * smooth;
-        left += sample * v.left;
-        right += sample * v.right;
-        if (v.channel >= 0 && v.channel < static_cast<int>(kMeters)) {
-            raise(peaks_[v.channel], std::abs(sample) * std::max(v.left, v.right));
-        }
+        mixVoice(v, sample, sample, left, right);
         v.phase += v.step;
         v.phase -= std::floor(v.phase);
         v.age += 1.0 / sampleRate_;
     }
+}
+
+// トラックの音量と左右を掛けて足し、メーターにも知らせる
+void Player::mixVoice(Voice& v, float sample_left, float sample_right, float& left, float& right) {
+    const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
+    v.left += (v.toLeft - v.left) * smooth;
+    v.right += (v.toRight - v.right) * smooth;
+    left += sample_left * v.left;
+    right += sample_right * v.right;
+    if (v.channel >= 0 && v.channel < static_cast<int>(kMeters)) {
+        raise(peaks_[v.channel], std::max(std::abs(sample_left) * v.left, std::abs(sample_right) * v.right));
+    }
+}
+
+bool Player::sampleSample(Voice& v, double position, float& left, float& right) {
+    const Sample& s = *v.sample;
+    const std::size_t channels = s.channels == 2 ? 2 : 1;
+    const std::size_t frames = s.data.size() / channels;
+    const std::size_t at = static_cast<std::size_t>(v.cursor);
+    if (at >= frames) return false;
+    if (v.stop && v.fade == 0.0 && position + 1e-9 >= v.end) v.fade = 1.0 / (kHandStop * sampleRate_);
+    v.level -= v.fade;
+    if (v.level <= 0.0) return false;
+    const float t = static_cast<float>(v.cursor - at);
+    const auto read = [&](std::size_t channel) {
+        const float a = s.data[at * channels + channel];
+        const float b = at + 1 < frames ? s.data[(at + 1) * channels + channel] : 0.0f;
+        return (a + (b - a) * t) * kDrumGain * static_cast<float>(v.level);
+    };
+    mixVoice(v, read(0), read(channels - 1), left, right);
+    v.cursor += v.step;
+    v.age += 1.0 / sampleRate_;
+    return true;
 }
 
 // 区切りが変わったら、それまでの分を渡す。画面側が長く読まない時は捨てる

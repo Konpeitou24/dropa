@@ -1,6 +1,11 @@
 #include <algorithm>
 #include "MainViewModel.h"
 
+#include <chrono>
+#include <cmath>
+#include <cstring>
+
+#include "../core/Drums.h"
 #include "../core/PathText.h"
 
 namespace fs = std::filesystem;
@@ -28,7 +33,84 @@ json breadcrumbs(const fs::path& folder) {
     return parts;
 }
 
+constexpr std::size_t kMaxSampleValues = 48000 * 2 * 60;  // 左右あわせて60秒まで
+constexpr char kBase64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+std::string encodeBase64(const unsigned char* data, std::size_t size) {
+    std::string out;
+    out.reserve((size + 2) / 3 * 4);
+    for (std::size_t i = 0; i < size; i += 3) {
+        const unsigned value = data[i] << 16 | (i + 1 < size ? data[i + 1] << 8 : 0) | (i + 2 < size ? data[i + 2] : 0);
+        out += kBase64[value >> 18 & 63];
+        out += kBase64[value >> 12 & 63];
+        out += i + 1 < size ? kBase64[value >> 6 & 63] : '=';
+        out += i + 2 < size ? kBase64[value & 63] : '=';
+    }
+    return out;
+}
+
+std::vector<unsigned char> decodeBase64(const std::string& text) {
+    std::vector<unsigned char> out;
+    out.reserve(text.size() / 4 * 3);
+    unsigned value = 0;
+    int bits = 0;
+    for (const char c : text) {
+        const char* found = c == '\0' ? nullptr : std::strchr(kBase64, c);
+        if (!found) break;
+        value = (value << 6 | static_cast<unsigned>(found - kBase64)) & 0xFFFFFF;
+        bits += 6;
+        if (bits >= 8) out.push_back(static_cast<unsigned char>(value >> (bits -= 8)));
+    }
+    return out;
+}
+
 }  // namespace
+
+void MainViewModel::setDrum(const json& r) {
+    if (project_->setDrum(r.at("id").get<int>(), r.at("drum").get<bool>())) changed();
+}
+
+// pcm があれば読み込み、無ければ内蔵の音に戻す
+void MainViewModel::setSample(const json& r) {
+    SamplePtr loaded;
+    if (r.contains("pcm")) {
+        const auto bytes = decodeBase64(r.at("pcm").get<std::string>());
+        const std::size_t count = bytes.size() / sizeof(float);
+        if (count == 0 || count > kMaxSampleValues) return publishError("sample");
+        Sample sample;
+        const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+        sample.id = "s" + std::to_string(stamp) + "-" + std::to_string(++sampleCount_);
+        sample.name = r.value("name", "");
+        sample.rate = std::clamp(r.value("rate", 48000), 8000, 192000);
+        sample.channels = r.value("channels", 1) == 2 ? 2 : 1;
+        sample.data.resize(count);
+        std::memcpy(sample.data.data(), bytes.data(), count * sizeof(float));
+        for (float& v : sample.data) v = std::isfinite(v) ? std::clamp(v, -1.0f, 1.0f) : 0.0f;  // 耳を守る
+        loaded = std::make_shared<const Sample>(std::move(sample));
+    }
+    if (project_->setSample(r.at("id").get<int>(), r.at("pitch").get<int>(), std::move(loaded))) changed();
+}
+
+void MainViewModel::splitDrums(const json& r) {
+    std::vector<std::pair<std::string, std::vector<int>>> groups;
+    for (const json& g : r.at("groups")) groups.emplace_back(g.at("name").get<std::string>(), g.at("pitches").get<std::vector<int>>());
+    if (project_->splitDrums(r.at("id").get<int>(), groups)) changed();
+}
+
+// 画面での試し聞き用に、段の音を送る
+void MainViewModel::publishPadAudio(const json& r) {
+    const int id = r.at("id").get<int>(), pitch = r.at("pitch").get<int>();
+    for (const Track& track : project_->tracks()) {
+        if (track.id != id) continue;
+        const auto loaded = track.pads.find(pitch);
+        const SamplePtr sample = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
+        if (!sample) return;
+        view_.send(json{{"type", "padAudio"}, {"key", sample->id}, {"rate", sample->rate}, {"channels", sample->channels},
+                        {"pcm", encodeBase64(reinterpret_cast<const unsigned char*>(sample->data.data()),
+                                             sample->data.size() * sizeof(float))}}
+                       .dump());
+    }
+}
 
 void MainViewModel::createProject(const json& message) {
     const std::string name = message.at("name").get<std::string>();
@@ -268,7 +350,9 @@ void MainViewModel::publishState() {
             json notes = json::array();
             for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord});
             const ChannelStrip& s = track.strip;
-            tracks.push_back({{"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
+            json pads = json::object();
+            for (const auto& [pitch, sample] : track.pads) pads[std::to_string(pitch)] = {sample->id, sample->name};
+            tracks.push_back({{"drum", track.drum}, {"pads", pads}, {"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
         state["project"] = {{"name", project_->name},

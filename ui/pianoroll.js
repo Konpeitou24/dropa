@@ -14,6 +14,13 @@ let closing = null;  // 閉じる動きの途中
 const rollOpen = () => !$("roll").hidden && !closing;
 const rollTrack = () => project?.tracks.find((t) => t.id === focus?.track);
 const rollLength = () => focus.to - focus.from;
+// 段の並び。仮音源は鍵盤(上が高い)、ドラムは名前の付いたパッド(drums.js)
+let drumRoll = false;
+let unplayed = [];  // ドラムの段に無い高さのノート。見せないが、消さずに送り返す
+let builtPads = "";
+const rowCount = () => (drumRoll ? kDrumPads.length : kHighPitch - kLowPitch + 1);
+const rowOf = (pitch) => (drumRoll ? kDrumPads.findIndex((pad) => pad.pitch === pitch) : kHighPitch - pitch);
+const pitchOf = (row) => (drumRoll ? kDrumPads[row].pitch : kHighPitch - row);
 const isBlackKey = (pitch) => [1, 3, 6, 8, 10].includes(pitch % 12);
 const snap = (beat) => Math.floor(beat / kStep + 1e-6) * kStep;
 
@@ -33,13 +40,15 @@ function openRoll() {
   panel.hidden = false;
   if (moved) $("roll-scroll").scrollLeft = 0;
   if (moved) $("notes").replaceChildren();  // 別の範囲の音からは、滑らせずに入れ替える
+  const wasDrum = drumRoll;
   renderRoll();
   if (moved && !wasClosed) animate($("notes"), [{ opacity: 0, transform: "translateX(0.8rem)" }, { opacity: 1, transform: "none" }], 220);
 
   const scroller = $("roll-scroll");
-  if (wasClosed || (moved && notes.length)) {
-    const middle = notes.length ? notes.reduce((sum, n) => sum + n[0], 0) / notes.length : 60;
-    const top = ((kHighPitch - middle + 0.5) / (kHighPitch - kLowPitch + 1)) * scroller.scrollHeight - scroller.clientHeight / 2;
+  if (wasClosed || wasDrum !== drumRoll || (moved && notes.length)) {
+    const middle = notes.length ? notes.reduce((sum, n) => sum + rowOf(n[0]), 0) / notes.length
+      : drumRoll ? rowCount() - 1 : rowOf(60);
+    const top = ((middle + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
     scroller.scrollTo({ top, behavior: wasClosed || calm.matches ? "instant" : "smooth" });
   }
   if (wasClosed) animate(panel, rollFrames(), 240);
@@ -69,8 +78,11 @@ function renderRoll() {
   const track = rollTrack();
   if (!track) return closeRoll();
   const length = rollLength();
-  notes = track.notes.filter((n) => n[1] >= focus.from && n[1] < focus.to)
+  buildRows(track);
+  const inRange = track.notes.filter((n) => n[1] >= focus.from && n[1] < focus.to)
     .map(([p, s, l, c]) => [p, s - focus.from, l, c ?? 0]);
+  notes = inRange.filter((n) => rowOf(n[0]) >= 0);
+  unplayed = inRange.filter((n) => rowOf(n[0]) < 0);
   const firstBar = focus.from / 4 + 1, lastBar = focus.to / 4;
   const bars = firstBar === lastBar ? t("roll.bar", firstBar) : t("roll.bars", firstBar, lastBar);
   $("roll-name").textContent = `${trackName(track)} ・ ${bars}`;
@@ -111,10 +123,12 @@ function renderRollRuler() {
   }));
 }
 
-function placeNote(node, [pitch, start, length]) {
+// ドラムは叩いた瞬間を1マスで見せる。手で止める印がある時だけ、長さを見せる
+function placeNote(node, [pitch, start, length, mark], shift = 0) {
+  const shown = drumRoll && !mark ? kStep : length;
   node.style.left = `${(start / rollLength()) * 100}%`;
-  node.style.width = `${(Math.min(length, rollLength() - start) / rollLength()) * 100}%`;
-  node.style.setProperty("--row", kHighPitch - pitch);
+  node.style.width = `${(Math.min(shown, rollLength() - start) / rollLength()) * 100}%`;
+  node.style.setProperty("--row", rowOf(pitch) + shift);
 }
 
 const noteNodes = () => [...$("notes").querySelectorAll(".note:not(.leaving):not(.carried)")];
@@ -128,13 +142,14 @@ function renderNotes() {
   const layer = $("notes");
   // 範囲より前から続いている音は、薄く出して知らせる(編集はその小節をフォーカスする)
   for (const node of layer.querySelectorAll(".carried")) node.remove();
-  for (const [p, s, l] of rollTrack().notes.filter((n) => n[1] < focus.from && n[1] + n[2] > focus.from)) {
+  const carried = (n) => n[1] < focus.from && n[1] + n[2] > focus.from && rowOf(n[0]) >= 0 && (!drumRoll || n[3] === 1);
+  for (const [p, s, l, c] of rollTrack().notes.filter(carried)) {
     const node = element("div", "note carried");
-    placeNote(node, [p, 0, s + l - focus.from]);
+    placeNote(node, [p, 0, s + l - focus.from, c]);
     layer.append(node);
   }
   const { pairs, rest } = pairNodes(noteNodes(), notes);
-  const excluded = excludedNotes(notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]));
+  const excluded = drumRoll ? new Set() : excludedNotes(notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]));
   notes.forEach((value, i) => {
     let node = pairs[i];
     if (!node) {
@@ -147,7 +162,10 @@ function renderNotes() {
       placeNote(node, value);
     }
     node.value = [...value];
-    node.dataset.name = `${kNoteNames[value[0] % 12]}${Math.floor(value[0] / 12) - 1}`;
+    node.dataset.name = drumRoll ? "" : `${kNoteNames[value[0] % 12]}${Math.floor(value[0] / 12) - 1}`;
+    node.classList.toggle("hit", drumRoll);
+    node.classList.toggle("cymbal", drumRoll && !!drumPad(value[0])?.cymbal);
+    node.classList.toggle("stopped", drumRoll && value[3] === 1);
     node.dataset.index = i;
     node.classList.toggle("selected", selection.has(keyOf(value)));
     node.classList.toggle("off-chord", excluded.has(i));
@@ -157,7 +175,7 @@ function renderNotes() {
 }
 
 const sendNotes = () => send({ type: "setNotes", track: focus.track, from: focus.from, to: focus.to,
-  notes: notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]) });
+  notes: [...notes, ...unplayed].map(([p, s, l, c]) => [p, focus.from + s, l, c]) });
 
 function onGridPointer(event) {
   if (!rollOpen()) return;
@@ -166,7 +184,7 @@ function onGridPointer(event) {
   event.preventDefault();
   const length = rollLength();
   const grid = $("grid"), box = grid.getBoundingClientRect();
-  const rowHeight = box.height / (kHighPitch - kLowPitch + 1);
+  const rowHeight = box.height / rowCount();
   const beatWidth = box.width / length;
   let node = event.target.closest(".note:not(.carried)");
 
@@ -176,10 +194,10 @@ function onGridPointer(event) {
   let index;
   if (created) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
-    const pitch = kHighPitch - Math.floor((event.clientY - box.y) / rowHeight);
+    const pitch = pitchOf(Math.min(rowCount() - 1, Math.max(0, Math.floor((event.clientY - box.y) / rowHeight))));
     index = notes.push([pitch, start, kStep, 0]) - 1;
     selection = new Set([keyOf(notes[index])]);
-    resizing = true;
+    resizing = !drumRoll;  // ドラムは叩くだけなので、引くと置く場所が動く
   } else {
     index = Number(node.dataset.index);
     const key = keyOf(notes[index]);
@@ -194,24 +212,27 @@ function onGridPointer(event) {
   if (!node) return;
 
   // 選んだ音はまとめて動く。引いている間は指にそのままついてきて、置かれる場所を影で示す
-  const group = notes.map((_, i) => i).filter((i) => selection.has(keyOf(notes[i])));
+  // ドラムで長さを変えられるのは、手で止められるシンバルだけ
+  const group = notes.map((_, i) => i).filter((i) => selection.has(keyOf(notes[i]))
+    && (!drumRoll || !resizing || drumPad(notes[i][0]).cymbal));
   const nodes = group.map((i) => $("notes").querySelector(`[data-index="${i}"]`));
   const origin = group.map((i) => [...notes[i]]);
   const [pitch, start, noteWidth] = notes[index];
   const ghosts = group.map(() => element("div", "note ghost"));
   const within = (value, low, high) => Math.min(high, Math.max(low, value));
   const bound = (pick, low, high) => (delta) => within(delta, low - Math.min(...origin.map(pick)), high - Math.max(...origin.map(pick)));
-  const rowsWithin = bound((n) => n[0], kLowPitch, kHighPitch), beatsWithin = bound((n) => n[1], 0, length - kStep);
+  const rows = bound((n) => rowOf(n[0]), 0, rowCount() - 1), beatsWithin = bound((n) => n[1], 0, length - kStep);
   let changed = created;
   preview(pitch);
   let heard = pitch;
+  const marked = drumRoll && resizing ? 1 : undefined;
   holding = true;
   drag(grid, event, (dx, dy) => {
     if (!ghosts[0].isConnected) {
       $("notes").prepend(...ghosts);
       group.forEach((i, k) => { jump(ghosts[k], () => placeNote(ghosts[k], notes[i])); nodes[k].classList.add("dragging"); });
     }
-    let delta, up, along;
+    let delta, down, along;
     if (fromStart) {
       // 左端は、マウスに近い方の区切り(右へ行き過ぎても1マスは残る)
       const head = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
@@ -223,7 +244,7 @@ function onGridPointer(event) {
       delta = within(Math.round(end / kStep) * kStep - start, kStep, length - start) - noteWidth;
       along = end - start - noteWidth;
     } else {
-      up = rowsWithin(-Math.round(dy / rowHeight));
+      down = rows(Math.round(dy / rowHeight));
       along = beatsWithin(dx / beatWidth);
       delta = beatsWithin(Math.round(dx / beatWidth / kStep) * kStep);
     }
@@ -237,11 +258,12 @@ function onGridPointer(event) {
         placeNote(nodes[k], [p, shown, end - shown]);
       } else if (resizing) {
         notes[i][2] = within(l + delta, kStep, length - s);
-        placeNote(nodes[k], [p, s, within(l + along, kStep, length - s)]);
+        if (marked) notes[i][3] = 1;
+        placeNote(nodes[k], [p, s, within(l + along, kStep, length - s), notes[i][3]]);
       } else {
-        notes[i][0] = p + up;
+        notes[i][0] = pitchOf(rowOf(p) + down);
         notes[i][1] = s + delta;
-        placeNote(nodes[k], [p + rowsWithin(-dy / rowHeight), s + along, l]);
+        placeNote(nodes[k], [p, s + along, l, notes[i][3]], rows(dy / rowHeight));
       }
       placeNote(ghosts[k], notes[i]);
     });
@@ -283,7 +305,7 @@ function moveRollHead(songBeat) {
     const value = node.value;
     const on = !!value && local >= value[1] && local < value[1] + value[2];
     node.classList.toggle("sounding", on);
-    if (on) sounding.add(kHighPitch - value[0]);
+    if (on) sounding.add(rowOf(value[0]));
   }
   [...$("keys").children].forEach((key, row) => key.classList.toggle("sounding", sounding.has(row)));
 }
@@ -296,8 +318,25 @@ function resizeFocus(delta) {
   openRoll();
 }
 
-// 鍵盤と段を一度だけ作る
-function buildRoll() {
+// 段の種類が変わった時だけ作り直す(ドラムは読み込んだ音が変わった時も)
+function buildRows(track) {
+  const drum = !!track.drum;
+  const signature = drum ? JSON.stringify([track.id, track.pads]) : "keys";
+  $("roll").classList.toggle("drum", drum);
+  $("instrument").setAttribute("aria-pressed", String(drum));
+  if (signature === builtPads) return;
+  builtPads = signature;
+  if (drum !== drumRoll) $("notes").replaceChildren();
+  drumRoll = drum;
+  if (drum) {
+    buildPads(track);
+    $("rows").replaceChildren(...kDrumPads.map((pad, i) => element("div", `pitch-row${i % 2 ? " black" : ""}`)));
+  } else {
+    buildKeyboard();
+  }
+}
+
+function buildKeyboard() {
   const keys = [], rows = [];
   for (let pitch = kHighPitch; pitch >= kLowPitch; pitch--) {
     const kind = `${isBlackKey(pitch) ? " black" : ""}${pitch % 12 === 0 ? " c" : ""}${pitch % 12 === 5 ? " f" : ""}`;
@@ -306,6 +345,13 @@ function buildRoll() {
   }
   $("keys").replaceChildren(...keys);
   $("rows").replaceChildren(...rows);
+}
+
+// 盤の操作を一度だけつなぐ
+function buildRoll() {
+  buildKeyboard();
+  builtPads = "keys";
+  buildDrums();
   $("grid").addEventListener("pointerdown", onGridPointer);
   seekOnPress($("roll-ruler"), (x) => {
     const box = $("roll-ruler").getBoundingClientRect();

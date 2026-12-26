@@ -2,6 +2,7 @@
 #include <array>
 #include <atomic>
 #include <mutex>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -44,6 +45,11 @@ private:
         float left = 1.0f, right = 1.0f;          // いまの左右の音量
         float toLeft = 1.0f, toRight = 1.0f;      // 目標(急に変えるとノイズになるので、少しずつ近づける)
         int channel = -1;
+        const Sample* sample = nullptr;  // サンプラーの音。本体は retained_ が持つ
+        double cursor = 0.0;             // サンプルの読み出し位置
+        int pitch = 0;
+        bool stop = false;    // end で手で止める
+        double fade = 0.0;    // 止めている途中なら、1サンプルで下げる量
     };
     static constexpr std::size_t kMeters = 64;
 
@@ -51,17 +57,21 @@ private:
     void seekNotes(double position);
     void startVoice(const PlayNote& note);
     void synthSample(double position, float& left, float& right);
+    bool sampleSample(Voice& voice, double position, float& left, float& right);  // false で鳴り終わり
+    void choke(const PlayNote& note);
+    void mixVoice(Voice& voice, float sample_left, float sample_right, float& left, float& right);
     void aim(Voice& voice) const;
     void record(double position, float peak);
 
     Metronome metronome_;
-    std::array<Voice, 32> voices_{};
+    std::array<Voice, 64> voices_{};
     std::vector<PlayNote> notes_;  // 音声スレッドが使う
     std::size_t next_ = 0;
     double sampleRate_ = 48000.0;
 
     std::mutex mutex_;
     std::vector<PlayNote> pending_;
+    std::set<SamplePtr> retained_;  // 鳴っているかもしれない音を、音声スレッドで解放しないように持っておく
     bool changed_ = false;
     Mix pendingMix_;
     bool mixChanged_ = false;

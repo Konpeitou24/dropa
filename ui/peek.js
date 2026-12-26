@@ -4,7 +4,9 @@
 const peeked = () => new Set(load("peek", {})[project?.path] ?? []);
 const peekTracks = () => {
   const ids = peeked();
-  return project.tracks.filter((track) => ids.has(track.id) && track.id !== focus?.track);
+  // ドラムの音の高さは和音ではないので、重ねない(ドラムの画面にも重ねない)
+  if (rollTrack()?.drum) return [];
+  return project.tracks.filter((track) => ids.has(track.id) && track.id !== focus?.track && !track.drum);
 };
 
 // ピアノロールを閉じている時は、描き直すものがない

@@ -162,7 +162,8 @@ function selectTrack(id) {
 let renaming = null;  // { id, text }
 let rebuildingTracks = false;
 
-const trackName = (track) => track.name || t("track.placeholder", track.id);
+const defaultName = (track) => t(track.drum ? "track.drum" : "track.placeholder", track.id);
+const trackName = (track) => track.name || defaultName(track);
 
 function nameEditor(track) {
   const input = element("input", "name-input");
@@ -173,7 +174,7 @@ function nameEditor(track) {
     if (renaming?.id !== track.id) return;
     const name = renaming.text.trim();
     renaming = null;
-    input.replaceWith(nameLabel(track, commit && name !== t("track.placeholder", track.id) ? name : track.name));
+    input.replaceWith(nameLabel(track, commit && name !== defaultName(track) ? name : track.name));
     if (commit && name !== trackName(track)) send({ type: "renameTrack", id: track.id, name });
   };
   input.addEventListener("input", () => { renaming.text = input.value; });
@@ -190,7 +191,7 @@ function nameEditor(track) {
 }
 
 function nameLabel(track, name = track.name) {
-  const label = element("span", "name", name || t("track.placeholder", track.id));
+  const label = element("span", "name", name || defaultName(track));
   label.title = t("track.rename");
   label.addEventListener("dblclick", () => {
     renaming = { id: track.id, text: label.textContent };
@@ -240,7 +241,7 @@ function createTrackElement(track) {
   head.append(renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, volume.node, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
-  item.dataset.name = track.name;
+  item.dataset.name = trackName(track);
   item.classList.toggle("selected", track.id === selectedTrack);
   item.addEventListener("pointerdown", (event) => {
     if (!event.target.closest(".ms") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) selectTrack(track.id);
@@ -261,8 +262,8 @@ function renderTracks() {
       updateLane(item.querySelector(".lane"), track);
       item.showVolume(track.volume);
       item.showMix(track);
-      if (item.dataset.name !== track.name && renaming?.id !== track.id) {
-        item.dataset.name = track.name;
+      if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
+        item.dataset.name = trackName(track);
         const label = nameLabel(track);
         item.querySelector(".name, .name-input").replaceWith(label);
         animate(label, [{ opacity: 0 }, { opacity: 1 }], 220);
@@ -529,6 +530,7 @@ $("folder-form").addEventListener("submit", (event) => {
 host?.addEventListener("message", ({ data }) => {
   if (data.type === "state") renderState(data.project);
   if (data.type === "transport") renderTransport(data);
+  if (data.type === "padAudio") receivePad(data);
   if (data.type === "meters") { renderMeters(data); window.addWave?.(data.wave); }
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }

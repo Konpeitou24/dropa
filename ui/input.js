@@ -8,8 +8,9 @@ let audio = null, wave = null;
 
 function preview(pitch) {
   if (!previewOn || !window.AudioContext) return;
-  if (!audio) {
-    audio = new AudioContext();
+  if (rollTrack()?.drum) return previewPad(rollTrack(), pitch);
+  audio ??= new AudioContext();
+  if (!wave) {
     wave = audio.createPeriodicWave(new Float32Array(4), new Float32Array([0, 1, 0.3, 0.12]), { disableNormalization: true });
   }
   audio.resume();
@@ -42,9 +43,9 @@ function hideHover() {
 // 画面の座標から、高さと(範囲の先頭からの)拍を求める
 function pointOnGrid(event) {
   const box = $("grid").getBoundingClientRect();
-  const rows = kHighPitch - kLowPitch + 1;
+  const rows = rowCount();
   return {
-    pitch: kHighPitch - Math.min(rows - 1, Math.max(0, Math.floor((event.clientY - box.y) / (box.height / rows)))),
+    pitch: pitchOf(Math.min(rows - 1, Math.max(0, Math.floor((event.clientY - box.y) / (box.height / rows))))),
     beat: Math.max(0, snap(((event.clientX - box.x) / box.width) * rollLength())),
   };
 }
@@ -58,7 +59,7 @@ function showHover(event) {
   const apply = () => placeNote(ghost, [pitch, beat, kStep]);
   if (ghost.hidden) { ghost.hidden = false; jump(ghost, apply); }
   else apply();
-  [...$("keys").children].forEach((key, row) => key.classList.toggle("hovered", row === kHighPitch - pitch));
+  [...$("keys").children].forEach((key, row) => key.classList.toggle("hovered", row === rowOf(pitch)));
 }
 
 // ---- 大きさ: Ctrl+ホイールで縦、Ctrl+Shift+ホイールで横。指している場所は動かさない ----
@@ -106,8 +107,8 @@ function buildInput() {
   grid.addEventListener("wheel", hideHover, { passive: true });  // スクロールしたら下書きは消す
   // 左の鍵盤は押すと鳴る
   $("keys").addEventListener("pointerdown", (event) => {
-    const row = [...$("keys").children].indexOf(event.target.closest(".key"));
-    if (row >= 0) preview(kHighPitch - row);
+    const row = [...$("keys").children].indexOf(event.target.closest(".key, .pad"));
+    if (row >= 0) preview(pitchOf(row));
   });
 }
 buildInput();

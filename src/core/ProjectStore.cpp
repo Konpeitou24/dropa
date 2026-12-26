@@ -1,6 +1,8 @@
 #include "ProjectStore.h"
 
 #include <chrono>
+#include <algorithm>
+#include <cctype>
 #include <ctime>
 #include <fstream>
 
@@ -14,6 +16,60 @@ namespace {
 
 constexpr const char* kManifest = "project.json";
 constexpr int kFormatVersion = 1;
+constexpr const char* kSamples = "samples";
+constexpr std::uintmax_t kMaxSampleBytes = 48000 * 2 * 60 * sizeof(float);  // 1つ60秒まで
+
+// ファイル名に使うので、英数字と - だけを許す
+bool isSampleId(const std::string& id) {
+    return !id.empty() && id.size() <= 64 &&
+           std::all_of(id.begin(), id.end(), [](unsigned char c) { return std::isalnum(c) || c == '-'; });
+}
+
+fs::path samplePath(const fs::path& folder, const std::string& id) { return folder / kSamples / (id + ".f32"); }
+
+// 読み込んだ音は曲の中に入れるので、元のファイルが無くなっても鳴る
+bool writeSamples(const fs::path& folder, const Project& project) {
+    std::error_code error;
+    std::vector<fs::path> used;
+    for (const Track& track : project.tracks()) {
+        for (const auto& [pitch, sample] : track.pads) {
+            const fs::path path = samplePath(folder, sample->id);
+            used.push_back(path);
+            const auto bytes = sample->data.size() * sizeof(float);
+            if (fs::exists(path, error) && fs::file_size(path, error) == bytes) continue;
+            fs::create_directories(path.parent_path(), error);
+            std::ofstream out(path, std::ios::binary | std::ios::trunc);
+            out.write(reinterpret_cast<const char*>(sample->data.data()), static_cast<std::streamsize>(bytes));
+            if (!out.flush()) return false;
+        }
+    }
+    // 使わなくなった音は曲から外す(元に戻した時は、持っている中身から書き直す)
+    std::vector<fs::path> unused;
+    for (fs::directory_iterator it(folder / kSamples, error), end; !error && it != end; it.increment(error)) {
+        // 自分で作った形式だけを片付ける(知らないファイルは残す)
+        if (it->path().extension() == ".f32" && std::find(used.begin(), used.end(), it->path()) == used.end()) unused.push_back(it->path());
+    }
+    for (const fs::path& path : unused) fs::remove(path, error);
+    return true;
+}
+
+SamplePtr readSample(const fs::path& folder, const json& item) {
+    Sample sample;
+    sample.id = item.value("id", "");
+    sample.name = item.value("name", "");
+    sample.rate = item.value("rate", 48000);
+    sample.channels = item.value("channels", 1) == 2 ? 2 : 1;
+    if (!isSampleId(sample.id) || sample.rate < 8000 || sample.rate > 192000) return nullptr;
+    std::error_code error;
+    const fs::path path = samplePath(folder, sample.id);
+    const auto bytes = fs::file_size(path, error);
+    if (error || bytes == 0 || bytes > kMaxSampleBytes) return nullptr;
+    sample.data.resize(static_cast<std::size_t>(bytes / sizeof(float)));
+    std::ifstream in(path, std::ios::binary);
+    in.read(reinterpret_cast<char*>(sample.data.data()), static_cast<std::streamsize>(sample.data.size() * sizeof(float)));
+    if (!in) return nullptr;
+    return std::make_shared<const Sample>(std::move(sample));
+}
 
 void writeInto(json& document, const Project& project) {
     document["format"] = "dropa";
@@ -31,7 +87,13 @@ void writeInto(json& document, const Project& project) {
         }
         item["id"] = track.id;
         item["name"] = track.name;
-        item["type"] = "placeholder";
+        item["type"] = track.drum ? "drum" : "placeholder";
+        json pads = json::object();
+        for (const auto& [pitch, sample] : track.pads) {
+            pads[std::to_string(pitch)] = {{"id", sample->id}, {"name", sample->name},
+                                           {"rate", sample->rate}, {"channels", sample->channels}};
+        }
+        item["pads"] = std::move(pads);
         json notes = json::array();
         for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord});
         item["notes"] = std::move(notes);
@@ -44,7 +106,8 @@ void writeInto(json& document, const Project& project) {
     document["tracks"] = std::move(tracks);
 }
 
-std::optional<Project> readFrom(const json& document) {
+// folder が空なら、音は読まない(一覧に出すための読み込み)
+std::optional<Project> readFrom(const json& document, const fs::path& folder = {}) {
     try {
         if (document.at("format") != "dropa" || document.at("version") > kFormatVersion) {
             return std::nullopt;
@@ -66,6 +129,13 @@ std::optional<Project> readFrom(const json& document) {
             if (const auto mix = item.find("mix"); mix != item.end()) {
                 track.strip = {mix->value("volume", 1.0), mix->value("pan", 0.0),   mix->value("mute", false),
                                mix->value("solo", false), mix->value("column", -1), mix->value("row", -1)};
+            }
+            track.drum = item.value("type", "") == "drum";
+            const json pads = item.value("pads", json::object());
+            for (const auto& pad : pads.items()) {
+                const int pitch = std::atoi(pad.key().c_str());
+                if (folder.empty() || pitch < 0 || pitch > 127) continue;
+                if (auto sample = readSample(folder, pad.value())) track.pads[pitch] = std::move(sample);
             }
             project.restoreTrack(std::move(track));
         }
@@ -138,7 +208,7 @@ std::optional<Project> ProjectStore::open(const fs::path& file) {
     if (!error && archive::unpack(file, folder)) {
         std::ifstream in(folder / kManifest, std::ios::binary);
         document = json::parse(in, nullptr, false);
-        if (document.is_object()) project = readFrom(document);
+        if (document.is_object()) project = readFrom(document, folder);
     }
     if (!project) {
         fs::remove_all(folder, error);
@@ -154,6 +224,7 @@ std::optional<Project> ProjectStore::open(const fs::path& file) {
 bool ProjectStore::save(const Project& project) {
     if (file_.empty()) return false;
     writeInto(document_, project);
+    if (!writeSamples(workFolder_, project)) return false;
     {
         std::ofstream out(workFolder_ / kManifest, std::ios::binary | std::ios::trunc);
         out << document_.dump(2);

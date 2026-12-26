@@ -58,6 +58,50 @@ bool Project::placeStrip(int id, int column, int row) {
     return true;
 }
 
+bool Project::setDrum(int id, bool drum) {
+    Track* track = findTrack(id);
+    if (!track || track->drum == drum) return false;
+    track->drum = drum;
+    return true;
+}
+
+bool Project::setSample(int id, int pitch, SamplePtr sample) {
+    Track* track = findTrack(id);
+    if (!track || !track->drum || pitch < 0 || pitch > 127) return false;
+    if (sample) track->pads[pitch] = std::move(sample);
+    else if (track->pads.erase(pitch) == 0) return false;
+    return true;
+}
+
+bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::vector<int>>>& groups) {
+    Track* found = findTrack(id);
+    if (!found || !found->drum) return false;
+    Track source = *found;
+    std::vector<Track> parts;
+    for (const auto& [name, pitches] : groups) {
+        Track part{0, name};
+        part.drum = true;
+        part.strip = source.strip;
+        part.strip.column = part.strip.row = -1;
+        const auto in = [&pitches = pitches](int pitch) { return std::find(pitches.begin(), pitches.end(), pitch) != pitches.end(); };
+        const auto moved = std::stable_partition(source.notes.begin(), source.notes.end(), [&](const Note& n) { return !in(n.pitch); });
+        if (moved == source.notes.end()) continue;  // 使っていないまとまりは作らない
+        part.notes.assign(moved, source.notes.end());
+        source.notes.erase(moved, source.notes.end());
+        for (const auto& [pitch, sample] : source.pads) {
+            if (in(pitch)) part.pads[pitch] = sample;
+        }
+        part.id = nextId_++;
+        parts.push_back(std::move(part));
+    }
+    if (parts.empty()) return false;
+    auto at = tracks_.begin() + (found - tracks_.data());
+    if (source.notes.empty()) at = tracks_.erase(at);
+    else *at++ = std::move(source);  // どのまとまりにも無い音は、元のトラックに残す
+    tracks_.insert(at, parts.begin(), parts.end());
+    return true;
+}
+
 void Project::setMaster(double volume) {
     master = std::clamp(volume, 0.0, kMaxGain);
 }

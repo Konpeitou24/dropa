@@ -328,6 +328,50 @@ int main() {
     viewModel.handle("not json");
     viewModel.handle("{\"type\":\"browse\"}");
 
+    {
+        // ドラムサンプラー: 閉じたハイハットは開いた音を止め、読み込んだ音は曲の中に残る
+        const auto ring = [](int second) {
+            dropa::Project drum;
+            const int id = drum.addInstrumentTrack().id;
+            drum.setDrum(id, true);
+            std::vector<dropa::Note> notes{{46, 0.0, 0.25}};
+            if (second) notes.push_back({second, 0.5, 0.25});
+            drum.setNotes(id, 0, 4, notes);
+            dropa::Player player;
+            player.metronome().setBpm(240);
+            player.metronome().setClickEnabled(false);
+            player.setMix(dropa::mixdown(drum));
+            player.setNotes(dropa::schedule(drum));
+            player.start(48000);
+            std::vector<float> out(48000);
+            player.render(out.data(), 48000, 1);
+            float sum = 0;
+            for (int i = 12000; i < 24000; ++i) sum += std::abs(out[i]);
+            return sum;
+        };
+        check(ring(42) < ring(0) * 0.6f || ring(42) < ring(36), "closed hat stops the open hat");
+        check(ring(0) > 0.0f, "built-in drum sounds");
+
+        viewModel.handle(command({{"type", "create"}, {"name", "kit"}, {"bpm", 120}}));
+        viewModel.handle(command({{"type", "addTrack"}}));
+        const int id = view.state["tracks"][0]["id"].get<int>();
+        viewModel.handle(command({{"type", "setDrum"}, {"id", id}, {"drum", true}}));
+        // 1.0f, 0.5f の2サンプル
+        viewModel.handle(command({{"type", "setSample"}, {"id", id}, {"pitch", 36}, {"name", "kick.wav"}, {"rate", 48000}, {"channels", 1}, {"pcm", "AACAPwAAAD8="}}));
+        check(view.state["tracks"][0]["pads"]["36"][1] == "kick.wav", "load a sample");
+        const json hits = json::array({json::array({36, 0.0, 0.25}), json::array({38, 1.0, 0.25}), json::array({42, 1.5, 0.25}), json::array({46, 2.0, 0.25})});
+        viewModel.handle(command({{"type", "setNotes"}, {"track", id}, {"from", 0}, {"to", 4}, {"notes", hits}}));
+        viewModel.closeProject();
+        viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(folder / "kit.dropa")}}));
+        check(view.state["tracks"][0]["drum"] == true && view.state["tracks"][0]["pads"].contains("36"), "samples are saved in the project");
+        const json groups = json::array({{{"name", "K"}, {"pitches", {36}}}, {{"name", "S"}, {"pitches", {38, 37}}}, {{"name", "H"}, {"pitches", {42, 44, 46}}}, {{"name", "T"}, {"pitches", {45}}}});
+        viewModel.handle(command({{"type", "splitDrums"}, {"id", id}, {"groups", groups}}));
+        check(view.state["tracks"].size() == 3 && view.state["tracks"][0]["pads"].contains("36") && view.state["tracks"][2]["notes"].size() == 2, "parallel out");
+        viewModel.handle(command({{"type", "undo"}}));
+        check(view.state["tracks"].size() == 1, "parallel out is undone at once");
+        viewModel.closeProject();
+    }
+
     fs::remove_all(root);
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");
     return failures == 0 ? 0 : 1;

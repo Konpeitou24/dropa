@@ -33,6 +33,7 @@ function cutSelection() {
 
 // 曲の拍で指定したノートを足す。範囲の外へ出る時は、表示を小節単位で広げる
 function insertNotes(added) {
+  added = added.filter((n) => rowOf(n[0]) >= 0);  // ドラムの段に無い高さは貼らない
   if (!added.length) return;
   const last = Math.max(...added.map((n) => n[1]));
   if (last >= focus.to) {
@@ -63,11 +64,22 @@ function duplicate(kind) {
   insertNotes(picked.map(([p, s, l, c]) => [p, focus.from + s + offset, l, c]));
 }
 
-// chord: 0 = 自動で判断 / 1 = 和音の予想から外す / 2 = 必ず入れる
+// 印(ノートの4番目)。仮音源: 0 = 自動で判断 / 1 = 和音の予想から外す / 2 = 必ず入れる。ドラム: 1 = 手で止める
 function markChord(value) {
   for (const note of selectedNotes()) note[3] = value;
   renderNotes();
   sendNotes();
+}
+
+// ドラムのメニューの先頭は、シンバルを手で止めるかどうか
+function handStopItem() {
+  const cymbals = selectedNotes().filter((n) => drumPad(n[0])?.cymbal);
+  const stopped = cymbals.length > 0 && cymbals.every((n) => n[3] === 1);
+  return { label: t(stopped ? "menu.ring" : "menu.handStop"), icon: "hand", disabled: !cymbals.length, run: () => {
+    for (const note of cymbals) note[3] = stopped ? 0 : 1;
+    renderNotes();
+    sendNotes();
+  } };
 }
 
 function openNoteMenu(x, y, beat) {
@@ -75,7 +87,8 @@ function openNoteMenu(x, y, beat) {
   const excluded = excludedNotes(notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]));
   const allOut = !none && notes.every((n, i) => !selection.has(keyOf(n)) || excluded.has(i));
   openMenu(x, y, [
-    { label: t(allOut ? "menu.chordIn" : "menu.chordOut"), icon: allOut ? "chord-on" : "chord-off", disabled: none, run: () => markChord(allOut ? 2 : 1) },
+    drumRoll ? handStopItem()
+      : { label: t(allOut ? "menu.chordIn" : "menu.chordOut"), icon: allOut ? "chord-on" : "chord-off", disabled: none, run: () => markChord(allOut ? 2 : 1) },
     "-",
     { label: t("menu.copy"), icon: "copy", hint: "Ctrl+C", disabled: none, run: copySelection },
     { label: t("menu.cut"), icon: "cut", hint: "Ctrl+X", disabled: none, run: cutSelection },

@@ -138,7 +138,7 @@ function estimateChords(sources, from, to) {
 }
 
 function renderChords() {
-  if (!rollOpen() || !focus) return;
+  if (!rollOpen() || !focus || drumRoll) return;
   const current = notes.map(([p, s, l, c]) => [p, focus.from + s, l, c])
     .concat(rollTrack().notes.filter((n) => n[1] < focus.from));
   const sources = [current, ...peekTracks().map((track) => track.notes)];

@@ -1,0 +1,116 @@
+#include "Drums.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <iterator>
+#include <string>
+
+namespace dropa::drums {
+namespace {
+
+constexpr int kRate = 48000;
+constexpr double kTau = 6.283185307179586;
+constexpr int kPads[] = {36, 37, 38, 39, 42, 44, 45, 46, 47, 49, 50, 51};
+
+// 毎回同じ音になるように、乱数は自前で持つ
+struct Noise {
+    std::uint32_t state = 0x2545F491u;
+    double next() {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return state / 2147483648.0 - 1.0;
+    }
+};
+
+// 低い音を削る(1次のフィルター)
+struct HighPass {
+    double a, in = 0.0, out = 0.0;
+    explicit HighPass(double hz) : a(1.0 / (1.0 + kTau * hz / kRate)) {}
+    double next(double x) {
+        out = a * (out + x - in);
+        in = x;
+        return out;
+    }
+};
+
+// 金物の響き: 割り切れない比の矩形波を重ねる
+double metal(double t, double base) {
+    double sum = 0.0;
+    for (const double ratio : {1.0, 1.483, 1.932, 2.546, 2.630, 3.897}) sum += std::sin(kTau * base * ratio * t) > 0 ? 1.0 : -1.0;
+    return sum / 6.0;
+}
+
+std::vector<float> render(int pitch) {
+    const bool cymbal = isCymbal(pitch);
+    const double seconds = pitch == 49 ? 2.2 : pitch == 51 ? 1.8 : cymbal ? 0.9 : 0.6;
+    std::vector<float> data(static_cast<std::size_t>(seconds * kRate));
+    Noise noise;
+    HighPass high(pitch == 39 ? 900 : pitch == 38 ? 1400 : 7000), again(7000);
+    double phase = 0.0;
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        const double t = static_cast<double>(i) / kRate;
+        const auto decay = [t](double length) { return std::exp(-t / length); };
+        double v = 0.0;
+        switch (pitch) {
+            case 36:  // キック: 高い所から一気に下がる正弦波と、叩いた瞬間の音
+                phase += (46 + 120 * decay(0.035)) / kRate;
+                v = std::sin(kTau * phase) * decay(0.17) + noise.next() * 0.25 * decay(0.002);
+                break;
+            case 38:  // スネア: 胴の鳴りと響き線
+                v = std::sin(kTau * 188 * t) * 0.55 * decay(0.06) + high.next(noise.next()) * 0.7 * decay(0.09);
+                break;
+            case 37:  // リム
+                v = (std::sin(kTau * 1720 * t) + std::sin(kTau * 830 * t)) * 0.4 * decay(0.012);
+                break;
+            case 39: {  // クラップ: ずれた手拍子を3回と余韻
+                const double burst = t < 0.03 ? std::exp(-std::fmod(t, 0.01) / 0.003) : std::exp(-(t - 0.03) / 0.07);
+                v = high.next(noise.next()) * 0.65 * burst;
+                break;
+            }
+            case 45:
+            case 47:
+            case 50: {  // タム
+                const double base = pitch == 45 ? 90 : pitch == 47 ? 128 : 176;
+                phase += (base * (1.0 + 0.5 * decay(0.05))) / kRate;
+                v = std::sin(kTau * phase) * 0.85 * decay(0.16) + noise.next() * 0.12 * decay(0.02);
+                break;
+            }
+            default: {  // 金物
+                const double length = pitch == 42 ? 0.022 : pitch == 44 ? 0.035 : pitch == 46 ? 0.24 : pitch == 49 ? 0.6 : 0.5;
+                const double bed = again.next(high.next(noise.next() * 0.6 + metal(t, pitch == 51 ? 520 : 405)));
+                v = bed * (pitch == 51 ? 0.3 : 0.55) * decay(length);
+                if (pitch == 51) v += std::sin(kTau * 3150 * t) * 0.16 * decay(0.25);  // ライドの芯の音
+                break;
+            }
+        }
+        // 始まりと終わりでブツッと鳴らないようにする
+        const double edge = std::min({1.0, t / 0.0007, (seconds - t) / 0.02});
+        data[i] = static_cast<float>(std::clamp(v * edge, -1.0, 1.0));
+    }
+    return data;
+}
+
+}  // namespace
+
+bool isPad(int pitch) { return std::find(std::begin(kPads), std::end(kPads), pitch) != std::end(kPads); }
+
+bool chokes(int pitch, int ringing) { return (pitch == 42 || pitch == 44) && ringing == 46; }
+
+bool isCymbal(int pitch) { return pitch == 46 || pitch == 49 || pitch == 51; }
+
+SamplePtr builtin(int pitch) {
+    // 一度だけ作って使い回す
+    static const std::map<int, SamplePtr> sounds = [] {
+        std::map<int, SamplePtr> made;
+        for (const int p : kPads) {
+            made[p] = std::make_shared<const Sample>(Sample{"builtin-" + std::to_string(p), "", kRate, 1, render(p)});
+        }
+        return made;
+    }();
+    const auto found = sounds.find(pitch);
+    return found == sounds.end() ? nullptr : found->second;
+}
+
+}  // namespace dropa::drums

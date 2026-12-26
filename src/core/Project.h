@@ -1,5 +1,8 @@
 #pragma once
+#include <map>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace dropa {
@@ -9,7 +12,10 @@ struct Note {
     int pitch;  // MIDI ノート番号(60 = C4)
     double start;
     double length;
-    int chord = 0;  // 和音の予想: 0=自動 / 1=外す / 2=入れる
+    // ノートの印。意味はトラックの種類で決まる
+    //   仮音源: 和音の予想 0=自動 / 1=外す / 2=入れる
+    //   ドラム: 1=右端で手で止める(シンバル)
+    int chord = 0;
 };
 
 constexpr double kMaxGain = 2.0;  // 約 +6dB
@@ -24,11 +30,23 @@ struct ChannelStrip {
     int row = -1;
 };
 
+// サンプラーに読み込んだ音。中身は変えないので、元に戻す用の写しとも共有できる
+struct Sample {
+    std::string id;    // .dropa の中のファイル名にもなる(英数字と - だけ)
+    std::string name;  // 読み込んだ元のファイル名(UTF-8)
+    int rate = 48000;
+    int channels = 1;
+    std::vector<float> data;  // 左右は交互
+};
+using SamplePtr = std::shared_ptr<const Sample>;
+
 struct Track {
     int id;
     std::string name;  // UTF-8。空なら画面側が既定の名前を出す
     std::vector<Note> notes{};
     ChannelStrip strip{};
+    bool drum = false;                // ドラムサンプラーか
+    std::map<int, SamplePtr> pads{};  // 音の高さ → 読み込んだ音。無い段は内蔵の音
 };
 
 constexpr double kMinBpm = 20.0;
@@ -44,6 +62,10 @@ public:
     void setBpm(double value);
     const Track& addInstrumentTrack();
     bool removeTrack(int id);
+    bool setDrum(int id, bool drum);
+    bool setSample(int id, int pitch, SamplePtr sample);  // nullptr で内蔵の音に戻す
+    // ドラムを、まとまり(名前と音の高さ)ごとのトラックに分ける
+    bool splitDrums(int id, const std::vector<std::pair<std::string, std::vector<int>>>& groups);
     bool renameTrack(int id, std::string name);  // 変わらなければ false。空は既定の名前に戻す
 
     // from 以上 to 未満で始まるノートを入れ替える(フォーカスした範囲の編集)。範囲外の指定は捨てる
