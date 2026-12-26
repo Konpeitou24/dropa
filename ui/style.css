@@ -11,7 +11,7 @@ html { --scale: 1.16; font-size: calc(clamp(12px, 0.3vw + 0.9vh, 14px) * var(--s
 body {
   height: 100vh; overflow: hidden; display: flex; flex-direction: column;
   background: var(--bg); color: var(--text);
-  font-family: "Segoe UI", "Yu Gothic UI", sans-serif; user-select: none;
+  font-family: "Dropa Latin", "Dropa JP", "Segoe UI", "Yu Gothic UI", sans-serif; user-select: none;
 }
 header {
   display: flex; align-items: stretch; flex-shrink: 0; gap: 1rem;
@@ -466,7 +466,7 @@ body.panning #playhead, body.panning .focus { transition: none; }
 .plugins-body h3 { font-size: 0.8rem; opacity: 0.6; }
 #plugin-folders { overflow-y: auto; min-height: 0; }
 #plugin-folders li { display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
-#plugin-folders .path { flex: 1; min-width: 0; font-size: 0.76rem; overflow-wrap: anywhere; }
+#plugin-folders .path { flex: 1; min-width: 0; font-size: 0.82rem; overflow-wrap: anywhere; }
 #plugin-folders small { font-size: 0.68rem; opacity: 0.55; white-space: nowrap; }
 #plugin-folders li.missing .path { opacity: 0.45; }
 .plugins-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: 0.3rem; }
@@ -479,7 +479,7 @@ body.panning #playhead, body.panning .focus { transition: none; }
 #plugin-list li:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 #plugin-list .what { flex: 1; min-width: 0; }
 #plugin-list b, #plugin-list .what small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#plugin-list .what small { font-size: 0.7rem; opacity: 0.5; }
+#plugin-list .what small { font-size: 0.78rem; opacity: 0.72; }
 #plugins li button { display: flex; flex-shrink: 0; padding: 0.25rem; background: none; border: 0; border-radius: 0.2rem; color: inherit; cursor: pointer; opacity: 0.4; }
 #plugins li button:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 25%, transparent); }
 #plugins li button svg { width: 1rem; height: 1rem; }

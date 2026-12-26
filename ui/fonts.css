@@ -1,0 +1,6 @@
+/* 同梱フォント(SIL OFL)。英数字は Inter、日本語は Noto Sans JP。収録外の字は Windows の書体で出る */
+@font-face { font-family: "Dropa Latin"; font-weight: 400; font-display: block; src: url("fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Dropa Latin"; font-weight: 600; font-display: block; src: url("fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Dropa Latin"; font-weight: 700; font-display: block; src: url("fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Dropa JP"; font-weight: 400; font-display: block; src: url("fonts/noto-sans-jp-japanese-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Dropa JP"; font-weight: 600 700; font-display: block; src: url("fonts/noto-sans-jp-japanese-700-normal.woff2") format("woff2"); }
