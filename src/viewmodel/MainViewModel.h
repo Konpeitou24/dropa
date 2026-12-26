@@ -8,6 +8,7 @@
 #include "../audio/IAudioEngine.h"
 #include "../core/FolderBrowser.h"
 #include "../core/History.h"
+#include "../core/IErrorLog.h"
 #include "../core/IProjectStore.h"
 #include "IAutoSaver.h"
 #include "IViewChannel.h"
@@ -18,9 +19,10 @@ namespace dropa {
 class MainViewModel {
 public:
     MainViewModel(IProjectStore& store, IViewChannel& view, IAutoSaver& autoSaver, IAudioEngine& audio,
-                  std::vector<Place> places, std::filesystem::path startFolder)
+                  std::vector<Place> places, std::filesystem::path startFolder,
+                  IErrorLog& log = NoErrorLog::instance())
         : store_(store), view_(view), autoSaver_(autoSaver), audio_(audio),
-          places_(std::move(places)), folder_(std::move(startFolder)) {}
+          places_(std::move(places)), folder_(std::move(startFolder)), log_(log) {}
 
     void handle(const std::string& message);
     bool save();          // 未保存の変更があれば保存する
@@ -71,6 +73,7 @@ private:
     long long sentBeat_ = -1;
     std::vector<Place> places_;
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
+    IErrorLog& log_;
     std::optional<Project> project_;
     History history_;
     bool dirty_ = false;

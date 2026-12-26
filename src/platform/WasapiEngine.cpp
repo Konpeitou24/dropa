@@ -94,6 +94,7 @@ void WasapiEngine::run(std::promise<bool> started) {
             return event && open(out, event) && fill(out, player_) && SUCCEEDED(out.client->Start());
         };
         const bool ready = start();
+        if (!ready) log_.write("audio", "could not open the default output");
         playing_ = ready;
         started.set_value(ready);
         if (ready) {
@@ -108,7 +109,10 @@ void WasapiEngine::run(std::promise<bool> started) {
                     Sleep(300);
                     reopened = start();
                 }
-                if (!reopened) break;
+                if (!reopened) {
+                    log_.write("audio", "output lost and could not be reopened");
+                    break;
+                }
             }
             if (out.client) out.client->Stop();
             if (task) AvRevertMmThreadCharacteristics(task);

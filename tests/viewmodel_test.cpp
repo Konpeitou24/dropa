@@ -285,6 +285,16 @@ int main() {
     check(saved[0][3] == 1 && saved[1][3] == 2, "chord marks are saved and clamped");
     viewModel.closeProject();
 
+    struct FakeLog : dropa::IErrorLog {
+        std::string text;
+        void write(const std::string& where, const std::string& detail) override { text += where + ":" + detail + "\n"; }
+    } log;
+    dropa::MainViewModel logged(store, view, saver, audio, {}, root / "songs", log);
+    logged.handle(command({{"type", "logError"}, {"detail", "boom"}}));
+    logged.handle(command({{"type", "setMetronome"}}));
+    check(log.text.find("ui:boom") != std::string::npos, "screen errors are logged");
+    check(log.text.find("command setMetronome:") != std::string::npos, "broken commands are logged");
+
     std::ofstream(root / "broken.dropa") << "not a zip";
     viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(root / "broken.dropa")}}));
     check(view.error == "open" && view.state.is_null(), "broken file");

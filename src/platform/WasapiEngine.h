@@ -4,6 +4,7 @@
 #include <thread>
 
 #include "../audio/IAudioEngine.h"
+#include "../core/IErrorLog.h"
 #include "../core/Player.h"
 
 namespace dropa::platform {
@@ -11,6 +12,7 @@ namespace dropa::platform {
 // WASAPI(共有モード)で鳴らす。停止中は音声スレッドも出力も持たないので、CPU を使わない。
 class WasapiEngine : public IAudioEngine {
 public:
+    explicit WasapiEngine(IErrorLog& log) : log_(log) {}
     ~WasapiEngine() override { stop(); }
 
     bool play() override;
@@ -26,6 +28,7 @@ public:
 private:
     void run(std::promise<bool> started);
 
+    IErrorLog& log_;
     Player player_;
     std::thread thread_;
     std::atomic<bool> quit_{false};

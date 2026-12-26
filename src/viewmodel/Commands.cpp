@@ -21,6 +21,7 @@ void MainViewModel::handle(const std::string& message) {
         {"open", [](MainViewModel& self, const json& r) { self.openProject(fromUtf8(r.at("path").get<std::string>())); }},
         {"inspect", [](MainViewModel& self, const json& r) { self.publishInfo(fromUtf8(r.at("path").get<std::string>())); }},
         {"home", [](MainViewModel& self, const json&) { self.goHome(); }},
+        {"logError", [](MainViewModel& self, const json& r) { self.log_.write("ui", r.at("detail").get<std::string>()); }},
         {"setMetronome", [](MainViewModel& self, const json& r) { self.setMetronome(r.at("on").get<bool>()); }},
     };
 
@@ -42,18 +43,21 @@ void MainViewModel::handle(const std::string& message) {
 
     const json request = json::parse(message, nullptr, false);
     if (!request.is_object()) return;
+    std::string type;
     try {
-        const std::string type = request.value("type", "");
+        type = request.value("type", "");
         if (const auto found = appCommands.find(type); found != appCommands.end()) {
             found->second(*this, request);
         } else if (const auto inProject = projectCommands.find(type); project_ && inProject != projectCommands.end()) {
             inProject->second(*this, request);
         }
-    } catch (const json::exception&) {
-        // 形式の違う命令は無視する
-    } catch (const std::exception&) {
+    } catch (const json::exception& error) {
+        log_.write("command " + type, error.what());  // 形式の違う命令は、記録だけして無視する
+    } catch (const std::exception& error) {
+        log_.write("command " + type, error.what());
         recover();
     } catch (...) {
+        log_.write("command " + type, "unknown exception");
         recover();  // 外部の部品は、標準以外の例外を投げることがある
     }
 }

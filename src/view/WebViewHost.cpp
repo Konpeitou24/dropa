@@ -116,6 +116,18 @@ void WebViewHost::onControllerCreated(ICoreWebView2Controller* controller) {
             .Get(),
         &token);
 
+    // 画面の部品が落ちた時も記録する
+    webview_->add_ProcessFailed(
+        Callback<ICoreWebView2ProcessFailedEventHandler>(
+            [this](ICoreWebView2*, ICoreWebView2ProcessFailedEventArgs* args) -> HRESULT {
+                COREWEBVIEW2_PROCESS_FAILED_KIND kind{};
+                args->get_ProcessFailedKind(&kind);
+                log_.write("webview", "process failed, kind " + std::to_string(static_cast<int>(kind)));
+                return S_OK;
+            })
+            .Get(),
+        &token);
+
     resize();
     webview_->Navigate(L"https://dropa.ui/index.html");
 }
@@ -142,6 +154,7 @@ void WebViewHost::send(const std::string& json) {
 }
 
 void WebViewHost::fail(const wchar_t* message) {
+    log_.write("webview", narrow(message));
     MessageBoxW(window_, message, lang::kAppName, MB_ICONERROR);
     DestroyWindow(window_);
 }

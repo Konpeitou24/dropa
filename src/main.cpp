@@ -3,6 +3,8 @@
 #include "core/ProjectStore.h"
 #include "platform/LangJa.h"
 #include "platform/AutoSaveTimer.h"
+#include "platform/CrashLog.h"
+#include "platform/FileLog.h"
 #include "platform/Places.h"
 #include "platform/WasapiEngine.h"
 #include "view/WebViewHost.h"
@@ -77,6 +79,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
 
+    dropa::platform::FileLog log;
+    dropa::platform::watchCrashes(log);
+    log.write("start", "build " __DATE__ " " __TIME__);
+
     WNDCLASSW windowClass{};
     windowClass.lpfnWndProc = windowProc;
     windowClass.hInstance = instance;
@@ -98,11 +104,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 
     dropa::ProjectStore store(dropa::platform::appDataFolder() / L"work");
     dropa::platform::AutoSaveTimer autoSaver(window);
-    dropa::WebViewHost view;
-    dropa::platform::WasapiEngine audio;
+    dropa::WebViewHost view(log);
+    dropa::platform::WasapiEngine audio(log);
     dropa::MainViewModel viewModel(store, view, autoSaver, audio,
                                    dropa::platform::standardPlaces(),
-                                   dropa::platform::defaultProjectFolder());
+                                   dropa::platform::defaultProjectFolder(), log);
     AppContext app{&view, &viewModel};
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));
 

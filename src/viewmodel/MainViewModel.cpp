@@ -173,8 +173,13 @@ bool MainViewModel::save() {
     if (!project_ || !dirty_) return true;
     try {
         saveFailed_ = !store_.save(*project_);
-    } catch (...) {
+        if (saveFailed_) log_.write("save", "failed");
+    } catch (const std::exception& error) {
         saveFailed_ = true;  // 落とさずに、後でもう一度試す
+        log_.write("save", error.what());
+    } catch (...) {
+        saveFailed_ = true;
+        log_.write("save", "unknown exception");
     }
     dirty_ = saveFailed_;
     if (saveFailed_) autoSaver_.schedule();  // 少し後でもう一度試す
@@ -303,6 +308,7 @@ void MainViewModel::recover() {
 }
 
 void MainViewModel::publishError(const char* where) {
+    log_.write("shown to user", where);
     view_.send(json{{"type", "error"}, {"where", where}}.dump());
 }
 
