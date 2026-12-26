@@ -52,7 +52,11 @@ function volumeButton(read, write, wide = false) {
         popup.style.left = `${box.x + box.width / 2}px`;
         popup.style.top = fit(at - before * length - fader.offsetTop, window.innerHeight - popup.offsetHeight);
       }
-      animate(popup, [{ opacity: 0 }, { opacity: 1 }], 120);
+      // つまみの所から、小さい状態でしゅっと広がる。縦は translateX(-50%) の分、横の基準が 0 になる
+      const originX = wide ? `${fader.offsetLeft + value * length}px` : "0px";
+      const originY = wide ? "50%" : `${fader.offsetTop + (1 - value) * length}px`;
+      popup.style.transformOrigin = `${originX} ${originY}`;
+      animate(popup, [{ scale: 0.25, opacity: 0 }, { scale: 1, opacity: 1 }], 220);
     };
     const hold = setTimeout(open, kHoldMs);
     const move = (next) => {
