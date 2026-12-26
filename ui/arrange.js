@@ -134,7 +134,8 @@ function openTrackMenu(x, y, item) {
   if (!track) return;
   selectTrack(id);
   openMenu(x, y, [
-    { label: t(track.drum ? "menu.toSynth" : "menu.toDrum"), icon: "drum", run: () => setDrum(track, !track.drum) },
+    ...soundItems(track),
+    "-",
     { label: t("menu.rename"), icon: "pencil", run: () => item.querySelector(".name")?.dispatchEvent(new MouseEvent("dblclick")) },
     { label: t(track.mute ? "menu.unmute" : "mixer.mute"), icon: "mute", run: () => item.querySelector(".ms.mute").click() },
     { label: t(track.solo ? "menu.unsolo" : "mixer.solo"), icon: "solo", run: () => item.querySelector(".ms.solo").click() },

@@ -54,12 +54,14 @@ private:
     bool replaceNotes(const nlohmann::json& request);
     void setChannel(const nlohmann::json& request);
     void setDrum(const nlohmann::json& request);
+    void setBass808(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);
     void renamePad(const nlohmann::json& request);
     void removePad(const nlohmann::json& request);
     void splitDrums(const nlohmann::json& request);
     void publishPadAudio(const nlohmann::json& request);
+    void send808(int pitch);
     void setMaster(const nlohmann::json& request);
     void placeStrips(const nlohmann::json& request);
     void mixChanged(bool commit);  // 引いている間は音だけ、離したら確定する

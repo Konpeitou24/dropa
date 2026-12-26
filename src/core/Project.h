@@ -46,6 +46,7 @@ struct Track {
     std::vector<Note> notes{};
     ChannelStrip strip{};
     bool drum = false;                // ドラムサンプラーか
+    bool bass808 = false;             // 808ベースか(ドラムでない時。どちらでもなければ仮音源)
     std::map<int, SamplePtr> pads{};  // 音の高さ → 読み込んだ音。無い段は内蔵の音
     std::map<int, std::string> padNames{};  // 段に付けた名前
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
@@ -66,6 +67,7 @@ public:
     bool removeTrack(int id);
     bool moveTrack(int id, int to);  // 一覧の to 番目(0始まり)へ。範囲外は端に丸める
     bool setDrum(int id, bool drum);
+    bool setBass808(int id, bool bass808);  // 音程のある音源を選ぶ(ドラムはやめる)
     bool setSample(int id, int pitch, SamplePtr sample);  // nullptr で内蔵の音に戻す
     bool setRows(int id, std::vector<int> rows);  // 段の無い高さと重複は捨てる
     bool renamePad(int id, int pitch, std::string name);  // 空は元の名前に戻す

@@ -351,7 +351,7 @@ function buildRows(track) {
   const drum = !!track.drum;
   const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)]) : "keys";
   $("roll").classList.toggle("drum", drum);
-  $("instrument").setAttribute("aria-pressed", String(drum));
+  $("instrument").querySelector("span").textContent = t(`sound.${soundOf(track)}`);
   if (signature === builtPads) return;
   builtPads = signature;
   if (drum !== drumRoll) $("notes").replaceChildren();

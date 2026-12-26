@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "Bass808.h"
 #include "Instrument.h"
 #include "Metronome.h"
 #include "Schedule.h"
@@ -61,6 +62,8 @@ private:
         int pitch = 0;
         bool stop = false;    // end で手で止める
         double fade = 0.0;    // 止めている途中なら、1サンプルで下げる量
+        bool is808 = false;
+        Bass808 bass{};
     };
     static constexpr std::size_t kMeters = 64;
     static constexpr int kBlock = 256;           // 音源へは、この長さまでのまとまりで頼む

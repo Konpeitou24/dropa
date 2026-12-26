@@ -20,6 +20,10 @@ void MainViewModel::setDrum(const json& r) {
     if (project_->setDrum(r.at("id").get<int>(), r.at("drum").get<bool>())) changed();
 }
 
+void MainViewModel::setBass808(const json& r) {
+    if (project_->setBass808(r.at("id").get<int>(), r.at("bass808").get<bool>())) changed();
+}
+
 // pcm があれば読み込み、無ければ内蔵の音に戻す
 void MainViewModel::setRows(const json& r) {
     if (project_->setRows(r.at("id").get<int>(), r.at("rows").get<std::vector<int>>())) changed();

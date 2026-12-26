@@ -14,6 +14,7 @@ constexpr double kDecay = 0.25;     // 秒
 constexpr double kSustain = 0.6;
 constexpr double kRelease = 0.08;   // 秒。ブツッと切れないようにする
 constexpr double kGain = 0.16;
+constexpr double kBassGain = 0.5;  // 808ベースの大きさ
 constexpr double kSmooth = 0.008;   // 秒。音量を変えた時になじませる
 constexpr float kDrumGain = 0.55f;
 constexpr double kChoke = 0.012;    // 秒。ハイハットを閉じた時
@@ -212,6 +213,11 @@ void Player::playInstruments(int frames, float* left, float* right) {
 void Player::startVoice(const PlayNote& note, int offset) {
     if (note.sample) choke(note);
     else if (startOnInstrument(note, offset)) return;
+    if (note.bass808) {  // 808 は一度に1音。前の音は短く消す
+        for (Voice& v : voices_) {
+            if (v.active && v.is808 && v.track == note.track) v.bass.cut();
+        }
+    }
     // 空きが無ければ、一番古い音を止めて使う
     Voice* voice = &voices_[0];
     for (Voice& v : voices_) {
@@ -230,6 +236,10 @@ void Player::startVoice(const PlayNote& note, int offset) {
         voice->level = 1.0;
         voice->stop = note.stop;
     }
+    if (note.bass808) {
+        voice->is808 = true;
+        voice->bass.start(frequency, sampleRate_);
+    }
     aim(*voice);
     voice->left = voice->toLeft;
     voice->right = voice->toRight;
@@ -240,6 +250,13 @@ void Player::synthSample(double position, float& left, float& right) {
         if (!v.active) continue;
         if (v.sample) {
             v.active = sampleSample(v, position, left, right);
+            continue;
+        }
+        if (v.is808) {
+            const float sample = static_cast<float>(kBassGain) * v.bass.next(position + 1e-9 < v.end);
+            mixVoice(v, sample, sample, left, right);
+            v.active = !v.bass.done();
+            v.age += 1.0 / sampleRate_;
             continue;
         }
         if (position + 1e-9 < v.end) {

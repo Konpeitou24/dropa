@@ -66,6 +66,14 @@ bool Project::setDrum(int id, bool drum) {
     return true;
 }
 
+bool Project::setBass808(int id, bool bass808) {
+    Track* track = findTrack(id);
+    if (!track || (!track->drum && track->bass808 == bass808)) return false;
+    track->drum = false;
+    track->bass808 = bass808;
+    return true;
+}
+
 bool Project::setSample(int id, int pitch, SamplePtr sample) {
     Track* track = findTrack(id);
     if (!track || !track->drum || pitch < 0 || pitch > 127) return false;

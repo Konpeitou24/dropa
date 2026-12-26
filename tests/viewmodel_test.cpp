@@ -85,7 +85,26 @@ std::string command(const json& message) { return message.dump(); }
 
 }  // namespace
 
+// 808ベース: 鳴っている間は音が出て、離すと消える。選んだ音源は音の並びに伝わる
+void test808() {
+    dropa::Bass808 bass;
+    bass.start(55.0, 48000);
+    float peak = 0.0f;
+    for (int i = 0; i < 24000; ++i) peak = std::max(peak, std::abs(bass.next(true)));
+    assert(peak > 0.5f && peak <= 1.0f && !bass.done());
+    for (int i = 0; i < 24000; ++i) bass.next(false);
+    assert(bass.done());
+
+    dropa::Project project;
+    const int id = project.addInstrumentTrack().id;
+    assert(project.setBass808(id, true) && !project.setBass808(id, true));
+    assert(project.setNotes(id, 0.0, 4.0, {{36, 0.0, 1.0, 0}}));
+    assert(dropa::schedule(project).front().bass808);
+    assert(project.setDrum(id, true) && project.setBass808(id, false) && !project.tracks().front().drum);
+}
+
 int main() {
+    test808();
     const fs::path root = fs::temp_directory_path() / "dropa_test";
     fs::remove_all(root);
     fs::create_directories(root / "songs");

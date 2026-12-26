@@ -13,6 +13,7 @@ struct PlayNote {
     int track = 0;  // どのトラックの音か
     SamplePtr sample{};  // あればサンプルを鳴らす(無ければ仮音源)
     bool stop = false;   // サンプルを end で止める(手で押さえる)
+    bool bass808 = false;
 };
 
 // トラックごとの左右の音量。ミュートとソロはここで反映する

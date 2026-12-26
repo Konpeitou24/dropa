@@ -4,6 +4,9 @@
 #include <algorithm>
 
 #include "../core/Base64.h"
+#include <cmath>
+
+#include "../core/Bass808.h"
 #include "../core/Drums.h"
 #include "../core/PathText.h"
 #include "../core/PluginCatalog.h"
@@ -36,11 +39,27 @@ json breadcrumbs(const fs::path& folder) {
 
 }  // namespace
 
+// 808ベースの試し聞き。再生と同じ回路で短く作って送る
+void MainViewModel::send808(int pitch) {
+    constexpr int kRate = 48000;
+    Bass808 bass;
+    bass.start(440.0 * std::pow(2.0, (pitch - 69) / 12.0), kRate);
+    std::vector<float> data(kRate * 7 / 10);
+    for (std::size_t i = 0; i < data.size(); ++i) data[i] = 0.6f * bass.next(i < kRate / 2);
+    view_.send(json{{"type", "padAudio"}, {"key", "808-" + std::to_string(pitch)}, {"rate", kRate}, {"channels", 1},
+                    {"pcm", encodeBase64(reinterpret_cast<const unsigned char*>(data.data()), data.size() * sizeof(float))}}
+                   .dump());
+}
+
 // 画面での試し聞き用に、段の音を送る
 void MainViewModel::publishPadAudio(const json& r) {
     const int id = r.at("id").get<int>(), pitch = r.at("pitch").get<int>();
     for (const Track& track : project_->tracks()) {
         if (track.id != id) continue;
+        if (!track.drum) {
+            if (track.bass808) send808(pitch);
+            return;
+        }
         const auto loaded = track.pads.find(pitch);
         const SamplePtr sample = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
         if (!sample) return;
@@ -95,7 +114,7 @@ void MainViewModel::publishState() {
                 const SamplePtr sample = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
                 if (sample) ring[std::to_string(pitch)] = drums::seconds(*sample);
             }
-            tracks.push_back({{"drum", track.drum}, {"rows", track.rows}, {"padNames", names}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
+            tracks.push_back({{"drum", track.drum}, {"bass808", track.bass808}, {"rows", track.rows}, {"padNames", names}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
         state["project"] = {{"name", project_->name},

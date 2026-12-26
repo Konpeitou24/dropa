@@ -469,3 +469,14 @@ test("switching over and over never piles up screens or animations", async () =>
   assert.deepEqual(await count(), [nodes, 0]);
   assert.deepEqual(page.errors, []);
 });
+
+test("the sound of a track is chosen from a menu", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await openRoll(page, 1);
+  assert.equal(await page.locator("#instrument span").innerText(), "仮音源");
+  await page.click("#instrument");
+  await page.evaluate(() => { window.sent.length = 0; });
+  await page.getByText("808ベース", { exact: true }).click();
+  assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true/);
+  assert.deepEqual(page.errors, []);
+});
