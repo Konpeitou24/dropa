@@ -20,14 +20,17 @@ const commands = {
   "mixer.toggle": { enabled: () => !!project, run: () => showMixer(!mixerOpen()) },
   "mixer.close": { enabled: () => mixerOpen(), run: () => showMixer(false) },
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
-  "edit.delete": { enabled: () => !mixerOpen() && hasSelection(), run: () => deleteSelection() },
-  "edit.copy": { enabled: () => !mixerOpen() && hasSelection(), run: () => copySelection() },
-  "edit.cut": { enabled: () => !mixerOpen() && hasSelection(), run: () => cutSelection() },
-  "edit.paste": { enabled: () => !mixerOpen() && rollOpen() && clipboard.length > 0,
-    run: () => pasteAt(hoverBeat >= focus.from && hoverBeat < focus.to ? hoverBeat : focus.from) },
+  // タイムラインに範囲を選んでいる時は範囲に、そうでなければピアノロールのノートに効かせる
+  "region.clear": { enabled: () => !mixerOpen() && !!region, run: () => clearRegion() },
+  "edit.delete": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? eraseRegion() : deleteSelection()) },
+  "edit.copy": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? copyRegion() : copySelection()) },
+  "edit.cut": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? cutRegion() : cutSelection()) },
+  "edit.paste": { enabled: () => !mixerOpen() && (region ? !!laneClipboard : rollOpen() && clipboard.length > 0),
+    run: () => (region ? pasteRegion(region.tracks[0], region.from)
+      : pasteAt(hoverBeat >= focus.from && hoverBeat < focus.to ? hoverBeat : focus.from)) },
   "edit.selectAll": { enabled: () => !mixerOpen() && rollOpen(), run: () => selectAll() },
-  "edit.duplicate": { enabled: () => !mixerOpen() && hasSelection(), run: () => duplicate("after") },
-  "edit.duplicateBar": { enabled: () => !mixerOpen() && hasSelection(), run: () => duplicate("bar") },
+  "edit.duplicate": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? duplicateRegion() : duplicate("after")) },
+  "edit.duplicateBar": { enabled: () => !mixerOpen() && !region && hasSelection(), run: () => duplicate("bar") },
   "settings.close": { enabled: () => !$("settings").hidden, run: () => showSettings(false) },
 };
 

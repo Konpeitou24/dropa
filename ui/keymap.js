@@ -21,6 +21,7 @@ const keymap = [
   { code: "KeyD", ctrl: true, shift: true, command: "edit.duplicateBar" },
   { code: "Escape", command: "settings.close", typing: true },
   { code: "Escape", command: "mixer.close" },
+  { code: "Escape", command: "region.clear" },
   { code: "Escape", command: "roll.close" },
   { code: "F3", command: "mixer.toggle" },
   { code: "Delete", command: "edit.delete" },

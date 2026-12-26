@@ -281,6 +281,12 @@ int main() {
     viewModel.handle(command({{"type", "create"}, {"name", "marks"}, {"bpm", 120}}));
     viewModel.handle(command({{"type", "addTrack"}}));
     const int marked = view.state["tracks"][0]["id"];
+    const std::size_t before = view.state["tracks"][0]["notes"].size();
+    const json range = {{"track", marked}, {"from", 8}, {"to", 12}, {"notes", json::array({json::array({60, 8.0, 1.0})})}};
+    viewModel.handle(command({{"type", "setRanges"}, {"ranges", json::array({range})}}));
+    check(view.state["tracks"][0]["notes"].size() == before + 1, "set several ranges at once");
+    viewModel.handle(command({{"type", "undo"}}));
+    check(view.state["tracks"][0]["notes"].size() == before, "several ranges are undone together");
     viewModel.handle(command({{"type", "setNotes"}, {"track", marked}, {"from", 0}, {"to", 4},
                               {"notes", json::array({json::array({24, 0.0, 1.0, 1}), json::array({60, 0.0, 1.0, 9})})}}));
     viewModel.closeProject();

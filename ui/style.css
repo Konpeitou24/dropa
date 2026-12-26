@@ -194,6 +194,8 @@ header { white-space: nowrap; }
 .focus { opacity: 0; transform: scale(0.96, 0.7); pointer-events: none; transition: left 0.1s var(--ease), width 0.1s var(--ease), opacity 0.09s, transform 0.12s var(--ease); }
 .focus.on { opacity: 1; transform: none; }
 .focus { top: 0; bottom: 0; border-radius: 0.3rem; border: 2px solid var(--accent2); background: color-mix(in srgb, var(--accent2) 16%, transparent); box-shadow: 0 0 0.5rem color-mix(in srgb, var(--accent2) 45%, transparent); }
+.region { display: none; position: absolute; top: 0; bottom: 0; left: calc((var(--s) - var(--first)) / var(--count) * 100%); width: calc(var(--l) / var(--count) * 100% - 1px); pointer-events: none; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.region.on { display: block; }
 .mini { height: 0.15rem; min-width: 2px; border-radius: 0.1rem; background: var(--text); pointer-events: none; transition: left 0.11s var(--ease), width 0.11s var(--ease), top 0.11s var(--ease); }
 .grip { position: absolute; top: 0; bottom: 0; right: 0; width: min(0.5rem, 35%); cursor: ew-resize; }
 

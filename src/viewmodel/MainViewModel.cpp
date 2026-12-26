@@ -107,16 +107,25 @@ void MainViewModel::renameTrack(int id, const std::string& name) {
     if (project_->renameTrack(id, name)) changed();
 }
 
-void MainViewModel::setNotes(const json& request) {
+bool MainViewModel::replaceNotes(const json& request) {
     std::vector<Note> notes;
     for (const json& item : request.at("notes")) {
         notes.push_back({item.at(0).get<int>(), item.at(1).get<double>(), item.at(2).get<double>(),
                          item.size() > 3 ? item.at(3).get<int>() : 0});
     }
-    if (project_->setNotes(request.at("track").get<int>(), request.at("from").get<double>(),
-                           request.at("to").get<double>(), notes)) {
-        changed();
-    }
+    return project_->setNotes(request.at("track").get<int>(), request.at("from").get<double>(),
+                              request.at("to").get<double>(), notes);
+}
+
+void MainViewModel::setNotes(const json& request) {
+    if (replaceNotes(request)) changed();
+}
+
+// 複数のトラックにまたがる操作も、元に戻す時は1回で戻る
+void MainViewModel::setRanges(const json& request) {
+    bool any = false;
+    for (const json& range : request.at("ranges")) any = replaceNotes(range) || any;
+    if (any) changed();
 }
 
 void MainViewModel::setChannel(const json& r) {

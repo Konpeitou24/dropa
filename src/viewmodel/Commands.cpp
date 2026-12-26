@@ -35,6 +35,7 @@ void MainViewModel::handle(const std::string& message) {
         {"addTrack", [](MainViewModel& self, const json&) { self.addTrack(); }},
         {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},
         {"setNotes", [](MainViewModel& self, const json& r) { self.setNotes(r); }},
+        {"setRanges", [](MainViewModel& self, const json& r) { self.setRanges(r); }},
         {"renameTrack", [](MainViewModel& self, const json& r) { self.renameTrack(r.at("id").get<int>(), r.at("name").get<std::string>()); }},
         {"setChannel", [](MainViewModel& self, const json& r) { self.setChannel(r); }},
         {"setMaster", [](MainViewModel& self, const json& r) { self.setMaster(r); }},

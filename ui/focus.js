@@ -64,13 +64,15 @@ function createLane(track) {
   const lane = element("div", "lane");
   const area = element("div", "area");
   const box = element("div", "focus");
-  area.append(box);
+  area.append(box, element("div", "region"));
   lane.append(area);
   placeFocus(box, track.id);
   updateLane(lane, track);
 
   lane.addEventListener("pointerdown", (event) => {
+    if (event.button === 2) return lanePress(event, lane, track.id);
     if (event.button !== 0) return;
+    clearRegion();
     const rect = area.getBoundingClientRect();
     const count = barsInView() * 4;
     const first = Number($("ruler").dataset.first ?? 0) * 4;

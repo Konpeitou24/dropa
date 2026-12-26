@@ -46,6 +46,8 @@ private:
     void setBpm(double bpm);
     void renameTrack(int id, const std::string& name);
     void setNotes(const nlohmann::json& request);
+    void setRanges(const nlohmann::json& request);
+    bool replaceNotes(const nlohmann::json& request);
     void setChannel(const nlohmann::json& request);
     void setMaster(const nlohmann::json& request);
     void placeStrips(const nlohmann::json& request);

@@ -281,12 +281,14 @@ function renderTracks() {
   }
   rebuildingTracks = false;
   showFocus();
+  window.pruneRegion?.();
 }
 
 function renderState(next) {
   const opened = next && next.path !== project?.path;
   if (opened) {
     selectedTrack = null;
+    window.clearRegion?.();
     closeRoll(true);
     showMixer(false);
     for (const strip of strips.values()) { meters.delete(strip.meter); strip.node.remove(); }
