@@ -444,3 +444,7 @@ body.panning #playhead, body.panning .focus { transition: none; }
 #roll.drum :is(#keys, #grid) { --row-h: calc(clamp(1.6rem, round(down, 100cqh / 12, 1px), 3.2rem) * var(--drum-zoom, 1)); }
 #roll.drum .pad { font-size: min(0.95rem, calc(var(--row-h) * 0.55)); gap: 0.35rem; }
 #roll.drum .pad svg { width: 1.1rem; height: 1.1rem; }
+/* シンバルの余韻: 鳴り続ける所を薄い帯で見せ、右端を引くとそこで止まる */
+.note .tail { display: none; }
+.note.hit.cymbal:not(.stopped):not(.ghost) .tail { display: block; position: absolute; left: 100%; top: 0; bottom: 0; width: calc(var(--tail, 0) * 100%); pointer-events: none; border-radius: 0 0.2rem 0.2rem 0; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 48%, transparent), color-mix(in srgb, var(--accent) 12%, transparent)); }
+.note .tail .grip { pointer-events: auto; opacity: 0.7; }

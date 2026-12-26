@@ -100,6 +100,14 @@ bool chokes(int pitch, int ringing) { return (pitch == 42 || pitch == 44) && rin
 
 bool isCymbal(int pitch) { return pitch == 46 || pitch == 49 || pitch == 51; }
 
+double seconds(const Sample& sample) {
+    if (sample.rate <= 0 || sample.channels <= 0) return 0.0;
+    std::size_t end = sample.data.size();
+    while (end > 0 && std::abs(sample.data[end - 1]) < 0.001f) --end;
+    const std::size_t channels = static_cast<std::size_t>(sample.channels);
+    return static_cast<double>((end + channels - 1) / channels) / sample.rate;
+}
+
 SamplePtr builtin(int pitch) {
     // 一度だけ作って使い回す
     static const std::map<int, SamplePtr> sounds = [] {

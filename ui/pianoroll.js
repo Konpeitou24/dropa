@@ -132,6 +132,19 @@ function placeNote(node, [pitch, start, length, mark], shift = 0) {
   node.style.left = `${(start / rollLength()) * 100}%`;
   node.style.width = `${(Math.min(shown, rollLength() - start) / rollLength()) * 100}%`;
   node.style.setProperty("--row", rowOf(pitch) + shift);
+  if (drumRoll) {  // 余韻の帯。幅は1マスの何倍かで持つ
+    const steps = mark ? 0 : Math.min(ringBeats(pitch, start), rollLength() - start) / kStep - 1;
+    node.style.setProperty("--tail", Math.max(0, steps));
+  }
+}
+
+// シンバルが鳴り続ける拍数。ハット開は、次にハットを閉じる所まで
+function ringBeats(pitch, start) {
+  const seconds = rollTrack()?.ring?.[pitch];
+  if (!seconds) return 0;
+  const beats = (seconds * project.bpm) / 60;
+  if (pitch !== 46) return beats;
+  return Math.min(beats, ...notes.filter((n) => (n[0] === 42 || n[0] === 44) && n[1] > start).map((n) => n[1] - start));
 }
 
 const noteNodes = () => [...$("notes").querySelectorAll(".note:not(.leaving):not(.carried)")];
@@ -157,7 +170,9 @@ function renderNotes() {
     let node = pairs[i];
     if (!node) {
       node = element("div", "note");
-      node.append(element("i", "grip start"), element("i", "grip"));
+      const tail = element("i", "tail");
+      tail.append(element("i", "grip"));
+      node.append(tail, element("i", "grip start"), element("i", "grip"));
       layer.append(node);
       jump(node, () => placeNote(node, value));
       popIn(node);
@@ -228,9 +243,12 @@ function onGridPointer(event) {
   let changed = created;
   preview(pitch);
   let heard = pitch;
-  const marked = drumRoll && resizing ? 1 : undefined;
+  const cutting = drumRoll && resizing;  // シンバルを止める位置を決めている
+  let sideways = false;  // 横に動かすまでは、長さを変えない
   holding = true;
   drag(grid, event, (dx, dy) => {
+    sideways ||= Math.abs(dx) > 3;
+    if (cutting && !sideways) return;
     if (!ghosts[0].isConnected) {
       $("notes").prepend(...ghosts);
       group.forEach((i, k) => { jump(ghosts[k], () => placeNote(ghosts[k], notes[i])); nodes[k].classList.add("dragging"); });
@@ -261,8 +279,15 @@ function onGridPointer(event) {
         placeNote(nodes[k], [p, shown, end - shown]);
       } else if (resizing) {
         notes[i][2] = within(l + delta, kStep, length - s);
-        if (marked) notes[i][3] = 1;
-        placeNote(nodes[k], [p, s, within(l + along, kStep, length - s), notes[i][3]]);
+        let shown = within(l + along, kStep, length - s);
+        if (cutting) {  // 鳴り切る所まで引いたら、止める印を外す
+          const full = notes[i][2] >= Math.min(ringBeats(p, s), length - s) - kStep / 2;
+          notes[i][3] = full ? 0 : 1;
+          if (full) notes[i][2] = kStep;
+          nodes[k].classList.toggle("stopped", !full);
+          if (full) shown = kStep;
+        }
+        placeNote(nodes[k], [p, s, shown, notes[i][3]]);
       } else {
         notes[i][0] = pitchOf(rowOf(p) + down);
         notes[i][1] = s + delta;

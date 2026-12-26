@@ -5,6 +5,7 @@
 #include <fstream>
 #include <string>
 
+#include "../src/core/Drums.h"
 #include "../src/core/PathText.h"
 #include "../src/core/ProjectArchive.h"
 #include "../src/core/ProjectStore.h"
@@ -351,6 +352,7 @@ int main() {
         };
         check(ring(42) < ring(0) * 0.6f || ring(42) < ring(36), "closed hat stops the open hat");
         check(ring(0) > 0.0f, "built-in drum sounds");
+        check(dropa::drums::seconds(dropa::Sample{"a", "", 10, 1, {1.0f, 0.5f, 0.0f, 0.0f}}) == 0.2, "silent tail is not counted");
 
         viewModel.handle(command({{"type", "create"}, {"name", "kit"}, {"bpm", 120}}));
         viewModel.handle(command({{"type", "addTrack"}}));
@@ -364,6 +366,7 @@ int main() {
         viewModel.closeProject();
         viewModel.handle(command({{"type", "open"}, {"path", dropa::toUtf8(folder / "kit.dropa")}}));
         check(view.state["tracks"][0]["drum"] == true && view.state["tracks"][0]["pads"].contains("36"), "samples are saved in the project");
+        check(view.state["tracks"][0]["ring"]["49"].get<double>() > 1.0, "cymbal ring length is published");
         const json groups = json::array({{{"name", "K"}, {"pitches", {36}}}, {{"name", "S"}, {"pitches", {38, 37}}}, {{"name", "H"}, {"pitches", {42, 44, 46}}}, {{"name", "T"}, {"pitches", {45}}}});
         viewModel.handle(command({{"type", "splitDrums"}, {"id", id}, {"groups", groups}}));
         check(view.state["tracks"].size() == 3 && view.state["tracks"][0]["pads"].contains("36") && view.state["tracks"][2]["notes"].size() == 2, "parallel out");
