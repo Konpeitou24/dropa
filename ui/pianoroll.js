@@ -45,7 +45,7 @@ function openRoll() {
   const wasDrum = drumRoll;
   renderRoll();
   // 移った向きから入ってくる(右へ移れば右から)。トラックだけ替えた時は、その場で切り替える
-  if (moved && !wasClosed) animate($("notes"), [{ opacity: 0, transform: `translateX(${side * 2}rem)` }, { opacity: 1, transform: "none" }], 220);
+  if (moved && !wasClosed) glide(side, Math.abs(focus.from - oldFrom));
 
   const scroller = $("roll-scroll");
   // 高さは勝手に動かさない。動かすのは開く時と段の種類が替わる時、別のトラックの音が1つも見えない時だけ
@@ -75,6 +75,17 @@ function closeRoll(immediately = false) {
     panel.hidden = true;
   }
   clearFocus();
+}
+
+// 横へ移った分だけ、音がまとめて滑ってくる(遠くへ移っても、盤の半分まで)
+function glide(side, beats) {
+  const width = $("grid").offsetWidth;
+  const from = side * Math.min(width / 2, (beats * width) / rollLength()) || 0;
+  for (const node of $("notes").children) node.getAnimations().forEach((a) => a.cancel());  // 1音ずつは弾ませない
+  const layers = [$("notes"), $("peek-notes"), ...document.querySelectorAll(".aside-area .note")];
+  for (const layer of layers) {
+    animate(layer, [{ transform: `translateX(${from}px)`, opacity: side ? 0.3 : 0 }, { transform: "none", opacity: getComputedStyle(layer).opacity }], 280);
+  }
 }
 
 // 曲の状態が変わるたびに描き直す
