@@ -2,7 +2,8 @@
 cd /d "%~dp0"
 rem Folders named Dropa-xxx build Dropa-xxx.exe, so two working copies do not close each other
 set "APP=Dropa"
-for %%i in ("%~dp0.") do for /f "tokens=2 delims=-" %%s in ("%%~nxi") do set "APP=Dropa-%%s"
+for %%i in ("%~dp0.") do set "FOLDER=%%~nxi"
+if /i "%FOLDER:~0,6%"=="Dropa-" set "APP=%FOLDER%"
 title %APP% watch
 echo Waiting for build requests. Close this window to stop.
 

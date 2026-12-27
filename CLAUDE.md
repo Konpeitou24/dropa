@@ -15,9 +15,9 @@
 |---|---|---|
 | `main` | 確認が終わった版だけ | ― |
 | `ui` | 画面(音源の一覧、トラックの種類、見た目) | `C:\pg\ws\Dropa` |
-| `audio` | 音の処理(トラックごとの音作り、VST3、先読み) | `C:\pg\ws\Dropa-audio` |
+| `audio` | 音の処理(トラックごとの音作り、VST3、先読み) | `C:\pg\ws\Dropa-thread-B` |
 
-- 担当のブランチだけに commit / push する。`Dropa-audio` のビルドは `Dropa-audio.exe` になる。
+- 担当のブランチだけに commit / push する。`Dropa-thread-B` のビルドは `Dropa-thread-B.exe` になる。
 - 相手の担当のファイルは直さない。共有しやすいファイル(`ui/index.html`、`ui/lang.ja.js`、`build.bat`、`src/viewmodel/`、
   `src/core/Project.*`、`tests/viewmodel_test.cpp`)は、必要な分だけ小さく足す。
 - `main` への取り込みは、利用者が確認した後に1本ずつ。取り込んだら、もう片方は `git merge origin/main` して PC へ反映し直す。
