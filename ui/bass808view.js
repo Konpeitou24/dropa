@@ -1,8 +1,26 @@
 "use strict";
 
+// 閉じるボタンは、×の溝を切った黒いねじ(ドラムの画面とそろえる)
+function drawCloseScrew(g, x, y) {
+  const disc = (radius, fill, down = 0) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y + down, radius, 0, Math.PI * 2); g.fill(); };
+  disc(14, "#0009", 2);
+  disc(13, "#0e0f11");
+  const head = g.createLinearGradient(x, y - 12, x, y + 12);
+  head.addColorStop(0, "#5a5d64"); head.addColorStop(0.5, "#2b2d31"); head.addColorStop(1, "#17181b");
+  disc(11.5, head);
+  g.lineCap = "round";
+  for (const [color, width, down] of [["#fff5", 3.2, 1], ["#e8e9ec", 2.4, 0]]) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.beginPath();
+    g.moveTo(x - 4.5, y - 4.5 + down); g.lineTo(x + 4.5, y + 4.5 + down); g.moveTo(x + 4.5, y - 4.5 + down); g.lineTo(x - 4.5, y + 4.5 + down);
+    g.stroke();
+  }
+}
+
 // DR-808 の筐体。立体は bass808shader.js が描き、ここは表面の印字と操作を受け持つ。
 // 中の表記は、実機と同じく英語。曲のことは知らず、操作は host に伝えるだけ
-//   host: change(index, value) / preview() / test() / close()
+//   host: change(index, value, commit) / preview() / test() / close()
 function createBassView(host) {
   const bassPanel = { node: null, values: bassKnobs.map((knob) => knob.initial),
     renderer: null, print: null, lcd: "", press: 0, led: 0, ledOff: 0, frame: 0, regions: [] };
@@ -43,11 +61,7 @@ function createBassView(host) {
     words("DR-808", -128, -112, "800 17px 'Segoe UI', sans-serif", "#e4e6ea", "left", 2);
     words("BASS SYNTHESIZER", -128, -95, "600 9px 'Segoe UI', sans-serif", "#a3a7b0", "left", 1.6);
     words(bassPanel.lcd, 150, -105, "700 17px Consolas, monospace", "#6dffac", "center", 1);
-    g.strokeStyle = "#c9ccd3";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(303, -112); g.lineTo(315, -100); g.moveTo(315, -112); g.lineTo(303, -100);
-    g.stroke();
+    drawCloseScrew(g, 309, -106);
     // 目盛りと名前
     bassKnobs.forEach((knob, index) => {
       for (let i = 0; i <= 10; i++) {
@@ -107,7 +121,13 @@ function createBassView(host) {
       const from = bassPanel.values[index], y = event.clientY;
       group.setPointerCapture(event.pointerId);
       showKnob(index, true);
-      const move = (e) => set(from + (y - e.clientY) / (e.shiftKey ? 900 : 180));
+      let sent = 0;
+      const move = (e) => {
+        set(from + (y - e.clientY) / (e.shiftKey ? 900 : 180));
+        if (performance.now() - sent < 50) return;  // 再生中の音も追いかける
+        sent = performance.now();
+        host.change(index, bassPanel.values[index], false);
+      };
       group.addEventListener("pointermove", move);
       group.addEventListener("lostpointercapture", () => {
         group.removeEventListener("pointermove", move);

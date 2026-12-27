@@ -47,6 +47,7 @@ void MainViewModel::handle(const std::string& message) {
         {"setSample", [](MainViewModel& self, const json& r) { self.setSample(r); }},
         {"setPadKnobs", [](MainViewModel& self, const json& r) { self.setPadKnobs(r); }},
         {"setResonator", [](MainViewModel& self, const json& r) { self.setResonator(r); }},
+        {"setSwing", [](MainViewModel& self, const json& r) { self.setSwing(r); }},
         {"padWave", [](MainViewModel& self, const json& r) { self.publishPadWave(r); }},
         {"splitDrums", [](MainViewModel& self, const json& r) { self.splitDrums(r); }},
         {"audition", [](MainViewModel& self, const json& r) { self.audition(r); }},
@@ -54,7 +55,7 @@ void MainViewModel::handle(const std::string& message) {
         {"setChannel", [](MainViewModel& self, const json& r) { self.setChannel(r); }},
         {"setMaster", [](MainViewModel& self, const json& r) { self.setMaster(r); }},
         {"placeStrips", [](MainViewModel& self, const json& r) { self.placeStrips(r); }},
-        {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>()); }},
+        {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>(), r.value("commit", true)); }},
         {"setTranspose", [](MainViewModel& self, const json& r) { self.setTranspose(r); }},
     };
 

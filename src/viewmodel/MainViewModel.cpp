@@ -52,7 +52,17 @@ void MainViewModel::goHome() {
     publishState();
 }
 
+void MainViewModel::tuned(bool moved, bool commit) {
+    if (commit) {
+        if (moved || live_) changed();
+    } else if (moved) {
+        live_ = true;
+        audio_.setNotes(schedule(*project_));  // 再生中でも、次に鳴る音から変わる
+    }
+}
+
 void MainViewModel::changed() {
+    live_ = false;
     history_.record(*project_);
     apply();
 }

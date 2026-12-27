@@ -133,9 +133,6 @@ void PanelWindow::onMessage(const std::string& message) {
         POINT cursor{};
         GetCursorPos(&cursor);
         place(dragFrom_.x + cursor.x - dragCursor_.x, dragFrom_.y + cursor.y - dragCursor_.y);
-    } else if (message == "release") {
-        if (GetForegroundWindow() == window_) SetForegroundWindow(owner_);
-        main_.focus();
     }
 }
 

@@ -454,6 +454,8 @@ int main() {
             check(dropa::drums::peaks(*plain, 8).size() == 16, "waveform columns");
             kit.setPadKnobs(id, 36, {0.5, 0.5, 0.0, 1.0, 1.0, 0.0, 0.7, 0.4});
             check(dropa::drums::padSound(kit.tracks()[0], 36)->data != plain->data, "mod bends the pitch");
+            kit.setNotes(id, 0, 1, {{36, 0.25, 0.25}});
+            check(kit.setSwing(id, 1.0) && dropa::schedule(kit)[0].start == 0.375, "swing delays the off beat");
             check(kit.setPadKnobs(id, 36, dropa::kFlatKnobs) && kit.tracks()[0].padKnobs.empty(), "back to flat forgets the knobs");
         }
         for (const int pitch : {52, 54, 55, 81, 82}) {

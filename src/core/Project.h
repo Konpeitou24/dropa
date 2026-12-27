@@ -64,6 +64,7 @@ struct Track {
     std::map<int, std::string> padNames{};  // 段に付けた名前
     std::map<int, PadKnobs> padKnobs{};     // つまみを回したパッドだけ
     Resonator resonator = kFlatResonator;
+    double swing = 0.0;  // 裏の 16 分を後ろへずらす量 0〜1(ドラムだけ)
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
     int number = 0;                   // 既定の名前の番号(種類ごと)。名前を付けたトラックは 0
 };
@@ -100,6 +101,7 @@ public:
     bool setSample(int id, int pitch, SamplePtr sample);  // nullptr で内蔵の音に戻す
     bool setPadKnobs(int id, int pitch, PadKnobs knobs);  // そのままの値に戻すと消える
     bool setResonator(int id, Resonator values);
+    bool setSwing(int id, double value);
     bool setRows(int id, std::vector<int> rows);  // 段の無い高さと重複は捨てる
     bool renamePad(int id, int pitch, std::string name);  // 空は元の名前に戻す
     bool removePad(int id, int pitch, std::vector<int> rows);  // 音と名前も一緒に消して、残る並びにする

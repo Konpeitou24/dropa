@@ -21,7 +21,7 @@ void MainViewModel::setDrum(const json& r) {
 }
 
 void MainViewModel::setKnob808(const json& r) {
-    if (project_->setKnob808(r.at("id").get<int>(), r.at("knob").get<int>(), r.at("value").get<double>())) changed();
+    tuned(project_->setKnob808(r.at("id").get<int>(), r.at("knob").get<int>(), r.at("value").get<double>()), r.value("commit", true));
 }
 
 void MainViewModel::setBass808(const json& r) {
@@ -80,11 +80,15 @@ void MainViewModel::removeTrack(int id) {
     if (project_->removeTrack(id)) changed();
 }
 
-void MainViewModel::setBpm(double bpm) {
+void MainViewModel::setBpm(double bpm, bool commit) {
     const double before = project_->bpm;
     project_->setBpm(bpm);
-    if (project_->bpm == before) return publishState();  // 変わらないなら履歴に残さない
-    audio_.setBpm(project_->bpm);
+    if (project_->bpm != before) audio_.setBpm(project_->bpm);
+    if (!commit) {
+        live_ = live_ || project_->bpm != before;
+        return;
+    }
+    if (project_->bpm == before && !live_) return publishState();  // 変わらないなら履歴に残さない
     changed();
 }
 

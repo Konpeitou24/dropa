@@ -44,7 +44,7 @@ function receivePanel(message) {
   const track = trackOf(id);
   if (!track) return;
   if (track.drum) return receiveDrumPanel(track, message);
-  if (action === "knob") send({ type: "set808", id, knob: index, value });
+  if (action === "knob") send({ type: "set808", id, knob: index, value, commit: message.commit ?? true });
   if (action === "preview") audition(36, track);
 }
 

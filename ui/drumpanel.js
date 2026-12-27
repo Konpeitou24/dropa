@@ -19,11 +19,17 @@ function presetOf(track) {
 const knobGain = (value) => (value <= 0 ? 0 : 10 ** ((value * 54 - 48) / 20));
 const gainKnob = (gain) => (gain <= 0 ? 0 : Math.max(0, Math.min(1, (20 * Math.log10(gain) + 48) / 54)));
 
+// SWING でずれた後の位置(src/core/Schedule.cpp と同じ式)。鍵盤のランプを音に合わせる
+function swung(beat, swing) {
+  const base = Math.floor(beat * 2) / 2, at = beat - base, late = swing * 0.125;
+  return base + (at < 0.25 ? (at * (0.25 + late)) / 0.25 : 0.25 + late + ((at - 0.25) * (0.25 - late)) / 0.25);
+}
+
 function drumState(track) {
   return {
     type: "state", kind: "drum", id: track.id, midi: midiState(), hit: midiIn.hit,
-    resonator: track.resonator,
-    notes: track.notes.map((n) => [n[0], n[1]]), beat: drumRec.playing ? drumRec.beat : 0, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
+    resonator: track.resonator, swing: track.swing ?? 0,
+    notes: track.notes.map((n) => [n[0], swung(n[1], track.swing ?? 0)]), beat: drumRec.playing ? drumRec.beat : 0, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
     playing: drumRec.playing, rec: drumRec.on, preset: presetOf(track),
     wave: drumWave?.id === track.id ? drumWave : null,
     pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch] })),
@@ -48,7 +54,7 @@ function openDrumPanel(id) {
 }
 
 // ドラムの画面だけの操作。それ以外は false
-function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, resonator, commit, step }) {
+function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, resonator, commit = true, step }) {
   const channel = (change, done = true) => {
     const { volume, pan, mute, solo } = track;
     send({ type: "setChannel", id: track.id, volume, pan, mute, solo, ...change, commit: done });
@@ -56,10 +62,17 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
   if (action === "hit") { audition(pitch, track); recordHit(track, pitch); }
   else if (action === "power") channel({ mute: !track.mute });
   else if (action === "volume") channel({ volume: knobGain(value) }, commit);
-  else if (action === "tempo") send({ type: "setBpm", bpm: Math.round(40 + value * 200) });
+  else if (action === "tempo") send({ type: "setBpm", bpm: Math.round(40 + value * 200), commit });
+  else if (action === "swing") send({ type: "setSwing", id: track.id, value, commit });
   else if (action === "shape") { send({ type: "setPadKnobs", id: track.id, pitch, values }); send({ type: "padWave", id: track.id, pitch }); audition(pitch, track); }
   else if (action === "resonator") { send({ type: "setResonator", id: track.id, values }); send({ type: "padWave", id: track.id, pitch }); audition(pitch, track); }
-  else if (action === "select") send({ type: "padWave", id: track.id, pitch, values, resonator });
+  else if (action === "select") {
+    if (values) {  // 回している途中: 曲の音も追いかける(履歴に残すのは離した時)
+      send({ type: "setPadKnobs", id: track.id, pitch, values, commit: false });
+      send({ type: "setResonator", id: track.id, values: resonator, commit: false });
+    }
+    send({ type: "padWave", id: track.id, pitch, values, resonator });
+  }
   else if (action === "preset") {
     const at = presetOf(track).number - 1;
     const rows = kDrumPresets[at < 0 ? 0 : (at + step + kDrumPresets.length) % kDrumPresets.length][1];

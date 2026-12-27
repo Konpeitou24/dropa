@@ -50,6 +50,9 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             app->panel->follow();
         }
         return 0;
+    case WM_SETFOCUS:  // 窓が前に戻った時、キー(Space の再生・停止など)を画面へ届ける
+        if (app) app->view->focus();
+        return 0;
     case WM_MOVE:
         if (app) app->panel->follow();
         return 0;
