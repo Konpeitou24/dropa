@@ -59,8 +59,8 @@ double stretch(int pitch) {
 
 // 倍音の大きさの直し(周波数の特性)。62.5Hz から半オクターブごと(dB)。
 // Yamaha C7 の録音と強弱2通りで比べて合わせた。強く弾くほど高い方が開く
-constexpr double kToneStrong[] = {0.0, 1.7, 1.4, -0.6, -1.9, -2.5, -3.3, -2.5, 1.4, 6.1, 9.0, 10.6, 11.9, 13.1};
-constexpr double kToneSoft[] = {0.0, 1.8, 1.5, -0.6, -2.1, -3.1, -3.4, -1.7, 2.0, 6.1, 7.7, 7.2, 6.1, 4.6};
+constexpr double kToneStrong[] = {0.0, -0.8, -1.4, -2.0, -2.2, -2.5, -2.9, -0.8, 3.7, 8.9, 12.0, 14.0, 14.0, 13.0};
+constexpr double kToneSoft[] = {0.0, -0.8, -1.5, -2.1, -2.7, -3.2, -3.2, -0.5, 3.6, 8.3, 10.0, 11.0, 9.0, 6.0};
 
 double tone(double hz, double velocity) {
     const double at = std::clamp(std::log2(hz / 62.5) * 2.0, 0.0, 13.0);
@@ -248,9 +248,11 @@ void Piano::strike(int pitch, float velocity) {
     };
     const auto& unison = kUnison[strings - 1];
     int count = 0;
+    // 上の倍音ほど早く引く。A4 のあたりは特に早い(C7 の録音に合わせた)
+    const double fade = 0.15 + 0.85 * (std::max)(0.0, 1.0 - std::abs(pitch - 69) / 8.0);
     for (int n = 0; n < partials; ++n) {
         for (int string = 0; string < kStrings; ++string) {
-            const double loss = kT60 / (sustain * unison[string][2] * (string == strings - 1 ? kHold : prompt)) + (string == strings - 1 ? 1.8e-7 : 0.72e-7) * hz[n] * hz[n];  // 高い倍音ほど早く消える
+            const double loss = (1.0 + fade * n) * kT60 / (sustain * unison[string][2] * (string == strings - 1 ? kHold : prompt)) + (string == strings - 1 ? 4.5e-7 : 1.8e-7) * hz[n] * hz[n];  // 高い倍音ほど早く消える
             const double f = hz[n] * std::pow(2.0, unison[string][0] * (1.0 + 0.09 * (n % 4)) / 1200.0);
             const double turn = 2.0 * kPi * f / rate_;
             const double keep = std::exp(-loss / rate_);
@@ -294,7 +296,9 @@ void Piano::strike(int pitch, float velocity) {
         weight[i] = near * std::pow(tone[i] / 300.0, tone[i] < 300.0 ? 0.3 : -0.5);
         sumWeight += weight[i] * weight[i];
     }
-    const double bloom = kBloomLevel * 0.62 * loud * treble / std::sqrt(sumWeight);
+    // 胴の響きは低い音のもの。高い音で鳴らし続けると、弦をはじいたような音になる
+    const double body = std::clamp(1.0 - (pitch - 45) * 0.7 / 12.0, 0.08, 1.0);
+    const double bloom = body * kBloomLevel * 0.62 * loud * treble / std::sqrt(sumWeight);
     const double rest = (std::min)(sustain * 2.0, 40.0);
     for (int i = 0; i < kBloom; ++i) {
         for (int part = 0; part < 2; ++part) {  // 同じ高さの「長い」から「短い」を引くと、ふくらむ形になる
