@@ -26,9 +26,10 @@
 #sources header { all: unset; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0.4rem 0.35rem 0.7rem; border-bottom: 1px solid var(--edge); }
 #sources-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sources-tabs { display: flex; border-bottom: 1px solid var(--edge); }
-#sources-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.4rem 0; border: 0; border-bottom: 2px solid transparent; background: none; color: inherit; font: inherit; font-size: var(--fs-s); cursor: pointer; opacity: 0.55; transition: opacity 0.08s, border-color 0.08s; }
+#sources-tabs::after { background: var(--tc, var(--accent)); }
+#sources-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.4rem 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-s); cursor: pointer; opacity: 0.55; transition: opacity 0.08s; }
 #sources-tabs button:hover { opacity: 0.85; }
-#sources-tabs button[aria-selected="true"] { opacity: 1; border-bottom-color: var(--tc, var(--accent)); background: color-mix(in srgb, var(--tc, var(--accent)) 14%, transparent); }
+#sources-tabs button[aria-selected="true"] { opacity: 1; background: color-mix(in srgb, var(--tc, var(--accent)) 14%, transparent); }
 #sources-tabs svg { width: 0.9rem; height: 0.9rem; }
 #sources-tools { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--edge); }
 .segment { display: flex; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.25rem; overflow: hidden; }
@@ -58,3 +59,11 @@
 #sources-list .star[aria-pressed="true"] { opacity: 1; color: #ffd84d; }
 #sources-list .star[aria-pressed="true"] svg { fill: currentColor; }
 #sources-empty { padding: 0 0.8rem 0.6rem; font-size: var(--fs-s); opacity: 0.6; }
+/* サンプラーは本体の絵のカード。光るパッドと波形はトラックの色 */
+#sources .sampler-card { position: relative; margin: 0.6rem; border: 1px solid var(--edge); border-radius: 0.5rem; transition: border-color 0.08s, background-color 0.08s; }
+#sources .sampler-card:hover { border-color: color-mix(in srgb, var(--tc, var(--accent)) 70%, transparent); }
+#sources .sampler-card.picked { border-color: var(--tc, var(--accent)); background: color-mix(in srgb, var(--tc, var(--accent)) 18%, transparent); box-shadow: 0 0 0 1px var(--tc, var(--accent)); }
+#sources .card-pick { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; padding: 0.45rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#sources .card-pick .art { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; color: var(--tc, var(--accent)); stroke: none; fill: none; }
+#sources .card-pick b { font-weight: 500; padding: 0 1.8rem 0 0.2rem; }
+#sources .sampler-card .star { position: absolute; right: 0.3rem; bottom: 0.25rem; margin: 0; }
