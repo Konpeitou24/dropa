@@ -128,7 +128,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     dropa::ProjectStore store(dropa::platform::appDataFolder() / L"work");
     dropa::platform::AutoSaveTimer autoSaver(window);
     dropa::WebViewHost view(log);
-    dropa::platform::WasapiEngine audio(log);
+    dropa::platform::WasapiEngine audio(log, dropa::platform::appDataFolder() / L"cache", __DATE__ " " __TIME__);
     dropa::MainViewModel viewModel(store, view, autoSaver, audio,
                                    dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder(), log);

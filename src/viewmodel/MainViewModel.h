@@ -75,6 +75,8 @@ private:
     void mixChanged(bool commit);  // 引いている間は音だけ、離したら確定する
     void publishMeters();
     void publishWaves();
+    void setCache(const nlohmann::json& request);
+    void publishCacheUsage();
     void loadAudio();  // 開いた曲の音を先に作り始める
     void resendWaves() { audio_.resetWaves(); }  // 画面を読み直した時
     void changed();  // 曲を変えた後: 履歴に残して反映する

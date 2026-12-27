@@ -66,6 +66,11 @@ void Player::start(double sampleRate, double from) {
     }
     holding_ = true;
     fresh_ = true;
+    started_ = false;
+    stalled_ = 0;
+    timedOut_ = false;
+    stalls_ = 0;
+    longestStall_ = 0;
     loading_ = cacheReady() ? -1 : 0;
 }
 
@@ -155,9 +160,12 @@ int Player::lookaheadMillis() const {
 // どのトラックも、今の位置の分がそろっていれば true
 bool Player::cacheReady() {
     const double bpm = metronome_.bpm(), position = metronome_.position();
+    const double end = position + kBlock * bpm / 60.0 / sampleRate_;  // このまとまりで進む先
     const int need = holding_ ? kLeadBars : 1;
     int ready = 0, wanted = 0;
     bool stale = false;
+    lacking_ = nullptr;
+    lackingBars_ = 0;
     for (Lane* t : tracks_) {
         // 作り直した音は、今の位置の分が出来てから差し替える(それまでは前の音を鳴らし続ける)
         if (t->next != t->cache) {
@@ -170,12 +178,41 @@ bool Player::cacheReady() {
         }
         if (!t->cache) continue;
         stale = stale || t->cache->bpm() != bpm;
-        ready += t->cache->readyCount(t->cache->barOf(t->cache->frameAt(position)), need);
-        wanted += need;
+        const int bar = t->cache->barOf(t->cache->frameAt(position));
+        const int span = std::max(need, t->cache->barOf(t->cache->frameAt(end)) - bar + 1);  // 小節の切れ目の手前で止まる
+        const int have = t->cache->readyCount(bar, span);
+        ready += have;
+        wanted += span;
+        if (have < span && (!lacking_ || t->cache->millisPerBar() > lacking_->millisPerBar())) lacking_ = t->cache.get();
+        lackingBars_ += span - have;
     }
     holding_ = stale || ready < wanted;
     if (holding_) loading_ = wanted ? std::min(99, ready * 100 / wanted) : 0;
     return !holding_;
+}
+
+// 鳴り始めた後に待っている。長すぎる(長くなると分かる)時は、画面側に止めてもらう
+void Player::waited(int frames) {
+    if (!started_ || !lacking_) return;
+    const double limit = waitSeconds_.load();
+    if (stalled_ == 0) {
+        ++stalls_;
+        const double bar = metronome_.position() / Metronome::kBeatsPerBar;
+        stallBar_ = static_cast<int>(bar) + 1;
+        stallTrack_ = lacking_->track();
+        if (lacking_->millisPerBar() * lackingBars_ > limit * 1000.0) timedOut_ = true;
+    }
+    stalled_ += frames;
+    const long long millis = static_cast<long long>(stalled_ * 1000 / sampleRate_);
+    if (millis > longestStall_) longestStall_ = millis;
+    if (stalled_ > limit * sampleRate_) timedOut_ = true;
+}
+
+std::string Player::stallReport() const {
+    if (stalls_ == 0) return {};
+    return "paused " + std::to_string(stalls_.load()) + " times, longest " + std::to_string(longestStall_.load()) +
+           " ms, last at bar " + std::to_string(stallBar_.load()) + " waiting for track " +
+           std::to_string(stallTrack_.load()) + (timedOut_ ? ", stopped" : "");
 }
 
 Player::Lane& Player::lane(int id) {
@@ -395,11 +432,14 @@ void Player::render(float* interleaved, int frames, int channels) {
     while (frames > 0) {
         const int count = std::min(frames, kBlock);
         if (!cacheReady()) {  // 出来るまで位置を進めずに、無音で待つ
+            waited(frames);
             std::fill(interleaved, interleaved + static_cast<std::size_t>(frames) * channels, 0.0f);
             break;
         }
         loading_ = -1;
         fresh_ = false;
+        started_ = true;
+        stalled_ = 0;
         for (int i = 0; i < count; ++i) {
             positions[i] = metronome_.position();
             mixLeft[i] = mixRight[i] = 0.0f;

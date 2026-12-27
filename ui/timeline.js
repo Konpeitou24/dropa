@@ -103,6 +103,7 @@ function movePlayhead() {
 
 function renderTransport(next) {
   const waiting = next.loading >= 0;  // 先読み待ちの間は、再生バーを進めない
+  document.body.classList.toggle("waiting", next.playing && waiting);
   if (next.beat !== transport.beat || !transport.playing || waiting || transport.loading >= 0) beatStarted = performance.now();
   transport = next;
   const { playing, metronome, beat } = next;

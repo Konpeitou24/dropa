@@ -6,6 +6,7 @@
 #include <thread>
 
 #include "../audio/IAudioEngine.h"
+#include "../core/DiskCache.h"
 #include "../core/IErrorLog.h"
 #include "../core/Player.h"
 
@@ -14,7 +15,12 @@ namespace dropa::platform {
 // WASAPI(共有モード)で鳴らす。停止中は音声スレッドも出力も持たないので、CPU を使わない。
 class WasapiEngine : public IAudioEngine {
 public:
-    explicit WasapiEngine(IErrorLog& log) : log_(log) { player_.enableLookahead(); }
+    // cacheFolder は先読みした音を残す場所。version が違えば、残した音は使わない
+    WasapiEngine(IErrorLog& log, std::filesystem::path cacheFolder, std::string version)
+        : log_(log), disk_(std::move(cacheFolder), std::move(version)) {
+        player_.enableLookahead();
+        player_.setDiskCache(&disk_);
+    }
     ~WasapiEngine() override {
         stop();
         closePreview();
@@ -28,6 +34,13 @@ public:
     void resetWaves() override { player_.resetWaves(); }
     bool wavesPending() const override { return player_.wavesPending(); }
     int loading() const override { return playing_ ? player_.loading() : -1; }
+    bool timedOut() const override { return playing_ && player_.timedOut(); }
+    void setCacheOptions(bool everyTrack, std::uint64_t capBytes, double waitSeconds) override {
+        disk_.configure(everyTrack, capBytes);
+        player_.setWaitSeconds(waitSeconds);
+    }
+    std::uint64_t cacheBytes() override { return disk_.usage(); }
+    void clearCache() override { disk_.clear(); }
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
@@ -43,6 +56,7 @@ private:
     void closePreview();
 
     IErrorLog& log_;
+    DiskCache disk_;  // player_ より先に作り、後に壊す
     Player player_;
     std::thread thread_;
     std::atomic<bool> quit_{false};

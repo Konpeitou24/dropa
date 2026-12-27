@@ -6,6 +6,7 @@
 #include <climits>
 #include <cmath>
 
+#include "DiskCache.h"
 #include "Metronome.h"
 #include "TrackRenderer.h"
 
@@ -99,6 +100,11 @@ void CachedTrack::add(long long frame, float& left, float& right) const noexcept
     right += (*data_[bar])[at + 1];
 }
 
+double CachedTrack::millisPerBar() const {
+    const int timed = timed_.load();
+    return timed > 0 ? static_cast<double>(micros_.load()) / 1000.0 / timed : 0.0;
+}
+
 void CachedTrack::reuse(const CachedTrack& old, int barsKept) {
     for (int bar = 0; bar < (std::min)({barsKept, bars(), old.bars()}); ++bar) {
         if (!old.has(bar)) continue;
@@ -128,7 +134,6 @@ namespace {
 
 // 出来ていない小節を、fromBar から後ろ、次に先頭から、の順に作る。見るのは limit 小節まで
 void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& quit) {
-    const auto began = std::chrono::steady_clock::now();
     const double step = cache.bpm() / 60.0 / cache.rate();
     TrackRenderer renderer(cache.track());
     std::array<double, kBlock> positions;
@@ -162,15 +167,39 @@ void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& 
             frame = static_cast<long long>(warm / step);
             if (!run(cache.barStart(bar), nullptr)) break;
         }
+        const auto began = std::chrono::steady_clock::now();
         auto data = std::make_shared<std::vector<float>>();
         data->reserve(static_cast<std::size_t>(cache.barStart(bar + 1) - cache.barStart(bar)) * 2);
         if (!run(cache.barStart(bar + 1), data.get())) break;  // 作りかけの小節は捨てる
         const bool silent = std::all_of(data->begin(), data->end(), [](float v) { return std::abs(v) < kSilent; });
+        cache.spent(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - began).count());
         cache.put(bar, silent ? nullptr : CachedTrack::Bar(std::move(data)));
         next = bar + 1;
     }
-    cache.spent(static_cast<int>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count()));
+}
+
+using Work = std::vector<std::shared_ptr<CachedTrack>>;
+
+// トラックを手分けして処理する。1つのトラックを同時に2つのスレッドが触ることはない。
+// 画面と音声のために、CPU を2つ分は空けておく
+template <class Job>
+void inParallel(const Work& work, const Job& job) {
+    std::atomic<std::size_t> next{0};
+    const auto run = [&] {
+        for (std::size_t i = next++; i < work.size(); i = next++) {
+            try {
+                job(*work[i]);
+            } catch (...) {
+                // メモリ不足など。出来なかった小節は残り、再生側が待ちきれずに止まって知らせる
+            }
+        }
+    };
+    const unsigned cores = std::thread::hardware_concurrency();
+    const std::size_t helpers = (std::min<std::size_t>)(cores > 3 ? cores - 3 : 0, work.empty() ? 0 : work.size() - 1);
+    std::vector<std::thread> threads;
+    for (std::size_t i = 0; i < helpers; ++i) threads.emplace_back(run);
+    run();
+    for (std::thread& thread : threads) thread.join();
 }
 
 }  // namespace
@@ -203,25 +232,47 @@ void Lookahead::resume(double fromBeat) {
 }
 
 void Lookahead::start(double fromBeat) {
-    std::vector<std::shared_ptr<CachedTrack>> work;
+    Work work;
     for (const auto& [track, cache] : latest_) {
-        if (!cache->complete()) work.push_back(cache);
+        if (!cache->complete() || (store_ && !cache->saved())) work.push_back(cache);
     }
     if (work.empty()) return;
     quit_ = false;
     worker_ = std::thread([this, work = std::move(work), fromBeat] {
+        if (store_) {  // 前に作って残した分があれば、読み込む
+            inParallel(work, [this](CachedTrack& cache) {
+                if (cache.saved()) return;
+                if (cache.key().empty()) cache.setKey(store_->key(cache));
+                const bool had = cache.complete();
+                if (!had) store_->load(cache.key(), cache, quit_);
+            });
+        }
         // 先に、どのトラックも再生位置の近くをそろえてから、残りを作る
         for (const int limit : {kFirstBars, INT_MAX}) {
-            for (const auto& cache : work) {
-                const int from = (std::max)(0, cache->barOf(cache->frameAt(fromBeat))) % cache->bars();
-                build(*cache, from, limit, quit_);
-            }
+            inParallel(work, [&](CachedTrack& cache) {
+                if (cache.complete()) return;
+                const int from = (std::max)(0, cache.barOf(cache.frameAt(fromBeat))) % cache.bars();
+                build(cache, from, limit, quit_);
+            });
+        }
+        if (!store_) return;
+        std::unique_lock<std::mutex> lock(sleepMutex_);  // 手が空いてから書き出す
+        if (sleep_.wait_for(lock, std::chrono::milliseconds(saveDelay_), [this] { return quit_.load(); })) return;
+        lock.unlock();
+        for (const auto& cache : work) {
+            if (quit_) return;
+            if (cache->saved() || !cache->complete()) continue;
+            if (store_->save(cache->key(), *cache, quit_)) cache->markSaved();
         }
     });
 }
 
 void Lookahead::cancel() {
-    quit_ = true;
+    {
+        std::lock_guard<std::mutex> lock(sleepMutex_);
+        quit_ = true;
+    }
+    sleep_.notify_all();
     if (worker_.joinable()) worker_.join();
     quit_ = false;
 }
