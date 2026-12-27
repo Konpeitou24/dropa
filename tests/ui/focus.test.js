@@ -107,3 +107,24 @@ test("the first unnamed track has no number, and numbering starts from the secon
   const names = await page.evaluate(() => [1, 2, 3].map((number) => defaultName({ id: 9, number })).concat(defaultName({ id: 9, number: 1, drum: true })));
   assert.deepEqual(names, ["トラック", "トラック 1", "トラック 2", "ドラム"]);
 });
+
+test("Shift+wheel past the end of the focus moves the focus by a bar, keeping its width", async () => {
+  for (const size of [{ width: 1920, height: 1080 }, { width: 480, height: 700 }]) {
+    const page = await app.open(size);
+    await page.evaluate(() => { setFocus(project.tracks[1].id, 4, 12); openRoll(); });
+    await page.waitForTimeout(350);
+    const state = () => page.evaluate(() => [focus.from, focus.to]);
+    const wheel = (delta) => page.evaluate((d) => scrollRoll(d), delta);
+    await page.evaluate(() => { const s = $("roll-scroll"); s.scrollLeft = s.scrollWidth; });
+    await wheel(100);
+    assert.deepEqual(await state(), [8, 16]);
+    await page.evaluate(() => { $("roll-scroll").scrollLeft = 0; });
+    await wheel(-100);
+    assert.deepEqual(await state(), [4, 12]);
+    await wheel(-100);
+    assert.deepEqual(await state(), [0, 8]);
+    await wheel(-100);
+    assert.deepEqual(await state(), [0, 8]);
+    assert.deepEqual(page.errors, []);
+  }
+});

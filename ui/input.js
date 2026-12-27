@@ -107,12 +107,34 @@ function zoomRoll(event, sideways) {
   scroller.scrollTop += after.y + atY * after.height - event.clientY;
 }
 
+// 横に送る。端まで来てからさらに回すと、フォーカスごと1小節ずれる(幅は保つ)
+const kWheelBar = 80;  // 1小節ずらすのに必要な回し量(マウスの1目盛りは100ほど。タッチパッドは少しずつ届くので貯める)
+let pushed = 0;
+function scrollRoll(delta) {
+  const scroller = $("roll-scroll"), max = scroller.scrollWidth - scroller.clientWidth;
+  const side = Math.sign(delta);
+  if (side > 0 ? scroller.scrollLeft < max - 1 : scroller.scrollLeft > 0) {
+    pushed = 0;
+    scroller.scrollLeft += delta;
+    return;
+  }
+  if (holding || $("roll").classList.contains("following")) return;
+  pushed = Math.sign(pushed) === side ? pushed + delta : delta;
+  if (Math.abs(pushed) < kWheelBar) return;
+  pushed = 0;
+  if (side < 0 && focus.from < 4) return;  // 曲の頭より前は無い
+  setFocus(focus.track, focus.from + side * 4, focus.to + side * 4);
+  openRoll();
+  // 進んできた側の端を見せたままにする(続けて回せる)
+  scroller.scrollLeft = side > 0 ? scroller.scrollWidth - scroller.clientWidth : 0;
+}
+
 document.addEventListener("wheel", (event) => {
   if (event.ctrlKey) event.preventDefault();  // 画面全体が拡大されないようにする
   const action = wheelAction(wheelChord(event));
   if (!action || !rollOpen() || !event.target.closest("#roll-scroll") || !(event.deltaY || event.deltaX)) return;
   event.preventDefault();
-  if (action === "wheel.scrollX") $("roll-scroll").scrollLeft += event.deltaY || event.deltaX;
+  if (action === "wheel.scrollX") scrollRoll(event.deltaY || event.deltaX);
   else zoomRoll(event, action === "wheel.zoomX");
 }, { passive: false });
 
