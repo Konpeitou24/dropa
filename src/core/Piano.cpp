@@ -103,10 +103,12 @@ void Piano::prepare(double sampleRate, int) {
         boardCos_[k] = static_cast<float>(keep * std::cos(turn));
         boardSin_[k] = static_cast<float>(keep * std::sin(turn));
         boardIn_[k] = static_cast<float>(std::sqrt(1.0 - keep));
-        // 低い胴鳴りと中音を厚めに、高い方は控えめに。左右で違う形にして広がりを出す
+        // 低い胴鳴りと中音を厚めに、高い方は控えめに。左右は少しだけ変えて、広がりを出す
         const double tone = std::pow(hz / 300.0, hz < 300.0 ? 0.25 : -0.35);
-        boardLeft_[k] = static_cast<float>(tone * (random() * 2.0 - 1.0));
-        boardRight_[k] = static_cast<float>(tone * (random() * 2.0 - 1.0));
+        const double amount = tone * (random() * 2.0 - 1.0);
+        const double spread = tone * (random() * 2.0 - 1.0) * 0.1;  // 大きく変えると、鍵ごとに左右がばらつく
+        boardLeft_[k] = static_cast<float>(amount + spread);
+        boardRight_[k] = static_cast<float>(amount - spread);
     }
     reset();
 }
@@ -116,9 +118,12 @@ void Piano::reset() {
     for (auto& line : lines_) line.fill(0.0f);
     damped_.fill(0.0f);
     early_.fill(0.0f);
+    earlyR_.fill(0.0f);
     earlyCursor_ = 0;
     boardRe_.fill(0.0f);
     boardIm_.fill(0.0f);
+    boardReR_.fill(0.0f);
+    boardImR_.fill(0.0f);
     knockLow_ = 0.0f;
     pedal_ = false;
     cursor_ = 0;
@@ -329,7 +334,7 @@ void Piano::strike(int pitch, float velocity) {
     v.count = count;
 
     const double key = std::clamp((pitch - 21) / 87.0, 0.0, 1.0);
-    const float pan = static_cast<float>((key - 0.5) * 0.6);  // 弾く人の位置。低い鍵は左
+    const float pan = static_cast<float>(std::clamp((pitch - 63) / 30.0, -0.45, 0.4));  // 弾く人の位置。低い鍵は左(量は C7 の録音に合わせた)
     v.left = std::sqrt(0.5f * (1.0f - pan));
     v.right = std::sqrt(0.5f * (1.0f + pan));
     v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(0.45 * base, 0.2 * rate_) / rate_));
@@ -406,17 +411,22 @@ void Piano::board(float* left, float* right, const float* knock, int frames) noe
     const float low = static_cast<float>(1.0 - std::exp(-2.0 * kPi * 350.0 / rate_));
     for (int i = 0; i < frames; ++i) {
         knockLow_ += low * (knock[i] - knockLow_);  // 打音の低すぎる「ドン」は削る
-        const float in = (left[i] + right[i]) * 0.5f + (knock[i] - knockLow_) * kOut * 0.5f;
+        const float hit = (knock[i] - knockLow_) * kOut * 0.5f;
+        const float inLeft = left[i] + hit, inRight = right[i] + hit;  // 左右を混ぜない(混ぜると鍵の位置が消える)
         float lanesLeft[4] = {}, lanesRight[4] = {};
         for (int k = 0; k < kBoard; k += 4) {
             for (int j = 0; j < 4; ++j) {
-                const float re = boardRe_[k + j] + in * boardIn_[k + j], im = boardIm_[k + j];
                 const float c = boardCos_[k + j], s = boardSin_[k + j];
+                const float re = boardRe_[k + j] + inLeft * boardIn_[k + j], im = boardIm_[k + j];
                 const float nextRe = re * c - im * s, nextIm = re * s + im * c;
                 boardRe_[k + j] = std::abs(nextRe) < 1e-18f ? 0.0f : nextRe;
                 boardIm_[k + j] = std::abs(nextIm) < 1e-18f ? 0.0f : nextIm;
                 lanesLeft[j] += nextIm * boardLeft_[k + j];
-                lanesRight[j] += nextIm * boardRight_[k + j];
+                const float reR = boardReR_[k + j] + inRight * boardIn_[k + j], imR = boardImR_[k + j];
+                const float nextReR = reR * c - imR * s, nextImR = reR * s + imR * c;
+                boardReR_[k + j] = std::abs(nextReR) < 1e-18f ? 0.0f : nextReR;
+                boardImR_[k + j] = std::abs(nextImR) < 1e-18f ? 0.0f : nextImR;
+                lanesRight[j] += nextImR * boardRight_[k + j];
             }
         }
         left[i] = left[i] * 0.10f + 0.47f * (lanesLeft[0] + lanesLeft[1] + lanesLeft[2] + lanesLeft[3]);
@@ -426,13 +436,14 @@ void Piano::board(float* left, float* right, const float* knock, int frames) noe
 
 // 部屋と2本のマイク。最初の反射の後ろに、8本の遅延を混ぜ合わせた長い響きが続く
 void Piano::room(float* left, float* right, int frames) noexcept {
-    constexpr float kGainAt[4] = {0.36f, -0.28f, 0.22f, -0.17f};
+    constexpr float kGainAt[4] = {0.22f, -0.17f, 0.13f, -0.10f};
     for (int i = 0; i < frames; ++i) {
-        early_[earlyCursor_] = (left[i] + right[i]) * 0.5f;
+        early_[earlyCursor_] = left[i];
+        earlyR_[earlyCursor_] = right[i];
         float nearLeft = 0.0f, nearRight = 0.0f;
         for (int t = 0; t < 4; ++t) {
             nearLeft += kGainAt[t] * early_[(earlyCursor_ + kEarly - tapAt_[0][t]) % kEarly];
-            nearRight += kGainAt[t] * early_[(earlyCursor_ + kEarly - tapAt_[1][t]) % kEarly];
+            nearRight += kGainAt[t] * earlyR_[(earlyCursor_ + kEarly - tapAt_[1][t]) % kEarly];
         }
         earlyCursor_ = (earlyCursor_ + 1) % kEarly;
 

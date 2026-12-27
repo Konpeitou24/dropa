@@ -56,13 +56,13 @@ private:
     float knockLow_ = 0.0f;
     std::uint32_t clock_ = 0;
 
-    std::array<float, kBoard> boardRe_{}, boardIm_{}, boardCos_{}, boardSin_{}, boardIn_{}, boardLeft_{}, boardRight_{};
+    std::array<float, kBoard> boardRe_{}, boardIm_{}, boardReR_{}, boardImR_{}, boardCos_{}, boardSin_{}, boardIn_{}, boardLeft_{}, boardRight_{};
 
     std::array<std::array<float, kLineSize>, kLines> lines_{};
     std::array<int, kLines> length_{};
     std::array<float, kLines> feedback_{}, damped_{};
     int cursor_ = 0;
-    std::array<float, kEarly> early_{};
+    std::array<float, kEarly> early_{}, earlyR_{};  // 左右を分けて持つと、鍵の位置が保たれる
     std::array<std::array<int, 4>, 2> tapAt_{};  // 左右のマイクに反射が届くまで
     int earlyCursor_ = 0;
 };
