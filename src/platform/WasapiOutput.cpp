@@ -1,9 +1,10 @@
 #include "AudioOutput.h"
 
 #include <audioclient.h>
-#include <functiondiscoverykeys_devpkey.h>
-#include <ksmedia.h>
 #include <mmdeviceapi.h>
+#include <ksmedia.h>
+#include <initguid.h>  // 下の PKEY の実体を、このファイルに置く
+#include <functiondiscoverykeys_devpkey.h>  // mmdeviceapi.h より後に
 #include <shellapi.h>
 #include <wrl/client.h>
 
