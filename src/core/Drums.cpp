@@ -1,6 +1,7 @@
 #include "Drums.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <iterator>
@@ -42,9 +43,62 @@ double metal(double t, double base) {
     return sum / 6.0;
 }
 
+// 響きの粒: 割り切れない高さの正弦波をたくさん重ねる。高い音ほど遅れて立ち上がる(叩いた力が上の倍音へ移っていくため)
+void addModes(std::vector<float>& data, Noise& noise, int count, double lowHz, double highHz, double bloom, double lowTail,
+              double highTail, double gain) {
+    for (int m = 0; m < count; ++m) {
+        const double place = (m + 0.5 * (noise.next() + 1.0)) / count;  // 低い方から高い方へ 0〜1(音の高さは対数で均等)
+        const double hz = lowHz * std::pow(highHz / lowHz, place);
+        const double rise = 0.001 + bloom * place * place, fall = lowTail * std::pow(highTail / lowTail, place);
+        const double amp = gain * (0.35 + 0.65 * std::abs(noise.next())) * std::min(1.0, std::sqrt(hz / 3000.0));  // 低い方は控えめ
+        // 回転させて正弦波を作る(sin を毎回呼ぶより速い)
+        const double w = kTau * hz / kRate, c = std::cos(w), s = std::sin(w), start = noise.next() * kTau;
+        double x = std::cos(start), y = std::sin(start), tail = amp, early = 1.0;
+        const double down = std::exp(-1.0 / (fall * kRate)), up = std::exp(-1.0 / (rise * kRate));
+        for (float& out : data) {
+            out += static_cast<float>(y * tail * (1.0 - early));
+            const double next = x * c - y * s;
+            y = x * s + y * c;
+            x = next;
+            tail *= down;
+            early *= up;
+        }
+    }
+}
+
+// クラッシュ: 叩いた所の低めの当たり → 少し遅れて広がる、ホワイトノイズのような高い響き
+// ライド: スティックの硬い一打と芯の音が残り、その下で薄い響きが長く続く
+std::vector<float> bigCymbal(bool crash) {
+    std::vector<float> data(static_cast<std::size_t>((crash ? 3.2 : 2.8) * kRate));
+    Noise noise;
+    if (crash) addModes(data, noise, 420, 280.0, 15000.0, 0.035, 1.1, 0.55, 0.0095);
+    else addModes(data, noise, 150, 420.0, 11000.0, 0.012, 1.4, 0.45, 0.0078);
+    if (!crash) {  // 芯の音(鐘のような決まった高さ)
+        for (const auto& [hz, level, fall] : {std::array<double, 3>{525.0, 0.038, 0.9}, {1270.0, 0.052, 0.7}, {3180.0, 0.085, 0.45}, {4620.0, 0.045, 0.3}}) {
+            for (std::size_t i = 0; i < data.size(); ++i) {
+                const double t = static_cast<double>(i) / kRate;
+                data[i] += static_cast<float>(std::sin(kTau * hz * t) * level * std::exp(-t / fall));
+            }
+        }
+    }
+    HighPass high(crash ? 3500 : 6000), twice(crash ? 2500 : 6000);
+    const double seconds = static_cast<double>(data.size()) / kRate;
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        const double t = static_cast<double>(i) / kRate;
+        const double hiss = twice.next(high.next(noise.next()));
+        const double wash = crash ? (1.0 - std::exp(-t / 0.022)) * (0.18 * std::exp(-t / 0.35) + 0.045 * std::exp(-t / 1.0))
+                                  : 0.026 * std::exp(-t / 0.6);
+        const double strike = noise.next() * (crash ? 0.05 : 0.22) * std::exp(-t / (crash ? 0.006 : 0.0025));
+        const double edge = std::min({1.0, t / 0.0007, (seconds - t) / 0.25});
+        data[i] = static_cast<float>(std::clamp((data[i] + hiss * wash + strike) * edge, -1.0, 1.0));
+    }
+    return data;
+}
+
 std::vector<float> render(int pitch) {
+    if (pitch == 49 || pitch == 51) return bigCymbal(pitch == 49);
     const bool cymbal = isCymbal(pitch);
-    const double seconds = pitch == 49 ? 2.2 : pitch == 51 ? 1.8 : pitch == 52 ? 1.6 : pitch == 81 ? 1.4 : cymbal ? 0.9 : 0.6;
+    const double seconds = pitch == 52 ? 1.6 : pitch == 81 ? 1.4 : cymbal ? 0.9 : 0.6;
     std::vector<float> data(static_cast<std::size_t>(seconds * kRate));
     Noise noise;
     HighPass high(pitch == 39 ? 900 : pitch == 38 ? 1400 : pitch == 52 ? 3000 : 7000), again(pitch == 52 ? 3000 : 7000);
@@ -93,10 +147,9 @@ std::vector<float> render(int pitch) {
                 v = high.next(noise.next()) * 0.55 * std::min(1.0, t / 0.025) * decay(0.04);
                 break;
             default: {  // 金物
-                const double length = pitch == 42 ? 0.022 : pitch == 44 ? 0.035 : pitch == 46 ? 0.24 : pitch == 49 ? 0.6 : pitch == 52 ? 0.38 : pitch == 55 ? 0.2 : 0.5;
-                const double bed = again.next(high.next(noise.next() * 0.6 + metal(t, pitch == 51 ? 520 : pitch == 52 ? 297 : pitch == 55 ? 540 : 405)));
-                v = bed * (pitch == 51 ? 0.3 : 0.55) * decay(length);
-                if (pitch == 51) v += std::sin(kTau * 3150 * t) * 0.16 * decay(0.25);  // ライドの芯の音
+                const double length = pitch == 42 ? 0.022 : pitch == 44 ? 0.035 : pitch == 46 ? 0.24 : pitch == 52 ? 0.38 : pitch == 55 ? 0.2 : 0.5;
+                const double bed = again.next(high.next(noise.next() * 0.6 + metal(t, pitch == 52 ? 297 : pitch == 55 ? 540 : 405)));
+                v = bed * 0.55 * decay(length);
                 break;
             }
         }
