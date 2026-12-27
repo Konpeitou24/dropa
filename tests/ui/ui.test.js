@@ -477,7 +477,8 @@ test("the source tree opens at the right edge, keeps the roll, and closes with E
     await page.waitForTimeout(400);
     const width = await page.evaluate(() => $("grid").offsetWidth);
     const row = page.locator(".track").nth(1);
-    await row.locator('.sound-switch [data-mode="sound"]').click();
+    assert.equal(await row.locator(".sound-switch button").count(), 1);
+    await row.locator(".sound-switch button").click();
     await page.locator("#sources-list .branch").first().waitFor();
     assert.equal(await page.locator("#grid").isVisible(), true);
     assert.deepEqual(await page.locator("#sources .fold b").allInnerTexts(), ["Synth", "Guitar", "Keyboard", "Bass", "Drums", "Other"]);
@@ -486,7 +487,7 @@ test("the source tree opens at the right edge, keeps the roll, and closes with E
     await page.locator('#sources .fold[data-category="synth"]').click();
     assert.equal(await page.locator("#sources .leaf.picked").count(), 0);
     await page.locator('#sources .fold[data-category="synth"]').click();
-    await row.locator('.sound-switch [data-mode="sampler"]').click();
+    await page.locator('#sources-tabs [data-mode="sampler"]').click();
     assert.deepEqual(await page.locator("#sources .leaf b").allInnerTexts(), ["ドラムサンプラー"]);
     await page.evaluate(() => { window.sent.length = 0; });
     await page.locator("#sources .leaf .pick").click();
