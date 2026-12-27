@@ -15,16 +15,33 @@ const view = createBassView({
 });
 document.body.append(view.node);
 
+const drum = createDrumView({
+  hit: (pitch) => tell("hit", { pitch }),
+  sample: (pitch, sample) => tell("sample", { pitch, ...sample }),
+  reset: (pitch) => tell("reset", { pitch }),
+  close: () => tell("close"),
+});
+drum.node.hidden = true;
+document.body.append(drum.node);
+drum.node.querySelector("header").addEventListener("pointerdown", (event) => {
+  if (!event.target.closest("button")) dragWindow(drum.node, event);
+});
+
 // 上の帯を持つと、ウィンドウごと動く
 view.node.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || event.target.closest(".bass-knob, .bass-pad, .bass-close")) return;
   if (event.clientY > view.node.getBoundingClientRect().height * 0.25) return;
-  view.node.setPointerCapture(event.pointerId);
+  dragWindow(view.node, event);
+});
+
+function dragWindow(node, event) {
+  if (event.button !== 0) return;
+  node.setPointerCapture(event.pointerId);
   post("drag");
   const move = () => post("move");
-  view.node.addEventListener("pointermove", move);
-  view.node.addEventListener("lostpointercapture", () => view.node.removeEventListener("pointermove", move), { once: true });
-});
+  node.addEventListener("pointermove", move);
+  node.addEventListener("lostpointercapture", () => node.removeEventListener("pointermove", move), { once: true });
+}
 
 // 操作し終えたら、キーの行き先を本体に戻す
 addEventListener("pointerup", () => setTimeout(() => post("release"), 0));
@@ -41,8 +58,14 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type !== "state") return;
   const fresh = data.id !== shownId;
   shownId = data.id;
-  view.show(data.values, fresh);
-  view.flush();  // 窓が現れる前に描き終える
+  const isDrum = data.kind === "drum";
+  drum.node.hidden = !isDrum;
+  view.node.style.display = isDrum ? "none" : "";
+  if (isDrum) drum.show(data);
+  else {
+    view.show(data.values, fresh);
+    view.flush();  // 窓が現れる前に描き終える
+  }
   setTimeout(() => post("drawn"), 50);
 });
 post("ready");

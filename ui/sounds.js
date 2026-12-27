@@ -111,6 +111,13 @@ function samplerCard({ id, name, art, picked, run }) {
   pick.append(picture, element("b", "", name));
   pick.addEventListener("click", run);
   card.append(pick, sourceStar(id));
+  if (picked) {
+    const open = element("button", "card-open");
+    open.type = "button";
+    open.append(icon("panel"), element("span", "", t("sources.openPanel")));
+    open.addEventListener("click", () => { const id = sourceTrack; closeSources(); openDrumPanel(id); });
+    card.append(open);
+  }
   return card;
 }
 
