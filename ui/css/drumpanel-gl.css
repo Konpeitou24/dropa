@@ -1,0 +1,19 @@
+/* ---- GPU で面を描ける時: 部品の形と影は canvas に任せ、ここでは文字とアイコンだけを残す ---- */
+.drum-face { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#drum-panel.gl { background: #17181b; box-shadow: none; }
+#drum-panel.gl > :not(.drum-face):not(.drum-close) { position: relative; z-index: 1; }
+#drum-panel.gl .drum-close { z-index: 1; }
+#drum-panel.gl .drum-screw { display: none; }
+#drum-panel.gl .drum-screen { background: none; border-color: transparent; box-shadow: none; }
+#drum-panel.gl .drum-screen::after { display: none; }
+#drum-panel.gl .drum-tools button, #drum-panel.gl .drum-tools button:hover:not(:disabled), #drum-panel.gl .drum-tools button:active:not(:disabled) { background: none; border-color: transparent; box-shadow: none; }
+#drum-panel.gl .drum-tools button:hover:not(:disabled) .drum-icon { color: #fff; }
+#drum-panel.gl .drum-tray { background: none; box-shadow: none; }
+#drum-panel.gl .drum-keys button { background: none; border-color: transparent; box-shadow: none; }
+#drum-panel.gl .drum-pad i { visibility: hidden; }
+#drum-panel.gl .drum-pad.dropping { background: var(--tc); }
+#drum-panel.gl .drum-jack { background: none; }
+#drum-panel.gl .drum-jack .drum-icon { visibility: hidden; }
+#drum-panel.gl .drum-close { background: none; box-shadow: none; }
+#drum-panel.gl .drum-screen { z-index: 1; }
+#drum-panel.gl .drum-midi { z-index: 2; }

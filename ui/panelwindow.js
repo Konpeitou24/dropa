@@ -19,6 +19,8 @@ const drum = createDrumView({
   hit: (pitch) => tell("hit", { pitch }),
   sample: (pitch, sample) => tell("sample", { pitch, ...sample }),
   reset: (pitch) => tell("reset", { pitch }),
+  add: () => tell("add"),
+  tell,
   close: () => tell("close"),
 });
 drum.node.hidden = true;
