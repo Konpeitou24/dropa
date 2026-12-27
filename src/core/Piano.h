@@ -25,6 +25,7 @@ private:
     static constexpr int kForce = 512;   // ハンマーが触れている間の力(サンプル数の上限)
     static constexpr int kBoard = 192;   // 響板の共鳴の数
     static constexpr int kLines = 8;     // 部屋の響きを作る遅延の本数
+    static constexpr int kEarly = 8192;  // 壁・床・ふたからの最初の反射を作る長さ
     static constexpr int kLineSize = 8192;
 
     struct Voice {
@@ -61,6 +62,9 @@ private:
     std::array<int, kLines> length_{};
     std::array<float, kLines> feedback_{}, damped_{};
     int cursor_ = 0;
+    std::array<float, kEarly> early_{};
+    std::array<std::array<int, 4>, 2> tapAt_{};  // 左右のマイクに反射が届くまで
+    int earlyCursor_ = 0;
 };
 
 }  // namespace dropa
