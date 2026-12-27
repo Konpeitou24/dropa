@@ -1,6 +1,9 @@
 @echo off
 cd /d "%~dp0"
-title Dropa watch
+rem Folders named Dropa-xxx build Dropa-xxx.exe, so two working copies do not close each other
+set "APP=Dropa"
+for %%i in ("%~dp0.") do for /f "tokens=2 delims=-" %%s in ("%%~nxi") do set "APP=Dropa-%%s"
+title %APP% watch
 echo Waiting for build requests. Close this window to stop.
 
 :loop
@@ -8,7 +11,7 @@ if not exist build.request goto :wait
 del build.request
 if exist build.result del build.result
 rem ask Dropa to close (it saves first), so the exe can be replaced
-taskkill /im Dropa.exe >nul 2>&1
+taskkill /im %APP%.exe >nul 2>&1
 timeout /t 3 /nobreak >nul
 call build.bat watch
 >build.result echo %ERRORLEVEL%

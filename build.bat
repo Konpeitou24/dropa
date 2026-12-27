@@ -1,6 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+rem Folders named Dropa-xxx build Dropa-xxx.exe, so two working copies do not close each other
+set "APP=Dropa"
+for %%i in ("%~dp0.") do for /f "tokens=2 delims=-" %%s in ("%%~nxi") do set "APP=Dropa-%%s"
 echo Building Dropa... (first time takes a few minutes)
 call :build > build.log 2>&1
 set "RESULT=%ERRORLEVEL%"
@@ -11,7 +14,7 @@ if not "%RESULT%"=="0" (
   if "%~1"=="" pause
   exit /b 1
 )
-if not "%~1"=="ci" start "" "bin\Dropa.exe"
+if not "%~1"=="ci" start "" "bin\%APP%.exe"
 exit /b 0
 
 :build
@@ -79,7 +82,7 @@ call :compile 92 src\platform\WasapiEngine.cpp || exit /b 1
 
 call :progress 93 "Linking"
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
-link /nologo /OUT:"bin\Dropa.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\WasapiEngine.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
+link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\WasapiEngine.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
 call :progress 100 "Done"
