@@ -144,6 +144,7 @@ function renderTracks() {
       { height: "0px", opacity: 0, transform: "translateX(-1.5rem)", marginTop: "-0.15rem" }], 220);
   }
   rebuildingTracks = false;
+  window.renderSources?.();
   showFocus();
   window.pruneRegion?.();
   window.showPeekButtons?.();
@@ -155,6 +156,7 @@ function renderState(next) {
     selectedTrack = null;
     window.clearRegion?.();
     closeRoll(true);
+    window.closeSources?.();
     for (const strip of strips.values()) { removePair(strip); strip.node.remove(); }
     strips.clear();
     renaming = null;
@@ -172,7 +174,7 @@ function renderState(next) {
   $("start").hidden = !!project;
   $("editor").hidden = !project;
   document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
-  if (!project) { window.drawWave?.(); return closeRoll(true); }
+  if (!project) { window.drawWave?.(); window.closeSources?.(); return closeRoll(true); }
 
   $("title").textContent = project.name;
   $("title").title = project.path;

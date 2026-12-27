@@ -42,12 +42,12 @@
   #ruler .bar b { font-size: var(--fs-s); font-weight: 400; opacity: 0.55; }
   #tracks { gap: 0; counter-reset: track; }
   .track { height: 3.3rem; counter-increment: track; border-bottom: 1px solid var(--line); }
-  .track[data-color="0"], #roll[data-color="0"] { --tc: #6fb7d6; }
-  .track[data-color="1"], #roll[data-color="1"] { --tc: #d98f6b; }
-  .track[data-color="2"], #roll[data-color="2"] { --tc: #c9b46a; }
-  .track[data-color="3"], #roll[data-color="3"] { --tc: #9d8fd6; }
-  .track[data-color="4"], #roll[data-color="4"] { --tc: #7fc29b; }
-  .track[data-color="5"], #roll[data-color="5"] { --tc: #d68fae; }
+  .track[data-color="0"], #roll[data-color="0"], #sources[data-color="0"] { --tc: #6fb7d6; }
+  .track[data-color="1"], #roll[data-color="1"], #sources[data-color="1"] { --tc: #d98f6b; }
+  .track[data-color="2"], #roll[data-color="2"], #sources[data-color="2"] { --tc: #c9b46a; }
+  .track[data-color="3"], #roll[data-color="3"], #sources[data-color="3"] { --tc: #9d8fd6; }
+  .track[data-color="4"], #roll[data-color="4"], #sources[data-color="4"] { --tc: #7fc29b; }
+  .track[data-color="5"], #roll[data-color="5"], #sources[data-color="5"] { --tc: #d68fae; }
   .track-head {
     display: grid; grid-template-columns: 1.5rem auto auto 1fr auto auto; grid-template-rows: 1fr 1fr;
     column-gap: 0.3rem; align-items: center; padding: 0.25rem 0.5rem 0.35rem 0;

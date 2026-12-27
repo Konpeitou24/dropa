@@ -334,6 +334,23 @@
         </div>
       </div>
     </section>
+    <section id="sources" hidden>
+      <header>
+        <span id="sources-name"></span>
+        <div id="sources-kind" class="segment" role="group" data-i18n-label="sources.kind">
+          <button type="button" data-kind="instrument" data-i18n="sources.instrument"></button>
+          <button type="button" data-kind="drum" data-i18n="sound.drum"></button>
+        </div>
+        <div id="sources-filter" class="segment" role="group">
+          <button type="button" data-filter="all" data-i18n="plugins.all"></button>
+          <button type="button" data-filter="favorite" data-i18n="plugins.favorite"></button>
+        </div>
+        <input id="sources-search" type="search" data-i18n-placeholder="plugins.search" data-i18n-label="plugins.search">
+        <button id="sources-close" class="icon" data-i18n-title="roll.close" data-i18n-label="roll.close"><svg><use href="#i-cross"/></svg></button>
+      </header>
+      <ul id="sources-list"></ul>
+      <p id="sources-empty" hidden></p>
+    </section>
   </main>
   <div id="key-pop" hidden></div>
   <script src="errorlog.js"></script>

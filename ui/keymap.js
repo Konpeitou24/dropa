@@ -33,7 +33,7 @@ const shortcutGroups = {
 };
 const shortcuts = Object.assign({}, ...Object.values(shortcutGroups));
 // Esc は「閉じる・やめる」に固定(割り当てを変える時の取り消しにも使う)
-const escapeCommands = ["env.close", "mixer.close", "region.clear", "roll.close"];
+const escapeCommands = ["env.close", "mixer.close", "sources.close", "region.clear", "roll.close"];
 
 let customKeys = load("shortcuts", {});
 const keysOf = (command) => customKeys[command] ?? shortcuts[command].keys;

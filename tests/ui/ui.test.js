@@ -470,21 +470,29 @@ test("switching over and over never piles up screens or animations", async () =>
   assert.deepEqual(page.errors, []);
 });
 
-test("sounds are switched in one click on the track or the roll, without a popup", async () => {
+test("the source list replaces the roll, switches sources and closes with Escape", async () => {
   for (const size of [{ width: 1280, height: 720 }, { width: 800, height: 500 }, { width: 480, height: 700 }]) {
     const page = await app.open(size);
-    await page.evaluate(() => { setFocus(project.tracks[1].id, 0, 4); openRoll(); window.sent.length = 0; });
-    const head = page.locator(".track").nth(1).locator(".sound-switch");
-    assert.equal(await head.locator('[aria-pressed="true"]').getAttribute("data-sound"), "synth");
-    const single = (await head.locator("button:visible").count()) === 1;
-    await head.locator(single ? '[data-sound="synth"]' : '[data-sound="808"]').click();
-    assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true/);
+    await page.evaluate(() => { setFocus(project.tracks[1].id, 0, 4); openRoll(); });
+    await page.waitForTimeout(400);
+    const width = await page.evaluate(() => $("grid").offsetWidth);
+    await page.locator(".track").nth(1).locator(".sound-switch button").click();
+    await page.locator("#sources-list li").nth(1).waitFor();
+    assert.equal(await page.locator("#grid").isVisible(), false);
+    assert.equal(await page.locator("#sources-list li.picked b").innerText(), "仮音源");
     await page.evaluate(() => { window.sent.length = 0; });
-    await page.locator('#sound-bar [data-sound="drum"]').click();
+    await page.locator("#sources-list .pick").nth(1).click();
+    assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true/);
+    await page.locator('#sources-kind [data-kind="drum"]').click();
     assert.match(await page.evaluate(() => window.sent.join()), /"setDrum".*"drum":true/);
-    const over = await page.evaluate(() => [...document.querySelectorAll(".track-head, #roll-bar")].map((n) => n.scrollWidth - n.clientWidth));
+    assert.ok(await page.locator("#sources-list .pick").last().isDisabled());
+    const over = await page.evaluate(() => [...document.querySelectorAll(".track-head, #sources header, #sources-list")].map((n) => n.scrollWidth - n.clientWidth)
+      .concat(document.documentElement.scrollHeight - innerHeight));
     assert.deepEqual(over.filter((v) => v > 0), []);
     assert.equal(await page.locator("[role=dialog]:visible").count(), 0);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#sources").isVisible(), false);
+    assert.equal(await page.evaluate(() => $("grid").offsetWidth), width);
     assert.deepEqual(page.errors, []);
   }
 });

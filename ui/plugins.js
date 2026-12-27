@@ -22,6 +22,7 @@ function scanPlugins() {
 function receivePlugins(data) {
   pluginScan = data;
   renderPlugins();
+  window.renderSources?.();
 }
 
 function addPluginFolder(path) {

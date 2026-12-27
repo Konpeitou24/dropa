@@ -22,6 +22,7 @@ const commands = {
   "mixer.toggle": { enabled: () => !!project, run: () => openPage(currentPage === "mixer" ? "edit" : "mixer") },
   "mixer.close": { enabled: () => currentPage === "mixer", run: () => openPage("edit") },
   "env.close": { enabled: () => inEnv(), run: () => openArea("work") },
+  "sources.close": { enabled: () => sourcesOpen() && !mixerOpen(), run: () => closeSources() },
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
   // タイムラインに範囲を選んでいる時は範囲に、そうでなければピアノロールのノートに効かせる
   "region.clear": { enabled: () => !mixerOpen() && !!region, run: () => clearRegion() },
@@ -41,6 +42,8 @@ function runCommand(id, value) {
   const command = commands[id];
   if (!command || command.enabled?.() === false) return false;
   // ノートを引いている間は、消す・戻す・閉じるなどで一覧が変わらないようにする
+  // 音源の一覧が前に出ている間は、隠れた鍵盤のノートを触らない
+  if (sourcesOpen() && /^(edit\.(copy|cut|paste|delete|select|duplicate)|roll\.|velocity\.)/.test(id)) return false;
   if (holding && /^(edit\.|roll\.)/.test(id)) return false;
   if (inEnv() && /^(edit\.|roll\.|region\.)/.test(id)) return false;  // 再生は「環境」でも使える
   command.run(value);
