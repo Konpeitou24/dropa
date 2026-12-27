@@ -13,6 +13,7 @@
 #include "../src/core/ProjectStore.h"
 #include "../src/core/Metronome.h"
 #include "../src/core/Player.h"
+#include "lookahead_test.h"
 #include "../src/viewmodel/MainViewModel.h"
 
 namespace fs = std::filesystem;
@@ -585,6 +586,8 @@ int main() {
         check(got.size() == 4 && got[0].pedal && got[0].on && got[1].velocity == 0.25f && got[3].pedal && !got[3].on,
               "velocity and pedal reach the instrument");
     }
+
+    lookahead_test::run([](bool ok, const char* what) { check(ok, what); });
 
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");
     return failures == 0 ? 0 : 1;
