@@ -15,8 +15,8 @@ constexpr int kNoDamper = 90;      // これより上の鍵にはダンパーが
 constexpr double kBloomLevel = 0.013;  // 胴の響きの大きさ(録音の、倍音の間の響きに合わせた)
 constexpr double kRoomSeconds = 1.8;  // 部屋の響きが消えるまで
 constexpr float kRoomLevel = 0.22f;
-constexpr double kHold = 2.3;   // 長く残る弦の長さの倍率(録音の減り方に合わせる)
-constexpr double kLong = 0.15;  // 長く残る弦の大きさ
+constexpr double kHold = 1.69;   // 長く残る弦の長さの倍率(録音の減り方に合わせる)
+constexpr double kLong = 0.124;  // 長く残る弦の大きさ
 constexpr int kBlockFrames = 256;
 constexpr int kOver = 4;  // ハンマーの計算は、出力の4倍の細かさ
 
@@ -39,7 +39,7 @@ double curve(const Point (&points)[N], double pitch) {
 // 弦の硬さ(倍音が上へずれる量)
 constexpr Point kStiffness[] = {{21, 2.6e-4}, {36, 8e-5}, {48, 1.3e-4}, {60, 4e-4}, {72, 1.1e-3}, {84, 3e-3}, {96, 7e-3}, {108, 1.4e-2}};
 // 長く残る音が 60dB 下がるまでの秒数
-constexpr Point kSustain[] = {{21, 34.0}, {36, 26.0}, {48, 20.0}, {60, 14.0}, {72, 8.0}, {84, 4.0}, {96, 2.0}, {108, 1.1}};
+constexpr Point kSustain[] = {{21, 46.0}, {36, 35.0}, {48, 27.0}, {60, 17.5}, {72, 9.0}, {84, 3.4}, {96, 1.8}, {108, 1.0}};
 // ハンマーと弦の値(Chaigne と Askenfelt の測定に近い値)
 constexpr Point kStringMass[] = {{21, 0.09}, {36, 0.035}, {60, 0.0039}, {96, 0.00047}, {108, 0.00026}};  // kg
 constexpr Point kHammerMass[] = {{21, 0.0055}, {36, 0.0049}, {60, 0.0030}, {96, 0.0022}, {108, 0.0020}};  // kg
@@ -221,7 +221,7 @@ void Piano::strike(int pitch, float velocity) {
     // 弦の本数は実物と同じで、低い方から1本・2本・3本。少しずつ高さがずれていて、うねりになる
     // 録音に合わせて、高い鍵ほど長く残す。先に消える分は速く消す
     const double sustain = curve(kSustain, pitch) * 1.33 * std::pow(2.0, std::clamp(pitch - 60, -24, 36) / 12.0 * 0.48);
-    const double prompt = 0.38 * std::pow(2.0, std::clamp(pitch - 60, -24, 36) / 12.0 * -0.14);
+    const double prompt = 0.6 * std::pow(2.0, std::clamp(pitch - 60, -24, 36) / 12.0 * -0.14);
     const double damp = curve(kDamp, pitch);
     const int strings = pitch < 34 ? 1 : pitch < 46 ? 2 : 3;
     // {セント, 大きさ, 長さ}。1本の所は、縦と横の揺れのわずかな違いを2つ分で表す
