@@ -49,6 +49,7 @@ window.LANG = {
   "settings.chord": "和音",
   "settings.keys": "操作",
   "settings.cache": "先読み",
+  "settings.license": "ライセンス",
   "cache.keep": "ディスクに残す音",
   "cache.heavy": "重い音だけ",
   "cache.all": "すべて",

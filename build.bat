@@ -96,6 +96,11 @@ rc /nologo /fo obj\app.res src\app.rc || exit /b 1
 link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\WasapiEngine.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
+rem License texts go with the program (the screen also reads the GPL from ui)
+copy /y LICENSE bin\ui\gpl.txt >nul || exit /b 1
+copy /y LICENSE bin\LICENSE.txt >nul || exit /b 1
+copy /y LICENSE-EXCEPTION bin\LICENSE-EXCEPTION.txt >nul || exit /b 1
+copy /y ui\licenses.txt bin\THIRD-PARTY-LICENSES.txt >nul || exit /b 1
 call :progress 100 "Done"
 echo BUILD OK
 exit /b 0
