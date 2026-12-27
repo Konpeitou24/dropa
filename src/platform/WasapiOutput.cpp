@@ -137,9 +137,9 @@ private:
     bool openShared(const AudioConfig& config, AudioStatus& status) {
         const int wanted = config.rate ? config.rate : kDefaultRate;
         const int frames = config.frames ? config.frames : kDefaultFrames;
-        const bool small = openLowLatency(config, frames, status);
+        const bool low = openLowLatency(config, frames, status);
         status.sizes.insert(status.sizes.end(), {kDefaultFrames, 1920, 4800});
-        if (small) return true;
+        if (low) return true;
         if (!activate()) return false;
         rate_ = wanted;
         format_ = SampleFormat::Float32;
