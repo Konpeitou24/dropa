@@ -72,6 +72,7 @@
   .track.selected .track-head { background: #262a31; }
   .track.selected .lane { background: #1c1f25; }
   .lane .mini { background: var(--tc); }
+  .track-wave { color: #fff; }
   .focus { border-radius: 2px; }
 
   /* マスター */

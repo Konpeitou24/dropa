@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <climits>
 #include <cmath>
 
 #include "Metronome.h"
@@ -14,6 +15,7 @@ namespace {
 constexpr double kTail = 30.0;      // 秒。離した後の余韻が残りうる長さの上限
 constexpr double kShortTail = 0.1;  // 秒。仮の音と、手で止めたシンバル
 constexpr float kSilent = 1.0e-7f;
+constexpr int kFirstBars = 2;              // どのトラックも、先にこれだけ作る
 
 // その音が鳴り終える拍(長めに見積もる)
 double tailEnd(const PlayNote& n, double bpm) {
@@ -62,6 +64,7 @@ CachedTrack::CachedTrack(int track, double bpm, double rate, std::vector<PlayNot
     for (const PlayNote& n : notes_) end = (std::max)(end, tailEnd(n, bpm));
     const int count = static_cast<int>(std::ceil(end / Metronome::kBeatsPerBar));
     data_.resize(count);
+    peaks_.resize(count);
     ready_ = std::make_unique<std::atomic<bool>[]>(count);
     for (int i = 0; i < count; ++i) ready_[i].store(false);
     left_.store(count);
@@ -78,6 +81,8 @@ int CachedTrack::barOf(long long frame) const {
 }
 
 bool CachedTrack::has(int bar) const { return bar >= bars() || ready_[bar].load(std::memory_order_acquire); }
+
+CachedTrack::Peaks CachedTrack::peaks(int bar) const { return bar < bars() ? peaks_[bar] : nullptr; }
 
 int CachedTrack::readyCount(int from, int count) const {
     int ready = 0;
@@ -96,11 +101,24 @@ void CachedTrack::add(long long frame, float& left, float& right) const noexcept
 
 void CachedTrack::reuse(const CachedTrack& old, int barsKept) {
     for (int bar = 0; bar < (std::min)({barsKept, bars(), old.bars()}); ++bar) {
-        if (old.has(bar)) put(bar, old.data_[bar]);
+        if (!old.has(bar)) continue;
+        data_[bar] = old.data_[bar];
+        peaks_[bar] = old.peaks_[bar];
+        ready_[bar].store(true, std::memory_order_release);
+        left_.fetch_sub(1, std::memory_order_acq_rel);
     }
 }
 
 void CachedTrack::put(int bar, Bar data) {
+    if (data) {
+        auto peaks = std::make_shared<std::vector<std::uint8_t>>(kPeaksPerBar, std::uint8_t{0});
+        const std::size_t frames = data->size() / 2;
+        for (std::size_t i = 0; i < frames * 2; ++i) {
+            std::uint8_t& peak = (*peaks)[i / 2 * kPeaksPerBar / frames];
+            peak = (std::max)(peak, static_cast<std::uint8_t>((std::min)(1.0f, std::abs((*data)[i])) * 255.0f + 0.5f));
+        }
+        peaks_[bar] = std::move(peaks);
+    }
     data_[bar] = std::move(data);
     ready_[bar].store(true, std::memory_order_release);
     left_.fetch_sub(1, std::memory_order_acq_rel);
@@ -108,8 +126,8 @@ void CachedTrack::put(int bar, Bar data) {
 
 namespace {
 
-// 出来ていない小節を、fromBar から後ろ、次に先頭から、の順に作る
-void build(CachedTrack& cache, int fromBar, const std::atomic<bool>& quit) {
+// 出来ていない小節を、fromBar から後ろ、次に先頭から、の順に作る。見るのは limit 小節まで
+void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& quit) {
     const auto began = std::chrono::steady_clock::now();
     const double step = cache.bpm() / 60.0 / cache.rate();
     TrackRenderer renderer(cache.track());
@@ -132,7 +150,7 @@ void build(CachedTrack& cache, int fromBar, const std::atomic<bool>& quit) {
         return true;
     };
     const int bars = cache.bars();
-    for (int k = 0; k < bars && !quit; ++k) {
+    for (int k = 0; k < (std::min)(bars, limit) && !quit; ++k) {
         const int bar = (fromBar + k) % bars;
         if (cache.has(bar)) continue;
         if (bar != next) {  // 飛んだ先: 鳴っている音が始まる所から走らせて、その分は捨てる
@@ -157,42 +175,55 @@ void build(CachedTrack& cache, int fromBar, const std::atomic<bool>& quit) {
 
 }  // namespace
 
-std::shared_ptr<CachedTrack> Lookahead::update(int track, std::vector<PlayNote> notes, double bpm, double rate,
-                                               double fromBeat) {
+const Lookahead::Tracks& Lookahead::update(std::map<int, std::vector<PlayNote>> notes, double bpm, double rate,
+                                           double fromBeat) {
     cancel();
-    const bool alike = latest_ && latest_->track() == track && latest_->bpm() == bpm && latest_->rate() == rate;
-    const double changed = alike ? changedFrom(latest_->notes(), notes) : 0.0;
-    if (alike && changed < 0.0) {  // 何も変わっていない
-        resume(fromBeat);
-        return latest_;
+    Tracks next;
+    for (auto& [track, list] : notes) {
+        const auto found = latest_.find(track);
+        const CachedTrack* old = found == latest_.end() ? nullptr : found->second.get();
+        const bool alike = old && old->bpm() == bpm && old->rate() == rate;
+        const double changed = alike ? changedFrom(old->notes(), list) : 0.0;
+        if (alike && changed < 0.0) {  // 何も変わっていない
+            next[track] = found->second;
+            continue;
+        }
+        auto cache = std::make_shared<CachedTrack>(track, bpm, rate, std::move(list));
+        if (alike) cache->reuse(*old, static_cast<int>(std::floor(changed / Metronome::kBeatsPerBar)));
+        next[track] = std::move(cache);
     }
-    auto cache = std::make_shared<CachedTrack>(track, bpm, rate, std::move(notes));
-    if (alike) cache->reuse(*latest_, static_cast<int>(std::floor(changed / Metronome::kBeatsPerBar)));
-    start(cache, fromBeat);
-    return cache;
+    latest_ = std::move(next);
+    start(fromBeat);
+    return latest_;
 }
 
 void Lookahead::resume(double fromBeat) {
     cancel();
-    if (latest_ && !latest_->complete()) start(latest_, fromBeat);
+    start(fromBeat);
 }
 
-void Lookahead::start(std::shared_ptr<CachedTrack> cache, double fromBeat) {
-    latest_ = cache;
+void Lookahead::start(double fromBeat) {
+    std::vector<std::shared_ptr<CachedTrack>> work;
+    for (const auto& [track, cache] : latest_) {
+        if (!cache->complete()) work.push_back(cache);
+    }
+    if (work.empty()) return;
     quit_ = false;
-    const int fromBar = cache->bars() ? (std::max)(0, cache->barOf(cache->frameAt(fromBeat))) % cache->bars() : 0;
-    worker_ = std::thread([this, cache, fromBar] { build(*cache, fromBar, quit_); });
+    worker_ = std::thread([this, work = std::move(work), fromBeat] {
+        // 先に、どのトラックも再生位置の近くをそろえてから、残りを作る
+        for (const int limit : {kFirstBars, INT_MAX}) {
+            for (const auto& cache : work) {
+                const int from = (std::max)(0, cache->barOf(cache->frameAt(fromBeat))) % cache->bars();
+                build(*cache, from, limit, quit_);
+            }
+        }
+    });
 }
 
 void Lookahead::cancel() {
     quit_ = true;
     if (worker_.joinable()) worker_.join();
     quit_ = false;
-}
-
-void Lookahead::clear() {
-    cancel();
-    latest_.reset();
 }
 
 void Lookahead::wait() {

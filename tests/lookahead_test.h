@@ -25,7 +25,7 @@ inline std::vector<float> play(const std::vector<dropa::PlayNote>& notes, bool c
     dropa::Player player;
     player.metronome().setClickEnabled(false);
     player.setBpm(bpm);
-    if (cached) player.setCacheTrack(7);
+    if (cached) player.enableLookahead();
     player.setNotes(notes);
     player.setMix({{{7, 0.8f, 0.6f}}, 1.0f});
     player.start(48000.0, from);
@@ -52,20 +52,37 @@ void run(Check check) {
     check(difference(expected, middle) < 1e-6, "cache from the middle keeps earlier tails");
 
     dropa::Lookahead lookahead;
-    const auto first = lookahead.update(7, notes, 120.0, 48000.0, 20.0);
+    const auto first = lookahead.update({{7, notes}, {8, song(8)}}, 120.0, 48000.0, 20.0).at(7);
     lookahead.wait();
-    check(first->complete() && lookahead.update(7, notes, 120.0, 48000.0, 0.0) == first, "unchanged notes keep the cache");
+    check(first->complete() && lookahead.update({{7, notes}}, 120.0, 48000.0, 0.0).at(7) == first,
+          "unchanged notes keep the cache");
     auto edited = notes;
     edited.back().velocity = 0.3f;
-    const auto second = lookahead.update(7, edited, 120.0, 48000.0, 0.0);
+    const auto second = lookahead.update({{7, edited}}, 120.0, 48000.0, 0.0).at(7);
     check(second != first && second->has(0) && second->has(6), "bars before an edit are kept");
     lookahead.wait();
-    check(second->complete(), "edited bars are rebuilt");
+    check(second->complete() && second->peaks(0) && (*second->peaks(0))[0] > 0, "edited bars and their peaks are rebuilt");
+
+    // 波形は、変わった分だけ渡る
+    dropa::Player waves;
+    waves.enableLookahead();
+    waves.setNotes(notes);
+    waves.waitLookahead();
+    const auto all = waves.takeWaves();
+    check(all.size() == 1 && static_cast<int>(all[0].set.size()) == all[0].bars && waves.takeWaves().empty() &&
+              !waves.wavesPending(), "every built bar is sent once");
+    waves.setNotes(edited);
+    waves.waitLookahead();
+    const auto changes = waves.takeWaves();
+    check(changes.size() == 1 && static_cast<int>(changes[0].set.size()) < changes[0].bars, "only changed bars are sent");
+    waves.setNotes({});
+    const auto gone = waves.takeWaves();
+    check(gone.size() == 1 && gone[0].bars == 0, "a silent track clears its wave");
 
     // 再生中の打ち替え: 作り直した音に替わっても、止まらず鳴り続ける
     dropa::Player player;
     player.metronome().setClickEnabled(false);
-    player.setCacheTrack(7);
+    player.enableLookahead();
     player.setNotes(notes);
     player.setMix({{{7, 0.8f, 0.6f}}, 1.0f});
     player.start(48000.0, 0.0);

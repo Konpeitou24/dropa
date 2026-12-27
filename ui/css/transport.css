@@ -34,7 +34,3 @@ header { white-space: nowrap; }
 @keyframes toast-in { from { opacity: 0; transform: translateX(0.6rem); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }
 
-/* 先読み待ち: 上の端に細い線。すぐ終わる時は出さない(ちらつかせない) */
-#loadbar { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 20; opacity: 0; pointer-events: none; transform-origin: left; transform: scaleX(max(0.06, var(--load, 0))); background: linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow: 0 0 0.5rem var(--accent2); transition: transform 0.12s ease-out; }
-.loading #loadbar { animation: loadbar-in 0.1s linear 0.12s forwards; }
-@keyframes loadbar-in { to { opacity: 1; } }

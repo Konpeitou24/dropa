@@ -66,7 +66,7 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         if (app && wParam == dropa::platform::AutoSaveTimer::kId) app->viewModel->save();
         if (app && wParam == kTransportTimer) {
             app->viewModel->tick();
-            if (!app->viewModel->isPlaying()) KillTimer(window, kTransportTimer);
+            if (!app->viewModel->busy()) KillTimer(window, kTransportTimer);
         }
         return 0;
     case kPickFolder:
@@ -150,7 +150,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         if (dropa::frame::runCommand(window, command)) return;
         if (panel.command(command)) return;
         viewModel.handle(command);
-        if (viewModel.isPlaying()) SetTimer(window, kTransportTimer, 30, nullptr);
+        if (viewModel.busy()) SetTimer(window, kTransportTimer, 30, nullptr);
     };
     if (!view.create(window, onCommand)) {
         MessageBoxW(window, dropa::lang::kWebViewMissing, dropa::lang::kAppName, MB_ICONERROR);

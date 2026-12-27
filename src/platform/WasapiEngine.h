@@ -14,7 +14,7 @@ namespace dropa::platform {
 // WASAPI(共有モード)で鳴らす。停止中は音声スレッドも出力も持たないので、CPU を使わない。
 class WasapiEngine : public IAudioEngine {
 public:
-    explicit WasapiEngine(IErrorLog& log) : log_(log) {}
+    explicit WasapiEngine(IErrorLog& log) : log_(log) { player_.enableLookahead(); }
     ~WasapiEngine() override {
         stop();
         closePreview();
@@ -24,7 +24,9 @@ public:
     void stop() override;
     bool isPlaying() const override { return playing_; }
     void setBpm(double bpm) override { player_.setBpm(bpm); }
-    void setCacheTrack(int track) override { player_.setCacheTrack(track); }
+    std::vector<TrackWave> takeWaves() override { return player_.takeWaves(); }
+    void resetWaves() override { player_.resetWaves(); }
+    bool wavesPending() const override { return player_.wavesPending(); }
     int loading() const override { return playing_ ? player_.loading() : -1; }
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }

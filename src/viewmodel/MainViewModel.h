@@ -32,6 +32,8 @@ public:
     bool closeProject();  // 保存してから閉じる。保存できなければ閉じない
     void discardProject();
 
+    bool busy() const { return playing_ || audio_.wavesPending(); }  // tick を呼び続ける必要がある
+
     bool isPlaying() const { return playing_; }
     void tick();  // 再生中に定期的に呼んで、位置を画面へ送る
 
@@ -72,10 +74,13 @@ private:
     void placeStrips(const nlohmann::json& request);
     void mixChanged(bool commit);  // 引いている間は音だけ、離したら確定する
     void publishMeters();
+    void publishWaves();
+    void loadAudio();  // 開いた曲の音を先に作り始める
+    void resendWaves() { audio_.resetWaves(); }  // 画面を読み直した時
     void changed();  // 曲を変えた後: 履歴に残して反映する
     void apply();    // 保存の予約、音と画面の更新
     void restore(std::optional<Project> project);
-    void togglePlay(int track = 0);  // track: 先読みして鳴らすトラック(0 なら前のまま)
+    void togglePlay();
     void seek(double beat);  // 再生位置を移す。停止中も覚えておき、次はそこから鳴らす
     void stopPlayback();
     void publishTransport();

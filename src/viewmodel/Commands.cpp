@@ -14,7 +14,7 @@ void MainViewModel::handle(const std::string& message) {
 
     // いつでも使える命令
     static const std::unordered_map<std::string, Handler> appCommands{
-        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); }},
+        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); self.resendWaves(); }},
         {"browse", [](MainViewModel& self, const json& r) { self.browse(fromUtf8(r.at("path").get<std::string>())); }},
         {"newFolder", [](MainViewModel& self, const json& r) { self.createFolder(r.at("name").get<std::string>()); }},
         {"create", [](MainViewModel& self, const json& r) { self.createProject(r); }},
@@ -32,7 +32,7 @@ void MainViewModel::handle(const std::string& message) {
         {"undo", [](MainViewModel& self, const json&) { self.restore(self.history_.undo()); }},
         {"redo", [](MainViewModel& self, const json&) { self.restore(self.history_.redo()); }},
         {"seek", [](MainViewModel& self, const json& r) { self.seek(r.at("beat").get<double>()); }},
-        {"togglePlay", [](MainViewModel& self, const json& r) { self.togglePlay(r.value("track", 0)); }},
+        {"togglePlay", [](MainViewModel& self, const json&) { self.togglePlay(); }},
         {"addTrack", [](MainViewModel& self, const json&) { self.addTrack(); }},
         {"moveTrack", [](MainViewModel& self, const json& r) { self.moveTrack(r.at("id").get<int>(), r.at("to").get<int>()); }},
         {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},
