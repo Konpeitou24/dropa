@@ -13,14 +13,20 @@
 ## ブランチと担当(1チャット = 1ブランチ = PC の1フォルダー)
 | ブランチ | 担当 | PC のフォルダー |
 |---|---|---|
-| `main` | 確認が終わった版だけ | ― |
+| `main` | テストと PC のビルドが通った版 | ― |
 | `ui` | 画面(音源の一覧、トラックの種類、見た目) | `C:\pg\ws\Dropa` |
 | `audio` | 音の処理(トラックごとの音作り、VST3、先読み) | `C:\pg\ws\Dropa-thread-B` |
 
 - 担当のブランチだけに commit / push する。`Dropa-thread-B` のビルドは `Dropa-thread-B.exe` になる。
 - 相手の担当のファイルは直さない。共有しやすいファイル(`ui/index.html`、`ui/lang.ja.js`、`build.bat`、`src/viewmodel/`、
   `src/core/Project.*`、`tests/viewmodel_test.cpp`)は、必要な分だけ小さく足す。
-- `main` への取り込みは、利用者が確認した後に1本ずつ。取り込んだら、もう片方は `git merge origin/main` して PC へ反映し直す。
+- `Dropa-thread-B` のビルドは、終わっても自動で開かない(どちらの画面か分からなくなるため)。
+- **区切りの合図(音の担当)**: テストと PC のビルドが通って一区切りついたら、件名を `OK: ` で始めるコミットを push する
+  (入れる変更が無ければ `git commit --allow-empty`)。途中の push には付けない。
+- **まとめ(画面の担当)**: 依頼を受けるたび、最初に `git fetch origin audio`。まだ入れていない `OK:` があれば、
+  その地点まで(後ろの途中分は入れない)を `ui` に取り込み、テストして `C:\pg\ws\Dropa` でビルドする。
+  通ったら `ui` と `main` を push する(利用者の確認は待たない)。通らなければ `main` に触らず伝える。
+- `main` が進んだら、音の担当は `git merge origin/main` して自分のフォルダーへ反映し直す。
 - 始める時は `git fetch` してから。PC のフォルダーは git ではないので、リポジトリが正。
 
 ## テスト
