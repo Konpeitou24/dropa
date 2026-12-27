@@ -30,6 +30,13 @@ struct Levels {
 
 constexpr int kWavePerBeat = 32;  // 画面側(wave.js)と合わせる
 
+// 画面に出す、先読みできた波形の変わった分
+struct TrackWave {
+    int track;
+    int bars;                                             // このトラックの小節の数(これより後ろは無音)
+    std::vector<std::pair<int, CachedTrack::Peaks>> set;  // {小節, 大きさ}。空なら消す
+};
+
 // トラックに差し込む音源。無いトラックは仮音源で鳴る
 using Instruments = std::map<int, std::shared_ptr<IInstrument>>;
 
@@ -41,10 +48,13 @@ public:
 
     void start(double sampleRate, double from = 0.0);
     void setBpm(double bpm);        // 画面側のスレッドから
-    void setCacheTrack(int track);  // このトラックは先読みした音で鳴らす(0 以下なら無し)。次の setNotes から効く
+    void enableLookahead() { lookaheadOn_ = true; }  // 音を先に作って鳴らす。次の setNotes から効く
     void cancelLookahead() { lookahead_.cancel(); }
     void waitLookahead() { lookahead_.wait(); }  // テスト用
     int loading() const { return loading_.load(); }  // 先読み待ちなら 0〜99、待っていなければ -1
+    std::vector<TrackWave> takeWaves();              // 前に呼んでから変わった波形(画面側のスレッドから)
+    void resetWaves() { sent_.clear(); }             // 次の takeWaves で全部渡し直す
+    bool wavesPending() const { return pending_; }   // まだ作っている途中の波形がある
     int lookaheadMillis() const;                      // 作るのにかかった時間(画面側のスレッドから)
     void setNotes(std::vector<PlayNote> notes);  // 画面側のスレッドから。再生中でも差し替えられる
     void setMix(Mix mix);                        // 同上
@@ -54,6 +64,8 @@ public:
     void render(float* interleaved, int frames, int channels);
 
 private:
+    static constexpr int kFade = 256;  // 作り直した音に替える時の、つなぎの長さ
+
     // トラックの音量と左右
     struct Strip {
         float left = 1.0f, right = 1.0f;      // いまの音量
@@ -68,6 +80,9 @@ private:
         std::vector<PlayNote> notes;  // 差し替え待ち。入れ替えた後の古い中身は、次の差し替えで解放する
         std::shared_ptr<IInstrument> instrument;  // 同上
         bool notesChanged = false, instrumentChanged = false;
+        // 先読みした音。pendingCache は mutex_ で守り、残りは音声スレッドが使う
+        std::shared_ptr<CachedTrack> pendingCache, next, cache, old;
+        int fade = kFade;
     };
     static constexpr std::size_t kMeters = 64;
 
@@ -76,25 +91,26 @@ private:
     void aim(Lane& track) const;
     void mixTrack(Lane& track, const double* positions, int frames, float* left, float* right);
     void record(double position, float peak);
-    void publishCache(std::shared_ptr<CachedTrack> cache);  // mutex_ を取ってから
+    void publishCaches();                                   // mutex_ を取ってから
+    void refresh(std::map<int, std::vector<PlayNote>> notes, double bpm);  // 先読みを作り直して渡す
     bool cacheReady();                                      // 音声スレッド。false なら、位置を進めずに待つ
     void meterChannels(int frames);
 
     Metronome metronome_;
 
     // 先読み。cache の持ち主は kept_ で、音声スレッドは解放しない
-    static constexpr int kLeadBars = 2;  // 鳴らし始める前にそろえる小節
-    static constexpr int kFade = 256;    // 作り直した音に替える時の、つなぎの長さ
+    static constexpr int kLeadBars = 2;                    // 鳴らし始める前にそろえる小節
+    static constexpr double kCacheBytes = 1024.0 * 1024.0 * 1024.0;  // メモリに持つ上限。超える分はその場で作る
+    bool lookaheadOn_ = false;
     Lookahead lookahead_;
-    int cacheTrack_ = 0;                                  // 画面側が使う
-    std::vector<std::shared_ptr<CachedTrack>> kept_;      // 同上
-    std::shared_ptr<CachedTrack> pendingCache_;           // mutex_ で守る
-    bool cacheChanged_ = false;
-    std::shared_ptr<CachedTrack> cache_, next_, old_;     // 音声スレッドが使う
-    int fade_ = kFade;
-    bool holding_ = false;
-    bool fresh_ = true;  // 鳴らし始める前(音量はすぐに合わせてよい)
+    std::vector<std::shared_ptr<CachedTrack>> kept_;       // 画面側が使う
+    std::set<int> instrumentTracks_;                       // 同上。差し込み音源は先読みしない
+    std::map<int, std::vector<std::pair<bool, CachedTrack::Peaks>>> sent_;  // 同上。画面へ渡した波形
+    bool pending_ = false;                                 // 同上
+    bool holding_ = false;                                 // 音声スレッドが使う
+    bool fresh_ = true;                                    // 同上。鳴らし始める前(音量はすぐに合わせてよい)
     std::atomic<int> loading_{-1};
+
     double sampleRate_ = 48000.0;
 
     std::mutex mutex_;

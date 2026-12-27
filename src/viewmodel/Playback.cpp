@@ -24,9 +24,29 @@ void MainViewModel::publishMeters() {
                     {"truePeak", {{"tracks", levels.channelsTrue}, {"master", {levels.leftTrue, levels.rightTrue}}}}}.dump());
 }
 
-void MainViewModel::togglePlay(int track) {
+void MainViewModel::publishWaves() {
+    const std::vector<TrackWave> waves = audio_.takeWaves();
+    if (waves.empty()) return;
+    json tracks = json::array();
+    for (const TrackWave& wave : waves) {
+        json set = json::array();
+        for (const auto& [bar, peaks] : wave.set) {
+            set.push_back(json::array({bar, peaks ? json(*peaks) : json(nullptr)}));
+        }
+        tracks.push_back({{"id", wave.track}, {"bars", wave.bars}, {"set", std::move(set)}});
+    }
+    view_.send(json{{"type", "waves"}, {"tracks", std::move(tracks)}}.dump());
+}
+
+void MainViewModel::loadAudio() {
+    audio_.resetWaves();
+    if (!project_) return audio_.setNotes({});
+    audio_.setBpm(project_->bpm);
+    audio_.setNotes(schedule(*project_));
+}
+
+void MainViewModel::togglePlay() {
     if (playing_) return stopPlayback();
-    if (track > 0) audio_.setCacheTrack(track);
     audio_.setBpm(project_->bpm);
     audio_.setClickEnabled(metronome_);
     audio_.setNotes(schedule(*project_));
@@ -53,6 +73,7 @@ void MainViewModel::stopPlayback() {
 }
 
 void MainViewModel::tick() {
+    publishWaves();
     if (!playing_) return;
     if (!audio_.isPlaying()) {  // 出力先が抜けたなど
         stopPlayback();

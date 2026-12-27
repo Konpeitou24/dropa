@@ -20,6 +20,7 @@ void MainViewModel::createProject(const json& message) {
     project_ = store_.create(folder_ / fromUtf8(name + ".dropa"), project);
     if (project_) history_.reset(*project_);
     publishState();
+    loadAudio();
     if (!project_) publishError("create");
 }
 
@@ -28,6 +29,7 @@ void MainViewModel::openProject(const fs::path& file) {
     project_ = store_.open(file);
     if (project_) history_.reset(*project_);
     publishState();
+    loadAudio();
     if (!project_) publishError("open");
 }
 

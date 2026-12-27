@@ -71,7 +71,7 @@ function createLane(track) {
   const lane = element("div", "lane");
   const area = element("div", "area");
   const box = element("div", "focus");
-  area.append(box, element("div", "region"));
+  area.append(element("canvas", "track-wave"), box, element("div", "region"));
   lane.append(area);
   placeFocus(box, track.id);
   updateLane(lane, track);

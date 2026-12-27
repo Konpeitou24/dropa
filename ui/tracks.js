@@ -155,6 +155,7 @@ function renderTracks() {
   rebuildingTracks = false;
   window.renderSources?.();
   showFocus();
+  window.drawTrackWaves?.();
   window.pruneRegion?.();
   window.showPeekButtons?.();
 }
@@ -166,6 +167,7 @@ function renderState(next) {
     window.clearRegion?.();
     closeRoll(true);
     window.closeSources?.();
+    window.clearTrackWaves?.();
     for (const strip of strips.values()) { removePair(strip); strip.node.remove(); }
     strips.clear();
     renaming = null;

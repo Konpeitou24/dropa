@@ -59,6 +59,7 @@ function renderRuler() {
   const now = transport.playing ? transport.beat - first * 4 : -1;
   ruler.querySelectorAll("i").forEach((tick, i) => tick.classList.toggle("now", i === now));
   window.drawWave?.();
+  window.drawTrackWaves?.();
 }
 new ResizeObserver(() => { renderRuler(); if (!frame) movePlayhead(); }).observe($("ruler"));
 
@@ -108,8 +109,6 @@ function renderTransport(next) {
   renderRuler();
   if (!frame) movePlayhead();
   document.body.classList.toggle("playing", playing);
-  document.body.classList.toggle("loading", waiting);
-  $("loadbar").style.setProperty("--load", waiting ? next.loading / 100 : 1);
   showShortcutTitles();
   $("metronome").setAttribute("aria-pressed", String(metronome));
   showPosition();

@@ -5,6 +5,8 @@
 /* タイムライン上のノートと、フォーカスした範囲。位置は拍で持ち、表示中の小節に合わせる */
 .lane { position: relative; overflow: hidden; cursor: crosshair; touch-action: none; }
 .area { position: absolute; top: 0; bottom: 0; left: 0.1rem; right: 0.25rem; }
+/* 先読みできた波形。ノートの後ろに薄く白く */
+.track-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: var(--text); }
 .focus, .mini { position: absolute; left: calc((var(--s) - var(--first)) / var(--count) * 100%); width: calc(var(--l) / var(--count) * 100% - 1px); }
 .focus { opacity: 0; transform: scale(0.96, 0.7); pointer-events: none; transition: left 0.1s var(--ease), width 0.1s var(--ease), opacity 0.09s, transform 0.12s var(--ease); }
 .focus.on { opacity: 1; transform: none; }
