@@ -21,7 +21,7 @@ private:
     static constexpr int kStrings = 3;
     static constexpr int kPhantoms = 32;  // 強く弾いた低音に現れる、倍音同士の和の高さ
     static constexpr int kBloom = 24;     // 胴にこもって、後からふくらむ響きの数
-    static constexpr int kOsc = kPartials * kStrings + kPhantoms + kBloom * 2;
+    static constexpr int kOsc = 640;  // 弦・幽霊倍音・胴の響き(440)と、低音の測定値(最大 528)の多い方
     static constexpr int kForce = 512;   // ハンマーが触れている間の力(サンプル数の上限)
     static constexpr int kBoard = 192;   // 響板の共鳴の数
     static constexpr int kLines = 8;     // 部屋の響きを作る遅延の本数
@@ -32,6 +32,9 @@ private:
         bool active = false;
         bool down = false;     // 鍵を押している
         bool damping = false;  // ダンパーが下りた
+        bool deep = false;       // 低音の、測定値で鳴らす声
+        bool knockOnly = false;  // 打音だけを出す声(数に入れない)
+        float rise = 0.0f;
         int pitch = 0;
         int count = 0;  // 計算している発振器の数。4の倍数
         std::uint32_t age = 0;
@@ -39,13 +42,18 @@ private:
         float left = 0.0f, right = 0.0f, knock = 0.0f;
         float cut = 0.0f, low1 = 0.0f, low2 = 0.0f;  // 基音より下の揺れを削る
         std::array<float, kForce> force{};
-        std::array<float, kOsc> re{}, im{}, cos{}, sin{}, push{}, gain{}, damper{};
+        std::array<float, kOsc> re{}, im{}, cos{}, sin{}, push{}, gain{}, gainRight{}, gainQuad{}, damper{};
+        float hiss = 0.0f;  // 叩いた瞬間の雑音の大きさ
+        std::uint32_t seed = 0;
+        float noiseLow[2] = {}, noiseHigh[2] = {};
     };
 
+    Voice& allocate(int pitch);
     void strike(int pitch, float velocity);
+    void strikeDeep(int pitch, float velocity, float mix, double damp);
     void release(int pitch);
     void pedal(bool down);
-    void render(float* left, float* right, float* knock, int frames) noexcept;
+    void render(float* left, float* right, float* knock, float* dryLeft, float* dryRight, int frames) noexcept;
     void board(float* left, float* right, const float* knock, int frames) noexcept;
     void room(float* left, float* right, int frames) noexcept;
     double boardGain(double hz) const;

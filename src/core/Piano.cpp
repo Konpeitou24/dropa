@@ -1,5 +1,4 @@
 #include "Piano.h"
-#include "PianoDeep.h"
 
 #include <algorithm>
 #include <cmath>
@@ -146,20 +145,13 @@ void Piano::reset() {
 }
 
 int Piano::sounding() const {
-    return static_cast<int>(std::count_if(voices_.begin(), voices_.end(), [](const Voice& v) { return v.active; }));
+    return static_cast<int>(std::count_if(voices_.begin(), voices_.end(), [](const Voice& v) { return v.active && !v.knockOnly; }));
 }
 
 // 弦の音から削る低い方の境目(基音の何倍か)。高い鍵は胴の低い鳴りが C7 より多く残るので、少し高めにする
 static double lowCut(int pitch) { return 0.45 - 0.2 * std::clamp((45 - pitch) / 8.0, 0.0, 1.0) + 0.22 * std::clamp((pitch - 81) / 4.0, 0.0, 1.0); }
 
-void Piano::strike(int pitch, float velocity) {
-    // 同じ鍵を打ち直したら、前の音は短く消す(弦は1組しか無い)
-    for (Voice& v : voices_) {
-        if (v.active && v.pitch == pitch && !v.damping) {
-            v.damping = true;
-            v.down = false;
-        }
-    }
+Piano::Voice& Piano::allocate(int pitch) {
     Voice* voice = &voices_[0];
     for (Voice& v : voices_) {
         if (!v.active) {
@@ -171,9 +163,21 @@ void Piano::strike(int pitch, float velocity) {
     }
     Voice& v = *voice;
     v.active = v.down = true;
-    v.damping = false;
+    v.damping = v.deep = v.knockOnly = false;
     v.pitch = pitch;
     v.age = ++clock_;
+    return v;
+}
+
+void Piano::strike(int pitch, float velocity) {
+    // 同じ鍵を打ち直したら、前の音は短く消す(弦は1組しか無い)
+    for (Voice& v : voices_) {
+        if (v.active && v.pitch == pitch && !v.damping) {
+            v.damping = true;
+            v.down = false;
+        }
+    }
+    Voice& v = allocate(pitch);
 
     // 低い音は少し低く、高い音は少し高く合わせる(調律の標準的な曲線)
     const double base = 440.0 * std::pow(2.0, (pitch - 69) / 12.0 + stretch(pitch) / 1200.0);
@@ -257,7 +261,6 @@ void Piano::strike(int pitch, float velocity) {
         amp[n] *= std::pow(10.0, -low * above * (1.0 - 0.35 * std::clamp(std::log2(hz[n] / 1800.0), 0.0, 1.0)) * (11.0 - 4.0 * std::clamp((velocity - 0.45) / 0.55, 0.0, 1.0)) / 20.0);
         // 低めの鍵は 200〜1000Hz の倍音が基音に迫ると、弦をはじいたような(ギターの)音になる。C7 は基音がずっと強い
         if (n > 0) amp[n] *= std::pow(10.0, -7.0 * std::clamp((56 - pitch) / 11.0, 0.0, 1.0) * std::clamp((hz[n] - 130.0) / 90.0, 0.0, 1.0) * std::clamp((1500.0 - hz[n]) / 500.0, 0.0, 1.0) / 20.0);
-        amp[n] *= std::pow(10.0, deep(n, pitch, velocity) / 20.0);
         // 実際に鳴らす時と同じ刻みで、この力がその倍音をどれだけ揺らすかを測る
         const double c = std::cos(omega[n] / rate_), d = std::sin(omega[n] / rate_);
         double x = 0.0, y = 0.0, most = 0.0;
@@ -407,6 +410,12 @@ void Piano::strike(int pitch, float velocity) {
     v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(lowCut(pitch) * base, 0.2 * rate_) / rate_));
     v.low1 = v.low2 = 0.0f;
     v.knock = static_cast<float>(0.03 * loud / peak);  // 叩いた力そのものが響板を鳴らす(打音)
+    // 低音は、ここで作った弦の音を引っ込めて(打音だけ残す)、測定値の声に入れ替える
+    const float mix = static_cast<float>(std::clamp((45 - pitch) / 4.0, 0.0, 1.0));
+    if (mix <= 0.0f) return;
+    for (int k = 0; k < v.count; ++k) v.gain[k] *= 1.0f - mix;
+    if (mix >= 1.0f) v.count = 0, v.knockOnly = true;
+    strikeDeep(pitch, velocity, mix, curve(kDamp, pitch));
 }
 
 // その高さの音が、響板を通ると何倍になるか(左右の平均)
@@ -443,19 +452,53 @@ void Piano::trim(Voice& v) const {
     if (v.forceAt < v.forceLength) return;  // まだ叩いている途中
     while (v.count > 0) {
         float loudest = 0.0f;
-        for (int k = v.count - 4; k < v.count; ++k) loudest = (std::max)(loudest, (std::abs(v.re[k]) + std::abs(v.im[k])) * v.gain[k]);
+        for (int k = v.count - 4; k < v.count; ++k) loudest = (std::max)(loudest, (std::abs(v.re[k]) + std::abs(v.im[k])) * (std::max)(v.gain[k], v.deep ? std::abs(v.gainRight[k]) + std::abs(v.gainQuad[k]) : 0.0f));
         if (loudest > kSilent) break;
         v.count -= 4;
     }
     if (v.count == 0) v.active = false;
 }
 
-void Piano::render(float* left, float* right, float* knock, int frames) noexcept {
+void Piano::render(float* left, float* right, float* knock, float* dryLeft, float* dryRight, int frames) noexcept {
     std::array<float, kOsc> open;  // ダンパーが上がっている間は、減らさない
     open.fill(1.0f);
     for (Voice& v : voices_) {
         if (!v.active) continue;
         const float* fade = v.damping ? v.damper.data() : open.data();
+        if (v.deep) {  // 測定値の声は、そのまま出口へ
+            const float rise = static_cast<float>(std::exp(-1.0 / (0.004 * rate_)));
+            const float hissKeep = static_cast<float>(std::exp(-1.0 / (0.045 * rate_)));
+            for (int i = 0; i < frames; ++i) {
+                float lanes[4] = {}, others[4] = {};
+                for (int k = 0; k < v.count; k += 4) {
+                    for (int j = 0; j < 4; ++j) {
+                        const float re = v.re[k + j], im = v.im[k + j], c = v.cos[k + j], s = v.sin[k + j];
+                        const float nextIm = (re * s + im * c) * fade[k + j];
+                        v.re[k + j] = (re * c - im * s) * fade[k + j];
+                        v.im[k + j] = nextIm;
+                        lanes[j] += nextIm * v.gain[k + j];
+                        others[j] += nextIm * v.gainRight[k + j] + v.re[k + j] * v.gainQuad[k + j];
+                    }
+                }
+                const float open = 1.0f - v.rise;
+                float noise[2] = {};
+                if (v.hiss > 1e-5f) {  // 左右で別々の雑音。1500〜6000Hz くらいに絞る
+                    for (int side = 0; side < 2; ++side) {
+                        v.seed = v.seed * 1664525u + 1013904223u;
+                        const float white = static_cast<float>(static_cast<std::int32_t>(v.seed)) / 2147483648.0f;
+                        v.noiseLow[side] += 0.55f * (white - v.noiseLow[side]);
+                        v.noiseHigh[side] += 0.18f * (v.noiseLow[side] - v.noiseHigh[side]);
+                        noise[side] = (v.noiseLow[side] - v.noiseHigh[side]) * v.hiss;
+                    }
+                    v.hiss *= hissKeep;
+                }
+                v.rise *= rise;
+                dryLeft[i] += (lanes[0] + lanes[1] + lanes[2] + lanes[3]) * v.left * open + noise[0] * open;
+                dryRight[i] += (others[0] + others[1] + others[2] + others[3]) * v.right * open + noise[1] * open;
+            }
+            trim(v);
+            continue;
+        }
         for (int i = 0; i < frames; ++i) {
             float force = 0.0f;
             if (v.forceAt < v.forceLength) {
@@ -514,51 +557,21 @@ void Piano::board(float* left, float* right, const float* knock, int frames) noe
     }
 }
 
-// 部屋と2本のマイク。最初の反射の後ろに、8本の遅延を混ぜ合わせた長い響きが続く
-void Piano::room(float* left, float* right, int frames) noexcept {
-    constexpr float kGainAt[4] = {0.22f, -0.17f, 0.13f, -0.10f};
-    for (int i = 0; i < frames; ++i) {
-        early_[earlyCursor_] = left[i];
-        earlyR_[earlyCursor_] = right[i];
-        float nearLeft = 0.0f, nearRight = 0.0f;
-        for (int t = 0; t < 4; ++t) {
-            nearLeft += kGainAt[t] * early_[(earlyCursor_ + kEarly - tapAt_[0][t]) % kEarly];
-            nearRight += kGainAt[t] * earlyR_[(earlyCursor_ + kEarly - tapAt_[1][t]) % kEarly];
-        }
-        earlyCursor_ = (earlyCursor_ + 1) % kEarly;
-
-        float out[kLines];
-        float sum = 0.0f;
-        for (int k = 0; k < kLines; ++k) {
-            const float x = lines_[k][(cursor_ + kLineSize - length_[k]) % kLineSize];
-            damped_[k] += 0.55f * (x - damped_[k]);  // 高い音ほど壁に吸われる
-            out[k] = damped_[k];
-            sum += out[k];
-        }
-        const float in = (nearLeft + nearRight) * 0.5f;
-        for (int k = 0; k < kLines; ++k) {
-            const float x = in + (out[k] - sum * (2.0f / kLines)) * feedback_[k];
-            lines_[k][cursor_] = std::abs(x) < 1e-18f ? 0.0f : x;
-        }
-        cursor_ = (cursor_ + 1) % kLineSize;
-        left[i] = left[i] * 0.8f + nearLeft * 0.7f + kRoomLevel * (out[0] - out[2] + out[4] - out[6]);
-        right[i] = right[i] * 0.8f + nearRight * 0.7f + kRoomLevel * (out[1] - out[3] + out[5] - out[7]);
-    }
-}
-
 void Piano::process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept {
-    std::array<float, kBlockFrames> wetLeft{}, wetRight{}, knock{};
+    std::array<float, kBlockFrames> wetLeft{}, wetRight{}, knock{}, dryLeft{}, dryRight{};
     std::size_t e = 0;
     for (int start = 0; start < frames; start += kBlockFrames) {
         const int length = (std::min)(kBlockFrames, frames - start);
         wetLeft.fill(0.0f);
         wetRight.fill(0.0f);
         knock.fill(0.0f);
+        dryLeft.fill(0.0f);
+        dryRight.fill(0.0f);
         int done = 0;
         while (done < length) {
             int until = length;
             if (e < count && events[e].offset < start + length) until = std::clamp(events[e].offset - start, done, length);
-            if (until > done) render(wetLeft.data() + done, wetRight.data() + done, knock.data() + done, until - done);
+            if (until > done) render(wetLeft.data() + done, wetRight.data() + done, knock.data() + done, dryLeft.data() + done, dryRight.data() + done, until - done);
             done = until;
             if (done < length) {
                 const NoteEvent& event = events[e++];
@@ -570,8 +583,8 @@ void Piano::process(const NoteEvent* events, std::size_t count, float* left, flo
         board(wetLeft.data(), wetRight.data(), knock.data(), length);
         room(wetLeft.data(), wetRight.data(), length);
         for (int i = 0; i < length; ++i) {
-            left[start + i] += wetLeft[i];
-            right[start + i] += wetRight[i];
+            left[start + i] += wetLeft[i] + dryLeft[i];
+            right[start + i] += wetRight[i] + dryRight[i];
         }
     }
 }
