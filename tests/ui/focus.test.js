@@ -128,3 +128,17 @@ test("Shift+wheel past the end of the focus moves the focus by a bar, keeping it
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("notes stay on their rows while the roll is zooming", async () => {
+  const page = await app.open({ width: 1366, height: 768 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 4, 8); openRoll(); });
+  await page.waitForTimeout(400);
+  for (const keys of [["Control"], ["Control", "Shift"]]) {
+    const worst = await page.evaluate((list) => {
+      const box = $("grid").getBoundingClientRect();
+      zoomRoll({ deltaY: -100, clientX: box.x + 100, clientY: 500 }, list.length > 1);
+      return Math.max(...noteNodes().map((n) => Math.abs(n.getBoundingClientRect().y - $("rows").children[rowOf(n.value[0])].getBoundingClientRect().y - 1)));
+    }, keys);
+    assert.ok(worst < 1.5, String(worst));
+  }
+});

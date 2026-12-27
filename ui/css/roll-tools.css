@@ -50,3 +50,4 @@
 #head-grip:hover, #head-grip.held, #roll-grip:hover, #roll-grip.held { background: color-mix(in srgb, var(--accent2) 70%, transparent); }
 body.resizing { user-select: none; }
 body.resizing #roll { animation: none; }
+#roll.zooming :is(#roll-scroll, #chords, #roll-ruler) * { transition: none !important; }

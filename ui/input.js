@@ -90,6 +90,14 @@ function applyZoom() {
   $("roll").style.setProperty("--drum-zoom", drumZoom);
 }
 
+// 拡大縮小の間は、滑る動きを切る。残すと、ノートだけが段や線より遅れて暴れて見える
+let zoomTimer = 0;
+function holdNotes() {
+  $("roll").classList.add("zooming");
+  clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(() => $("roll").classList.remove("zooming"), 150);
+}
+
 function zoomRoll(event, sideways) {
   const scroller = $("roll-scroll");
   const factor = (event.deltaY || event.deltaX) < 0 ? 1.15 : 1 / 1.15;  // Shift中は横の回転として届くことがある
@@ -100,8 +108,10 @@ function zoomRoll(event, sideways) {
   else if (drumRoll) store("drumZoom", drumZoom = within(drumZoom * factor, kDrumZoomMin, kDrumZoomMax));
   else store("rowHeight", rowHeight = within(rowHeight * factor, kRowMin, kRowMax));
   hideHover();
+  holdNotes();
   applyZoom();
   placeAround();
+  window.refreshFollow?.();
   const after = $("grid").getBoundingClientRect();
   scroller.scrollLeft += after.x + atX * after.width - event.clientX;
   scroller.scrollTop += after.y + atY * after.height - event.clientY;
