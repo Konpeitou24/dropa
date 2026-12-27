@@ -15,8 +15,8 @@ constexpr int kNoDamper = 90;      // これより上の鍵にはダンパーが
 constexpr double kBloomLevel = 0.013;  // 胴の響きの大きさ(録音の、倍音の間の響きに合わせた)
 constexpr double kRoomSeconds = 1.8;  // 部屋の響きが消えるまで
 constexpr float kRoomLevel = 0.22f;
-constexpr double kHold = 1.69;   // 長く残る弦の長さの倍率(録音の減り方に合わせる)
-constexpr double kLong = 0.124;  // 長く残る弦の大きさ
+constexpr double kHold = 1.09;   // 長く残る弦の長さの倍率(録音の減り方に合わせる)
+constexpr double kLong = 0.14;  // 長く残る弦の大きさ
 constexpr int kBlockFrames = 256;
 constexpr int kOver = 4;  // ハンマーの計算は、出力の4倍の細かさ
 
@@ -39,6 +39,7 @@ double curve(const Point (&points)[N], double pitch) {
 // 弦の硬さ(倍音が上へずれる量)
 constexpr Point kStiffness[] = {{21, 2.6e-4}, {36, 8e-5}, {48, 1.3e-4}, {60, 4e-4}, {72, 1.1e-3}, {84, 3e-3}, {96, 7e-3}, {108, 1.4e-2}};
 // 長く残る音が 60dB 下がるまでの秒数
+constexpr Point kRing[] = {{45, 1.0}, {57, 1.2}, {61, 0.95}, {69, 1.4}, {77, 0.75}};  // 音の伸びの直し(C7 の録音に合わせた)
 constexpr Point kSustain[] = {{21, 46.0}, {36, 35.0}, {48, 27.0}, {60, 17.5}, {72, 9.0}, {84, 3.4}, {96, 1.8}, {108, 1.0}};
 // ハンマーと弦の値(Chaigne と Askenfelt の測定に近い値)
 constexpr Point kStringMass[] = {{21, 0.09}, {36, 0.035}, {60, 0.0039}, {96, 0.00047}, {108, 0.00026}};  // kg
@@ -236,7 +237,7 @@ void Piano::strike(int pitch, float velocity) {
 
     // 弦の本数は実物と同じで、低い方から1本・2本・3本。少しずつ高さがずれていて、うねりになる
     // 録音に合わせて、高い鍵ほど長く残す。先に消える分は速く消す
-    const double sustain = curve(kSustain, pitch) * 1.33 * std::pow(2.0, std::clamp(pitch - 60, -24, 36) / 12.0 * 0.48);
+    const double sustain = curve(kSustain, pitch) * 1.33 * curve(kRing, pitch) * std::pow(2.0, std::clamp(pitch - 60, -24, 36) / 12.0 * 0.48);
     const double prompt = 0.6 * std::pow(2.0, std::clamp(pitch - 60, -24, 36) / 12.0 * -0.14);
     const double damp = curve(kDamp, pitch);
     const int strings = pitch < 34 ? 1 : pitch < 46 ? 2 : 3;
@@ -248,11 +249,11 @@ void Piano::strike(int pitch, float velocity) {
     };
     const auto& unison = kUnison[strings - 1];
     int count = 0;
-    // 上の倍音ほど早く引く。A4 のあたりは特に早い(C7 の録音に合わせた)
-    const double fade = 0.15 + 0.85 * (std::max)(0.0, 1.0 - std::abs(pitch - 69) / 8.0);
+    // 上の倍音の引き方。低・中音は弦らしさが残り、高くなるほど早く引く(C7 の録音に合わせた)
+    const double fade = 0.084 + 0.59 * std::clamp((pitch - 61) / 8.0, 0.0, 1.0);
     for (int n = 0; n < partials; ++n) {
         for (int string = 0; string < kStrings; ++string) {
-            const double loss = (1.0 + fade * n) * kT60 / (sustain * unison[string][2] * (string == strings - 1 ? kHold : prompt)) + (string == strings - 1 ? 4.5e-7 : 1.8e-7) * hz[n] * hz[n];  // 高い倍音ほど早く消える
+            const double loss = (1.0 + fade * n) * kT60 / (sustain * unison[string][2] * (string == strings - 1 ? kHold : prompt)) + (string == strings - 1 ? 0.9e-7 : 0.36e-7) * hz[n] * hz[n];  // 高い倍音ほど早く消える
             const double f = hz[n] * std::pow(2.0, unison[string][0] * (1.0 + 0.09 * (n % 4)) / 1200.0);
             const double turn = 2.0 * kPi * f / rate_;
             const double keep = std::exp(-loss / rate_);
