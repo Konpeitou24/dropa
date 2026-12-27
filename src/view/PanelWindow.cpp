@@ -16,7 +16,7 @@ constexpr int kWidth = 736;  // 96dpi の時の幅。高さは筐体の比(12:5)
 constexpr DWORD kCornerAttribute = 33;  // DWMWA_WINDOW_CORNER_PREFERENCE (古い SDK には無い)
 constexpr DWORD kRoundCorner = 2;       // DWMWCP_ROUND
 constexpr UINT_PTR kRevealTimer = 1;    // 描けた知らせが来ない時も、この後には見せる
-constexpr UINT kRevealWait = 600;
+constexpr UINT kRevealWait = 4000;    // 初回は GPU の準備に数秒かかることがあるので、長めに待つ
 
 // 隠したまま(cloak)にすると、窓は出ていても画面には映らない
 void cloak(HWND window, BOOL on) { DwmSetWindowAttribute(window, DWMWA_CLOAK, &on, sizeof on); }
@@ -34,6 +34,10 @@ bool PanelWindow::command(const std::string& command) {
         drum_ = drum;
         if (!window_) create();
         else if (ready_) {
+            if (resize && IsWindowVisible(window_)) {  // 大きさを替える間も、描けるまで隠す
+                cloak(window_, TRUE);
+                SetTimer(window_, kRevealTimer, kRevealWait, nullptr);
+            }
             if (resize) placeDefault();
             if (!IsWindowVisible(window_)) show();
             send(state_);
