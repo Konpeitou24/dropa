@@ -107,6 +107,7 @@ void writeInto(json& document, const Project& project) {
         for (const auto& [pitch, knobs] : track.padKnobs) shapes[std::to_string(pitch)] = knobs;
         item["padShape"] = std::move(shapes);
         item["resonator"] = track.resonator;
+        item["swing"] = track.swing;
         json notes = json::array();
         for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity});
         item["notes"] = std::move(notes);
@@ -168,6 +169,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                 }
                 track.padKnobs[std::atoi(entry.key().c_str())] = values;
             }
+            track.swing = std::clamp(item.value("swing", 0.0), 0.0, 1.0);
             if (const auto saved = item.find("resonator"); saved != item.end()) {
                 for (std::size_t i = 0; i < saved->size() && i < track.resonator.size(); ++i) {
                     track.resonator[i] = std::clamp(saved->at(i).get<double>(), 0.0, 1.0);

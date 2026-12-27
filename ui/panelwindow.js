@@ -8,7 +8,7 @@ let shownId = null;
 const tell = (action, detail = {}) => post({ type: "panel", action, id: shownId, ...detail });
 const preview = () => tell("preview", { values: [...view.state.values] });
 const view = createBassView({
-  change: (index, value) => tell("knob", { index, value }),
+  change: (index, value, commit = true) => tell("knob", { index, value, commit }),
   preview,
   test: preview,
   close: () => tell("close"),
@@ -46,8 +46,7 @@ function dragWindow(node, event) {
   node.addEventListener("lostpointercapture", () => node.removeEventListener("pointermove", move), { once: true });
 }
 
-// 操作し終えたら、キーの行き先を本体に戻す
-addEventListener("pointerup", () => setTimeout(() => post("release"), 0));
+// 触った後もキーはこの窓が受けて本体へ渡す(Space の再生・停止が、窓を移らずに効く)
 addEventListener("keydown", (event) => {
   if (event.defaultPrevented) return;
   event.preventDefault();

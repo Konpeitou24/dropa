@@ -209,6 +209,8 @@ window.LANG = {
   "menu.ring": "止めずに鳴らし切る",
   "drum.removeOwn": "この音を外す",
   "drum.add": "段を足す",
+  "swing.tip": "裏拍の跳ね具合",
+  "swing.badge": "SWING {0}%",
   "drum.numbered": "Drum {0}",
   "drum.rename": "名前を変更",
   "drum.pick": "音を選ぶ",

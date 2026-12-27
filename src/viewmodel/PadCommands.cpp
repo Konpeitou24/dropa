@@ -14,7 +14,7 @@ void MainViewModel::setPadKnobs(const json& r) {
     const json& values = r.at("values");
     if (values.size() != knobs.size()) return;
     for (std::size_t i = 0; i < knobs.size(); ++i) knobs[i] = values.at(i).get<double>();
-    if (project_->setPadKnobs(r.at("id").get<int>(), r.at("pitch").get<int>(), knobs)) changed();
+    tuned(project_->setPadKnobs(r.at("id").get<int>(), r.at("pitch").get<int>(), knobs), r.value("commit", true));
 }
 
 void MainViewModel::setResonator(const json& r) {
@@ -22,7 +22,11 @@ void MainViewModel::setResonator(const json& r) {
     const json& list = r.at("values");
     if (list.size() != values.size()) return;
     for (std::size_t i = 0; i < values.size(); ++i) values[i] = list.at(i).get<double>();
-    if (project_->setResonator(r.at("id").get<int>(), values)) changed();
+    tuned(project_->setResonator(r.at("id").get<int>(), values), r.value("commit", true));
+}
+
+void MainViewModel::setSwing(const json& r) {
+    tuned(project_->setSwing(r.at("id").get<int>(), r.at("value").get<double>()), r.value("commit", true));
 }
 
 void MainViewModel::publishPadWave(const json& r) {

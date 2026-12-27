@@ -96,7 +96,15 @@ function createTrackElement(track) {
   const sounds = soundSwitch(track.id);
   item.showSound = (now) => showSound(sounds, now);
   item.showSound(track);
-  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, sounds, volume.node, peek, remove);
+  // SWING が掛かっているトラックは、画面を開いていなくても分かるように札を出す
+  const swing = element("span", "swing-badge");
+  item.showSwing = (now) => {
+    const percent = now.drum ? Math.round((now.swing ?? 0) * 100) : 0;
+    swing.hidden = !percent;
+    swing.textContent = t("swing.badge", percent);
+  };
+  item.showSwing(track);
+  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), swing, ...toggles, sounds, volume.node, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = trackName(track);
@@ -125,6 +133,7 @@ function renderTracks() {
       item.showVolume(track.volume);
       item.showMix(track);
       item.showSound(track);
+      item.showSwing(track);
       if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
         item.dataset.name = trackName(track);
         const label = nameLabel(track);

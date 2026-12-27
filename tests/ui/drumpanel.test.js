@@ -39,6 +39,12 @@ test("the drum sampler has its own window: the card and the roll button open it,
     await panel.screenshot({ path: `/tmp/drum${size.width}.png` });
     for (const name of [".drum-power", ".drum-prev button", ".drum-next button", ".drum-play button", ".drum-rec button"]) await panel.locator(name).click();
     for (const action of ["power", "preset", "play", "rec", "select"]) assert.match(await sent(), new RegExp(`"action":"${action}"`));
+    // 再生ボタンを押した後の Space は、この窓が受けて本体へ渡す(窓を移らない・二重に押さない)
+    await panel.locator(".drum-play button").click();
+    await panel.evaluate(() => { window.sent.length = 0; });
+    await panel.keyboard.press("Space");
+    await panel.waitForFunction(() => window.sent.some((m) => m.includes('"code":"Space"')));
+    assert.doesNotMatch(await sent(), /"action":"play"|release/);
     await panel.locator(".drum-pk3 .drum-knob").focus();
     await panel.keyboard.press("ArrowDown");
     assert.match(await sent(), /"action":"shape","id":2,"pitch":36,"values":\[0.5,0.5,0,0.96,1,0,0,0.5\]/);

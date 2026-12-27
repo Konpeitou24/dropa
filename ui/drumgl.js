@@ -39,17 +39,12 @@ const vec3 GOLD = vec3(0.83, 0.74, 0.55);
 const vec3 RED = vec3(1.0, 0.34, 0.12);
 
 ` + kDrumKnobShader + `
-// 大きさ・角度・位置の違う円を重ねた模様。o は模様の中心からの位置(vw)
-float groove(vec2 o, float turn, float away, float radius) {
-    float a = radians(turn);
-    return smoothstep(0.13, 0.03, abs(length(o - vec2(cos(a), sin(a)) * away) - radius));
-}
+// 大きさ・位置の違う円をいくつか重ねた模様。o は模様の中心からの位置(vw)。大きい円は面の外へはみ出す
+float ringAt(vec2 o, vec2 at, float radius) { return smoothstep(0.14, 0.04, abs(length(o - at) - radius)); }
 float circles(vec2 o) {
-    float line = max(groove(o, 0.0, 0.0, 4.2), groove(o, 0.0, 0.0, 15.2));
-    for (int i = 0; i < 6; i++) line = max(line, groove(o, 60.0 * float(i), 6.4, 7.8));
-    for (int i = 0; i < 3; i++) line = max(line, groove(o, 120.0 * float(i) - 90.0, 3.0, 12.0));
-    for (int i = 0; i < 5; i++) line = max(line, groove(o, 72.0 * float(i) + 17.0, 11.6, 3.4));
-    return line;
+    float line = max(ringAt(o, vec2(-7.0, -2.0), 13.0), ringAt(o, vec2(8.0, -5.0), 15.0));
+    line = max(line, max(ringAt(o, vec2(3.0, 11.0), 16.0), ringAt(o, vec2(13.0, 8.0), 7.0)));
+    return max(line, max(ringAt(o, vec2(-11.0, 10.0), 5.0), ringAt(o, vec2(1.0, 1.0), 22.0)));
 }
 void main() {
     vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
@@ -60,10 +55,7 @@ void main() {
     float sweep = exp(-pow((p.x - p.y * 0.8 - size.x * 0.62) / (size.x * 0.16), 2.0));
     vec3 gold = GOLD + hair * 0.09 + sweep * 0.13 - p.y / size.y * 0.1;
     vec2 core = (p - vec2(80.0, 37.0) * unit) / unit;   // 共鳴器の下の幾何学模様(彫った溝と、その下の縁の光)
-    if (dot(core, core) < 260.0) {
-        gold *= 1.0 - 0.3 * circles(core);
-        gold += 0.13 * circles(core - vec2(0.0, 0.14));
-    }
+    if (p.y > 22.0 * unit) gold = mix(gold, vec3(1.0, 0.96, 0.80), 0.34 * circles(core) * smoothstep(23.0, 30.0, p.y / unit));   // 薄い金で、面の端に切れる
     vec3 c = mix(black, gold, smoothstep(split - 0.8, split + 0.8, p.x));
     c *= 1.0 - 0.5 * cover(abs(p.x - split) - 0.12 * unit);
     if (p.x < split) c *= 1.0 - 0.6 * exp(-(split - p.x) / (0.8 * unit));

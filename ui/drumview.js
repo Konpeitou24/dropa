@@ -79,7 +79,8 @@ function createDrumView(host) {
   screen.append(lcd.node);
   const midi = createDrumMidi((action, more) => host.tell(action, more));
   const volume = knob("drum-volume", "VOLUME", 0.89, (value, done) => host.tell("volume", { value, commit: done }));
-  const tempo = knob("drum-tempo", "TEMPO", 0.33, (value, done) => done && host.tell("tempo", { value }));
+  const swing = knob("drum-swing", "SWING", 0, (value, done) => (done || due()) && host.tell("swing", { value, commit: done }));
+  const tempo = knob("drum-tempo", "TEMPO", 0.33, (value, done) => (done || due()) && host.tell("tempo", { value, commit: done }));
   const padKnobs = kPadKnobs.map((caption, i) => knob(`drum-pk${i}`, caption, kFlatPad[i], (value, done) => {
     const pad = padOf(picked);
     if (!pad) return;
@@ -95,9 +96,13 @@ function createDrumView(host) {
 
   // 回している間も、波形を追いかける(本体に作ってもらうのは 1 秒に 30 回まで)
   let previewed = 0;
-  function preview() {
-    if (performance.now() - previewed < 33) return;
+  function due() {
+    if (performance.now() - previewed < 33) return false;
     previewed = performance.now();
+    return true;
+  }
+  function preview() {
+    if (!due()) return;
     host.tell("select", { pitch: picked, values: padKnobs.map((part) => part.value), resonator: resonator.map((part) => part.value) });
   }
 
@@ -119,20 +124,20 @@ function createDrumView(host) {
   const controls = [[load, "LOAD", "drum-load"], [reset, "INIT", "drum-init"], [prev, "◀", "drum-prev"], [next, "▶", "drum-next"], [play, "PLAY", "drum-play"], [rec, "REC", "drum-rec"]];
   for (const [control, caption, name] of controls) control.setAttribute("aria-label", name === "drum-prev" ? "PRESET-" : name === "drum-next" ? "PRESET+" : caption);
   const bank = make("div", "drum-bank", "PRESET");  // ◀▶ の2つをまとめる名札
-  const header = make("div", "drum-wave", "RESONATOR");
+  const header = make("div", "drum-wave", "RESONATOR");  // 逆三角の線が集まる名札
 
   const close = button("drum-close", () => host.close(), "close");
   const brand = make("div", "drum-brand");
   brand.append(make("b", "", "DROPA"));
   const model = make("div", "drum-model");
-  model.append(drumWordmark(), make("small", "", "DIGITAL PERCUSSION SAMPLER"));
+  model.append(drumWordmark());
   const keys = make("div", "drum-keys");
   keys.addEventListener("wheel", (event) => { event.preventDefault(); keys.scrollLeft += event.deltaY + event.deltaX; }, { passive: false });
   keys.addEventListener("scroll", () => face?.draw());
   const tray = make("div", "drum-tray");
   tray.append(keys);
-  const links = [0, 1, 2, 3].map((i) => make("div", `drum-link drum-l${i}`));  // 回路のつながりを示す線
-  node.append(...links, make("div", "drum-eg", "EG"), make("div", "drum-mod", "MOD"), bank, header, ...resonator.map((part) => part.box), power, screen, midi.node, volume.box, tempo.box, ...padKnobs.map((part) => part.box),
+  const links = [0, 1, 2, 3, 4, 5, 6].map((i) => make("div", `drum-link drum-l${i}`));  // 回路のつながりを示す線
+  node.append(...links, make("div", "drum-eg", "EG"), make("div", "drum-mod", "MOD"), bank, header, ...resonator.map((part) => part.box), power, screen, midi.node, volume.box, swing.box, tempo.box, ...padKnobs.map((part) => part.box),
     ...controls.map(([control, caption, name]) => slot(name, caption, control)), brand, model, tray, close, input);
 
   const padOf = (pitch) => state?.pads.find((pad) => pad.pitch === pitch);
@@ -143,7 +148,7 @@ function createDrumView(host) {
     ...controls.map(([control]) => ({ kind: "button", node: control, press: fade(control, 160),
       state: (control === play && state?.playing) || (control === rec && state?.rec) ? 1 : 0,
       glow: control === load || control === prev || control === next ? 1 : 0 })),
-    ...[volume, tempo, ...padKnobs, ...resonator].map((part) => ({ kind: part.dark ? "black" : "knob", node: part.node, state: part.value })),
+    ...[volume, swing, tempo, ...padKnobs, ...resonator].map((part) => ({ kind: part.dark ? "black" : "knob", node: part.node, state: part.value })),
     { kind: "jack", node: midi.jack, state: midi.connected() ? 1 : 0 },
     { kind: "round", node: close },
     { kind: "tray", node: tray },
@@ -272,6 +277,7 @@ function createDrumView(host) {
     close.setAttribute("aria-label", data.text.close);
     if (!volume.node.matches(":active")) volume.set(data.volume ?? volume.value);
     tempo.set(((data.bpm ?? 120) - 40) / 200);
+    if (!swing.held) swing.set(data.swing ?? 0);
     resonator.forEach((part, i) => { if (!part.held) part.set(data.resonator?.[i] ?? 0.5); });
     midi.show(data.midi, data.text);
     face ??= createDrumFace(node, partsNow, tray);

@@ -47,7 +47,7 @@ private:
     void addTrack();
     void removeTrack(int id);
     void moveTrack(int id, int to);
-    void setBpm(double bpm);
+    void setBpm(double bpm, bool commit = true);
     void renameTrack(int id, const std::string& name);
     void setNotes(const nlohmann::json& request);
     void setRanges(const nlohmann::json& request);
@@ -60,6 +60,8 @@ private:
     void setSample(const nlohmann::json& request);
     void setPadKnobs(const nlohmann::json& request);
     void setResonator(const nlohmann::json& request);
+    void setSwing(const nlohmann::json& request);
+    void tuned(bool moved, bool commit);  // 回している途中は音だけ追い、離した時に確定する
     void publishPadWave(const nlohmann::json& request);
     void renamePad(const nlohmann::json& request);
     void removePad(const nlohmann::json& request);
@@ -100,6 +102,7 @@ private:
     std::optional<Project> project_;
     History history_;
     bool dirty_ = false;
+    bool live_ = false;  // つまみを回している途中の値が、まだ履歴に入っていない
     bool saveFailed_ = false;
     int sampleCount_ = 0;  // 読み込んだ音の名前が重ならないようにする
 };

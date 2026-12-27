@@ -46,17 +46,17 @@ function drumIcon(name) {
   return svg;
 }
 
-// ロゴ「dropa drum」(自作の字形)。同じ太さの線と正円だけで組み、o の中には「Drop」のしずくを置く
+// ロゴ「dropa drum」(自作の字形)。太い線と正円で詰めて組み、下の行は同じ幅にそろえる
 function drumWordmark() {
-  const bowl = (x) => `M${x - 38} 100a38 38 0 1 0 76 0a38 38 0 1 0-76 0`;
-  const d = (x) => `${bowl(x)}M${x + 38} 0V150`;
-  const r = (x) => `M${x} 150V50M${x} 100a38 38 0 0 1 38-38h8`;
+  const bowl = (x) => `M${x - 34} 100a34 34 0 1 0 68 0a34 34 0 1 0-68 0`;
+  const d = (x) => `${bowl(x)}M${x + 34} 0V150`;
+  const r = (x) => `M${x} 150V50M${x} 100a34 34 0 0 1 34-34h6`;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 -2 986 200");
+  svg.setAttribute("viewBox", "0 -2 936 262");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", "dropa drum");
   svg.classList.add("drum-wordmark");
-  svg.innerHTML = `<path d="${d(50)}${r(126)}${bowl(226)}M300 50V196${bowl(338)}${bowl(450)}M488 50V150${d(590)}${r(666)}M738 50V100a38 38 0 0 0 76 0M814 50V150M852 150V50M852 92a30 30 0 0 1 60 0V150M912 92a30 30 0 0 1 60 0V150"/>`
-    + `<path class="fill" d="M226 79C234 90 241 98 241 106a15 15 0 0 1-30 0C211 98 218 90 226 79Z"/>`;
+  svg.innerHTML = `<path d="${d(50)}${r(124)}${bowl(220)}M294 50V196${bowl(328)}${bowl(436)}M470 50V150${d(566)}${r(640)}M704 50V100a34 34 0 0 0 68 0M772 50V150M812 150V50M812 92a27 27 0 0 1 54 0V150M866 92a27 27 0 0 1 54 0V150"/>`
+    + `<text x="4" y="252" textLength="928" lengthAdjust="spacing">DIGITAL PERCUSSION SAMPLER</text>`;
   return svg;
 }
