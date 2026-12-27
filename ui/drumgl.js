@@ -151,19 +151,21 @@ void main() {
             float key = rbox(q - vec2(0.0, 0.66 * R), vec2(0.15, 0.2) * R, 0.03 * R);   // 下の位置決めの溝
             c = mix(c, vec3(0.012), cover(key));
             c += 0.13 * cover(abs(key) - 0.02 * R) * step(0.56 * R, q.y) * cover(d - R * 0.76);
-            for (int n = 0; n < 5; n++) {                                              // 45° おきの穴が上半分に並ぶ
+            for (int n = 0; n < 5; n++) {                                              // 規格の寸法: 直径 7mm の円に 45° おき、ピンは 1.45mm
                 float a = radians(180.0 + 45.0 * float(n));
-                vec2 h = q - vec2(cos(a), sin(a)) * R * 0.44;
-                c += 0.3 * cover(abs(length(h) - R * 0.14) - R * 0.022) * smoothstep(-1.0, 1.0, h.y / (R * 0.1));
-                c = mix(c, vec3(0.0), cover(length(h) - R * 0.12));
+                vec2 h = q - vec2(cos(a), sin(a)) * R * 0.46;                          // R は約 7.6mm
+                c += 0.2 * cover(abs(length(h) - R * 0.11) - R * 0.014) * smoothstep(-1.0, 1.0, h.y / (R * 0.1));
+                c = mix(c, vec3(0.0), cover(length(h) - R * 0.095));
             }
-            for (int n = 0; n < 11; n++) {                                             // 抜き差しで付く細かい傷
-                float k = float(n);
-                float at = k * 2.4 + 0.7, far = R * (0.62 + 0.55 * fract(k * 0.37));
-                vec2 from = vec2(cos(at), sin(at)) * far, run = vec2(cos(at * 2.3 + k), sin(at * 2.3 + k)) * R * (0.1 + 0.22 * fract(k * 0.61));
-                vec2 w = q - from;
-                float line = length(w - run * clamp(dot(w, run) / dot(run, run), 0.0, 1.0));
-                c += (0.12 + 0.16 * fract(k * 0.83)) * smoothstep(0.09 * unit, 0.02 * unit, line);
+            float ring = cover(abs(d - R * 0.9) - R * 0.045), disc = cover(d - R * 0.74) * (1.0 - cover(d - R * 0.6));
+            for (int n = 0; n < 9; n++) {   // プラグがこすれる傷。金属の輪と端子の面の上だけに、円に沿って付く
+                float k = float(n), from = k * 2.4 + 0.7, span = 0.18 + 0.4 * fract(k * 0.61);
+                float turn = mod(atan(q.y, q.x) - from, 6.2832);
+                float here = smoothstep(0.0, 0.08, turn) * smoothstep(span, span - 0.12, turn);
+                bool metal = n < 6;
+                float at = R * (metal ? 0.875 + 0.05 * fract(k * 0.37) : 0.63 + 0.09 * fract(k * 0.53)) + (turn - span * 0.5) * R * 0.04;
+                float line = smoothstep(0.05 * unit, 0.01 * unit, abs(d - at)) * here;
+                c = metal ? mix(c, vec3(fract(k * 0.5) < 0.25 ? 0.95 : 0.2), line * 0.75 * ring) : c + 0.09 * line * disc;
             }
             c += RED * (state > 0.5 ? 0.55 : 0.0) * exp(-abs(d - R * 0.76) / (0.14 * unit));
         } else if (kind == 6 || kind == 10) {   // 閉じる / 電源(音が出る時は赤いふち)
