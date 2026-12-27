@@ -57,6 +57,20 @@ double stretch(int pitch) {
     return kAt[std::size(kAt) - 1][1];
 }
 
+// 倍音の大きさの直し(周波数の特性)。62.5Hz から半オクターブごと(dB)。
+// Yamaha C7 の録音と強弱2通りで比べて合わせた。強く弾くほど高い方が開く
+constexpr double kToneStrong[] = {0.0, 1.7, 1.4, -0.6, -1.9, -2.5, -3.3, -2.5, 1.4, 6.1, 9.0, 10.6, 11.9, 13.1};
+constexpr double kToneSoft[] = {0.0, 1.8, 1.5, -0.6, -2.1, -3.1, -3.4, -1.7, 2.0, 6.1, 7.7, 7.2, 6.1, 4.6};
+
+double tone(double hz, double velocity) {
+    const double at = std::clamp(std::log2(hz / 62.5) * 2.0, 0.0, 13.0);
+    const int i = (std::min)(static_cast<int>(at), 12);
+    const double hardness = std::clamp((velocity - 0.45) / 0.55, -0.8, 1.0);
+    const double soft = kToneSoft[i] + (kToneSoft[i + 1] - kToneSoft[i]) * (at - i);
+    const double strong = kToneStrong[i] + (kToneStrong[i + 1] - kToneStrong[i]) * (at - i);
+    return soft + (strong - soft) * hardness;
+}
+
 }  // namespace
 
 void Piano::prepare(double sampleRate, int) {
@@ -201,6 +215,8 @@ void Piano::strike(int pitch, float velocity) {
         // 高い倍音の出方は、録音(Yamaha C5)と倍音ごとの大きさを比べて合わせた
         const double edge = 17700.0 * std::pow(base / 261.6, 0.64);
         amp[n] = bridge * radiate * std::pow(1.0 + hz[n] / 900.0, 0.55) / (1.0 + std::pow(hz[n] / edge, 0.72));
+        // 一番低い方は今の音のまま、そこから A2 にかけて直しを効かせる
+        amp[n] *= std::pow(10.0, std::clamp((pitch - 33) / 12.0, 0.0, 1.0) * tone(hz[n], velocity) / 20.0);
         // 実際に鳴らす時と同じ刻みで、この力がその倍音をどれだけ揺らすかを測る
         const double c = std::cos(omega[n] / rate_), d = std::sin(omega[n] / rate_);
         double x = 0.0, y = 0.0, most = 0.0;
@@ -234,7 +250,7 @@ void Piano::strike(int pitch, float velocity) {
     int count = 0;
     for (int n = 0; n < partials; ++n) {
         for (int string = 0; string < kStrings; ++string) {
-            const double loss = kT60 / (sustain * unison[string][2] * (string == strings - 1 ? kHold : prompt)) + (string == strings - 1 ? 4.5e-7 : 1.8e-7) * hz[n] * hz[n];  // 高い倍音ほど早く消える
+            const double loss = kT60 / (sustain * unison[string][2] * (string == strings - 1 ? kHold : prompt)) + (string == strings - 1 ? 1.8e-7 : 0.72e-7) * hz[n] * hz[n];  // 高い倍音ほど早く消える
             const double f = hz[n] * std::pow(2.0, unison[string][0] * (1.0 + 0.09 * (n % 4)) / 1200.0);
             const double turn = 2.0 * kPi * f / rate_;
             const double keep = std::exp(-loss / rate_);
