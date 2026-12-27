@@ -248,6 +248,9 @@ void Piano::strike(int pitch, float velocity) {
         }
         // 強く弾いた時の直し。低音は高い倍音を足し、中音は弦らしさを抑える(C7 の録音に合わせた)
         amp[n] *= std::pow(10.0, forte(hz[n], pitch, velocity) / 20.0);
+        // 低音は 1kHz より上の倍音が C7 より多く、ざらついて聞こえるので削る。弱く弾くほど多めに
+        const double low = std::clamp((52 - pitch) / 7.0, 0.0, 1.0), above = std::clamp(std::log2(hz[n] / 700.0) / 1.8, 0.0, 1.0);
+        amp[n] *= std::pow(10.0, -low * above * (11.0 - 4.0 * std::clamp((velocity - 0.45) / 0.55, 0.0, 1.0)) / 20.0);
         // 実際に鳴らす時と同じ刻みで、この力がその倍音をどれだけ揺らすかを測る
         const double c = std::cos(omega[n] / rate_), d = std::sin(omega[n] / rate_);
         double x = 0.0, y = 0.0, most = 0.0;
