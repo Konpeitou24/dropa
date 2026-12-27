@@ -1,3 +1,1 @@
 *.bat -text
-# cmd は LF だけだと行の頭のラベルを見失うことがある
-*.bat text eol=crlf
