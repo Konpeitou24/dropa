@@ -66,30 +66,81 @@ void addModes(std::vector<float>& data, Noise& noise, int count, double lowHz, d
     }
 }
 
-// クラッシュ: 叩いた所の低めの当たり → 少し遅れて広がる、ホワイトノイズのような高い響き
-// ライド: スティックの硬い一打と芯の音が残り、その下で薄い響きが長く続く
-std::vector<float> bigCymbal(bool crash) {
-    std::vector<float> data(static_cast<std::size_t>((crash ? 3.2 : 2.8) * kRate));
+// 高さごとの帯に分けたノイズ。帯ごとに大きさ・立ち上がり・減り方を変える
+struct Band {
+    double b, a1, a2, x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+    Band(double hz, double q) {
+        const double w = kTau * hz / kRate, alpha = std::sin(w) / (2.0 * q), a0 = 1.0 + alpha;
+        b = alpha / a0;
+        a1 = -2.0 * std::cos(w) / a0;
+        a2 = (1.0 - alpha) / a0;
+    }
+    double next(double x) {
+        const double y = b * (x - x2) - a1 * y1 - a2 * y2;
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        return y;
+    }
+};
+
+double loudness(const std::vector<float>& data) {  // 最初の 0.3 秒の実効値
+    const std::size_t count = std::min<std::size_t>(data.size(), kRate * 3 / 10);
+    double sum = 0.0;
+    for (std::size_t i = 0; i < count; ++i) sum += static_cast<double>(data[i]) * data[i];
+    return std::sqrt(sum / static_cast<double>(count));
+}
+
+// クラッシュ: 実物の測定に合わせる。叩いた力が高い音へ移って 0.1 秒ほどで一番大きくなり、
+// 高い音ほど早く消える(2 秒で 1kHz は約 15dB、10kHz は約 40dB 下がる)
+std::vector<float> crashCymbal() {
+    std::vector<float> wash(static_cast<std::size_t>(3.6 * kRate)), ring(wash.size());
     Noise noise;
-    if (crash) addModes(data, noise, 420, 1800.0, 16000.0, 0.035, 1.1, 0.55, 0.0095);
-    else addModes(data, noise, 150, 420.0, 11000.0, 0.012, 1.4, 0.45, 0.0078);
-    if (!crash) {  // 芯の音(鐘のような決まった高さ)
-        for (const auto& [hz, level, fall] : {std::array<double, 3>{525.0, 0.038, 0.9}, {1270.0, 0.052, 0.7}, {3180.0, 0.085, 0.45}, {4620.0, 0.045, 0.3}}) {
-            for (std::size_t i = 0; i < data.size(); ++i) {
-                const double t = static_cast<double>(i) / kRate;
-                data[i] += static_cast<float>(std::sin(kTau * hz * t) * level * std::exp(-t / fall));
-            }
+    constexpr int kBands = 28;
+    for (int n = 0; n < kBands; ++n) {
+        const double hz = 350.0 * std::pow(14000.0 / 350.0, n / (kBands - 1.0));
+        const double octaves = std::log2(hz / 5500.0);  // 中心は 5.5kHz。離れるほど弱く
+        const double level = std::exp(-octaves * octaves / (octaves < 0 ? 3.6 : 3.4)) / std::sqrt(hz / 5500.0);
+        const double rise = 0.012 + 0.065 * std::min(1.0, hz / 9000.0);
+        const double fall = std::min(2.6, 2.4 * std::pow(hz / 1000.0, -0.65));
+        Band first(hz, 2.5), second(hz, 2.5);
+        for (std::size_t i = 0; i < wash.size(); ++i) {
+            const double t = static_cast<double>(i) / kRate;
+            const double envelope = (1.0 - std::exp(-t / rise)) * (0.65 * std::exp(-t / 0.3) + 0.35) * std::exp(-t / fall);
+            wash[i] += static_cast<float>(second.next(first.next(noise.next())) * level * envelope);
         }
     }
-    HighPass high(crash ? 4500 : 6000), twice(crash ? 3500 : 6000), tight(3000);  // ノイズの低い所は使わない
+    addModes(ring, noise, 260, 420.0, 12000.0, 0.06, 1.25, 0.4, 0.01);  // 金属らしい細い響き
+    const double washGain = 0.075 / loudness(wash), ringGain = 0.035 / loudness(ring);
+    const double seconds = static_cast<double>(wash.size()) / kRate;
+    for (std::size_t i = 0; i < wash.size(); ++i) {
+        const double t = static_cast<double>(i) / kRate;
+        const double strike = noise.next() * 0.05 * std::exp(-t / 0.004);
+        const double edge = std::min({1.0, t / 0.0007, (seconds - t) / 0.4});
+        wash[i] = static_cast<float>(std::clamp((wash[i] * washGain + ring[i] * ringGain + strike) * edge, -1.0, 1.0));
+    }
+    return wash;
+}
+
+// ライド: スティックの硬い一打と芯の音が残り、その下で薄い響きが長く続く
+std::vector<float> rideCymbal() {
+    std::vector<float> data(static_cast<std::size_t>(2.8 * kRate));
+    Noise noise;
+    addModes(data, noise, 150, 420.0, 11000.0, 0.012, 1.4, 0.45, 0.0078);
+    // 芯の音(鐘のような決まった高さ)
+    for (const auto& [hz, level, fall] : {std::array<double, 3>{525.0, 0.038, 0.9}, {1270.0, 0.052, 0.7}, {3180.0, 0.085, 0.45}, {4620.0, 0.045, 0.3}}) {
+        for (std::size_t i = 0; i < data.size(); ++i) {
+            const double t = static_cast<double>(i) / kRate;
+            data[i] += static_cast<float>(std::sin(kTau * hz * t) * level * std::exp(-t / fall));
+        }
+    }
+    HighPass high(6000), twice(6000);
     const double seconds = static_cast<double>(data.size()) / kRate;
     for (std::size_t i = 0; i < data.size(); ++i) {
         const double t = static_cast<double>(i) / kRate;
         const double hiss = twice.next(high.next(noise.next()));
-        const double wash = crash ? (1.0 - std::exp(-t / 0.022)) * (0.18 * std::exp(-t / 0.35) + 0.045 * std::exp(-t / 1.0))
-                                  : 0.026 * std::exp(-t / 0.6);
-        const double click = noise.next() * (crash ? 0.07 : 0.22) * std::exp(-t / (crash ? 0.006 : 0.0025));
-        const double strike = crash ? tight.next(click) : click;
+        const double wash = 0.026 * std::exp(-t / 0.6), strike = noise.next() * 0.22 * std::exp(-t / 0.0025);
         const double edge = std::min({1.0, t / 0.0007, (seconds - t) / 0.25});
         data[i] = static_cast<float>(std::clamp((data[i] + hiss * wash + strike) * edge, -1.0, 1.0));
     }
@@ -97,7 +148,8 @@ std::vector<float> bigCymbal(bool crash) {
 }
 
 std::vector<float> render(int pitch) {
-    if (pitch == 49 || pitch == 51) return bigCymbal(pitch == 49);
+    if (pitch == 49) return crashCymbal();
+    if (pitch == 51) return rideCymbal();
     const bool cymbal = isCymbal(pitch);
     const double seconds = pitch == 52 ? 1.6 : pitch == 81 ? 1.4 : cymbal ? 0.9 : 0.6;
     std::vector<float> data(static_cast<std::size_t>(seconds * kRate));
