@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
+#include <utility>
 
 namespace dropa {
 namespace {
@@ -18,10 +20,25 @@ Track* Project::findTrack(int id) {
     return nullptr;
 }
 
+void Project::assignNumbers() {
+    const auto kind = [](const Track& t) { return t.drum ? 2 : t.bass808 ? 1 : 0; };
+    std::set<std::pair<int, int>> used;  // (種類, 番号)
+    for (Track& t : tracks_) {
+        if (!t.name.empty() || (t.number > 0 && !used.insert({kind(t), t.number}).second)) t.number = 0;
+    }
+    for (Track& t : tracks_) {
+        if (!t.name.empty() || t.number > 0) continue;
+        int number = 1;
+        while (!used.insert({kind(t), number}).second) ++number;
+        t.number = number;
+    }
+}
+
 bool Project::renameTrack(int id, std::string name) {
     Track* track = findTrack(id);
     if (!track || track->name == name) return false;
     track->name = std::move(name);
+    assignNumbers();
     return true;
 }
 
@@ -64,6 +81,8 @@ bool Project::setDrum(int id, bool drum) {
     Track* track = findTrack(id);
     if (!track || track->drum == drum) return false;
     track->drum = drum;
+    track->number = 0;  // 種類が変わったので、番号を振り直す
+    assignNumbers();
     return true;
 }
 
@@ -72,6 +91,8 @@ bool Project::setBass808(int id, bool bass808) {
     if (!track || (!track->drum && track->bass808 == bass808)) return false;
     track->drum = false;
     track->bass808 = bass808;
+    track->number = 0;
+    assignNumbers();
     return true;
 }
 
@@ -191,12 +212,14 @@ void Project::setBpm(double value) {
 const Track& Project::addInstrumentTrack() {
     const int id = nextId_++;
     tracks_.push_back({id, ""});
+    assignNumbers();
     return tracks_.back();
 }
 
 void Project::restoreTrack(Track track) {
     nextId_ = std::max(nextId_, track.id + 1);
     tracks_.push_back(std::move(track));
+    assignNumbers();
 }
 
 bool Project::moveTrack(int id, int to) {

@@ -67,6 +67,7 @@ function closeRoll(immediately = false) {
   selection.clear();
   closeMenu();
   shown = "";
+  window.endFollow?.();
   syncBassPanel(null);
   const panel = $("roll");
   const wasOpen = rollOpen();
@@ -136,6 +137,7 @@ function renderRoll() {
   renderPeek();
   renderNotes();
   placeAround();
+  window.refreshFollow?.();
   moveRollHead(transport.beat);
   if (still) {
     void grid.offsetWidth;  // 置き直した位置を確定させてから、動きを戻す
@@ -357,15 +359,11 @@ function moveRollHead(songBeat) {
   const at = songBeat === undefined ? -1 : (songBeat - focus.from) / rollLength();
   $("roll-head").hidden = !(at >= 0 && at < 1);
   $("roll-head").style.left = `${at * 100}%`;
-  // 横に拡大している時は、再生バーが見える所へページをめくる
-  if (transport.playing && at >= 0 && at < 1) {  // 停止中は、見ている場所を動かさない
-    const scroller = $("roll-scroll"), width = $("grid").offsetWidth, seen = scroller.clientWidth - $("keys").offsetWidth;
-    if (at * width < scroller.scrollLeft || at * width > scroller.scrollLeft + seen) scroller.scrollLeft = at * width;
-  }
-  // 鳴っている音と鍵盤を光らせる
-  const local = transport.playing ? songBeat - focus.from : -1;
+  // 鳴っている音と鍵盤を光らせる。曲を流している間は、流している層の音を見る
+  const strip = window.followPlayback?.(songBeat);
+  const local = !transport.playing ? -1 : strip ? songBeat : songBeat - focus.from;
   const sounding = new Set();
-  for (const node of $("notes").querySelectorAll(".note:not(.leaving):not(.ghost)")) {
+  for (const node of (strip ?? $("notes")).querySelectorAll(".note:not(.leaving):not(.ghost)")) {
     const value = node.value;
     const on = !!value && local >= value[1] && local < value[1] + value[2];
     node.classList.toggle("sounding", on);
@@ -411,6 +409,16 @@ const rowKind = (pitch, shift) => {
   return `${isBlackKey(step) ? " black" : ""}${step === 0 ? " c tonic" : ""}${step === 5 ? " f" : ""}`;
 };
 
+// 移調した区間の、段の縞模様
+function zoneStripes(shift) {
+  const stops = Array.from({ length: 12 }, (_, row) => {
+    const step = mod12(kHighPitch - row - shift);
+    const color = step === 0 ? "var(--zone-tonic)" : isBlackKey(step) ? "var(--bg)" : "var(--zone-white)";
+    return `${color} calc(${row} * var(--row-h)) calc(${row + 1} * var(--row-h))`;
+  });
+  return `repeating-linear-gradient(180deg, ${stops.join(", ")})`;
+}
+
 // 範囲の途中で移調する所は、その区間の段を塗り直す
 function renderKeyZones(track) {
   const base = shiftAt(focus.from);
@@ -420,12 +428,7 @@ function renderKeyZones(track) {
     const node = element("div", "key-zone");
     node.style.left = `${((at - focus.from) / rollLength()) * 100}%`;
     node.style.width = `${(((changes[i + 1]?.[0] ?? focus.to) - at) / rollLength()) * 100}%`;
-    const stops = Array.from({ length: 12 }, (_, row) => {
-      const step = mod12(kHighPitch - row - shift);
-      const color = step === 0 ? "var(--zone-tonic)" : isBlackKey(step) ? "var(--bg)" : "var(--zone-white)";
-      return `${color} calc(${row} * var(--row-h)) calc(${row + 1} * var(--row-h))`;
-    });
-    node.style.background = `repeating-linear-gradient(180deg, ${stops.join(", ")})`;
+    node.style.background = zoneStripes(shift);
     return node;
   }));
 }

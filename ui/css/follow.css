@@ -1,0 +1,17 @@
+/* 再生に合わせて流している間は、普段の盤の中身を隠して、曲の層を重ねる */
+#roll.following :is(#grid-lines, #notes, #peek-notes, #key-zones, .aside-area, #roll-head, #hover, #chords, #roll-ruler) { visibility: hidden; }
+#follow-notes { position: absolute; top: 0; bottom: 0; overflow: hidden; z-index: 1; cursor: default; }
+#roll-ruler-view { position: relative; }
+#follow-ruler { position: absolute; inset: 0; overflow: hidden; }
+.follow-strip { position: absolute; top: 0; bottom: 0; left: 0; will-change: transform; }
+#follow-zones { position: absolute; top: 0; bottom: 0; left: 0; --zone-white: color-mix(in srgb, var(--text) 5%, var(--bg)); --zone-tonic: var(--zone-white); }
+:root[data-tonic="on"] #follow-zones { --zone-tonic: color-mix(in srgb, var(--tonic) 17%, var(--bg)); }
+.follow-dim { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--bg) 62%, transparent); }
+.follow .line, .follow .note { transition: none; }
+.follow .note { pointer-events: none; }
+.follow-head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent2); box-shadow: 0 0 0.4rem var(--accent2); }
+:root[data-style="studio"] .follow-head { box-shadow: none; }
+#follow-ruler .bar { position: absolute; top: 0; bottom: 0; transform: none; }
+#follow-ruler .bar b { text-align: left; padding-left: 0.15rem; }
+#follow-ruler .bar.outside { opacity: 0.4; }
+#roll.following #rows { background: var(--bg); }  /* 盤の内と外で下地の色をそろえる */

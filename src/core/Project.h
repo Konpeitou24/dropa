@@ -52,6 +52,7 @@ struct Track {
     std::map<int, SamplePtr> pads{};  // 音の高さ → 読み込んだ音。無い段は内蔵の音
     std::map<int, std::string> padNames{};  // 段に付けた名前
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
+    int number = 0;                   // 既定の名前の番号(種類ごと)。名前を付けたトラックは 0
 };
 
 // 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
@@ -103,6 +104,7 @@ public:
 
 private:
     Track* findTrack(int id);
+    void assignNumbers();  // 名前の無いトラックに、種類ごとの空いている一番小さい番号を振る
 
     std::vector<Track> tracks_;
     std::vector<Transpose> transposes_;

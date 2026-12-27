@@ -90,6 +90,7 @@ void writeInto(json& document, const Project& project) {
         }
         item["id"] = track.id;
         item["name"] = track.name;
+        item["number"] = track.number;
         item["type"] = track.drum ? "drum" : track.bass808 ? "808" : "placeholder";
         item["knobs808"] = track.knobs808;
         json pads = json::object();
@@ -131,6 +132,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
         project.setTransposes(std::move(transposes));
         for (const json& item : document.at("tracks")) {
             Track track{item.at("id").get<int>(), item.at("name").get<std::string>()};
+            track.number = item.value("number", 0);  // 以前の曲には無い
             const auto add = [&track](const json& n, double offset) {
                 track.notes.push_back({n.at(0).get<int>(), offset + n.at(1).get<double>(), n.at(2).get<double>(),
                                        n.size() > 3 ? n.at(3).get<int>() : 0});  // 以前の曲には無い

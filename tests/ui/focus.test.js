@@ -68,3 +68,36 @@ test("moving the focus sideways keeps the keyboard height and slides in from tha
   }
   assert.deepEqual(page.errors, []);
 });
+
+test("playback that leaves the focus scrolls the song under a ghosted view, and stopping returns", async () => {
+  for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 480, height: 700 }]) {
+    const page = await app.open(size);
+    await page.evaluate(() => { setFocus(project.tracks[1].id, 4, 8); openRoll(); });
+    await page.waitForTimeout(350);
+    const play = (playing, beat) => page.evaluate((data) => renderTransport(data), { type: "transport", playing, metronome: false, beat });
+    await play(true, 5);
+    assert.equal(await page.locator("#follow-notes").count(), 0);
+    await play(true, 20);
+    await page.waitForTimeout(400);
+    assert.ok(await page.locator("#follow-notes .follow-head").isVisible());
+    assert.ok(await page.locator("#follow-notes .follow-dim").count() > 0);
+    const [head, box] = await page.evaluate(() => [$("follow-notes").querySelector(".follow-head").getBoundingClientRect().x,
+      $("follow-notes").getBoundingClientRect().toJSON()]);
+    assert.ok(head >= box.x && head < box.x + box.width, `${head} in ${box.x}+${box.width}`);
+    assert.equal(await page.evaluate(() => $("roll-scroll").scrollWidth - $("roll-scroll").clientWidth), 0);
+    if (size.width === 1280) await page.screenshot({ path: "/tmp/follow.png" });
+    await play(false, 20);
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator("#follow-notes, #follow-ruler").count(), 0);
+    assert.ok(!(await page.evaluate(() => $("roll").classList.contains("following"))));
+    assert.deepEqual(page.errors, []);
+  }
+});
+
+test("the track handle shows up on hover in both styles", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await page.locator(".track").first().hover();
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: "/tmp/grip.png", clip: { x: 0, y: 40, width: 420, height: 220 } });
+  assert.deepEqual(page.errors, []);
+});

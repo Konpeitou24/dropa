@@ -90,6 +90,7 @@ function startReorder(event) {
 function reorderGrip() {
   const grip = element("span", "track-grip");
   grip.title = t("track.move");
+  grip.append(icon("updown"));
   return grip;
 }
 

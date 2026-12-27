@@ -13,7 +13,7 @@ function selectTrack(id) {
 let renaming = null;  // { id, text }
 let rebuildingTracks = false;
 
-const defaultName = (track) => t(track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", track.id);
+const defaultName = (track) => t(track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", track.number || track.id);
 const trackName = (track) => track.name || defaultName(track);
 
 function nameEditor(track) {
