@@ -22,36 +22,26 @@ function chooseSound(trackId, key) {
   audition(sound.pitch, track);  // C++ は届いた順に処理するので、切り替えた後の音で鳴る
 }
 
-// 音源とサンプラーの2つのボタン
+// 音源ボタンは1つ。今の音の絵を出し、何を選んでいるかはツールチップで分かる
 function soundSwitch(trackId) {
   const node = element("div", "sound-switch");
-  for (const mode of ["sound", "sampler"]) {
-    const button = element("button");
-    button.type = "button";
-    button.dataset.mode = mode;
-    button.addEventListener("click", () => toggleSources(node.track, mode));
-    node.append(button);
-  }
+  const button = element("button");
+  button.type = "button";
+  button.addEventListener("click", () => toggleSources(node.track));
+  node.append(button);
   node.track = trackId;
   return node;
 }
 
 function showSound(node, track) {
   node.track = track.id;
-  const sound = soundOf(track);
-  for (const button of node.children) {
-    const mode = button.dataset.mode, active = (mode === "sampler") === !!track.drum;
-    button.setAttribute("aria-expanded", String(sourceTrack === track.id && sourceMode === mode));
-    button.classList.toggle("active", active);
-    const shown = active ? sound.key : "";
-    if (button.dataset.sound === shown) continue;
-    button.dataset.sound = shown;
-    const kind = t(`sources.${mode}`);
-    button.title = active ? `${kind}: ${t(`sound.${sound.key}`)}` : kind;
-    button.setAttribute("aria-label", button.title);
-    const picture = mode === "sampler" ? "sampler" : active ? sound.icon : "sound";
-    button.replaceChildren(icon(picture), element("span", "", active ? t(`sound.${sound.key}`) : kind));
-  }
+  const button = node.firstChild, sound = soundOf(track);
+  button.setAttribute("aria-expanded", String(sourceTrack === track.id));
+  if (button.dataset.sound === sound.key) return;
+  button.dataset.sound = sound.key;
+  button.title = `${t("sources.sound")}: ${t(`sound.${sound.key}`)}`;
+  button.setAttribute("aria-label", button.title);
+  button.replaceChildren(icon(sound.icon), element("span", "", t("sources.sound")));
 }
 
 // ---- 右端のツリー ----
@@ -61,11 +51,12 @@ let sourceFilter = "all";
 const sourceFolded = new Set(load("sourceFolded", []));
 const sourcesOpen = () => sourceTrack !== null;
 
-function toggleSources(id, mode) {
-  if (sourceTrack === id && sourceMode === mode) return closeSources();
+// 開いた時は、そのトラックが今使っている側のタブを出す
+function toggleSources(id) {
+  if (sourceTrack === id) return closeSources();
   const wasClosed = !sourcesOpen();
   sourceTrack = id;
-  sourceMode = mode;
+  sourceMode = trackOf(id)?.drum ? "sampler" : "sound";
   selectTrack(id);
   if (rollOpen() && focus && focus.track !== id) moveFocus(id);
   $("sources").hidden = false;
@@ -140,7 +131,8 @@ function renderSources() {
   if (!track) return closeSources();
   showSoundButtons();
   const sampler = sourceMode === "sampler";
-  $("sources-name").textContent = `${trackName(track)} の${t(`sources.${sourceMode}`)}`;
+  $("sources-name").textContent = trackName(track);
+  for (const tab of $("sources-tabs").children) tab.setAttribute("aria-selected", String(tab.dataset.mode === sourceMode));
   $("sources").dataset.color = (track.id - 1) % 6;
   $("sources-tools").hidden = sampler;
   for (const button of $("sources-filter").children) {
@@ -168,6 +160,12 @@ function renderSources() {
   $("sources-empty").textContent = t("plugins.scanning");
 }
 
+for (const tab of $("sources-tabs").children) {
+  tab.addEventListener("click", () => {
+    sourceMode = tab.dataset.mode;
+    renderSources();
+  });
+}
 for (const button of $("sources-filter").children) {
   button.addEventListener("click", () => { sourceFilter = button.dataset.filter; renderSources(); });
 }
