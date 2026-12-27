@@ -48,6 +48,35 @@ void MainViewModel::publishCacheUsage() {
     view_.send(json{{"type", "cacheUsage"}, {"bytes", audio_.cacheBytes()}}.dump());
 }
 
+void MainViewModel::setAudio(const nlohmann::json& r) {
+    AudioConfig config;
+    config.mode = r.value("mode", "shared");
+    config.device = r.value("device", "");
+    config.input = r.value("input", "");
+    config.rate = std::clamp(r.value("rate", 0), 0, 384000);
+    config.frames = std::clamp(r.value("frames", 0), 0, 16384);
+    const bool probe = r.value("probe", false);
+    if (playing_) stopPlayback();
+    const AudioStatus status = audio_.setAudio(config, probe);
+    if (!probe) return;
+    const auto places = [](const std::vector<AudioPlace>& list) {
+        json out = json::array();
+        for (const AudioPlace& place : list) out.push_back({{"id", place.id}, {"name", place.name}});
+        return out;
+    };
+    view_.send(json{{"type", "audio"}, {"ok", status.ok}, {"mode", config.mode}, {"device", status.device}, {"rate", status.rate},
+                    {"frames", status.frames}, {"latency", status.latencyMs}, {"inputLatency", status.inputLatencyMs},
+                    {"rates", status.rates}, {"sizes", status.sizes}, {"outputs", places(status.outputs)},
+                    {"inputs", places(status.inputs)}}
+                   .dump(-1, ' ', false, json::error_handler_t::replace));  // ドライバ名が UTF-8 でなくても送る
+}
+
+void MainViewModel::testSound() {
+    Mix mix;
+    mix.channels.push_back({0, 1.0f, 1.0f});
+    audio_.audition({0.0, 0.0, 72, 0}, 0.5, std::move(mix));
+}
+
 void MainViewModel::loadAudio() {
     audio_.resetWaves();
     if (!project_) return audio_.setNotes({});

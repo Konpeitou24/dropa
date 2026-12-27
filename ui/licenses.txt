@@ -112,6 +112,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+@@ Steinberg ASIO SDK | GPL-3.0
+(c) 2025, Steinberg Media Technologies GmbH, All Rights Reserved
+
+Used under the terms of the GNU General Public License version 3.
+ASIO is a trademark of Steinberg Media Technologies GmbH.
+Source: https://github.com/audiosdk/asio
+
 @@ Inter | OFL-1.1
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

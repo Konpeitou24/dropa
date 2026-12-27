@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "../core/AudioConfig.h"
 #include "../core/Player.h"
 #include "../core/Schedule.h"
 
@@ -29,6 +30,9 @@ public:
     virtual void setCacheOptions(bool, std::uint64_t, double) {}
     virtual std::uint64_t cacheBytes() { return 0; }  // ディスクで使っている大きさ
     virtual void clearCache() {}
+    // 出力の方式や機器を変える。probe なら実際に開いて、選べるものと結果を返す。再生は止まる
+    virtual AudioStatus setAudio(const AudioConfig&, bool /*probe*/) { return {}; }
+    virtual void openAudioPanel() {}  // 機器の設定画面
     // 打ち込み中の試し聞き。再生の有無に関係なく、seconds 秒だけ押さえて鳴らす
     virtual void audition(const PlayNote& note, double seconds, Mix mix) = 0;
 };

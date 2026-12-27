@@ -1,30 +1,29 @@
 #pragma once
 #include <atomic>
-#include <functional>
 #include <future>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 #include "../audio/IAudioEngine.h"
 #include "../core/DiskCache.h"
 #include "../core/IErrorLog.h"
 #include "../core/Player.h"
+#include "AudioOutput.h"
 
 namespace dropa::platform {
 
-// WASAPI(共有モード)で鳴らす。停止中は音声スレッドも出力も持たないので、CPU を使わない。
-class WasapiEngine : public IAudioEngine {
+// 再生と試し聞きを混ぜて、選んだ出力(AudioOutput)へ流す。
+// しばらく何も鳴らさなければ出力を閉じるので、停止中は CPU を使わない。
+class AudioEngine : public IAudioEngine {
 public:
     // cacheFolder は先読みした音を残す場所。version が違えば、残した音は使わない
-    WasapiEngine(IErrorLog& log, std::filesystem::path cacheFolder, std::string version)
+    AudioEngine(IErrorLog& log, std::filesystem::path cacheFolder, std::string version)
         : log_(log), disk_(std::move(cacheFolder), std::move(version)) {
         player_.enableLookahead();
         player_.setDiskCache(&disk_);
     }
-    ~WasapiEngine() override {
-        stop();
-        closePreview();
-    }
+    ~AudioEngine() override { close(); }
 
     bool play(double from) override;
     void stop() override;
@@ -47,30 +46,35 @@ public:
     void setMix(Mix mix) override { player_.setMix(std::move(mix)); }
     Levels takeLevels() override { return player_.takeLevels(); }
     void audition(const PlayNote& note, double seconds, Mix mix) override;
+    AudioStatus setAudio(const AudioConfig& config, bool probe) override;
+    void openAudioPanel() override;
 
 private:
-    // finished が true になるまで、source の音を既定の出力先へ流す
-    void stream(Player& source, std::atomic<bool>* playing, const std::function<bool()>& finished,
-                std::promise<bool> started);
-    bool previewIdle();
-    void closePreview();
+    bool ensureOutput();  // 開いていなければ開く
+    void close();
+    void run(std::promise<AudioStatus> started);  // 出力のスレッド
+    std::unique_ptr<AudioOutput> open(const AudioConfig& config, AudioStatus& status);
+    void render(float* stereo, int frames);  // 音声のスレッドから
 
     IErrorLog& log_;
     DiskCache disk_;  // player_ より先に作り、後に壊す
     Player player_;
-    std::thread thread_;
-    std::atomic<bool> quit_{false};
-    std::atomic<bool> playing_{false};
-    unsigned long long pressed_ = 0;       // 再生を頼まれた時刻
-    std::atomic<long long> soundAfter_{-1};  // そこから音が出るまでのミリ秒(停止する時にログへ)
+    Player preview_;  // 試し聞き用(再生の動きを変えないため)
 
-    // 試し聞きは、再生とは別の出力で鳴らす(再生の動きを変えないため)。しばらく使わなければ閉じる
-    Player preview_;
-    std::thread previewThread_;
-    std::mutex previewMutex_;
-    bool previewAlive_ = false;            // previewMutex_ で守る
-    unsigned long long previewUntil_ = 0;  // 同上
-    std::atomic<bool> previewQuit_{false};
+    AudioConfig config_;  // 出力のスレッドが無い間だけ変える
+    AudioStatus status_;
+    std::thread thread_;
+    std::mutex lifeMutex_;                 // alive_ と keepUntil_
+    bool alive_ = false;                   // 出力が開いている
+    unsigned long long keepUntil_ = 0;     // 鳴らしていなくても、ここまでは開けておく
+    std::mutex mixMutex_;                  // player_ / preview_ を鳴らしてよいかの切り替え
+    std::atomic<bool> playing_{false};
+    std::atomic<bool> previewOn_{false};
+    std::atomic<bool> quit_{false};
+    std::atomic<bool> panel_{false};
+    std::vector<float> previewBuffer_;
+    unsigned long long pressed_ = 0;         // 再生を頼まれた時刻
+    std::atomic<long long> soundAfter_{-1};  // そこから音が出るまでのミリ秒(停止する時にログへ)
 };
 
 }  // namespace dropa::platform

@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/tracks.css">
   <link rel="stylesheet" href="css/drums.css">
   <link rel="stylesheet" href="css/plugins.css">
+  <link rel="stylesheet" href="css/driver.css">
   <link rel="stylesheet" href="css/tab-mark.css">
   <link rel="stylesheet" href="css/sounds.css">
   <link rel="stylesheet" href="css/transpose.css">
@@ -74,6 +75,9 @@
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></symbol>
     <symbol id="i-drive" viewBox="0 0 24 24"><path d="M4 13l3-7h10l3 7v5H4zM4 13h16M16 15.500h1"/></symbol>
     <symbol id="i-license" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M9.5 14H3V2h9.5v5M5.3 5h5M5.3 7.5h3"/><circle cx="11.6" cy="10.4" r="2.2"/><path d="M10.4 12.3l-.4 2.5 1.6-.9 1.6.9-.4-2.5"/></symbol>
+    <symbol id="i-driver" viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><circle cx="5" cy="8" r="1.6"/><circle cx="10" cy="8" r="1.6"/><path d="M13 6.8v2.4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 2v12M12 2v12M8 2v12M2.5 10h3M10.5 6h3M6.5 4.5h3"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5.8" y="1.8" width="4.4" height="8" rx="2.2"/><path d="M3.5 7.5q0 4.5 4.5 4.5t4.5-4.5M8 12v2.5M5.5 14.5h5"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><path d="M18.8 10.3 L21.7 10.5 L21.7 13.5 L18.8 13.7 L18.0 15.6 L19.9 17.8 L17.8 19.9 L15.6 18.0 L13.7 18.8 L13.5 21.7 L10.5 21.7 L10.3 18.8 L8.4 18.0 L6.2 19.9 L4.1 17.8 L6.0 15.6 L5.2 13.7 L2.3 13.5 L2.3 10.5 L5.2 10.3 L6.0 8.4 L4.1 6.2 L6.2 4.1 L8.4 6.0 L10.3 5.2 L10.5 2.3 L13.5 2.3 L13.7 5.2 L15.6 6.0 L17.8 4.1 L19.9 6.2 L18.0 8.4z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-plug" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M5.5 1.5v3.5M10.5 1.5v3.5M3.5 5h9v2a4.500 4.500 0 01-9 0zM8 11.500v3"/></symbol>
     <symbol id="i-star" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M8 1.8l1.9 4 4.3.5-3.2 3 .9 4.3L8 11.4l-3.9 2.2.9-4.3-3.2-3 4.3-.5z"/></symbol>
@@ -94,6 +98,7 @@
       <div id="nav-pages" role="tablist">
         <button role="tab" data-page="edit" data-i18n-label="page.edit"><svg><use href="#i-pencil"/></svg><span data-i18n="page.edit"></span></button>
         <button role="tab" data-page="mixer" data-i18n-label="page.mixer"><svg><use href="#i-mixer"/></svg><span data-i18n="page.mixer"></span></button>
+        <button role="tab" data-page="driver" data-i18n-title="page.driver.tip" data-i18n-label="page.driver"><svg><use href="#i-driver"/></svg><span data-i18n="page.driver"></span></button>
         <button role="tab" data-page="plugins" data-i18n-title="page.plugins.tip" data-i18n-label="page.plugins"><svg><use href="#i-plug"/></svg><span data-i18n="page.plugins"></span></button>
         <button role="tab" data-page="look" data-i18n-title="page.look.tip" data-i18n-label="page.look"><svg><use href="#i-desktop"/></svg><span data-i18n="page.look"></span></button>
       </div>
@@ -120,6 +125,36 @@
       </div>
     </div>
   </header>
+
+  <section id="driver" hidden>
+    <div id="driver-modes" role="group">
+      <button data-mode="shared"><svg viewBox="0 0 48 24"><path d="M3 4h12l8 8h19M3 12h39M3 20h12l8-8M38 8l5 4-5 4"/></svg><span data-i18n="driver.shared"></span></button>
+      <button data-mode="exclusive"><svg viewBox="0 0 48 24"><path d="M3 12h39M38 8l5 4-5 4M12 5h22M12 19h22"/></svg><span data-i18n="driver.exclusive"></span></button>
+      <button data-mode="asio"><svg viewBox="0 0 48 24"><path d="M3 12h13M28 3l-8 11h8l-6 8M31 12h11M38 8l5 4-5 4"/></svg><span data-i18n="driver.asio"></span></button>
+    </div>
+    <div class="driver-sides">
+      <article id="driver-out">
+        <header>
+          <svg><use href="#i-speaker"/></svg><h3 data-i18n="driver.out"></h3><small id="driver-failed" data-i18n="driver.failed" hidden></small>
+          <button id="driver-test" data-i18n-title="driver.test" data-i18n-label="driver.test"><svg><use href="#i-play"/></svg></button>
+          <button id="driver-panel" data-i18n-title="driver.panel" data-i18n-label="driver.panel"><svg><use href="#i-sliders"/></svg></button>
+        </header>
+        <ul id="driver-outputs" class="driver-list"></ul>
+        <div id="driver-rates" class="driver-rates" role="group" data-i18n-label="driver.rate"></div>
+        <div class="driver-buffer">
+          <output id="driver-latency"></output>
+          <div id="driver-sizes" role="group" data-i18n-label="driver.buffer"></div>
+        </div>
+      </article>
+      <article id="driver-in">
+        <header>
+          <svg><use href="#i-mic"/></svg><h3 data-i18n="driver.in"></h3><small data-i18n="driver.soon"></small>
+          <output id="driver-input-latency"></output>
+        </header>
+        <ul id="driver-inputs" class="driver-list"></ul>
+      </article>
+    </div>
+  </section>
 
   <section id="plugins" hidden>
     <div class="plugins-bar">
@@ -421,6 +456,7 @@
   <script src="panels.js"></script>
   <script src="pan.js"></script>
   <script src="plugins.js"></script>
+  <script src="driverpage.js"></script>
   <script src="pages.js"></script>
   <script src="tabs.js"></script>
   <script src="keymap.js"></script>

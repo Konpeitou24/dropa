@@ -19,6 +19,17 @@ void raise(std::atomic<float>& peak, float value) {
 void Player::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
     metronome_.start(sampleRate, from);
+    // 出力の速さが変わったら、先読みした音は作り直す
+    std::map<int, std::vector<PlayNote>> stale;
+    for (const auto& [id, cache] : lookahead_.latest()) {
+        if (cache->rate() != sampleRate) stale[id] = {};
+    }
+    if (!stale.empty()) {
+        for (const auto& [id, cache] : lookahead_.latest()) stale[id] = cache->notes();
+        refresh(std::move(stale), metronome_.bpm());
+        std::lock_guard<std::mutex> lock(mutex_);
+        publishCaches();
+    }
     for (auto& peak : peaks_) peak = 0.0f;
     for (auto& peak : output_) peak = 0.0f;
     for (auto& peak : truePeaks_) peak = 0.0f;

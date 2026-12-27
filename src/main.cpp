@@ -6,7 +6,7 @@
 #include "platform/CrashLog.h"
 #include "platform/FileLog.h"
 #include "platform/Places.h"
-#include "platform/WasapiEngine.h"
+#include "platform/AudioEngine.h"
 #include "view/PanelWindow.h"
 #include "view/WebViewHost.h"
 #include "view/WindowFrame.h"
@@ -128,7 +128,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     dropa::ProjectStore store(dropa::platform::appDataFolder() / L"work");
     dropa::platform::AutoSaveTimer autoSaver(window);
     dropa::WebViewHost view(log);
-    dropa::platform::WasapiEngine audio(log, dropa::platform::appDataFolder() / L"cache", __DATE__ " " __TIME__);
+    dropa::platform::AudioEngine audio(log, dropa::platform::appDataFolder() / L"cache", __DATE__ " " __TIME__);
     dropa::MainViewModel viewModel(store, view, autoSaver, audio,
                                    dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder(), log);
