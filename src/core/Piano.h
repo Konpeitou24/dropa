@@ -6,8 +6,8 @@
 
 namespace dropa {
 
-// グランドピアノの物理モデル。弦の倍音を1本ずつ「減りながら回る点」として計算し(モード合成)、
-// ハンマー・ダンパー・響板の響きを足す。録音は使わない
+// グランドピアノの物理モデル。録音は使わない。
+// ハンマーが弦を叩く力をその場で計算し、その力で弦の倍音(モード)を揺らして、響板を通して鳴らす
 class Piano : public IInstrument {
 public:
     void prepare(double sampleRate, int maxFrames) override;
@@ -17,8 +17,12 @@ public:
 
 private:
     static constexpr int kVoices = 48;
-    static constexpr int kOsc = 128;  // 倍音 64 本 × 2(すぐ消える分と、長く残る分)
-    static constexpr int kLines = 8;  // 響きを作る遅延の本数
+    static constexpr int kPartials = 56;
+    static constexpr int kStrings = 3;
+    static constexpr int kOsc = kPartials * kStrings;
+    static constexpr int kForce = 512;   // ハンマーが触れている間の力(サンプル数の上限)
+    static constexpr int kBoard = 192;   // 響板の共鳴の数
+    static constexpr int kLines = 8;     // 部屋の響きを作る遅延の本数
     static constexpr int kLineSize = 8192;
 
     struct Voice {
@@ -28,25 +32,28 @@ private:
         int pitch = 0;
         int count = 0;  // 計算している発振器の数。4の倍数
         std::uint32_t age = 0;
-        float ramp = 0.0f;  // 出だしのプツッを消す
-        float left = 0.0f, right = 0.0f;
-        float thump = 0.0f, thumpDecay = 0.0f, thumpLow = 0.0f, thumpCut = 0.0f;  // ハンマーの打音
-        alignas(16) std::array<float, kOsc> re{}, im{}, cos{}, sin{}, gain{}, damper{};
+        int forceAt = 0, forceLength = 0;
+        float left = 0.0f, right = 0.0f, knock = 0.0f;
+        float cut = 0.0f, low1 = 0.0f, low2 = 0.0f;  // 基音より下の揺れを削る
+        std::array<float, kForce> force{};
+        std::array<float, kOsc> re{}, im{}, cos{}, sin{}, push{}, gain{}, damper{};
     };
 
     void strike(int pitch, float velocity);
     void release(int pitch);
     void pedal(bool down);
-    void render(float* left, float* right, int frames) noexcept;
-    void body(float* left, float* right, int frames) noexcept;
+    void render(float* left, float* right, float* knock, int frames) noexcept;
+    void board(float* left, float* right, const float* knock, int frames) noexcept;
+    void room(float* left, float* right, int frames) noexcept;
     void trim(Voice& voice) const;  // 聞こえなくなった倍音と声を外す
-    float noise();
 
     double rate_ = 48000.0;
     std::array<Voice, kVoices> voices_{};
     bool pedal_ = false;
+    float knockLow_ = 0.0f;
     std::uint32_t clock_ = 0;
-    std::uint32_t seed_ = 0x2545F491u;
+
+    std::array<float, kBoard> boardRe_{}, boardIm_{}, boardCos_{}, boardSin_{}, boardIn_{}, boardLeft_{}, boardRight_{};
 
     std::array<std::array<float, kLineSize>, kLines> lines_{};
     std::array<int, kLines> length_{};
