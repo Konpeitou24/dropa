@@ -11,6 +11,7 @@ constexpr float kOut = 0.12f;     // 全体の大きさ
 constexpr float kSilent = 2e-5f;  // これより小さい倍音は計算しない
 constexpr double kT60 = 6.907755;  // ln(1000)。60dB 下がるまでの時間から減り方を出す
 constexpr int kNoDamper = 90;      // これより上の鍵にはダンパーが無い(実物と同じ)
+constexpr double kBloomLevel = 0.013;  // 胴の響きの大きさ(録音の、倍音の間の響きに合わせた)
 constexpr int kBlockFrames = 256;
 constexpr int kOver = 4;  // ハンマーの計算は、出力の4倍の細かさ
 
@@ -213,7 +214,7 @@ void Piano::strike(int pitch, float velocity) {
     int count = 0;
     for (int n = 0; n < partials; ++n) {
         for (int string = 0; string < kStrings; ++string) {
-            const double loss = kT60 / (sustain * unison[string][2] * (string == strings - 1 ? 1.0 : prompt)) + 1.6e-7 * hz[n] * hz[n];  // 高い倍音ほど早く消える
+            const double loss = kT60 / (sustain * unison[string][2] * (string == strings - 1 ? 1.0 : prompt)) + (string == strings - 1 ? 5e-7 : 1.6e-7) * hz[n] * hz[n];  // 高い倍音ほど早く消える
             const double f = hz[n] * std::pow(2.0, unison[string][0] * (1.0 + 0.09 * (n % 4)) / 1200.0);
             const double turn = 2.0 * kPi * f / rate_;
             const double keep = std::exp(-loss / rate_);
@@ -243,6 +244,35 @@ void Piano::strike(int pitch, float velocity) {
         v.push[k] = 0.0f;
         v.gain[k] = static_cast<float>(0.21 * loud * level * std::sqrt(heard[m] * heard[n]));
         v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) * (1.0 + f / 3000.0) / rate_));
+    }
+    // 胴の響き: 叩いた直後は聞こえず、伸ばすうちにふくらんで、やがて消える。
+    // 胴の高さは鍵に関係なく決まっていて、弾いた音の倍音に近い所ほどよく鳴る
+    double weight[kBloom], tone[kBloom], sumWeight = 1e-12;
+    for (int i = 0; i < kBloom; ++i) {
+        tone[i] = 85.0 * std::pow(1100.0 / 85.0, (i + 0.5 + 0.4 * std::sin(i * 12.9)) / kBloom);
+        double near = 0.12;
+        for (int n = 0; n < (std::min)(partials, 6); ++n) {
+            const double gap = (tone[i] - hz[n]) / (0.12 * tone[i]);
+            near += 1.0 / ((1.0 + gap * gap) * (n + 1));
+        }
+        weight[i] = near * std::pow(tone[i] / 300.0, tone[i] < 300.0 ? 0.3 : -0.5);
+        sumWeight += weight[i] * weight[i];
+    }
+    const double bloom = kBloomLevel * 0.62 * loud * treble / std::sqrt(sumWeight);
+    const double rest = (std::min)(sustain * 0.8, 14.0);
+    for (int i = 0; i < kBloom; ++i) {
+        for (int part = 0; part < 2; ++part) {  // 同じ高さの「長い」から「短い」を引くと、ふくらむ形になる
+            const double seconds = part == 0 ? rest * std::pow(tone[i] / 200.0, -0.25) : 1.6;
+            const double keep = std::exp(-kT60 / seconds / rate_), turn = 2.0 * kPi * tone[i] / rate_;
+            const int k = count++;
+            v.re[k] = 1.0f;
+            v.im[k] = 0.0f;
+            v.cos[k] = static_cast<float>(keep * std::cos(turn));
+            v.sin[k] = static_cast<float>(keep * std::sin(turn));
+            v.push[k] = 0.0f;
+            v.gain[k] = static_cast<float>((part == 0 ? bloom : -bloom) * weight[i]);
+            v.damper[k] = static_cast<float>(std::exp(-(kT60 / (damp * 1.6)) / rate_));  // 胴は弦より少し後に残る
+        }
     }
     for (; count % 4 != 0; ++count) v.re[count] = v.im[count] = v.cos[count] = v.sin[count] = v.push[count] = v.gain[count] = v.damper[count] = 0.0f;
     v.count = count;
