@@ -7,7 +7,7 @@ namespace dropa {
 namespace {
 
 constexpr double kPi = 3.141592653589793;
-constexpr float kOut = 0.30f;     // 全体の大きさ
+constexpr float kOut = 0.12f;     // 全体の大きさ
 constexpr float kSilent = 2e-5f;  // これより小さい倍音は計算しない
 constexpr double kT60 = 6.907755;  // ln(1000)。60dB 下がるまでの時間から減り方を出す
 constexpr int kNoDamper = 90;      // これより上の鍵にはダンパーが無い(実物と同じ)
@@ -119,7 +119,7 @@ void Piano::strike(int pitch, float velocity) {
     const double cents = 12.0 * middle * middle * middle + 4.0 * middle;
     const double base = 440.0 * std::pow(2.0, (pitch - 69) / 12.0 + cents / 1200.0);
     const double stiffness = curve(kStiffness, pitch);
-    const double strikeAt = pitch < 72 ? 0.121 : (std::max)(0.075, 0.121 - (pitch - 72) * 0.0015);  // 弦を叩く位置
+    const double strikeAt = pitch < 72 ? 0.134 : (std::max)(0.085, 0.134 - (pitch - 72) * 0.0015);  // 弦を叩く位置
 
     int partials = 0;
     double hz[kPartials], shape[kPartials];
@@ -132,9 +132,9 @@ void Piano::strike(int pitch, float velocity) {
 
     // ハンマーが弦に当たって跳ね返るまでを計算する
     const double hard = std::clamp(static_cast<double>(velocity), 0.02, 1.0);
-    const double stringMass = curve(kStringMass, pitch), hammerMass = curve(kHammerMass, pitch);
-    const double stiff = curve(kHardness, pitch);
-    const double power = std::clamp(2.3 + (pitch - 36) * 0.012, 2.1, 3.0);
+    const double stringMass = curve(kStringMass, pitch), hammerMass = curve(kHammerMass, pitch) * 0.43;
+    const double stiff = curve(kHardness, pitch) * 0.41;
+    const double power = std::clamp(2.33 + (pitch - 36) * 0.012, 2.1, 3.0);
     const double dt = 1.0 / (rate_ * kOver);
     double re[kPartials] = {}, im[kPartials] = {}, turnCos[kPartials], turnSin[kPartials], omega[kPartials];
     for (int n = 0; n < partials; ++n) {
@@ -142,7 +142,7 @@ void Piano::strike(int pitch, float velocity) {
         turnCos[n] = std::cos(omega[n] * dt);
         turnSin[n] = std::sin(omega[n] * dt);
     }
-    double position = 0.0, speed = 0.3 + 4.7 * std::pow(hard, 1.5);  // m/s
+    double position = 0.0, speed = 0.3 + 4.7 * std::pow(hard, 1.25);  // m/s
     bool gone = false;
     // 羊毛フェルトは、押し込む時は固く、戻る時はやわらかい(Stulov のヒステリシス)
     const double number = std::clamp(pitch - 20, 1, 88);
@@ -176,8 +176,10 @@ void Piano::strike(int pitch, float velocity) {
     for (int i = 0; i < v.forceLength; ++i) peak = (std::max)(peak, static_cast<double>(v.force[i]));
     for (int n = 0; n < partials; ++n) {
         const double bridge = (n + 1) * base / hz[n];
-        const double radiate = hz[n] * hz[n] / (hz[n] * hz[n] + 90.0 * 90.0);  // 低すぎる音は響板が鳴らしきれない
-        amp[n] = bridge * radiate * std::pow(1.0 + hz[n] / 900.0, 0.7);  // 響板は高い方もよく放つ
+        const double radiate = hz[n] * hz[n] / (hz[n] * hz[n] + 93.0 * 93.0);  // 低すぎる音は響板が鳴らしきれない
+        // 高い倍音の出方は、録音(Yamaha C5)と倍音ごとの大きさを比べて合わせた
+        const double edge = 17700.0 * std::pow(base / 261.6, 0.64);
+        amp[n] = bridge * radiate * std::pow(1.0 + hz[n] / 900.0, 0.55) / (1.0 + std::pow(hz[n] / edge, 0.72));
         // 実際に鳴らす時と同じ刻みで、この力がその倍音をどれだけ揺らすかを測る
         const double c = std::cos(omega[n] / rate_), d = std::sin(omega[n] / rate_);
         double x = 0.0, y = 0.0, most = 0.0;
@@ -196,7 +198,9 @@ void Piano::strike(int pitch, float velocity) {
     const double level = total > 0.0 ? 0.62 * loud * treble / std::sqrt(total) : 0.0;
 
     // 弦の本数は実物と同じで、低い方から1本・2本・3本。少しずつ高さがずれていて、うねりになる
-    const double sustain = curve(kSustain, pitch);
+    // 録音に合わせて、高い鍵ほど長く残す。先に消える分は速く消す
+    const double sustain = curve(kSustain, pitch) * 1.33 * std::pow(2.0, std::clamp(pitch - 60, -24, 36) / 12.0 * 0.48);
+    const double prompt = 0.38 * std::pow(2.0, std::clamp(pitch - 60, -24, 36) / 12.0 * -0.14);
     const double damp = curve(kDamp, pitch);
     const int strings = pitch < 34 ? 1 : pitch < 46 ? 2 : 3;
     // {セント, 大きさ, 長さ}。1本の所は、縦と横の揺れのわずかな違いを2つ分で表す
@@ -209,7 +213,7 @@ void Piano::strike(int pitch, float velocity) {
     int count = 0;
     for (int n = 0; n < partials; ++n) {
         for (int string = 0; string < kStrings; ++string) {
-            const double loss = kT60 / (sustain * unison[string][2]) + 2.2e-7 * hz[n] * hz[n];  // 高い倍音ほど早く消える
+            const double loss = kT60 / (sustain * unison[string][2] * (string == strings - 1 ? 1.0 : prompt)) + 1.6e-7 * hz[n] * hz[n];  // 高い倍音ほど早く消える
             const double f = hz[n] * std::pow(2.0, unison[string][0] * (1.0 + 0.09 * (n % 4)) / 1200.0);
             const double turn = 2.0 * kPi * f / rate_;
             const double keep = std::exp(-loss / rate_);
@@ -218,7 +222,7 @@ void Piano::strike(int pitch, float velocity) {
             v.cos[k] = static_cast<float>(keep * std::cos(turn));
             v.sin[k] = static_cast<float>(keep * std::sin(turn));
             v.push[k] = static_cast<float>(2.0 / stringMass * shape[n] / rate_);
-            v.gain[k] = static_cast<float>(amp[n] * level * unison[string][1]);
+            v.gain[k] = static_cast<float>(amp[n] * level * unison[string][1] * (string == strings - 1 ? 0.36 : 1.0));
             v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) * (1.0 + hz[n] / 3000.0) / rate_));
         }
     }
@@ -237,7 +241,7 @@ void Piano::strike(int pitch, float velocity) {
         v.cos[k] = static_cast<float>(keep * std::cos(turn));
         v.sin[k] = static_cast<float>(keep * std::sin(turn));
         v.push[k] = 0.0f;
-        v.gain[k] = static_cast<float>(0.32 * loud * level * std::sqrt(heard[m] * heard[n]));
+        v.gain[k] = static_cast<float>(0.21 * loud * level * std::sqrt(heard[m] * heard[n]));
         v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) * (1.0 + f / 3000.0) / rate_));
     }
     for (; count % 4 != 0; ++count) v.re[count] = v.im[count] = v.cos[count] = v.sin[count] = v.push[count] = v.gain[count] = v.damper[count] = 0.0f;
@@ -247,9 +251,9 @@ void Piano::strike(int pitch, float velocity) {
     const float pan = static_cast<float>((key - 0.5) * 0.6);  // 弾く人の位置。低い鍵は左
     v.left = std::sqrt(0.5f * (1.0f - pan));
     v.right = std::sqrt(0.5f * (1.0f + pan));
-    v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(0.7 * base, 0.2 * rate_) / rate_));
+    v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(0.45 * base, 0.2 * rate_) / rate_));
     v.low1 = v.low2 = 0.0f;
-    v.knock = static_cast<float>(0.30 * loud / peak);  // 叩いた力そのものが響板を鳴らす(打音)
+    v.knock = static_cast<float>(0.03 * loud / peak);  // 叩いた力そのものが響板を鳴らす(打音)
 }
 
 void Piano::release(int pitch) {
@@ -334,8 +338,8 @@ void Piano::board(float* left, float* right, const float* knock, int frames) noe
                 lanesRight[j] += nextIm * boardRight_[k + j];
             }
         }
-        left[i] = left[i] * 0.55f + 0.16f * (lanesLeft[0] + lanesLeft[1] + lanesLeft[2] + lanesLeft[3]);
-        right[i] = right[i] * 0.55f + 0.16f * (lanesRight[0] + lanesRight[1] + lanesRight[2] + lanesRight[3]);
+        left[i] = left[i] * 0.10f + 0.47f * (lanesLeft[0] + lanesLeft[1] + lanesLeft[2] + lanesLeft[3]);
+        right[i] = right[i] * 0.10f + 0.47f * (lanesRight[0] + lanesRight[1] + lanesRight[2] + lanesRight[3]);
     }
 }
 
