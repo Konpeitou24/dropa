@@ -71,7 +71,7 @@ void addModes(std::vector<float>& data, Noise& noise, int count, double lowHz, d
 std::vector<float> bigCymbal(bool crash) {
     std::vector<float> data(static_cast<std::size_t>((crash ? 3.2 : 2.8) * kRate));
     Noise noise;
-    if (crash) addModes(data, noise, 420, 280.0, 15000.0, 0.035, 1.1, 0.55, 0.0095);
+    if (crash) addModes(data, noise, 420, 1800.0, 16000.0, 0.035, 1.1, 0.55, 0.0095);
     else addModes(data, noise, 150, 420.0, 11000.0, 0.012, 1.4, 0.45, 0.0078);
     if (!crash) {  // 芯の音(鐘のような決まった高さ)
         for (const auto& [hz, level, fall] : {std::array<double, 3>{525.0, 0.038, 0.9}, {1270.0, 0.052, 0.7}, {3180.0, 0.085, 0.45}, {4620.0, 0.045, 0.3}}) {
@@ -81,14 +81,15 @@ std::vector<float> bigCymbal(bool crash) {
             }
         }
     }
-    HighPass high(crash ? 3500 : 6000), twice(crash ? 2500 : 6000);
+    HighPass high(crash ? 4500 : 6000), twice(crash ? 3500 : 6000), tight(3000);  // ノイズの低い所は使わない
     const double seconds = static_cast<double>(data.size()) / kRate;
     for (std::size_t i = 0; i < data.size(); ++i) {
         const double t = static_cast<double>(i) / kRate;
         const double hiss = twice.next(high.next(noise.next()));
         const double wash = crash ? (1.0 - std::exp(-t / 0.022)) * (0.18 * std::exp(-t / 0.35) + 0.045 * std::exp(-t / 1.0))
                                   : 0.026 * std::exp(-t / 0.6);
-        const double strike = noise.next() * (crash ? 0.05 : 0.22) * std::exp(-t / (crash ? 0.006 : 0.0025));
+        const double click = noise.next() * (crash ? 0.07 : 0.22) * std::exp(-t / (crash ? 0.006 : 0.0025));
+        const double strike = crash ? tight.next(click) : click;
         const double edge = std::min({1.0, t / 0.0007, (seconds - t) / 0.25});
         data[i] = static_cast<float>(std::clamp((data[i] + hiss * wash + strike) * edge, -1.0, 1.0));
     }
