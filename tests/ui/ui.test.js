@@ -503,6 +503,25 @@ test("the source tree opens at the right edge, keeps the roll, and closes with E
   }
 });
 
+test("a press anywhere else closes the source tree without adding a note", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 0, 4); openRoll(); });
+  await page.waitForTimeout(400);
+  const button = page.locator(".track").nth(1).locator(".sound-switch button");
+  await button.click();
+  await page.locator("#sources-name").click();
+  assert.equal(await page.locator("#sources").isVisible(), true);
+  await page.evaluate(() => { window.sent.length = 0; });
+  const grid = await page.locator("#grid").boundingBox();
+  await page.mouse.click(grid.x + 30, grid.y + 30);
+  assert.equal(await page.locator("#sources").isVisible(), false);
+  assert.doesNotMatch(await page.evaluate(() => window.sent.join()), /Notes|addNote/);
+  await button.click();
+  await page.locator(".track .name").first().click();
+  assert.equal(await page.locator("#sources").isVisible(), false);
+  assert.deepEqual(page.errors, []);
+});
+
 test("renaming a track shows the old name selected, and typing replaces it visibly", async () => {
   const page = await app.open({ width: 1280, height: 720 });
   for (const style of ["studio", "kawaii"]) {
