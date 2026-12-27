@@ -81,12 +81,15 @@ void main() {
         if (inside <= 0.0) continue;
         if (kind == 1) {          // 液晶
             c *= 1.0 - 0.6 * exp(-max(rbox(q - vec2(0.2, 0.8) * unit, b, 1.2 * unit), 0.0) / (0.8 * unit));
-            c = mix(c, bevel(q, b, 1.2 * unit, 0.5 * unit, 1.0, vec3(0.12, 0.11, 0.11), 0.3), cover(rbox(q, b, 1.2 * unit)));
+            vec3 rim = bevel(q, b, 1.2 * unit, 0.55 * unit, 1.0, vec3(0.085, 0.08, 0.08), 0.55);
+            rim += 0.075 * smoothstep(0.1, -1.0, q.y / b.y) * smoothstep(1.0, -0.6, q.x / b.x);   // つやのある枠に映る照明
+            rim += 0.22 * cover(abs(rbox(q, b, 1.2 * unit) + 0.16 * unit) - 0.04 * unit) * smoothstep(0.1, -1.0, q.y / b.y);
+            c = mix(c, rim, cover(rbox(q, b, 1.2 * unit)));
             vec2 g = b - 1.0 * unit;
             float glass = rbox(q, g, 0.5 * unit);
-            vec3 lcd = vec3(0.07, 0.022, 0.012) + vec3(0.16, 0.035, 0.0) * exp(-dot(q / g, q / g) * 1.4);
-            lcd *= 0.6 + 0.4 * clamp(-glass / (1.4 * unit), 0.0, 1.0);
-            lcd += 0.045 * smoothstep(0.02, 0.0, q.x / b.x * 0.55 + q.y / b.y + 0.35);
+            // ガラスへ向かって落ち込む斜面。下の面ほど光を拾う
+            c = mix(c, mix(vec3(0.012), vec3(0.2, 0.17, 0.155), smoothstep(-0.2, 1.0, q.y / g.y)), cover(rbox(q, g + 0.34 * unit, 0.75 * unit)));
+            vec3 lcd = vec3(0.038, 0.014, 0.01) + vec3(0.12, 0.028, 0.0) * exp(-dot(q / g, q / g) * 1.2);
             c = mix(c, lcd, cover(glass));
         } else if (kind == 4) {   // キーの面: シャンパン色の一枚板と、上の透明な帯
             float d = rbox(q, b, 0.7 * unit);
@@ -177,7 +180,7 @@ void main() {
     for (int i = 0; i < count; i++) {
         if (int(look[i].x) != 1) continue;
         float out_ = rbox(p - box[i].xy, box[i].zw, 1.2 * unit);
-        if (out_ > 0.0) c += vec3(0.20, 0.07, 0.01) * exp(-out_ / (2.2 * unit));
+        if (out_ > 0.0) c += vec3(0.07, 0.024, 0.004) * exp(-out_ / (1.3 * unit));
     }
     color = vec4(c + (hash(p) - 0.5) / 255.0, 1.0);
 }`;
