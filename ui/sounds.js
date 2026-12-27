@@ -10,7 +10,7 @@ const kSounds = [
     is: (track) => !track.drum && !track.bass808, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
   { key: "808", icon: "bass", retired: true,
     is: (track) => !track.drum && !!track.bass808 },
-  { key: "drum", icon: "drum", pitch: 36, sampler: true,
+  { key: "drum", icon: "drum", art: "art-drum-sampler", pitch: 36, sampler: true,
     is: (track) => !!track.drum, use: (track) => setDrum(track, true) },
 ];
 const soundOf = (track) => kSounds.find((sound) => sound.is(track));
@@ -92,13 +92,35 @@ function sourceLeaf({ id, name, note, iconName, picked, run }) {
   pick.setAttribute("aria-pressed", String(!!picked));
   pick.append(icon(iconName), element("b", "", name), element("small", "", note ?? ""));
   if (run) pick.addEventListener("click", run);
+  leaf.append(pick, sourceStar(id));
+  return leaf;
+}
+
+// サンプラー1台。空きが広いので、本体の絵をそのまま見出しにする
+function samplerCard({ id, name, art, picked, run }) {
+  const card = element("li", picked ? "sampler-card picked" : "sampler-card");
+  const pick = element("button", "card-pick");
+  pick.type = "button";
+  pick.setAttribute("aria-pressed", String(!!picked));
+  const picture = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  picture.setAttribute("viewBox", "0 0 240 150");
+  picture.setAttribute("class", "art");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#${art}`);
+  picture.append(use);
+  pick.append(picture, element("b", "", name));
+  pick.addEventListener("click", run);
+  card.append(pick, sourceStar(id));
+  return card;
+}
+
+function sourceStar(id) {
   const star = iconButton("star", "star", "plugins.star", () => {
     toggleMark(pluginFavorites, "pluginFavorites", id);
     renderSources();
   });
   star.setAttribute("aria-pressed", String(pluginFavorites.has(id)));
-  leaf.append(pick, star);
-  return leaf;
+  return star;
 }
 
 // 分類1つ。開き閉じは覚える。探している間は、見つかったものを必ず開いて見せる
@@ -147,7 +169,8 @@ function renderSources() {
 
   let nodes;
   if (sampler) {
-    nodes = kSounds.filter((s) => s.sampler).map(builtin);
+    nodes = kSounds.filter((s) => s.sampler).map((s) => samplerCard({ id: `builtin:${s.key}`, name: t(`sound.${s.key}`),
+      art: s.art, picked: s.is(track), run: () => chooseSound(track.id, s.key) }));
   } else {
     // VST3 は並べるだけ(読み込みは音の処理の側ができてから)。分類の情報がまだ無いので Other に入れる
     const plugins = (pluginScan?.plugins ?? []).filter((p) => !pluginHidden.has(p.path) && fits(p.path, p.name))
