@@ -17,12 +17,32 @@ void MainViewModel::setPadKnobs(const json& r) {
     if (project_->setPadKnobs(r.at("id").get<int>(), r.at("pitch").get<int>(), knobs)) changed();
 }
 
+void MainViewModel::setResonator(const json& r) {
+    Resonator values{};
+    const json& list = r.at("values");
+    if (list.size() != values.size()) return;
+    for (std::size_t i = 0; i < values.size(); ++i) values[i] = list.at(i).get<double>();
+    if (project_->setResonator(r.at("id").get<int>(), values)) changed();
+}
+
 void MainViewModel::publishPadWave(const json& r) {
     const int id = r.value("id", 0);
     const int pitch = r.at("pitch").get<int>();
     for (const Track& track : project_->tracks()) {
         if (track.id != id || !track.drum || !drums::isPad(pitch)) continue;
-        const SamplePtr sound = drums::padSound(track, pitch);
+        // 回している途中の値(values / resonator)が付いていたら、曲は変えずに波形だけ作る
+        SamplePtr sound;
+        if (r.contains("values")) {
+            PadKnobs knobs = kFlatKnobs;
+            Resonator resonator = track.resonator;
+            for (std::size_t i = 0; i < knobs.size() && i < r["values"].size(); ++i) knobs[i] = r["values"][i].get<double>();
+            for (std::size_t i = 0; r.contains("resonator") && i < resonator.size(); ++i) resonator[i] = r["resonator"].at(i).get<double>();
+            const auto loaded = track.pads.find(pitch);
+            const SamplePtr source = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
+            if (source) sound = drums::shaped(*source, knobs, resonator);
+        } else {
+            sound = drums::padSound(track, pitch);
+        }
         view_.send(json{{"type", "padWave"}, {"id", id}, {"pitch", pitch},
                         {"peaks", sound ? drums::peaks(*sound, 200) : std::vector<float>{}}}.dump());
     }

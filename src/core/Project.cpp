@@ -125,6 +125,15 @@ bool Project::setPadKnobs(int id, int pitch, PadKnobs knobs) {
     return true;
 }
 
+bool Project::setResonator(int id, Resonator values) {
+    Track* track = findTrack(id);
+    if (!track || !track->drum) return false;
+    for (double& value : values) value = std::clamp(value, 0.0, 1.0);
+    if (track->resonator == values) return false;
+    track->resonator = values;
+    return true;
+}
+
 bool Project::setRows(int id, std::vector<int> rows) {
     Track* track = findTrack(id);
     if (!track || !track->drum) return false;
@@ -170,6 +179,7 @@ bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::v
         for (const auto& [pitch, sample] : source.pads) {
             if (in(pitch)) part.pads[pitch] = sample;
         }
+        part.resonator = source.resonator;
         for (const auto& [pitch, knobs] : source.padKnobs) {
             if (in(pitch)) part.padKnobs[pitch] = knobs;
         }

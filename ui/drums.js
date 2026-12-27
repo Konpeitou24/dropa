@@ -16,15 +16,18 @@ const kDrumPads = [
   { pitch: 44, key: "pedalHat", words: /pedal|foot|(^|[^a-z])ph([^a-z]|$)|ペダル/i },
   { pitch: 42, key: "closedHat", words: /clos|hi.?hat|(^|[^a-z])(ch|hh)([^a-z]|$)|クローズ|ハット/i },
   { pitch: 50, key: "highTom", words: /(hi|high).?tom|tom.?(hi|high|1)/i },
+  { pitch: 48, key: "hiMidTom", words: /(hi|high).?mid.?tom/i },
   { pitch: 47, key: "midTom", words: /mid.?tom|tom.?(mid|2)|タム/i },
-  { pitch: 45, key: "lowTom", words: /(low|floor).?tom|tom.?(low|floor|3)|floor|フロア/i },
+  { pitch: 45, key: "lowTom", words: /low.?tom|tom.?(low|3)/i },
+  { pitch: 43, key: "highFloorTom", words: /floor|tom.?floor|フロア/i },
+  { pitch: 41, key: "lowFloorTom", words: /low.?floor/i },
   { pitch: 39, key: "clap", words: /clap|クラップ/i },
   { pitch: 37, key: "rim", words: /rim|side.?stick|リム/i },
   { pitch: 38, key: "snare", words: /snare|(^|[^a-z])sd?([^a-z]|$)|スネア/i },
   { pitch: 36, key: "kick", words: /kick|bass.?drum|(^|[^a-z])(bd|kd)([^a-z]|$)|キック|バスドラ/i },
 ];
 const kDrumGroups = [["kick", [36]], ["snare", [38, 37]], ["clap", [39]], ["hat", [42, 44, 46]],
-  ["tom", [45, 47, 50]], ["crash", [49, 52, 55]], ["ride", [51]], ["perc", [54, 81, 82]]];
+  ["tom", [41, 43, 45, 47, 48, 50]], ["crash", [49, 52, 55]], ["ride", [51]], ["perc", [54, 81, 82]]];
 // 最初から並べる楽器。ほかは「楽器」ボタンで足す
 const kBasicRows = [49, 51, 46, 42, 45, 39, 38, 36];
 let pads = kDrumPads.filter((pad) => kBasicRows.includes(pad.pitch));  // いま並んでいる段
@@ -46,7 +49,7 @@ const drumPad = (pitch) => kDrumPads.find((pad) => pad.pitch === pitch) ?? custo
 const padLabel = (track, pad) => track.padNames?.[pad.pitch]
   ?? (pad.custom ? track.pads?.[pad.pitch]?.[1].replace(/\.[^.]*$/, "") ?? t("drum.numbered", pad.pitch - kFirstCustom + 1) : t(`drum.${pad.key}`));
 // ファイル名から段を当てる。具体的な名前(open hat など)を先に見る
-const guessPad = (name) => [81, 82, 54, 52, 55, 36, 38, 46, 44, 42, 37, 39, 45, 50, 47, 49, 51]
+const guessPad = (name) => [81, 82, 54, 52, 55, 36, 38, 46, 44, 42, 37, 39, 41, 43, 45, 48, 50, 47, 49, 51]
   .map(drumPad).find((pad) => pad.words.test(name.replace(/\.[^.]*$/, "").replace(/_/g, " ")));
 
 // ---- パッドの列 ----
@@ -115,7 +118,7 @@ function loadFiles(files, pitch) {
     if (pad && !taken.has(pad.pitch)) { taken.add(pad.pitch); loadSample(track.id, pad.pitch, file); }
     else rest.push(file);
   }
-  const free = [36, 38, 42, 46, 45, 47, 50, 39, 37, 44, 49, 51, 55, 52, 54, 82, 81].filter((p) => !taken.has(p));
+  const free = [36, 38, 42, 46, 45, 47, 50, 43, 41, 48, 39, 37, 44, 49, 51, 55, 52, 54, 82, 81].filter((p) => !taken.has(p));
   rest.slice(0, free.length).forEach((file, i) => loadSample(track.id, free[i], file));
 }
 

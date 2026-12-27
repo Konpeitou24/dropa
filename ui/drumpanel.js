@@ -5,7 +5,7 @@
 let drumPanelOpen = load("drumPanelOpen", false);
 
 // 段の並びの決まった組。画面の PRESET で送る
-const kDrumPresets = [["BASIC", kBasicRows], ["ACOUSTIC", [36, 37, 38, 42, 44, 45, 46, 47, 49, 50, 51]],
+const kDrumPresets = [["BASIC", kBasicRows], ["ACOUSTIC", [36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]],
   ["PERC", [36, 38, 39, 42, 46, 54, 81, 82]], ["FULL", kDrumPads.map((pad) => pad.pitch)]];
 const drumRec = { on: false, beat: 0, at: 0, playing: false };
 let drumWave = null;
@@ -22,7 +22,7 @@ const gainKnob = (gain) => (gain <= 0 ? 0 : Math.max(0, Math.min(1, (20 * Math.l
 function drumState(track) {
   return {
     type: "state", kind: "drum", id: track.id, midi: midiState(), hit: midiIn.hit,
-    mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
+    resonator: track.resonator, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
     playing: drumRec.playing, rec: drumRec.on, preset: presetOf(track),
     wave: drumWave?.id === track.id ? drumWave : null,
     pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch] })),
@@ -47,7 +47,7 @@ function openDrumPanel(id) {
 }
 
 // ドラムの画面だけの操作。それ以外は false
-function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, commit, step }) {
+function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, resonator, commit, step }) {
   const channel = (change, done = true) => {
     const { volume, pan, mute, solo } = track;
     send({ type: "setChannel", id: track.id, volume, pan, mute, solo, ...change, commit: done });
@@ -57,7 +57,8 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
   else if (action === "volume") channel({ volume: knobGain(value) }, commit);
   else if (action === "tempo") send({ type: "setBpm", bpm: Math.round(40 + value * 200) });
   else if (action === "shape") { send({ type: "setPadKnobs", id: track.id, pitch, values }); send({ type: "padWave", id: track.id, pitch }); audition(pitch, track); }
-  else if (action === "select") send({ type: "padWave", id: track.id, pitch });
+  else if (action === "resonator") { send({ type: "setResonator", id: track.id, values }); send({ type: "padWave", id: track.id, pitch }); audition(pitch, track); }
+  else if (action === "select") send({ type: "padWave", id: track.id, pitch, values, resonator });
   else if (action === "preset") {
     const at = presetOf(track).number - 1;
     const rows = kDrumPresets[at < 0 ? 0 : (at + step + kDrumPresets.length) % kDrumPresets.length][1];

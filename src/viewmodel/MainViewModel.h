@@ -59,6 +59,7 @@ private:
     void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);
     void setPadKnobs(const nlohmann::json& request);
+    void setResonator(const nlohmann::json& request);
     void publishPadWave(const nlohmann::json& request);
     void renamePad(const nlohmann::json& request);
     void removePad(const nlohmann::json& request);
