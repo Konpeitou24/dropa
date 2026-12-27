@@ -530,6 +530,32 @@ int main() {
         check(loud(0, 6000) && !loud(24000, 48000), "an auditioned note sounds at once and ends by itself");
     }
 
+    {
+        // 強さとペダル: 差し込み音源へ届き、途中からの再生でもペダルは踏んだままになる
+        struct Recorder : dropa::IInstrument {
+            std::vector<dropa::NoteEvent> got;
+            void prepare(double, int) override { got.reserve(16); }
+            void reset() override { got.clear(); }
+            void process(const dropa::NoteEvent* e, std::size_t n, float*, float*, int) noexcept override {
+                got.insert(got.end(), e, e + n);
+            }
+        };
+        const auto recorder = std::make_shared<Recorder>();
+        dropa::PlayNote pedal{0.0, 4.0, 0, 1}, soft{2.0, 2.5, 60, 1};
+        pedal.pedal = true;
+        soft.velocity = 0.25f;
+        dropa::Player player;
+        player.metronome().setBpm(120);
+        player.setInstruments({{1, recorder}});
+        player.setNotes({pedal, soft});
+        player.start(48000.0, 1.0);
+        std::vector<float> out(96000);
+        player.render(out.data(), 96000, 1);
+        const auto& got = recorder->got;
+        check(got.size() == 4 && got[0].pedal && got[0].on && got[1].velocity == 0.25f && got[3].pedal && !got[3].on,
+              "velocity and pedal reach the instrument");
+    }
+
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");
     return failures == 0 ? 0 : 1;
 }

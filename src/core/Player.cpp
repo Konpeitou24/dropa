@@ -3,22 +3,10 @@
 #include <algorithm>
 #include <cmath>
 
-#include "Drums.h"
-
 namespace dropa {
 namespace {
 
-constexpr double kTau = 6.283185307179586;
-constexpr double kAttack = 0.005;   // 秒
-constexpr double kDecay = 0.25;     // 秒
-constexpr double kSustain = 0.6;
-constexpr double kRelease = 0.08;   // 秒。ブツッと切れないようにする
-constexpr double kGain = 0.16;
-constexpr double kBassGain = 0.5;  // 808ベースの大きさ
 constexpr double kSmooth = 0.008;   // 秒。音量を変えた時になじませる
-constexpr float kDrumGain = 0.55f;
-constexpr double kChoke = 0.012;    // 秒。ハイハットを閉じた時
-constexpr double kHandStop = 0.06;  // 秒。シンバルを手で押さえた時
 
 // 音声スレッドだけが大きくし、画面側は読むと 0 に戻す
 void raise(std::atomic<float>& peak, float value) {
@@ -31,14 +19,6 @@ void raise(std::atomic<float>& peak, float value) {
 void Player::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
     metronome_.start(sampleRate, from);
-    voices_.fill(Voice{});
-    for (auto* list : {&slots_, &pendingSlots_}) {
-        for (auto& slot : *list) {
-            slot->instrument->prepare(sampleRate, kBlock);
-            slot->instrument->reset();
-            slot->eventCount = slot->heldCount = 0;
-        }
-    }
     for (auto& peak : peaks_) peak = 0.0f;
     for (auto& peak : output_) peak = 0.0f;
     for (auto& peak : truePeaks_) peak = 0.0f;
@@ -55,32 +35,63 @@ void Player::start(double sampleRate, double from) {
         retained_.clear();
         auditions_.reserve(kAuditions);
         pendingAuditions_.reserve(kAuditions);
-        for (const auto& [note, seconds] : pendingAuditions_) {
-            if (note.sample) retained_.insert(note.sample);
+        for (const Audition& audition : pendingAuditions_) {
+            if (audition.note.sample) retained_.insert(audition.note.sample);
         }
-        for (const auto* list : {&notes_, &pending_}) {
-            for (const PlayNote& n : *list) {
-                if (n.sample) retained_.insert(n.sample);
+        for (auto& [id, track] : registry_) {
+            for (const auto* list : {&track->renderer.notes(), &std::as_const(track->notes)}) {
+                for (const PlayNote& n : *list) {
+                    if (n.sample) retained_.insert(n.sample);
+                }
             }
+            track->renderer.start(sampleRate);
+            if (track->instrumentChanged && track->instrument) {
+                track->instrument->prepare(sampleRate, kBlock);
+                track->instrument->reset();
+            }
+            track->renderer.seek(from);
+            aim(*track);
+            track->strip.left = track->strip.toLeft;
+            track->strip.right = track->strip.toRight;
         }
     }
-    seekNotes(from);
+}
+
+Player::Lane& Player::lane(int id) {
+    auto& found = registry_[id];
+    if (!found) {
+        found = std::make_unique<Lane>(id);
+        found->renderer.start(sampleRate_);
+        pendingTracks_.clear();
+        for (auto& [key, value] : registry_) pendingTracks_.push_back(value.get());
+        tracksChanged_ = true;
+    }
+    return *found;
 }
 
 void Player::setNotes(std::vector<PlayNote> notes) {
+    std::map<int, std::vector<PlayNote>> byTrack;  // 並びは保たれる
+    for (PlayNote& n : notes) byTrack[n.track].push_back(std::move(n));
     std::lock_guard<std::mutex> lock(mutex_);
-    for (const PlayNote& n : notes) {
-        if (n.sample) retained_.insert(n.sample);
+    for (const auto& [id, list] : byTrack) {
+        lane(id);
+        for (const PlayNote& n : list) {
+            if (n.sample) retained_.insert(n.sample);
+        }
     }
-    pending_ = std::move(notes);
-    changed_ = true;
+    for (auto& [id, t] : registry_) {
+        const auto found = byTrack.find(id);
+        if (found != byTrack.end()) t->notes = std::move(found->second);
+        else t->notes.clear();
+        t->notesChanged = true;
+    }
 }
 
 void Player::audition(const PlayNote& note, double seconds) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (pendingAuditions_.size() >= kAuditions) return;
     if (note.sample) retained_.insert(note.sample);
-    pendingAuditions_.emplace_back(note, seconds);
+    pendingAuditions_.push_back({&lane(note.track), note, seconds});
 }
 
 void Player::setMix(Mix mix) {
@@ -91,18 +102,18 @@ void Player::setMix(Mix mix) {
 }
 
 void Player::setInstruments(const Instruments& instruments) {
-    std::vector<std::unique_ptr<Slot>> slots;
-    for (const auto& [track, instrument] : instruments) {
-        if (!instrument) continue;
-        instrument->prepare(sampleRate_, kBlock);
-        auto slot = std::make_unique<Slot>();
-        slot->instrument = instrument;
-        slot->strip.track = track;
-        slots.push_back(std::move(slot));
+    for (const auto& [id, instrument] : instruments) {
+        if (instrument) instrument->prepare(sampleRate_, kBlock);
     }
     std::lock_guard<std::mutex> lock(mutex_);
-    pendingSlots_ = std::move(slots);
-    slotsChanged_ = true;
+    for (const auto& [id, instrument] : instruments) {
+        if (instrument) lane(id);
+    }
+    for (auto& [id, t] : registry_) {
+        const auto found = instruments.find(id);
+        t->instrument = found == instruments.end() ? nullptr : found->second;
+        t->instrumentChanged = true;
+    }
 }
 
 Levels Player::takeLevels() {
@@ -122,15 +133,16 @@ Levels Player::takeLevels() {
     return levels;
 }
 
-// 今の Mix から、この音の目標の音量を決める
-void Player::aim(Voice& v) const {
-    v.channel = -1;
-    v.toLeft = v.toRight = mix_.channels.empty() ? 1.0f : 0.0f;  // 消したトラックの音は鳴らさない
+// 今の Mix から、このトラックの目標の音量を決める
+void Player::aim(Lane& t) const {
+    Strip& s = t.strip;
+    s.channel = -1;
+    s.toLeft = s.toRight = mix_.channels.empty() ? 1.0f : 0.0f;  // 消したトラックの音は鳴らさない
     for (std::size_t i = 0; i < mix_.channels.size(); ++i) {
-        if (mix_.channels[i].track != v.track) continue;
-        v.toLeft = mix_.channels[i].left;
-        v.toRight = mix_.channels[i].right;
-        v.channel = static_cast<int>(i);
+        if (mix_.channels[i].track != t.renderer.track()) continue;
+        s.toLeft = mix_.channels[i].left;
+        s.toRight = mix_.channels[i].right;
+        s.channel = static_cast<int>(i);
         break;
     }
 }
@@ -139,198 +151,62 @@ void Player::takePending() {
     // 音声スレッドは待たない。取れなければ次の回で受け取る
     std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
     if (!lock) return;
-    const bool newSlots = slotsChanged_;
-    if (newSlots) {
-        slots_.swap(pendingSlots_);
-        slotsChanged_ = false;
+    const bool newTracks = tracksChanged_;
+    if (newTracks) {
+        tracks_.swap(pendingTracks_);
+        tracksChanged_ = false;
     }
-    if (mixChanged_) {
+    const bool newMix = mixChanged_;
+    if (newMix) {
         mix_.channels.swap(pendingMix_.channels);
         mix_.master = pendingMix_.master;
         mixChanged_ = false;
-        for (Voice& v : voices_) aim(v);
-        for (auto& slot : slots_) aim(slot->strip);
     }
-    if (newSlots) {
-        for (auto& slot : slots_) {
-            aim(slot->strip);
-            slot->strip.left = slot->strip.toLeft;
-            slot->strip.right = slot->strip.toRight;
+    for (Lane* t : tracks_) {
+        const bool newInstrument = t->instrumentChanged;
+        if (newInstrument) {
+            t->renderer.swapInstrument(t->instrument);
+            t->instrumentChanged = false;
+        }
+        if (newMix || newTracks || newInstrument) {
+            aim(*t);
+            // 鳴っていないトラックは、なじませずに合わせる(次の音の出だしが欠けないように)
+            if (newInstrument || !t->renderer.sounding()) {
+                t->strip.left = t->strip.toLeft;
+                t->strip.right = t->strip.toRight;
+            }
+        }
+        if (t->notesChanged) {
+            t->renderer.swapNotes(t->notes);
+            t->notesChanged = false;
+            t->renderer.seek(metronome_.position());
         }
     }
     auditions_.swap(pendingAuditions_);
-    for (const auto& [note, seconds] : auditions_) {
-        if (Voice* voice = startVoice(note, 0)) voice->hold = seconds;
-    }
+    for (const Audition& a : auditions_) a.track->renderer.audition(a.note, a.seconds);
     auditions_.clear();
-    if (!changed_) return;
-    notes_.swap(pending_);  // 古い方の解放は、次の setNotes(画面側)で行われる
-    changed_ = false;
-    seekNotes(metronome_.position());
 }
 
-// position より前に始まる音は、鳴らし直さない
-void Player::seekNotes(double position) {
-    next_ = std::lower_bound(notes_.begin(), notes_.end(), position,
-                             [](const PlayNote& n, double p) { return n.start < p - 1e-9; }) -
-            notes_.begin();
-}
-
-// ハイハットを閉じたら、開いて鳴っている音を止める
-void Player::choke(const PlayNote& note) {
-    for (Voice& v : voices_) {
-        if (v.active && v.sample && v.track == note.track && drums::chokes(note.pitch, v.pitch)) {
-            v.fade = 1.0 / (kChoke * sampleRate_);
-        }
-    }
-}
-
-// 音源を差し込んだトラックの音は、そちらへ頼む
-bool Player::startOnInstrument(const PlayNote& note, int offset) {
-    for (auto& slot : slots_) {
-        if (slot->strip.track != note.track) continue;
-        if (slot->heldCount < slot->held.size()) {
-            slot->held[slot->heldCount++] = {note.end, note.pitch};
-            slot->push(offset, note.pitch, true);
-        }
-        return true;
-    }
-    return false;
-}
-
-void Player::releaseDue(double position, int offset) {
-    for (auto& slot : slots_) {
-        for (std::size_t i = 0; i < slot->heldCount;) {
-            if (position + 1e-9 < slot->held[i].first) {
-                ++i;
-                continue;
-            }
-            slot->push(offset, slot->held[i].second, false);
-            slot->held[i] = slot->held[--slot->heldCount];
-        }
-    }
-}
-
-void Player::playInstruments(int frames, float* left, float* right) {
-    for (auto& slot : slots_) {
-        std::fill_n(slot->left.begin(), frames, 0.0f);
-        std::fill_n(slot->right.begin(), frames, 0.0f);
-        slot->instrument->process(slot->events.data(), slot->eventCount, slot->left.data(), slot->right.data(), frames);
-        slot->eventCount = 0;
-        for (int i = 0; i < frames; ++i) {
-            offset_ = i;
-            // 壊れた値を返す音源があっても、ほかの音は止めない
-            const float l = std::isfinite(slot->left[i]) ? slot->left[i] : 0.0f;
-            const float r = std::isfinite(slot->right[i]) ? slot->right[i] : 0.0f;
-            mixVoice(slot->strip, l, r, left[i], right[i]);
-        }
-    }
-}
-
-Player::Voice* Player::startVoice(const PlayNote& note, int offset) {
-    if (note.sample) choke(note);
-    else if (startOnInstrument(note, offset)) return nullptr;
-    if (note.bass808) {  // 808 は一度に1音。前の音は短く消す
-        for (Voice& v : voices_) {
-            if (v.active && v.is808 && v.track == note.track) v.bass.cut();
-        }
-    }
-    // 空きが無ければ、一番古い音を止めて使う
-    Voice* voice = &voices_[0];
-    for (Voice& v : voices_) {
-        if (!v.active) {
-            voice = &v;
-            break;
-        }
-        if (v.age > voice->age) voice = &v;
-    }
-    const double frequency = 440.0 * std::pow(2.0, (note.pitch - 69) / 12.0);
-    *voice = {true, 0.0, frequency / sampleRate_, note.end, 0.0, 0.0, note.track};
-    voice->pitch = note.pitch;
-    if (note.sample) {
-        voice->sample = note.sample.get();
-        voice->step = note.sample->rate / sampleRate_;
-        voice->level = 1.0;
-        voice->stop = note.stop;
-    }
-    if (note.bass808) {
-        voice->is808 = true;
-        voice->bass.start(frequency, sampleRate_, note.knobs808);
-    }
-    aim(*voice);
-    voice->left = voice->toLeft;
-    voice->right = voice->toRight;
-    return voice;
-}
-
-void Player::synthSample(double position, float& left, float& right) {
-    for (Voice& v : voices_) {
-        if (!v.active) continue;
-        if (v.sample) {
-            v.active = sampleSample(v, position, left, right);
-            continue;
-        }
-        const bool held = v.hold > 0.0 ? v.age < v.hold : position + 1e-9 < v.end;
-        if (v.is808) {
-            const float sample = static_cast<float>(kBassGain) * v.bass.next(held);
-            mixVoice(v, sample, sample, left, right);
-            v.active = !v.bass.done();
-            v.age += 1.0 / sampleRate_;
-            continue;
-        }
-        if (held) {
-            v.level = v.age < kAttack ? v.age / kAttack
-                                      : kSustain + (1.0 - kSustain) * std::exp(-(v.age - kAttack) / kDecay);
-        } else {
-            v.level -= 1.0 / (kRelease * sampleRate_);
-            if (v.level <= 0.0) {
-                v.active = false;
-                continue;
-            }
-        }
-        const double w = kTau * v.phase;
-        const float sample = static_cast<float>(
-            kGain * v.level * (std::sin(w) + 0.3 * std::sin(2 * w) + 0.12 * std::sin(3 * w)));
-        mixVoice(v, sample, sample, left, right);
-        v.phase += v.step;
-        v.phase -= std::floor(v.phase);
-        v.age += 1.0 / sampleRate_;
-    }
-}
-
-// トラックの音量と左右を掛けて足し、メーターにも知らせる
-void Player::mixVoice(Voice& v, float sample_left, float sample_right, float& left, float& right) {
+// トラックの音を作り、音量と左右を掛けて足し、メーターにも知らせる
+void Player::mixTrack(Lane& t, const double* positions, int frames, float* left, float* right) {
+    std::array<float, kBlock> dryLeft, dryRight;
+    t.renderer.render(positions, frames, dryLeft.data(), dryRight.data());
+    Strip& s = t.strip;
     const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
-    v.left += (v.toLeft - v.left) * smooth;
-    v.right += (v.toRight - v.right) * smooth;
-    left += sample_left * v.left;
-    right += sample_right * v.right;
-    if (v.channel >= 0 && v.channel < static_cast<int>(kMeters)) {
-        float* bus = bus_.data() + static_cast<std::size_t>(v.channel) * 2 * kBlock;
-        bus[offset_] += sample_left * v.left;
-        bus[kBlock + offset_] += sample_right * v.right;
+    float* bus = s.channel >= 0 && s.channel < static_cast<int>(kMeters)
+                     ? bus_.data() + static_cast<std::size_t>(s.channel) * 2 * kBlock
+                     : nullptr;
+    for (int i = 0; i < frames; ++i) {
+        s.left += (s.toLeft - s.left) * smooth;
+        s.right += (s.toRight - s.right) * smooth;
+        const float l = dryLeft[i] * s.left, r = dryRight[i] * s.right;
+        left[i] += l;
+        right[i] += r;
+        if (bus) {
+            bus[i] += l;
+            bus[kBlock + i] += r;
+        }
     }
-}
-
-bool Player::sampleSample(Voice& v, double position, float& left, float& right) {
-    const Sample& s = *v.sample;
-    const std::size_t channels = s.channels == 2 ? 2 : 1;
-    const std::size_t frames = s.data.size() / channels;
-    const std::size_t at = static_cast<std::size_t>(v.cursor);
-    if (at >= frames) return false;
-    if (v.stop && v.fade == 0.0 && position + 1e-9 >= v.end) v.fade = 1.0 / (kHandStop * sampleRate_);
-    v.level -= v.fade;
-    if (v.level <= 0.0) return false;
-    const float t = static_cast<float>(v.cursor - at);
-    const auto read = [&](std::size_t channel) {
-        const float a = s.data[at * channels + channel];
-        const float b = at + 1 < frames ? s.data[(at + 1) * channels + channel] : 0.0f;
-        return (a + (b - a) * t) * kDrumGain * static_cast<float>(v.level);
-    };
-    mixVoice(v, read(0), read(channels - 1), left, right);
-    v.cursor += v.step;
-    v.age += 1.0 / sampleRate_;
-    return true;
 }
 
 void Player::meterChannels(int frames) {
@@ -373,15 +249,11 @@ void Player::render(float* interleaved, int frames, int channels) {
     while (frames > 0) {
         const int count = std::min(frames, kBlock);
         for (int i = 0; i < count; ++i) {
-            const double position = positions[i] = metronome_.position();
-            releaseDue(position, i);
-            while (next_ < notes_.size() && notes_[next_].start <= position + 1e-9) startVoice(notes_[next_++], i);
+            positions[i] = metronome_.position();
             mixLeft[i] = mixRight[i] = 0.0f;
-            offset_ = i;
-            synthSample(position, mixLeft[i], mixRight[i]);
             clicks[i] = metronome_.nextSample();
         }
-        playInstruments(count, mixLeft.data(), mixRight.data());
+        for (Lane* t : tracks_) mixTrack(*t, positions.data(), count, mixLeft.data(), mixRight.data());
         meterChannels(count);
         for (int i = 0; i < count; ++i) {
             float left = mixLeft[i], right = mixRight[i];

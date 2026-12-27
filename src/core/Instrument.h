@@ -3,11 +3,16 @@
 
 namespace dropa {
 
+// 打鍵の強さ(0〜1)。指定が無い時の値(MIDI の 100)。内蔵の音は、この強さで今までと同じ大きさになる
+constexpr float kDefaultVelocity = 100.0f / 127.0f;
+
 // 音を出す頼み。offset は、そのまとまりの先頭から数えたサンプル位置
 struct NoteEvent {
     int offset;
     int pitch;
     bool on;
+    float velocity = kDefaultVelocity;
+    bool pedal = false;  // true ならダンパーペダル。on が踏む/離す(pitch は使わない)
 };
 
 // 外部の音源の差し込み口。VST3 はこれを実装して Player に渡す
