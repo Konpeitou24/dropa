@@ -40,7 +40,7 @@ double curve(const Point (&points)[N], double pitch) {
 // 弦の硬さ(倍音が上へずれる量)
 constexpr Point kStiffness[] = {{21, 2.6e-4}, {36, 8e-5}, {48, 1.3e-4}, {60, 4e-4}, {72, 1.1e-3}, {84, 3e-3}, {96, 7e-3}, {108, 1.4e-2}};
 // 長く残る音が 60dB 下がるまでの秒数
-constexpr Point kRing[] = {{45, 1.0}, {57, 1.2}, {61, 0.95}, {69, 1.4}, {77, 0.5}, {85, 0.6}, {93, 0.75}};  // 音の伸びの直し(C7 の録音に合わせた)
+constexpr Point kRing[] = {{45, 1.0}, {57, 1.2}, {61, 0.95}, {69, 1.4}, {77, 0.58}, {85, 0.69}, {93, 0.86}};  // 音の伸びの直し(C7 の録音に合わせた)
 constexpr Point kSustain[] = {{21, 46.0}, {36, 35.0}, {48, 27.0}, {60, 17.5}, {72, 9.0}, {84, 3.4}, {96, 1.8}, {108, 1.0}};
 // ハンマーと弦の値(Chaigne と Askenfelt の測定に近い値)
 constexpr Point kStringMass[] = {{21, 0.09}, {36, 0.035}, {60, 0.0039}, {96, 0.00047}, {108, 0.00026}};  // kg
@@ -251,6 +251,8 @@ void Piano::strike(int pitch, float velocity) {
         // 低音は 1kHz より上の倍音が C7 より多く、ざらついて聞こえるので削る。弱く弾くほど多めに
         const double low = std::clamp((52 - pitch) / 7.0, 0.0, 1.0), above = std::clamp(std::log2(hz[n] / 700.0) / 1.8, 0.0, 1.0);
         amp[n] *= std::pow(10.0, -low * above * (11.0 - 4.0 * std::clamp((velocity - 0.45) / 0.55, 0.0, 1.0)) / 20.0);
+        // 低めの鍵は 200〜1000Hz の倍音が基音に迫ると、弦をはじいたような(ギターの)音になる。C7 は基音がずっと強い
+        if (n > 0) amp[n] *= std::pow(10.0, -7.0 * std::clamp((56 - pitch) / 11.0, 0.0, 1.0) * std::clamp((hz[n] - 130.0) / 90.0, 0.0, 1.0) * std::clamp((1500.0 - hz[n]) / 500.0, 0.0, 1.0) / 20.0);
         // 実際に鳴らす時と同じ刻みで、この力がその倍音をどれだけ揺らすかを測る
         const double c = std::cos(omega[n] / rate_), d = std::sin(omega[n] / rate_);
         double x = 0.0, y = 0.0, most = 0.0;
