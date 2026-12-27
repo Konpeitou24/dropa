@@ -148,6 +148,9 @@ int Piano::sounding() const {
     return static_cast<int>(std::count_if(voices_.begin(), voices_.end(), [](const Voice& v) { return v.active; }));
 }
 
+// 弦の音から削る低い方の境目(基音の何倍か)。高い鍵は胴の低い鳴りが C7 より多く残るので、少し高めにする
+static double lowCut(int pitch) { return 0.45 + 0.22 * std::clamp((pitch - 81) / 4.0, 0.0, 1.0); }
+
 void Piano::strike(int pitch, float velocity) {
     // 同じ鍵を打ち直したら、前の音は短く消す(弦は1組しか無い)
     for (Voice& v : voices_) {
@@ -330,7 +333,7 @@ void Piano::strike(int pitch, float velocity) {
     // 高い鍵は弦の音だけだと細い。C7 にある、基音より下の胴の「コツ」という鳴りを足す(高域通過と響板で削られる分は先に戻す)
     for (double f : {75.0, 115.0, 165.0, 235.0, 320.0}) {
         if (top <= 0.0) break;
-        const double fc = 0.45 * base, lost = (f * f + fc * fc) / (f * f);
+        const double fc = lowCut(pitch) * base, lost = (f * f + fc * fc) / (f * f);
         const double colour = std::clamp(boardGain(hz[0]) / boardGain(f), 0.1, 10.0);
         const double keep = std::exp(-kT60 / 0.3 / rate_), turn = 2.0 * kPi * f / rate_;
         const int k = count++;
@@ -397,7 +400,7 @@ void Piano::strike(int pitch, float velocity) {
     const float pan = static_cast<float>(std::clamp((pitch - 63) / 30.0, -0.45, 0.4));  // 弾く人の位置。低い鍵は左(量は C7 の録音に合わせた)
     v.left = std::sqrt(0.5f * (1.0f - pan));
     v.right = std::sqrt(0.5f * (1.0f + pan));
-    v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(0.45 * base, 0.2 * rate_) / rate_));
+    v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(lowCut(pitch) * base, 0.2 * rate_) / rate_));
     v.low1 = v.low2 = 0.0f;
     v.knock = static_cast<float>(0.03 * loud / peak);  // 叩いた力そのものが響板を鳴らす(打音)
 }
