@@ -452,6 +452,8 @@ int main() {
             check(sent->data.size() > plain->data.size(), "send adds the resonator tail");
             check(kit.setResonator(id, {0.9, 0.5, 0.5}) && !kit.setResonator(id, {0.9, 0.5, 0.5}) && dropa::drums::padSound(kit.tracks()[0], 36)->data.size() > sent->data.size(), "resonator decay lengthens the tail");
             check(dropa::drums::peaks(*plain, 8).size() == 16, "waveform columns");
+            kit.setPadKnobs(id, 36, {0.5, 0.5, 0.0, 1.0, 1.0, 0.0, 0.7, 0.4});
+            check(dropa::drums::padSound(kit.tracks()[0], 36)->data != plain->data, "mod bends the pitch");
             check(kit.setPadKnobs(id, 36, dropa::kFlatKnobs) && kit.tracks()[0].padKnobs.empty(), "back to flat forgets the knobs");
         }
         for (const int pitch : {52, 54, 55, 81, 82}) {

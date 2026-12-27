@@ -38,11 +38,20 @@ void resonate(std::vector<float>& data, int channels, int rate, double send, con
 }  // namespace
 
 SamplePtr shaped(const Sample& source, const PadKnobs& knobs, const Resonator& resonator) {
-    const auto [level, pitch, attack, decay, release, send] = knobs;
+    const auto [level, pitch, attack, decay, release, send, amount, speed] = knobs;
     const int channels = std::max(1, source.channels);
     const std::size_t frames = source.data.size() / channels;
     const double step = std::pow(2.0, (pitch - 0.5) * 2.0);  // ±12 半音(読む速さを変える)
-    const std::size_t whole = static_cast<std::size_t>(frames / step);
+    // MOD: 音の高さを揺らす。AMOUNT で幅(最大 ±2 オクターブ)、RATE で速さ(1〜2000Hz。速いと金属のような音になる)
+    std::vector<double> moved;  // 揺らす時の、1 粒ごとの読む位置
+    if (amount > 0.001) {
+        const double swing = amount * amount * 2.0;
+        const double turn = 6.283185307179586 * std::pow(2000.0, speed) / source.rate;
+        for (double at = 0.0; at < static_cast<double>(frames) && moved.size() < frames * 8; at += step * std::pow(2.0, swing * std::sin(turn * moved.size()))) {
+            moved.push_back(at);
+        }
+    }
+    const std::size_t whole = moved.empty() ? static_cast<std::size_t>(frames / step) : moved.size();
     // RELEASE: 余韻をどこで消すか。右いっぱいは最後まで
     const std::size_t length = release >= 0.999 ? whole : std::max<std::size_t>(1, static_cast<std::size_t>(whole * (0.04 + 0.96 * release * release)));
     const double tail = release >= 0.999 ? 0.0 : length * 0.35;  // 終わりの方を滑らかに消す
@@ -60,7 +69,7 @@ SamplePtr shaped(const Sample& source, const PadKnobs& knobs, const Resonator& r
 
     for (int c = 0; c < channels; ++c) {
         for (std::size_t i = 0; i < length; ++i) {
-            const double at = i * step;
+            const double at = moved.empty() ? i * step : moved[i];
             const std::size_t a = static_cast<std::size_t>(at);
             const std::size_t b = std::min(a + 1, frames - 1);
             const double t = at - a;

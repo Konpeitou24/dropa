@@ -66,18 +66,18 @@ function createDrumLcd() {
     text(title, 3, 18, 2);
     text(info.source, 3, 36);
     // 波形: 中心線と、列ごとの最小から最大まで
-    const middle = 66, half = 20, peaks = info.peaks ?? [];
+    const middle = 61, half = 18, peaks = info.peaks ?? [];
     const top = Math.max(0.05, ...peaks.map(Math.abs));
     for (let x = 0; x < kWide; x += 1) {
       const i = Math.floor((x * peaks.length) / 2 / kWide) * 2;
       const high = Math.round(((peaks[i + 1] ?? 0) / top) * half), low = Math.round(((peaks[i] ?? 0) / top) * half);
       put(x, middle - high, 1, high - low + 1);
     }
-    put(0, 89, kWide, 1);
+    put(0, 81, kWide, 1);
     info.values.forEach(([label, value], i) => {
-      const x = 2 + i * 33;
-      text(label, x, 94);
-      text(value, x + width(label), 94);
+      const x = 6 + (i % 4) * 50, y = 85 + Math.floor(i / 4) * 10;  // 上の段は音、下の段は形
+      text(label, x, y);
+      text(value, x + width(label) + 3, y);
     });
   }
   return { node: canvas, draw };

@@ -24,7 +24,7 @@ const kDrumIcons = (() => {
     shaker: `<rect x="8" y="3" width="8" height="18" rx="4" transform="rotate(35 12 12)"/><path d="M3 8l2 1.500M2.500 12.500H5M21 16l-2-1.500M21.500 11.500H19"/>`,
     tambourine: `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.500"/><circle class="fill" cx="12" cy="4.800" r="1.500"/><circle class="fill" cx="18.300" cy="15.600" r="1.500"/><circle class="fill" cx="5.700" cy="15.600" r="1.500"/>`,
     custom: `<path d="M3 10v4M7 6v12M11 3v18M15 8v8M19 5v14M22.500 11v2"/>`,
-    din: `<circle cx="12" cy="12" r="9"/><circle class="fill" cx="6.500" cy="12" r="1.200"/><circle class="fill" cx="8.100" cy="8.100" r="1.200"/><circle class="fill" cx="12" cy="6.500" r="1.200"/><circle class="fill" cx="15.900" cy="8.100" r="1.200"/><circle class="fill" cx="17.500" cy="12" r="1.200"/>`,
+    din: `<circle cx="12" cy="12" r="9"/><circle class="fill" cx="6.500" cy="12" r="1.200"/><circle class="fill" cx="8.100" cy="8.100" r="1.200"/><circle class="fill" cx="12" cy="6.500" r="1.200"/><circle class="fill" cx="15.900" cy="8.100" r="1.200"/><circle class="fill" cx="17.500" cy="12" r="1.200"/><path d="M10.500 21v-3.500h3V21"/>`,
     unplugged: `<path d="M3 21l4-4M6 14l4 4a3 3 0 0 0 4-4l-4-4a3 3 0 0 0-4 4ZM21 3l-4 4M18 10l-4-4a3 3 0 0 1 4-2l2 2a3 3 0 0 1-2 4Z"/>`,
     power: `<path d="M12 3v8"/><path d="M7 6.500a8 8 0 1 0 10 0"/>`,
     rec: `<circle class="fill" cx="12" cy="12" r="6.500"/>`,
@@ -43,5 +43,20 @@ function drumIcon(name) {
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.classList.add("drum-icon");
   svg.innerHTML = kDrumIcons[name] ?? kDrumIcons.custom;
+  return svg;
+}
+
+// ロゴ「dropa drum」(自作の字形)。同じ太さの線と正円だけで組み、o の中には「Drop」のしずくを置く
+function drumWordmark() {
+  const bowl = (x) => `M${x - 38} 100a38 38 0 1 0 76 0a38 38 0 1 0-76 0`;
+  const d = (x) => `${bowl(x)}M${x + 38} 0V150`;
+  const r = (x) => `M${x} 150V50M${x} 100a38 38 0 0 1 38-38h8`;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 -2 986 200");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "dropa drum");
+  svg.classList.add("drum-wordmark");
+  svg.innerHTML = `<path d="${d(50)}${r(126)}${bowl(226)}M300 50V196${bowl(338)}${bowl(450)}M488 50V150${d(590)}${r(666)}M738 50V100a38 38 0 0 0 76 0M814 50V150M852 150V50M852 92a30 30 0 0 1 60 0V150M912 92a30 30 0 0 1 60 0V150"/>`
+    + `<path class="fill" d="M226 79C234 90 241 98 241 106a15 15 0 0 1-30 0C211 98 218 90 226 79Z"/>`;
   return svg;
 }

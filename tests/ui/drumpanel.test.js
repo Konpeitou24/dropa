@@ -41,7 +41,7 @@ test("the drum sampler has its own window: the card and the roll button open it,
     for (const action of ["power", "preset", "play", "rec", "select"]) assert.match(await sent(), new RegExp(`"action":"${action}"`));
     await panel.locator(".drum-pk3 .drum-knob").focus();
     await panel.keyboard.press("ArrowDown");
-    assert.match(await sent(), /"action":"shape","id":2,"pitch":36,"values":\[0.5,0.5,0,0.96,1,0\]/);
+    assert.match(await sent(), /"action":"shape","id":2,"pitch":36,"values":\[0.5,0.5,0,0.96,1,0,0,0.5\]/);
     await panel.locator(".drum-rk2 .drum-knob").focus();
     await panel.keyboard.press("ArrowUp");
     assert.match(await sent(), /"action":"resonator"/);

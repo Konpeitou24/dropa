@@ -39,6 +39,18 @@ const vec3 GOLD = vec3(0.83, 0.74, 0.55);
 const vec3 RED = vec3(1.0, 0.34, 0.12);
 
 ` + kDrumKnobShader + `
+// 大きさ・角度・位置の違う円を重ねた模様。o は模様の中心からの位置(vw)
+float groove(vec2 o, float turn, float away, float radius) {
+    float a = radians(turn);
+    return smoothstep(0.13, 0.03, abs(length(o - vec2(cos(a), sin(a)) * away) - radius));
+}
+float circles(vec2 o) {
+    float line = max(groove(o, 0.0, 0.0, 4.2), groove(o, 0.0, 0.0, 15.2));
+    for (int i = 0; i < 6; i++) line = max(line, groove(o, 60.0 * float(i), 6.4, 7.8));
+    for (int i = 0; i < 3; i++) line = max(line, groove(o, 120.0 * float(i) - 90.0, 3.0, 12.0));
+    for (int i = 0; i < 5; i++) line = max(line, groove(o, 72.0 * float(i) + 17.0, 11.6, 3.4));
+    return line;
+}
 void main() {
     vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
     // 左は黒、右は金。境目はゆるい S 字
@@ -47,8 +59,11 @@ void main() {
     float hair = noise(vec2(p.x * 0.015, p.y * 1.3)) - 0.5 + (noise(vec2(p.x * 0.06, p.y * 2.7)) - 0.5) * 0.5;
     float sweep = exp(-pow((p.x - p.y * 0.8 - size.x * 0.62) / (size.x * 0.16), 2.0));
     vec3 gold = GOLD + hair * 0.09 + sweep * 0.13 - p.y / size.y * 0.1;
-    float ring = length(p - vec2(81.5 * unit, 41.75 * unit));
-    gold += 0.09 * smoothstep(0.8, 0.0, abs(mod(ring, 4.2 * unit) - 2.1 * unit) - 0.4) * smoothstep(24.0 * unit, 6.0 * unit, ring);
+    vec2 core = (p - vec2(80.0, 37.0) * unit) / unit;   // 共鳴器の下の幾何学模様(彫った溝と、その下の縁の光)
+    if (dot(core, core) < 260.0) {
+        gold *= 1.0 - 0.3 * circles(core);
+        gold += 0.13 * circles(core - vec2(0.0, 0.14));
+    }
     vec3 c = mix(black, gold, smoothstep(split - 0.8, split + 0.8, p.x));
     c *= 1.0 - 0.5 * cover(abs(p.x - split) - 0.12 * unit);
     if (p.x < split) c *= 1.0 - 0.6 * exp(-(split - p.x) / (0.8 * unit));
@@ -122,17 +137,35 @@ void main() {
             c = mix(c, mix(vec3(0.74, 0.72, 0.82), vec3(1.0, 0.55, 0.35), max(glow, state)), cover(length(dot_) - 0.26 * unit) * inside);
         } else if (kind == 7) {   // 段を足す場所と空き(まだ何も印刷していないキー)
             c = mix(c, vec3(0.67, 0.66, 0.62), 0.55 * cover(rbox(q, b, 0.25 * unit)) * inside);
-        } else if (kind == 5) {   // MIDI IN の端子(5ピン DIN)
-            float radius = b.x, d = length(q);
-            c *= 1.0 - 0.5 * exp(-max(length(q - vec2(0.2, 0.6) * unit) - radius, 0.0) / (0.5 * unit));
-            c = mix(c, bevel(q, vec2(radius), radius, 0.7 * unit, 1.0, vec3(0.78, 0.79, 0.8), 0.8), cover(d - radius));
-            c = mix(c, vec3(0.03), cover(d - radius * 0.76));
-            c = mix(c, bevel(q, vec2(radius * 0.64), radius * 0.64, 0.4 * unit, -0.6, vec3(0.15, 0.155, 0.17), 0.1), cover(d - radius * 0.64));
-            for (int n = 0; n < 5; n++) {
-                float a = radians(180.0 - 45.0 * float(n));
-                c = mix(c, vec3(0.0), cover(length(q - vec2(cos(a), sin(a)) * radius * 0.4) - radius * 0.085));
+        } else if (kind == 5) {   // MIDI IN: パネルに埋まった DIN 5ピン(180°)の受け口。出っ張らない
+            float R = b.x, d = length(q);
+            c = mix(c, vec3(0.01), cover(d - R));                                     // パネルの穴
+            c += 0.22 * cover(abs(d - R - 0.07 * unit) - 0.06 * unit) * smoothstep(0.0, 1.0, q.y / R);  // 穴の下の縁に当たる光
+            float brush = noise(vec2(atan(q.y, q.x) * 3.0, d * 1.6)) - 0.5;
+            vec3 rim = vec3(0.56, 0.57, 0.58) - 0.22 * q.y / R * -1.0 + brush * 0.14;  // 面と同じ高さの薄い金属の輪
+            c = mix(c, rim, cover(abs(d - R * 0.9) - R * 0.045));
+            vec3 face = vec3(0.066, 0.068, 0.073) + (noise(p * 1.6) - 0.5) * 0.02;
+            face *= 0.45 + 0.55 * smoothstep(-1.0, 0.1, q.y / R);                       // 奥まっているので上は影
+            c = mix(c, face, cover(d - R * 0.76));
+            c += 0.09 * cover(abs(d - R * 0.66) - R * 0.018) * (0.4 + 0.6 * smoothstep(-0.6, 0.8, q.y / R));  // 内側の段
+            float key = rbox(q - vec2(0.0, 0.66 * R), vec2(0.15, 0.2) * R, 0.03 * R);   // 下の位置決めの溝
+            c = mix(c, vec3(0.012), cover(key));
+            c += 0.13 * cover(abs(key) - 0.02 * R) * step(0.56 * R, q.y) * cover(d - R * 0.76);
+            for (int n = 0; n < 5; n++) {                                              // 45° おきの穴が上半分に並ぶ
+                float a = radians(180.0 + 45.0 * float(n));
+                vec2 h = q - vec2(cos(a), sin(a)) * R * 0.44;
+                c += 0.3 * cover(abs(length(h) - R * 0.14) - R * 0.022) * smoothstep(-1.0, 1.0, h.y / (R * 0.1));
+                c = mix(c, vec3(0.0), cover(length(h) - R * 0.12));
             }
-            c += RED * (state > 0.5 ? 0.9 : 0.0) * exp(-abs(d - radius * 0.7) / (0.18 * unit));
+            for (int n = 0; n < 11; n++) {                                             // 抜き差しで付く細かい傷
+                float k = float(n);
+                float at = k * 2.4 + 0.7, far = R * (0.62 + 0.55 * fract(k * 0.37));
+                vec2 from = vec2(cos(at), sin(at)) * far, run = vec2(cos(at * 2.3 + k), sin(at * 2.3 + k)) * R * (0.1 + 0.22 * fract(k * 0.61));
+                vec2 w = q - from;
+                float line = length(w - run * clamp(dot(w, run) / dot(run, run), 0.0, 1.0));
+                c += (0.12 + 0.16 * fract(k * 0.83)) * smoothstep(0.09 * unit, 0.02 * unit, line);
+            }
+            c += RED * (state > 0.5 ? 0.55 : 0.0) * exp(-abs(d - R * 0.76) / (0.14 * unit));
         } else if (kind == 6 || kind == 10) {   // 閉じる / 電源(音が出る時は赤いふち)
             c *= 1.0 - 0.45 * exp(-max(length(q - vec2(0.1, 0.4) * unit) - b.x, 0.0) / (0.4 * unit));
             c = mix(c, bevel(q, b, b.x, 0.6 * unit, 1.0, vec3(0.14, 0.14, 0.15), 0.5), cover(length(q) - b.x));
