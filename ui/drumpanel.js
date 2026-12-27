@@ -9,8 +9,8 @@ function drumState(track) {
   return {
     type: "state", kind: "drum", id: track.id,
     color: (style && getComputedStyle(style).getPropertyValue("--tc").trim()) || "#d98f6b",
-    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1] })),
-    text: { load: t("drum.load"), reset: t("drum.reset"), builtin: t("drum.builtin"), close: t("roll.close"),
+    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1] })),
+    text: { load: t("drum.panelLoad"), reset: t("drum.panelReset"), close: t("roll.close"),
       tooLong: t("error.sampleLong"), broken: t("error.sample") },
   };
 }

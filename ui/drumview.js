@@ -22,19 +22,20 @@ function createDrumView(host) {
   logo.src = "icon.svg";
   logo.alt = "";
   const close = button("drum-close", () => host.close());
-  close.textContent = "×";
+  close.append(drumIcon("close"));
   head.append(logo, make("b", "", "Dropa"), make("small", "", "DRUM SAMPLER"), close);
 
   const screen = make("section", "drum-screen");
-  const name = make("b"), file = make("span"), bars = make("div", "drum-wave");
-  for (let i = 0; i < 32; i++) bars.append(make("i"));
-  screen.append(name, file, bars);
+  const art = make("div", "drum-art"), name = make("b"), file = make("span");
+  screen.append(art, name, file);
   const input = make("input");
   input.type = "file";
   input.accept = ".wav,.mp3,.flac,.ogg,audio/*";
   input.hidden = true;
   const load = button("drum-load", () => { input.value = ""; input.click(); });
   const reset = button("drum-reset", () => host.reset(picked));
+  load.append(drumIcon("load"));
+  reset.append(drumIcon("reset"));
   const tools = make("div", "drum-tools");
   tools.append(load, reset, input);
   const grid = make("div", "drum-grid");
@@ -57,29 +58,33 @@ function createDrumView(host) {
   function showPicked() {
     const pad = padOf(picked);
     name.textContent = pad?.name ?? "";
-    file.textContent = pad?.file ?? state.text.builtin;
+    file.textContent = pad?.file ?? "";
     reset.disabled = !pad?.file;
+    art.replaceChildren(drumIcon(pad?.key));
     for (const cell of grid.children) cell.classList.toggle("picked", Number(cell.dataset.pitch) === picked);
-    // 画面の棒は、パッドごとに決まった形(減衰する波)
-    [...bars.children].forEach((bar, i) => {
-      bar.style.height = `${Math.max(6, 100 * Math.exp(-i / (6 + (picked % 7) * 2)) * (0.55 + 0.45 * Math.abs(Math.sin(i * (picked % 5 + 1.3)))))}%`;
-    });
   }
 
   function hit(pitch) {
     picked = pitch;
     showPicked();
     const cell = [...grid.children].find((other) => Number(other.dataset.pitch) === pitch);
-    cell?.animate([{ background: "var(--tc)", color: "#141518" }, {}], { duration: 220, easing: "ease-out" });
+    cell?.animate([{ filter: "brightness(2)", transform: "scale(0.95)" }, {}], { duration: 160, easing: "ease-out" });
+    art.animate([{ transform: "scale(1.18)" }, {}], { duration: 180, easing: "ease-out" });
     host.hit(pitch);
   }
+
+  // ファイルを窓へ持ってきた時と、離れた・落とした時
+  const taking = (on) => node.classList.toggle("taking", on);
+  node.addEventListener("dragover", (event) => { event.preventDefault(); taking(true); });
+  node.addEventListener("dragleave", (event) => { if (!node.contains(event.relatedTarget)) taking(false); });
+  node.addEventListener("drop", (event) => { event.preventDefault(); taking(false); });
 
   function show(next) {
     state = next;
     node.style.setProperty("--tc", next.color);
-    load.textContent = next.text.load;
-    reset.textContent = next.text.reset;
-    close.title = next.text.close;
+    load.dataset.tip = next.text.load;
+    reset.dataset.tip = next.text.reset;
+    for (const [node, label] of [[load, next.text.load], [reset, next.text.reset], [close, next.text.close]]) node.setAttribute("aria-label", label);
     // 低い楽器ほど下の段に置く(実機のパッドと同じ並び)
     const pads = [...next.pads].sort((a, b) => a.pitch - b.pitch);
     const rows = Math.max(2, Math.min(4, Math.ceil(pads.length / 4)));
@@ -93,8 +98,9 @@ function createDrumView(host) {
         if (!pad) { cells.push(make("span", "drum-empty")); continue; }
         const cell = button(pad.file ? "drum-pad own" : "drum-pad", () => {});
         cell.dataset.pitch = pad.pitch;
-        cell.title = pad.file ?? pad.name;
-        cell.append(make("span", "", pad.name));
+        const mark = drumIcon("load");
+        mark.classList.add("drop-mark");
+        cell.append(drumIcon(pad.key), mark, make("span", "", pad.name));
         cell.addEventListener("pointerdown", (event) => { if (event.button === 0) hit(pad.pitch); });
         cell.addEventListener("dragover", (event) => { event.preventDefault(); cell.classList.add("dropping"); });
         cell.addEventListener("dragleave", () => cell.classList.remove("dropping"));
