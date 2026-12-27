@@ -45,6 +45,18 @@ body:not(.has-project)[data-area="work"] #nav-pages { display: none; }
 .cache-wait { padding: 0 0.5rem; }
 #cache-clear:disabled { opacity: 0.3; }
 [data-cache-mode][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* ライセンス: 右端のアイコンから。名前を押すと全文が開く */
+#settings-tabs [data-section="license"] { margin-left: auto; }
+#settings-tabs [data-section="license"] svg { width: 1.1rem; height: 1.1rem; display: block; }
+#licenses { grid-column: 1 / -1; max-width: 46rem; }
+#licenses summary { display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem 0.5rem; border-radius: 0.25rem; cursor: pointer; list-style: none; }
+#licenses summary::-webkit-details-marker { display: none; }
+#licenses summary::before { content: ""; width: 0.35rem; height: 0.35rem; border: solid currentColor; border-width: 1.5px 1.5px 0 0; opacity: 0.6; transform: rotate(45deg); transition: transform 0.1s var(--ease); }
+#licenses details[open] > summary::before { transform: rotate(135deg); }
+#licenses summary:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+#licenses summary span { flex: 1; }
+#licenses summary small { padding: 0 0.45rem; border-radius: 1rem; font-size: var(--fs-s); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+#licenses pre { padding: 0.4rem 0.6rem 0.7rem 1.45rem; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--fs-s); line-height: 1.5; opacity: 0.8; user-select: text; }
 /* 操作の割り当て: 右の欄を押して、使いたいキーを押す */
 .key-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.1rem 0.5rem; border-radius: 0.25rem; }
 .key-chip { min-width: 7rem; padding: 0.05rem 0.5rem; border-radius: 0.25rem; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); background: var(--bg); white-space: nowrap; }
