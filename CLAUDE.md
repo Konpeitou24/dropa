@@ -22,11 +22,14 @@
 - 相手の担当のファイルは直さない。共有しやすいファイル(`ui/index.html`、`ui/lang.ja.js`、`build.bat`、`src/viewmodel/`、
   `src/core/Project.*`、`tests/viewmodel_test.cpp`)は、必要な分だけ小さく足す。
 - `Dropa-thread-B` のビルドは、終わっても自動で開かない(どちらの画面か分からなくなるため)。
-- **区切りの合図(音の担当)**: テストと PC のビルドが通って一区切りついたら、件名を `OK: ` で始めるコミットを push する
-  (入れる変更が無ければ `git commit --allow-empty`)。途中の push には付けない。
-- **まとめ(画面の担当)**: 依頼を受けるたび、最初に `git fetch origin audio`。まだ入れていない `OK:` があれば、
-  その地点まで(後ろの途中分は入れない)を `ui` に取り込み、テストして `C:\pg\ws\Dropa` でビルドする。
-  通ったら `ui` を `develop` に取り込んで両方 push する(利用者の確認は待たない)。通らなければ `develop` に触らず伝える。
+- **区切りの合図(音の担当)**: テストと PC のビルドが通って一区切りついたら、`audio` → `develop` の Pull Request を作る。
+  本文に「変更」「確認」(未確認の点も)「確認してほしいこと」を書く。開いている間は、途中の分を `audio` に push しない
+  (PR の中身が変わるため)。直しを頼まれた時は、直して同じ PR に push する。
+- **まとめ(画面の担当)**: 依頼を受けるたび、最初に開いている PR を確認する
+  (`gh api 'repos/Konpeitou24/dropa/pulls?state=open'`)。本文と差分を見て、取り込むかを判断する(利用者の確認は待たない)。
+  取り込む時は PR の内容を `ui` にマージし、テストして `C:\pg\ws\Dropa` でビルドする。通ったら `ui` を `develop` に
+  取り込んで両方 push する(GitHub 側で PR は自動で Merged になる)。テストとビルドが通らない、または直しが要る時は
+  `develop` に触らず、PR にコメントして利用者にも伝える。
 - `develop` が進んだら、音の担当は `git merge origin/develop` して自分のフォルダーへ反映し直す。
 - `develop` → `main` は、利用者が確認して「main に上げて」と言った時だけ。`ui` と `audio` は `develop` を元にする。
 - 始める時は `git fetch` してから。PC のフォルダーは git ではないので、リポジトリが正。
