@@ -19,7 +19,8 @@ private:
     static constexpr int kVoices = 48;
     static constexpr int kPartials = 56;
     static constexpr int kStrings = 3;
-    static constexpr int kOsc = kPartials * kStrings;
+    static constexpr int kPhantoms = 32;  // 強く弾いた低音に現れる、倍音同士の和の高さ
+    static constexpr int kOsc = kPartials * kStrings + kPhantoms;
     static constexpr int kForce = 512;   // ハンマーが触れている間の力(サンプル数の上限)
     static constexpr int kBoard = 192;   // 響板の共鳴の数
     static constexpr int kLines = 8;     // 部屋の響きを作る遅延の本数

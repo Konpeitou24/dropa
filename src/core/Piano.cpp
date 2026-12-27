@@ -172,7 +172,7 @@ void Piano::strike(int pitch, float velocity) {
     }
 
     // 倍音ごとの響板への伝わり方と、全体の大きさ
-    double amp[kPartials], total = 0.0, peak = 1e-9;
+    double amp[kPartials], heard[kPartials] = {}, total = 0.0, peak = 1e-9;
     for (int i = 0; i < v.forceLength; ++i) peak = (std::max)(peak, static_cast<double>(v.force[i]));
     for (int n = 0; n < partials; ++n) {
         const double bridge = (n + 1) * base / hz[n];
@@ -188,8 +188,8 @@ void Piano::strike(int pitch, float velocity) {
             most = (std::max)(most, std::hypot(x, y));
         }
         // 高い鍵は、触れている間の揺れの方が大きいことがある。その分も大きさに数える
-        const double heard = amp[n] * (std::max)(std::hypot(x, y), 0.6 * most);
-        total += heard * heard;
+        heard[n] = amp[n] * (std::max)(std::hypot(x, y), 0.6 * most);
+        total += heard[n] * heard[n];
     }
     const double loud = std::pow(hard, 1.25);
     const double treble = std::pow(2.0, std::clamp(pitch - 60, 0, 48) / 36.0);  // 高い鍵は小さく聞こえるので足す
@@ -221,6 +221,24 @@ void Piano::strike(int pitch, float velocity) {
             v.gain[k] = static_cast<float>(amp[n] * level * unison[string][1]);
             v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) * (1.0 + hz[n] / 3000.0) / rate_));
         }
+    }
+    // 幽霊倍音: 弦の張りが揺れるせいで、2つの倍音を足した高さも鳴る。低中音を強く弾くほど目立つ
+    const int phantoms = pitch < 66 ? (std::min)(kPhantoms, partials - 1) : 0;
+    for (int i = 0; i < phantoms; ++i) {
+        const int m = i / 2, n = m + 1 + i % 2;  // となり同士と、1つ飛び
+        if (n >= partials) continue;
+        const double f = hz[m] + hz[n];
+        if (f > 0.45 * rate_ || f > 15000.0) continue;
+        const double loss = 2.0 * kT60 / (sustain * 0.6) + 2.2e-7 * (hz[m] * hz[m] + hz[n] * hz[n]);
+        const double keep = std::exp(-loss / rate_), turn = 2.0 * kPi * f / rate_;
+        const int k = count++;
+        v.re[k] = 1.0f;
+        v.im[k] = 0.0f;
+        v.cos[k] = static_cast<float>(keep * std::cos(turn));
+        v.sin[k] = static_cast<float>(keep * std::sin(turn));
+        v.push[k] = 0.0f;
+        v.gain[k] = static_cast<float>(0.32 * loud * level * std::sqrt(heard[m] * heard[n]));
+        v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) * (1.0 + f / 3000.0) / rate_));
     }
     for (; count % 4 != 0; ++count) v.re[count] = v.im[count] = v.cos[count] = v.sin[count] = v.push[count] = v.gain[count] = v.damper[count] = 0.0f;
     v.count = count;
