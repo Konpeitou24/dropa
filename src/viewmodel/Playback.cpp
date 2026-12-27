@@ -24,8 +24,9 @@ void MainViewModel::publishMeters() {
                     {"truePeak", {{"tracks", levels.channelsTrue}, {"master", {levels.leftTrue, levels.rightTrue}}}}}.dump());
 }
 
-void MainViewModel::togglePlay() {
+void MainViewModel::togglePlay(int track) {
     if (playing_) return stopPlayback();
+    if (track > 0) audio_.setCacheTrack(track);
     audio_.setBpm(project_->bpm);
     audio_.setClickEnabled(metronome_);
     audio_.setNotes(schedule(*project_));
@@ -58,12 +59,13 @@ void MainViewModel::tick() {
         return publishError("audio");
     }
     publishMeters();
-    if (audio_.beat() != sentBeat_) publishTransport();  // 拍が変わった時だけ送る
+    if (audio_.beat() != sentBeat_ || audio_.loading() != sentLoading_) publishTransport();  // 変わった時だけ送る
 }
 
 void MainViewModel::publishTransport() {
     sentBeat_ = playing_ ? audio_.beat() : static_cast<long long>(startBeat_);
-    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
+    sentLoading_ = playing_ ? audio_.loading() : -1;
+    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"loading", sentLoading_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
 }
 
 // 打ち込み中の試し聞き。再生と同じ音源・同じ音量で鳴らす(ミュートとソロは効かせない)

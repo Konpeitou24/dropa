@@ -15,8 +15,8 @@
 |---|---|---|
 | `main` | 利用者が確認した版だけ(公開の版) | ― |
 | `develop` | 両方の作業をまとめた版(テストと PC のビルドが通ったもの) | ― |
-| `ui` | 画面(音源の一覧、トラックの種類、見た目) | `C:\pg\ws\Dropa` |
-| `audio` | 音の処理(トラックごとの音作り、VST3、先読み) | `C:\pg\ws\Dropa-thread-B` |
+| `ui` | 画面(音源の一覧、トラックの種類、見た目)、先読みレンダリング(`src/core/Lookahead.*` と Player の先読み部分) | `C:\pg\ws\Dropa` |
+| `audio` | 音の処理(トラックごとの音作り、VST3、内蔵音源) | `C:\pg\ws\Dropa-thread-B` |
 
 - 担当のブランチだけに commit / push する。`Dropa-thread-B` のビルドは `Dropa-thread-B.exe` になる。
 - 相手の担当のファイルは直さない。共有しやすいファイル(`ui/index.html`、`ui/lang.ja.js`、`build.bat`、`src/viewmodel/`、

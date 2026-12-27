@@ -19,6 +19,8 @@ public:
     virtual void setNotes(std::vector<PlayNote> notes) = 0;  // 鳴らす音。再生中でも差し替えられる
     virtual void setMix(Mix mix) = 0;                      // 音量など。再生中でも差し替えられる
     virtual Levels takeLevels() = 0;                        // メーター用
+    virtual void setCacheTrack(int) {}                      // このトラックを先読みして鳴らす
+    virtual int loading() const { return -1; }              // 先読み待ちなら 0〜99
     // 打ち込み中の試し聞き。再生の有無に関係なく、seconds 秒だけ押さえて鳴らす
     virtual void audition(const PlayNote& note, double seconds, Mix mix) = 0;
 };

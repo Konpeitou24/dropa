@@ -1,3 +1,4 @@
+#include <string>
 #include "WasapiEngine.h"
 
 #include <windows.h>
@@ -70,6 +71,8 @@ bool fill(Output& out, Player& source) {
 bool WasapiEngine::play(double from) {
     stop();
     quit_ = false;
+    pressed_ = GetTickCount64();
+    soundAfter_ = -1;
     player_.start(kSampleRate, from);
     std::promise<bool> started;
     std::future<bool> result = started.get_future();
@@ -85,6 +88,12 @@ void WasapiEngine::stop() {
     quit_ = true;
     if (thread_.joinable()) thread_.join();
     playing_ = false;
+    player_.cancelLookahead();  // 出来た小節は残り、次の再生で使う
+    const long long after = soundAfter_.exchange(-1);
+    if (after >= 0 && player_.lookaheadMillis() > 0) {
+        log_.write("lookahead", "sound after " + std::to_string(after) + " ms, build " +
+                                    std::to_string(player_.lookaheadMillis()) + " ms");
+    }
 }
 
 bool WasapiEngine::previewIdle() {
@@ -148,6 +157,9 @@ void WasapiEngine::stream(Player& source, std::atomic<bool>* playing, const std:
             const HANDLE task = AvSetMmThreadCharacteristicsW(L"Pro Audio", &taskIndex);  // 音切れを防ぐ
             while (!finished()) {
                 WaitForSingleObject(event, 200);
+                if (&source == &player_ && soundAfter_ < 0 && source.loading() < 0) {
+                    soundAfter_ = static_cast<long long>(GetTickCount64() - pressed_);
+                }
                 if (finished() || fill(out, source)) continue;
                 // 出力先が抜けた・切り替わった: 既定の出力先へつなぎ直す(約3秒まで)
                 bool reopened = false;

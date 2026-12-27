@@ -1,0 +1,83 @@
+#pragma once
+// 先読み: キャッシュで鳴らした音が、その場で作った音と同じことを確かめる
+#include <cmath>
+#include <vector>
+
+#include "../src/core/Drums.h"
+#include "../src/core/Player.h"
+
+namespace lookahead_test {
+
+inline std::vector<dropa::PlayNote> song(int track) {
+    std::vector<dropa::PlayNote> notes;
+    for (int beat = 0; beat < 32; ++beat) {
+        dropa::PlayNote drum{beat * 1.0, beat + 0.25, beat % 4 == 0 ? 49 : beat % 2 ? 38 : 36, track};
+        drum.sample = dropa::drums::builtin(drum.pitch);
+        notes.push_back(drum);
+        if (beat % 8 == 3) notes.push_back({beat + 0.5, beat + 2.5, 60, track});  // 小節をまたぐ仮の音
+    }
+    return notes;
+}
+
+// seconds 秒ぶん鳴らして返す。cached なら track 7 を先読みで鳴らす
+inline std::vector<float> play(const std::vector<dropa::PlayNote>& notes, bool cached, double bpm, double from,
+                               double seconds) {
+    dropa::Player player;
+    player.metronome().setClickEnabled(false);
+    player.setBpm(bpm);
+    if (cached) player.setCacheTrack(7);
+    player.setNotes(notes);
+    player.setMix({{{7, 0.8f, 0.6f}}, 1.0f});
+    player.start(48000.0, from);
+    player.waitLookahead();
+    std::vector<float> out(static_cast<std::size_t>(seconds * 48000) * 2);
+    player.render(out.data(), static_cast<int>(out.size() / 2), 2);
+    return out;
+}
+
+inline double difference(const std::vector<float>& a, const std::vector<float>& b) {
+    double worst = 0.0;
+    for (std::size_t i = 0; i < a.size(); ++i) worst = (std::max)(worst, static_cast<double>(std::abs(a[i] - b[i])));
+    return worst;
+}
+
+template <class Check>
+void run(Check check) {
+    const auto notes = song(7);
+    const auto live = play(notes, false, 120.0, 0.0, 8.0);
+    check(difference(live, play(notes, true, 120.0, 0.0, 8.0)) < 1e-6, "cached playback sounds the same");
+    // 途中の小節から: 前の小節から続く余韻も入っている
+    const auto middle = play(notes, true, 120.0, 8.0, 4.0);
+    const std::vector<float> expected(live.begin() + 4 * 48000 * 2, live.begin() + 8 * 48000 * 2);
+    check(difference(expected, middle) < 1e-6, "cache from the middle keeps earlier tails");
+
+    dropa::Lookahead lookahead;
+    const auto first = lookahead.update(7, notes, 120.0, 48000.0, 20.0);
+    lookahead.wait();
+    check(first->complete() && lookahead.update(7, notes, 120.0, 48000.0, 0.0) == first, "unchanged notes keep the cache");
+    auto edited = notes;
+    edited.back().velocity = 0.3f;
+    const auto second = lookahead.update(7, edited, 120.0, 48000.0, 0.0);
+    check(second != first && second->has(0) && second->has(6), "bars before an edit are kept");
+    lookahead.wait();
+    check(second->complete(), "edited bars are rebuilt");
+
+    // 再生中の打ち替え: 作り直した音に替わっても、止まらず鳴り続ける
+    dropa::Player player;
+    player.metronome().setClickEnabled(false);
+    player.setCacheTrack(7);
+    player.setNotes(notes);
+    player.setMix({{{7, 0.8f, 0.6f}}, 1.0f});
+    player.start(48000.0, 0.0);
+    player.waitLookahead();
+    std::vector<float> out(48000 * 2);
+    player.render(out.data(), 48000, 2);
+    player.setNotes(edited);
+    player.render(out.data(), 48000, 2);
+    player.waitLookahead();
+    player.render(out.data(), 48000, 2);
+    const std::vector<float> third(live.begin() + 2 * 48000 * 2, live.begin() + 3 * 48000 * 2);
+    check(player.loading() < 0 && difference(third, out) < 1e-6, "playback goes on across an edit");
+}
+
+}  // namespace lookahead_test

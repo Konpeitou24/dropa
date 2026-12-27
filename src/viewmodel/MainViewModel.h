@@ -75,7 +75,7 @@ private:
     void changed();  // 曲を変えた後: 履歴に残して反映する
     void apply();    // 保存の予約、音と画面の更新
     void restore(std::optional<Project> project);
-    void togglePlay();
+    void togglePlay(int track = 0);  // track: 先読みして鳴らすトラック(0 なら前のまま)
     void seek(double beat);  // 再生位置を移す。停止中も覚えておき、次はそこから鳴らす
     void stopPlayback();
     void publishTransport();
@@ -95,6 +95,7 @@ private:
     double startBeat_ = 0.0;  // 停止中の再生位置
     bool metronome_ = true;
     long long sentBeat_ = -1;
+    int sentLoading_ = -1;
     std::vector<Place> places_;
     std::vector<std::filesystem::path> pluginFolders_;  // VST3 の標準の置き場所
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ

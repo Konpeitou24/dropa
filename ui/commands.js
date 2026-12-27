@@ -8,7 +8,7 @@ const commands = {
   "edit.redo": { enabled: () => !!project, run: () => send({ type: "redo" }) },
   "project.close": { run: () => send({ type: "home" }) },
   "transport.rewind": { enabled: () => !!project, run: () => { send({ type: "seek", beat: 0 }); panTimeline(0, 0); } },
-  "transport.toggle": { enabled: () => !!project, run: () => send({ type: "togglePlay" }) },
+  "transport.toggle": { enabled: () => !!project, run: () => send({ type: "togglePlay", track: focus?.track ?? 0 }) },
   "transport.metronome": {
     run: () => {
       const on = $("metronome").getAttribute("aria-pressed") !== "true";

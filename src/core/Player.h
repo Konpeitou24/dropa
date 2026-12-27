@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Instrument.h"
+#include "Lookahead.h"
 #include "Metronome.h"
 #include "Schedule.h"
 #include "TrackRenderer.h"
@@ -39,6 +40,12 @@ public:
     const Metronome& metronome() const { return metronome_; }
 
     void start(double sampleRate, double from = 0.0);
+    void setBpm(double bpm);        // 画面側のスレッドから
+    void setCacheTrack(int track);  // このトラックは先読みした音で鳴らす(0 以下なら無し)。次の setNotes から効く
+    void cancelLookahead() { lookahead_.cancel(); }
+    void waitLookahead() { lookahead_.wait(); }  // テスト用
+    int loading() const { return loading_.load(); }  // 先読み待ちなら 0〜99、待っていなければ -1
+    int lookaheadMillis() const;                      // 作るのにかかった時間(画面側のスレッドから)
     void setNotes(std::vector<PlayNote> notes);  // 画面側のスレッドから。再生中でも差し替えられる
     void setMix(Mix mix);                        // 同上
     void setInstruments(const Instruments& instruments);  // 同上
@@ -69,9 +76,25 @@ private:
     void aim(Lane& track) const;
     void mixTrack(Lane& track, const double* positions, int frames, float* left, float* right);
     void record(double position, float peak);
+    void publishCache(std::shared_ptr<CachedTrack> cache);  // mutex_ を取ってから
+    bool cacheReady();                                      // 音声スレッド。false なら、位置を進めずに待つ
     void meterChannels(int frames);
 
     Metronome metronome_;
+
+    // 先読み。cache の持ち主は kept_ で、音声スレッドは解放しない
+    static constexpr int kLeadBars = 2;  // 鳴らし始める前にそろえる小節
+    static constexpr int kFade = 256;    // 作り直した音に替える時の、つなぎの長さ
+    Lookahead lookahead_;
+    int cacheTrack_ = 0;                                  // 画面側が使う
+    std::vector<std::shared_ptr<CachedTrack>> kept_;      // 同上
+    std::shared_ptr<CachedTrack> pendingCache_;           // mutex_ で守る
+    bool cacheChanged_ = false;
+    std::shared_ptr<CachedTrack> cache_, next_, old_;     // 音声スレッドが使う
+    int fade_ = kFade;
+    bool holding_ = false;
+    bool fresh_ = true;  // 鳴らし始める前(音量はすぐに合わせてよい)
+    std::atomic<int> loading_{-1};
     double sampleRate_ = 48000.0;
 
     std::mutex mutex_;

@@ -23,7 +23,9 @@ public:
     bool play(double from) override;
     void stop() override;
     bool isPlaying() const override { return playing_; }
-    void setBpm(double bpm) override { player_.metronome().setBpm(bpm); }
+    void setBpm(double bpm) override { player_.setBpm(bpm); }
+    void setCacheTrack(int track) override { player_.setCacheTrack(track); }
+    int loading() const override { return playing_ ? player_.loading() : -1; }
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
@@ -43,6 +45,8 @@ private:
     std::thread thread_;
     std::atomic<bool> quit_{false};
     std::atomic<bool> playing_{false};
+    unsigned long long pressed_ = 0;       // 再生を頼まれた時刻
+    std::atomic<long long> soundAfter_{-1};  // そこから音が出るまでのミリ秒(停止する時にログへ)
 
     // 試し聞きは、再生とは別の出力で鳴らす(再生の動きを変えないため)。しばらく使わなければ閉じる
     Player preview_;
