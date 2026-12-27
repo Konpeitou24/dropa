@@ -7,17 +7,20 @@ const bassKey = (track, pitch) => `808-${pitch}-${knobsOf(track).map((v) => v.to
 
 // 鍵盤画面に出ているトラックに合わせる。track が null なら隠す
 function syncBassPanel(track) {
-  const has = !!track && !track.drum && !!track.bass808;
+  const drum = !!track?.drum, has = drum || !!track?.bass808;
+  const open = drum ? drumPanelOpen : bassPanel.open;
   const button = $("instrument-ui");
   button.hidden = !has;
-  button.setAttribute("aria-pressed", String(bassPanel.open));
-  if (!has || !bassPanel.open) {
+  button.setAttribute("aria-pressed", String(open));
+  button.title = t(drum ? "drum.show" : "bass.show");
+  button.setAttribute("aria-label", button.title);
+  if (!has || !open) {
     if (bassPanel.shown) send("panel hide");
     bassPanel.shown = "";
     return;
   }
   bassPanel.id = track.id;
-  const state = JSON.stringify({ type: "state", id: track.id, values: knobsOf(track) });
+  const state = JSON.stringify(drum ? drumState(track) : { type: "state", id: track.id, values: knobsOf(track) });
   if (state !== bassPanel.shown) send(`panel show ${state}`);
   bassPanel.shown = state;
 }
@@ -33,14 +36,16 @@ function toggleBassPanel(open = !bassPanel.open) {
 }
 
 // パネルのウィンドウでの操作
-function receivePanel({ action, id, index, value, values, key }) {
-  if (action === "close") return toggleBassPanel(false);
+function receivePanel(message) {
+  const { action, id, index, value, key } = message;
+  if (action === "close") return trackOf(bassPanel.id)?.drum ? setDrumPanel(false) : toggleBassPanel(false);
   // 別ウィンドウで押されたキーも、本体で押したのと同じに扱う
   if (action === "key") return document.body.dispatchEvent(new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true }));
   const track = trackOf(id);
   if (!track) return;
+  if (track.drum) return receiveDrumPanel(track, message);
   if (action === "knob") send({ type: "set808", id, knob: index, value });
   if (action === "preview") audition(36, track);
 }
 
-$("instrument-ui").addEventListener("click", () => toggleBassPanel());
+$("instrument-ui").addEventListener("click", () => (rollTrack()?.drum ? setDrumPanel(!drumPanelOpen) : toggleBassPanel()));

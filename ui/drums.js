@@ -25,7 +25,6 @@ const kDrumPads = [
 ];
 const kDrumGroups = [["kick", [36]], ["snare", [38, 37]], ["clap", [39]], ["hat", [42, 44, 46]],
   ["tom", [45, 47, 50]], ["crash", [49, 52, 55]], ["ride", [51]], ["perc", [54, 81, 82]]];
-const kMaxSampleSeconds = 30;
 // 最初から並べる楽器。ほかは「楽器」ボタンで足す
 const kBasicRows = [49, 51, 46, 42, 45, 39, 38, 36];
 let pads = kDrumPads.filter((pad) => kBasicRows.includes(pad.pitch));  // いま並んでいる段
@@ -93,26 +92,12 @@ function addRowButton() {
   return button;
 }
 
-// ---- 読み込み: 画面側で 48kHz の生の波形にしてから渡す(WAV / MP3 / FLAC / OGG) ----
-const toBase64 = (bytes) => {
-  let text = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(text);
-};
-
+// ---- 読み込み(波形にする所は sampledecode.js) ----
 async function loadSample(trackId, pitch, file) {
   try {
-    const decoder = new OfflineAudioContext(2, 1, 48000);
-    const buffer = await decoder.decodeAudioData(await file.arrayBuffer());
-    if (!buffer.length || buffer.duration > kMaxSampleSeconds) return notify("error.sampleLong", true);
-    const channels = Math.min(2, buffer.numberOfChannels);
-    const data = new Float32Array(buffer.length * channels);
-    for (let c = 0; c < channels; c++) {
-      const source = buffer.getChannelData(c);
-      for (let i = 0; i < source.length; i++) data[i * channels + c] = source[i];
-    }
-    send({ type: "setSample", id: trackId, pitch, name: file.name, rate: buffer.sampleRate, channels,
-      pcm: toBase64(new Uint8Array(data.buffer)) });
+    const sample = await decodeSample(file);
+    if (!sample) return notify("error.sampleLong", true);
+    send({ type: "setSample", id: trackId, pitch, ...sample });
   } catch {
     notify("error.sample", true);
   }

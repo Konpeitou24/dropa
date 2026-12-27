@@ -1,0 +1,27 @@
+/* ---- ドラムサンプラーの画面(別ウィンドウ。panel.html だけが読む)。大きさは窓の幅に比例する ---- */
+@font-face { font-family: "Panel"; src: local("Segoe UI"), local("Arial"); }
+#drum-panel { box-sizing: border-box; width: 100%; aspect-ratio: 12 / 5; display: grid; grid-template: "head head" 14% "screen grid" 1fr "tools grid" 17% / 38% 1fr; gap: 1.6vw; padding: 1.4vw 2vw 1.8vw; background: #2a2e36; color: #f1f2f4; font: 1.75vw/1.2 Panel, "Meiryo", sans-serif; user-select: none; overflow: hidden; }
+#drum-panel[hidden] { display: none; }
+#drum-panel header { grid-area: head; display: flex; align-items: center; gap: 1vw; min-height: 0; }
+#drum-panel header img { width: 3.6vw; height: 3.6vw; }
+#drum-panel header b { font-size: 2.6vw; }
+#drum-panel header small { margin-left: auto; letter-spacing: 0.35vw; font-size: 1.35vw; color: #9aa1ad; }
+#drum-panel button { min-width: 0; min-height: 0; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+#drum-panel .drum-close { width: 3.4vw; height: 3.4vw; margin-left: 1.5vw; border-radius: 0.6vw; background: none; font-size: 2.6vw; line-height: 1; opacity: 0.6; }
+#drum-panel .drum-close:hover { background: #fff2; opacity: 1; }
+.drum-screen { grid-area: screen; display: flex; flex-direction: column; gap: 0.5vw; min-height: 0; padding: 1.2vw 1.4vw; border-radius: 0.9vw; background: #0d0f12; border: 1px solid #4a505c; }
+.drum-screen b, .drum-screen span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drum-screen span { font-size: 1.4vw; color: #9aa1ad; }
+.drum-wave { flex: 1; min-height: 0; display: flex; align-items: center; gap: 0.3vw; }
+.drum-wave i { flex: 1; border-radius: 1vw; background: var(--tc); transition: height 0.1s; }
+.drum-tools { grid-area: tools; display: flex; gap: 1vw; min-height: 0; }
+#drum-panel .drum-tools button { flex: 1; border-radius: 0.7vw; background: #424854; border-bottom: 0.35vw solid #0b0c0f; }
+#drum-panel .drum-tools button:hover:not(:disabled) { background: #4d5462; }
+#drum-panel .drum-tools button:disabled { opacity: 0.4; cursor: default; }
+.drum-grid { grid-area: grid; display: grid; gap: 0.9vw; min-height: 0; }
+#drum-panel .drum-pad { display: flex; align-items: flex-end; border-radius: 0.8vw; background: #424854; border-bottom: 0.45vw solid #0b0c0f; padding: 0 0.6vw 0.35vw; text-align: left; font-size: 1.3vw; }
+.drum-pad span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#drum-panel .drum-pad:hover { background: #4d5462; }
+#drum-panel .drum-pad.own { box-shadow: inset 0 0.35vw var(--tc); }
+#drum-panel .drum-pad.picked, #drum-panel .drum-pad.dropping { outline: 0.25vw solid var(--tc); outline-offset: -0.25vw; }
+.drum-empty { border-radius: 0.8vw; background: #0002; }
