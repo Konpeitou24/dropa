@@ -144,6 +144,10 @@ void Piano::strike(int pitch, float velocity) {
     }
     double position = 0.0, speed = 0.3 + 4.7 * std::pow(hard, 1.5);  // m/s
     bool gone = false;
+    // 羊毛フェルトは、押し込む時は固く、戻る時はやわらかい(Stulov のヒステリシス)
+    const double number = std::clamp(pitch - 20, 1, 88);
+    const double memory = (248.0 + 1.83 * number - 0.055 * number * number) * 1e-6;  // 秒
+    double before = 0.0;
     v.forceAt = v.forceLength = 0;
     while (v.forceLength < kForce && !gone) {
         double sum = 0.0;
@@ -151,7 +155,9 @@ void Piano::strike(int pitch, float velocity) {
             double string = 0.0;
             for (int n = 0; n < partials; ++n) string += shape[n] * im[n] / omega[n];
             const double pressed = position - string;
-            const double force = pressed > 0.0 ? stiff * std::pow(pressed, power) : 0.0;
+            const double squeeze = pressed > 0.0 ? std::pow(pressed, power) : 0.0;
+            const double force = squeeze > 0.0 ? (std::max)(0.0, stiff * (squeeze + memory * (squeeze - before) / dt)) : 0.0;
+            before = squeeze;
             speed -= dt * force / hammerMass;
             position += dt * speed;
             for (int n = 0; n < partials; ++n) {
@@ -189,18 +195,22 @@ void Piano::strike(int pitch, float velocity) {
     const double treble = std::pow(2.0, std::clamp(pitch - 60, 0, 48) / 36.0);  // 高い鍵は小さく聞こえるので足す
     const double level = total > 0.0 ? 0.62 * loud * treble / std::sqrt(total) : 0.0;
 
-    // 弦は3本。少しずつ高さをずらし、2本はすぐ消える響き、1本は長く残る響きにする
+    // 弦の本数は実物と同じで、低い方から1本・2本・3本。少しずつ高さがずれていて、うねりになる
     const double sustain = curve(kSustain, pitch);
     const double damp = curve(kDamp, pitch);
-    const double spread = pitch < 34 ? 0.35 : pitch < 46 ? 0.7 : 1.1;  // セント
-    constexpr double kTune[kStrings] = {-1.0, 0.85, 0.12};
-    constexpr double kWeight[kStrings] = {0.38, 0.30, 0.32};
-    constexpr double kLife[kStrings] = {0.34, 0.55, 1.2};
+    const int strings = pitch < 34 ? 1 : pitch < 46 ? 2 : 3;
+    // {セント, 大きさ, 長さ}。1本の所は、縦と横の揺れのわずかな違いを2つ分で表す
+    constexpr double kUnison[3][kStrings][3] = {
+        {{0.0, 0.72, 0.6}, {0.35, 0.28, 1.2}, {0.0, 0.0, 1.0}},
+        {{-1.1, 0.52, 0.55}, {1.0, 0.48, 1.0}, {0.0, 0.0, 1.0}},
+        {{-1.7, 0.35, 0.6}, {1.5, 0.34, 0.75}, {0.1, 0.31, 1.2}},
+    };
+    const auto& unison = kUnison[strings - 1];
     int count = 0;
     for (int n = 0; n < partials; ++n) {
         for (int string = 0; string < kStrings; ++string) {
-            const double loss = kT60 / (sustain * kLife[string]) + 2.2e-7 * hz[n] * hz[n];  // 高い倍音ほど早く消える
-            const double f = hz[n] * std::pow(2.0, kTune[string] * spread * (1.0 + 0.13 * (n % 5)) / 1200.0);
+            const double loss = kT60 / (sustain * unison[string][2]) + 2.2e-7 * hz[n] * hz[n];  // 高い倍音ほど早く消える
+            const double f = hz[n] * std::pow(2.0, unison[string][0] * (1.0 + 0.09 * (n % 4)) / 1200.0);
             const double turn = 2.0 * kPi * f / rate_;
             const double keep = std::exp(-loss / rate_);
             const int k = count++;
@@ -208,7 +218,7 @@ void Piano::strike(int pitch, float velocity) {
             v.cos[k] = static_cast<float>(keep * std::cos(turn));
             v.sin[k] = static_cast<float>(keep * std::sin(turn));
             v.push[k] = static_cast<float>(2.0 / stringMass * shape[n] / rate_);
-            v.gain[k] = static_cast<float>(amp[n] * level * kWeight[string]);
+            v.gain[k] = static_cast<float>(amp[n] * level * unison[string][1]);
             v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) * (1.0 + hz[n] / 3000.0) / rate_));
         }
     }
