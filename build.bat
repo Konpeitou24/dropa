@@ -15,7 +15,8 @@ if not "%RESULT%"=="0" (
   if "%~1"=="" pause
   exit /b 1
 )
-if not "%~1"=="ci" start "" "bin\%APP%.exe"
+rem Only the main copy opens after a build, so a window from another copy never pops up
+if not "%~1"=="ci" if "%APP%"=="Dropa" start "" "bin\%APP%.exe"
 exit /b 0
 
 :build
