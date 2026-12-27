@@ -10,6 +10,7 @@ namespace dropa {
 namespace {
 
 constexpr wchar_t kClass[] = L"DropaPanelWindow";
+constexpr int kDrumWidth = 820;
 constexpr int kWidth = 736;  // 96dpi の時の幅。高さは筐体の比(12:5)
 constexpr DWORD kCornerAttribute = 33;  // DWMWA_WINDOW_CORNER_PREFERENCE (古い SDK には無い)
 constexpr DWORD kRoundCorner = 2;       // DWMWCP_ROUND
@@ -157,7 +158,10 @@ void PanelWindow::place(int x, int y) {
 
 // 本体の下の中央に置く
 void PanelWindow::placeDefault() {
-    const int width = MulDiv(kWidth, GetDpiForWindow(owner_), 96), height = width * 5 / 12;
+    // ドラムは実機のような 5:3、808 は 12:5
+    const bool drum = state_.find("\"kind\":\"drum\"") != std::string::npos;
+    const int width = MulDiv(drum ? kDrumWidth : kWidth, GetDpiForWindow(owner_), 96);
+    const int height = drum ? width * 3 / 5 : width * 5 / 12;
     RECT owner{};
     GetWindowRect(owner_, &owner);
     SetWindowPos(window_, nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);

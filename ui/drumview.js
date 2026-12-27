@@ -1,9 +1,16 @@
 "use strict";
 
-// ドラムサンプラーの本体(別ウィンドウ)。実機のような面に、液晶・操作ボタン・横1列のキーを置く。
-// キーは DAW の段と同じ数だけ右へ並び、末尾の「+」で段が増える。
-//   host: hit(pitch) / sample(pitch, 読んだ波形) / reset(pitch) / add() / close() / tell(action, more)
-// 面は drumgl.js が GPU で描く(描けない時は CSS の見た目)
+// ドラムサンプラーの本体(別ウィンドウ)。実機の面に、電源・液晶・つまみ・ボタン・横1列の平らなキーを置く。
+// どれも本物の操作で、本体(DAW)のトラックとつながる。キーは DAW の段の数だけ右へ並ぶ。
+// 面の形と影は drumgl.js が GPU で描き、ここは部品の場所と操作を受け持つ
+const kDrumCodes = { kick: "KICK", snare: "SNARE", rim: "RIM", clap: "CLAP", closedHat: "C.HAT", pedalHat: "P.HAT", openHat: "O.HAT",
+  lowTom: "L.TOM", midTom: "M.TOM", highTom: "H.TOM", crash: "CRASH", ride: "RIDE", splash: "SPLASH", china: "CHINA",
+  tambourine: "TAMB", shaker: "SHAKER", triangle: "TRIANG" };
+// パッドのつまみ(順番は src/core/Project.h の PadKnobs)と、そのままの値
+const kPadKnobs = ["LEVEL", "PITCH", "ATTACK", "DECAY", "RELEASE", "BODY"];
+const kFlatPad = [0.5, 0.5, 0, 1, 1, 0.5];
+const kKeySlots = 16;
+
 function createDrumView(host) {
   const make = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -11,69 +18,126 @@ function createDrumView(host) {
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const button = (className, run) => {
+  const button = (className, run, icon) => {
     const node = make("button", className);
     node.type = "button";
+    if (icon) node.append(drumIcon(icon));
     node.addEventListener("click", run);
     return node;
   };
+  // 名札の付いた部品の置き場
+  const slot = (className, caption, control) => {
+    const box = make("div", `drum-slot ${className}`);
+    box.append(make("span", "drum-cap", caption), control);
+    return box;
+  };
+
   const node = make("div");
   node.id = "drum-panel";
-  const screws = ["a", "b", "c", "d"].map((corner) => make("i", `drum-screw ${corner}`));
-  const head = make("header");
-  const logo = make("img");
-  logo.src = "icon.svg";
-  logo.alt = "";
-  const close = button("drum-close", () => host.close());
-  close.append(drumIcon("close"));
-  const brand = make("div", "drum-brand"), model = make("div", "drum-model");
-  brand.append(logo, make("b", "", "DROPA"));
-  model.append(make("b", "", "dropa drum"), make("small", "", "DIGITAL PERCUSSION SAMPLER"));
-  head.append(brand, model);
+  let state = null, picked = null, face = null, running = 0, heard = 0, asked = "";
+  const lamps = new Map();  // 光と押し込みが消えていく途中の部品 → 始まった時刻
 
-  // 液晶: 番号・名前・音の出どころと、波形(読み込んだ音)か楽器の絵
+  // つまみ: 上下に引くか、ホイール。ダブルクリックでそのままの値へ
+  function knob(className, caption, flat, change) {
+    const control = make("div", "drum-knob");
+    control.tabIndex = 0;
+    control.setAttribute("role", "slider");
+    control.setAttribute("aria-label", caption);
+    const part = { node: control, value: flat, dark: false };
+    part.set = (value) => {
+      part.value = Math.max(0, Math.min(1, value));
+      control.setAttribute("aria-valuenow", String(Math.round(part.value * 100)));
+      face?.draw();
+    };
+    const move = (value, done) => { part.set(value); change(part.value, done); showScreen(); };
+    control.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      control.setPointerCapture(event.pointerId);
+      part.held = true;
+      const from = part.value, y = event.clientY;
+      const drag = (next) => move(from + (y - next.clientY) / (innerWidth * 0.18), false);
+      control.addEventListener("pointermove", drag);
+      control.addEventListener("lostpointercapture", () => {
+        control.removeEventListener("pointermove", drag);
+        part.held = false;
+        move(part.value, true);
+      }, { once: true });
+    });
+    control.addEventListener("wheel", (event) => { event.preventDefault(); move(part.value - Math.sign(event.deltaY) * 0.04, true); }, { passive: false });
+    control.addEventListener("dblclick", () => move(flat, true));
+    control.addEventListener("keydown", (event) => {
+      const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+      if (way) { event.preventDefault(); event.stopPropagation(); move(part.value + way * 0.04, true); }
+    });
+    part.box = slot(`drum-dial ${className}`, caption, control);
+    return part;
+  }
+
+  const power = button("drum-power", () => host.tell("power"), "power");
+  power.setAttribute("aria-label", "MUTE");
+  const lcd = createDrumLcd();
   const screen = make("section", "drum-screen");
-  const part = make("span", "drum-part"), source = make("span", "drum-source");
-  const art = make("div", "drum-art"), name = make("b"), file = make("span", "drum-file");
-  screen.append(part, source, art, name, file);
+  screen.append(lcd.node);
+  const midi = createDrumMidi((action, more) => host.tell(action, more));
+  const volume = knob("drum-volume", "VOLUME", 0.89, (value, done) => host.tell("volume", { value, commit: done }));
+  const tempo = knob("drum-tempo", "TEMPO", 0.33, (value, done) => done && host.tell("tempo", { value }));
+  const padKnobs = kPadKnobs.map((caption, i) => knob(`drum-pk${i}`, caption, kFlatPad[i], (value, done) => {
+    const pad = padOf(picked);
+    if (!pad) return;
+    pad.knobs = padKnobs.map((other) => other.value);
+    if (done) host.tell("shape", { pitch: picked, values: pad.knobs });
+  }));
+  padKnobs[0].dark = true;
+
   const input = make("input");
   input.type = "file";
   input.accept = ".wav,.mp3,.flac,.ogg,audio/*";
   input.hidden = true;
-  const load = button("drum-load", () => { input.value = ""; input.click(); });
-  const reset = button("drum-reset", () => host.reset(picked));
-  const play = button("drum-play", () => hit(picked));
-  play.append(drumIcon("play"));
-  load.append(drumIcon("load"));
-  reset.append(drumIcon("reset"));
-  const tools = make("div", "drum-tools");
-  for (const [control, caption] of [[play, "PLAY"], [load, "LOAD"], [reset, "INIT"]]) {
-    const slot = make("label");
-    slot.append(make("span", "", caption), control);
-    tools.append(slot);
-  }
+  let target = null;
+  const load = button("drum-btn", () => { target = picked; input.value = ""; input.click(); }, "load");
+  const reset = button("drum-btn", () => {
+    const pad = padOf(picked);
+    if (pad?.file) host.reset(picked);
+    host.tell("shape", { pitch: picked, values: kFlatPad });
+  }, "reset");
+  const prev = button("drum-btn", () => host.tell("preset", { step: -1 }), "prev");
+  const next = button("drum-btn", () => host.tell("preset", { step: 1 }), "next");
+  const play = button("drum-btn", () => host.tell("play"), "play");
+  const rec = button("drum-btn", () => host.tell("rec"), "rec");
+  const controls = [[load, "LOAD", "drum-load"], [reset, "INIT", "drum-init"], [prev, "PRESET-", "drum-prev"], [next, "PRESET+", "drum-next"], [play, "PLAY", "drum-play"], [rec, "REC", "drum-rec"]];
+  for (const [control, caption] of controls) control.setAttribute("aria-label", caption);
+
+  const close = button("drum-close", () => host.close(), "close");
+  const brand = make("div", "drum-brand");
+  const logo = make("img");
+  logo.src = "icon.svg";
+  logo.alt = "";
+  brand.append(logo, make("b", "", "DROPA"));
+  const model = make("div", "drum-model");
+  model.append(make("b", "", "dropa drum"), make("small", "", "DIGITAL PERCUSSION SAMPLER"));
   const keys = make("div", "drum-keys");
-  // ホイールの縦回しで、キーの列を横へ送る
-  keys.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    keys.scrollLeft += event.deltaY + event.deltaX;
-  }, { passive: false });
-  const midi = createDrumMidi((action, more) => host.tell(action, more));
+  keys.addEventListener("wheel", (event) => { event.preventDefault(); keys.scrollLeft += event.deltaY + event.deltaX; }, { passive: false });
+  keys.addEventListener("scroll", () => face?.draw());
   const tray = make("div", "drum-tray");
   tray.append(keys);
-  node.append(...screws, head, close, screen, tools, midi.node, tray, input);
-  const lamps = new Map();  // ランプと押し込みが消えていく途中の部品 → 始まった時刻
-  let face = null, running = 0;
+  const chain = make("div", "drum-chain");  // ATTACK — DECAY — RELEASE をつなぐ線
+  node.append(chain, power, screen, midi.node, volume.box, tempo.box, ...padKnobs.map((part) => part.box),
+    ...controls.map(([control, caption, name]) => slot(name, caption, control)), brand, model, tray, close, input);
+
+  const padOf = (pitch) => state?.pads.find((pad) => pad.pitch === pitch);
   const fade = (part, ms) => (lamps.has(part) ? Math.max(0, 1 - (performance.now() - lamps.get(part)) / ms) : 0);
   const partsNow = () => [
     { kind: "screen", node: screen },
-    ...[play, load, reset].map((control) => ({ kind: "button", node: control, state: control.disabled ? 2 : 0, press: fade(control, 160) })),
+    { kind: "power", node: power, state: state?.mute ? 0 : 1 },
+    ...controls.map(([control]) => ({ kind: "button", node: control, press: fade(control, 160),
+      state: (control === play && state?.playing) || (control === rec && state?.rec) ? 1 : 0 })),
+    ...[volume, tempo, ...padKnobs].map((part) => ({ kind: part.dark ? "black" : "knob", node: part.node, state: part.value })),
     { kind: "jack", node: midi.jack, state: midi.connected() ? 1 : 0 },
-    { kind: "knob", node: close },
+    { kind: "round", node: close },
     { kind: "tray", node: tray },
-    ...[...keys.children].map((key) => (key.classList.contains("drum-add")
-      ? { kind: "slot", node: key }
-      : { kind: "key", node: key, state: key.classList.contains("picked") ? 1 : 0, glow: fade(key, 420), press: fade(key, 140) })),
+    ...[...keys.children].map((key) => (key.classList.contains("drum-pad")
+      ? { kind: key.classList.contains("black") ? "darkKey" : "key", node: key, state: key.classList.contains("picked") ? 1 : 0, glow: fade(key, 420), press: fade(key, 140) }
+      : { kind: "slot", node: key })),
   ];
   // 光っている間だけ描き続ける
   function run() {
@@ -85,117 +149,97 @@ function createDrumView(host) {
     else face.draw();
   }
   const light = (part) => { if (part) lamps.set(part, performance.now()); running ||= requestAnimationFrame(run); };
-  for (const control of [play, load, reset]) control.addEventListener("pointerdown", () => light(control));
-  keys.addEventListener("scroll", () => face?.draw());
-  const waves = new Map();  // 読み込んだ音の形(この画面を開いている間だけ)
-  let state = null, picked = null, target = null;
-  const padOf = (pitch) => state.pads.find((pad) => pad.pitch === pitch);
-  async function read(pitch, chosen) {
-    try {
-      const sample = await decodeSample(chosen);
-      if (sample) {
-        waves.set(sample.name, peaksOf(sample));
-        return host.sample(pitch, sample);
-      }
-      file.textContent = state.text.tooLong;
-    } catch {
-      file.textContent = state.text.broken;
-    }
-  }
-  input.addEventListener("change", () => { if (input.files[0]) read(target ?? picked, input.files[0]); });
-  load.addEventListener("click", () => { target = picked; }, true);
+  for (const [control] of controls) control.addEventListener("pointerdown", () => light(control));
 
-  // 波形(32bit 浮動小数の base64)を、画面に描く高さへまとめる
-  function peaksOf({ pcm }) {
-    const text = atob(pcm), bytes = new Uint8Array(text.length);
-    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-    const data = new Float32Array(bytes.buffer), peaks = new Array(48).fill(0);
-    for (let i = 0; i < data.length; i++) {
-      const slot = Math.floor((i * 48) / data.length);
-      peaks[slot] = Math.max(peaks[slot], Math.abs(data[i]));
-    }
-    return peaks;
-  }
-
-  function showPicked() {
+  // 液晶の中身。波形は本体が作った「いま鳴る音」
+  function showScreen() {
     const pad = padOf(picked);
-    const index = [...keys.querySelectorAll(".drum-pad")].findIndex((key) => Number(key.dataset.pitch) === picked);
-    part.textContent = `PART ${String(index + 1).padStart(2, "0")}`;
-    source.textContent = pad?.file ? "SAMPLE" : "PRESET";
-    name.textContent = pad?.name ?? "";
-    file.textContent = pad?.file ?? "";
-    reset.disabled = !pad?.file;
-    const peaks = waves.get(pad?.file);
-    art.classList.toggle("wave", !!peaks);
-    art.replaceChildren(...(peaks ? peaks.map((peak) => {
-      const bar = make("i");
-      bar.style.height = `${Math.max(3, Math.min(1, peak) * 100)}%`;
-      return bar;
-    }) : [drumIcon(pad?.key)]));
-    for (const cell of keys.children) cell.classList.toggle("picked", Number(cell.dataset.pitch) === picked);
+    if (!pad) return;
+    const index = [...keys.children].findIndex((key) => Number(key.dataset.pitch) === picked);
+    const [level, pitch, attack, decay, release, body] = padKnobs.map((part) => part.value);
+    const signed = (value) => `${value > 0 ? "+" : ""}${value}`;
+    lcd.draw({
+      preset: `PRESET ${state.preset?.number ?? 0}:${state.preset?.name ?? "USER"}`,
+      status: state.mute ? "MUTE" : state.rec ? "REC" : state.playing ? "PLAY" : `BPM ${Math.round(40 + tempo.value * 200)}`,
+      title: `${String(index + 1).padStart(2, "0")} ${kDrumCodes[pad.key] ?? pad.name}`,
+      source: pad.file ? pad.file : "PRESET SOUND",
+      peaks: state.wave?.pitch === picked ? state.wave.peaks : [],
+      values: [["LV", Math.round(level * 99)], ["PT", signed(Math.round((pitch - 0.5) * 24))], ["AT", Math.round(attack * 99)],
+        ["DC", Math.round(decay * 99)], ["RL", Math.round(release * 99)], ["BD", signed(Math.round((body - 0.5) * 99))]],
+    });
+  }
+
+  // 選んだパッドのつまみを合わせ、波形を頼む(音が変わった時だけ)
+  function select(pitch) {
+    picked = pitch;
+    const pad = padOf(picked);
+    const values = pad?.knobs ?? kFlatPad;
+    padKnobs.forEach((part, i) => { if (!part.held) part.set(values[i]); });
+    for (const key of keys.children) key.classList.toggle("picked", Number(key.dataset.pitch) === picked);
+    const want = JSON.stringify([state.id, picked, pad?.file, values]);
+    if (want !== asked) { asked = want; host.tell("select", { pitch: picked }); }
+    showScreen();
+    face?.draw();
   }
 
   // silent: MIDI で鳴らした分は、光るだけ
   function hit(pitch, silent) {
-    picked = pitch;
-    showPicked();
-    const cell = [...keys.children].find((other) => Number(other.dataset.pitch) === pitch);
-    cell?.animate([{ transform: "translateY(3%)" }, {}], { duration: 140, easing: "ease-out" });
-    light(cell);
-    art.animate([{ filter: "brightness(2.2)" }, {}], { duration: 220, easing: "ease-out" });
+    select(pitch);
+    light([...keys.children].find((key) => Number(key.dataset.pitch) === pitch));
     if (!silent) host.hit(pitch);
   }
 
+  async function read(pitch, chosen) {
+    try {
+      const sample = await decodeSample(chosen);
+      if (sample) host.sample(pitch, sample);
+    } catch { /* 読めないファイルは、音が変わらないことで分かる */ }
+  }
+  input.addEventListener("change", () => { if (input.files[0]) read(target ?? picked, input.files[0]); });
+
+  function makeKey(pad, index) {
+    const key = button(`drum-pad${index % 4 ? "" : " black"}`, () => {});
+    key.dataset.pitch = pad.pitch;
+    key.setAttribute("aria-label", pad.name);
+    key.append(make("em", "", String(index + 1)), make("span", "", kDrumCodes[pad.key] ?? pad.name));
+    key.addEventListener("pointerdown", (event) => { if (event.button === 0) hit(pad.pitch); });
+    key.addEventListener("dragover", (event) => { event.preventDefault(); key.classList.add("dropping"); });
+    key.addEventListener("dragleave", () => key.classList.remove("dropping"));
+    key.addEventListener("drop", (event) => {
+      event.preventDefault();
+      key.classList.remove("dropping");
+      if (event.dataTransfer.files[0]) { select(pad.pitch); read(pad.pitch, event.dataTransfer.files[0]); }
+    });
+    return key;
+  }
   // ファイルを窓へ持ってきた時と、離れた・落とした時
   const taking = (on) => node.classList.toggle("taking", on);
   node.addEventListener("dragover", (event) => { event.preventDefault(); taking(true); });
   node.addEventListener("dragleave", (event) => { if (!node.contains(event.relatedTarget)) taking(false); });
   node.addEventListener("drop", (event) => { event.preventDefault(); taking(false); });
+  new ResizeObserver(() => showScreen()).observe(screen);
 
-  function makeKey(pad, number) {
-    const cell = button(pad.file ? "drum-pad own" : "drum-pad", () => {});
-    cell.dataset.pitch = pad.pitch;
-    const mark = drumIcon("load");
-    mark.classList.add("drop-mark");
-    cell.append(make("i"), make("em", "", String(number)), drumIcon(pad.key), mark, make("span", "", pad.name));
-    cell.addEventListener("pointerdown", (event) => { if (event.button === 0) hit(pad.pitch); });
-    cell.addEventListener("dragover", (event) => { event.preventDefault(); cell.classList.add("dropping"); });
-    cell.addEventListener("dragleave", () => cell.classList.remove("dropping"));
-    cell.addEventListener("drop", (event) => {
-      event.preventDefault();
-      cell.classList.remove("dropping");
-      if (event.dataTransfer.files[0]) { picked = pad.pitch; showPicked(); read(pad.pitch, event.dataTransfer.files[0]); }
-    });
-    return cell;
-  }
-
-  let heard = 0;
-  function show(next) {
-    // 段が増えた時は、増えた方(右端)が見えるようにする
-    const grown = state && state.id === next.id && next.pads.length > state.pads.length;
-    state = next;
-    node.style.setProperty("--tc", next.color);
-    load.dataset.tip = next.text.load;
-    reset.dataset.tip = next.text.reset;
-    play.dataset.tip = next.text.play;
-    for (const [control, label] of [[load, next.text.load], [reset, next.text.reset], [play, next.text.play], [close, next.text.close]]) control.setAttribute("aria-label", label);
+  function show(data) {
+    const grown = state && state.id === data.id && data.pads.length > state.pads.length;
+    state = data;
     // 内蔵の楽器は低い順に左から。足した段はその右に並ぶ
-    const pads = [...next.pads].sort((a, b) => (a.key === "custom") - (b.key === "custom") || a.pitch - b.pitch);
-    const add = button("drum-add", () => host.add());
-    add.setAttribute("aria-label", next.text.add);
-    add.append(drumIcon("add"));
+    const pads = [...data.pads].sort((a, b) => (a.key === "custom") - (b.key === "custom") || a.pitch - b.pitch);
+    const add = button("drum-add", () => host.add(), "add");
+    add.setAttribute("aria-label", data.text.add);
+    const empty = Array.from({ length: Math.max(0, kKeySlots - pads.length - 1) }, () => make("span", "drum-empty"));
     const left = keys.scrollLeft;
-    keys.replaceChildren(...pads.map((pad, i) => makeKey(pad, i + 1)), add);
+    keys.replaceChildren(...pads.map(makeKey), add, ...empty);
     keys.scrollLeft = grown ? keys.scrollWidth : left;
-    if (!padOf(picked)) picked = pads[0]?.pitch ?? 36;
-    showPicked();
-    midi.show(next.midi, next.text);
+    close.setAttribute("aria-label", data.text.close);
+    if (!volume.node.matches(":active")) volume.set(data.volume ?? volume.value);
+    tempo.set(((data.bpm ?? 120) - 40) / 200);
+    midi.show(data.midi, data.text);
     face ??= createDrumFace(node, partsNow, tray);
-    if (next.hit && next.hit.count !== heard) {
-      heard = next.hit.count;
-      if (padOf(next.hit.pitch)) hit(next.hit.pitch, true);
+    select(padOf(picked) ? picked : pads[0]?.pitch ?? 36);
+    if (data.hit && data.hit.count !== heard) {
+      heard = data.hit.count;
+      if (padOf(data.hit.pitch)) hit(data.hit.pitch, true);
     }
-    face?.draw();
   }
 
   return { node, show };

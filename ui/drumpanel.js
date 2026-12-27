@@ -4,14 +4,29 @@
 // 勝手には開かない(開くのはボタンを押した時)
 let drumPanelOpen = load("drumPanelOpen", false);
 
+// 段の並びの決まった組。画面の PRESET で送る
+const kDrumPresets = [["BASIC", kBasicRows], ["ACOUSTIC", [36, 37, 38, 42, 44, 45, 46, 47, 49, 50, 51]],
+  ["PERC", [36, 38, 39, 42, 46, 54, 81, 82]], ["FULL", kDrumPads.map((pad) => pad.pitch)]];
+const drumRec = { on: false, beat: 0, at: 0, playing: false };
+let drumWave = null;
+
+function presetOf(track) {
+  const rows = (track.rows?.length ? track.rows : kBasicRows).filter((p) => p < kFirstCustom);
+  const at = kDrumPresets.findIndex(([, list]) => list.length === rows.length && list.every((p) => rows.includes(p)));
+  return at < 0 ? { number: 0, name: "USER" } : { number: at + 1, name: kDrumPresets[at][0] };
+}
+// 音量のつまみ ↔ 倍率。左端は無音、右端は +6dB
+const knobGain = (value) => (value <= 0 ? 0 : 10 ** ((value * 54 - 48) / 20));
+const gainKnob = (gain) => (gain <= 0 ? 0 : Math.max(0, Math.min(1, (20 * Math.log10(gain) + 48) / 54)));
+
 function drumState(track) {
-  const style = document.querySelector(`#tracks .track[data-id="${track.id}"]`);
   return {
     type: "state", kind: "drum", id: track.id, midi: midiState(), hit: midiIn.hit,
-    color: (style && getComputedStyle(style).getPropertyValue("--tc").trim()) || "#d98f6b",
-    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1] })),
-    text: { load: t("drum.panelLoad"), reset: t("drum.panelReset"), play: t("drum.panelPlay"), add: t("drum.add"), none: t("midi.none"), denied: t("midi.denied"), close: t("roll.close"),
-      tooLong: t("error.sampleLong"), broken: t("error.sample") },
+    mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
+    playing: drumRec.playing, rec: drumRec.on, preset: presetOf(track),
+    wave: drumWave?.id === track.id ? drumWave : null,
+    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch] })),
+    text: { add: t("drum.add"), none: t("midi.none"), denied: t("midi.denied"), close: t("roll.close") },
   };
 }
 
@@ -32,8 +47,24 @@ function openDrumPanel(id) {
 }
 
 // ドラムの画面だけの操作。それ以外は false
-function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device }) {
-  if (action === "hit") audition(pitch, track);
+function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, commit, step }) {
+  const channel = (change, done = true) => {
+    const { volume, pan, mute, solo } = track;
+    send({ type: "setChannel", id: track.id, volume, pan, mute, solo, ...change, commit: done });
+  };
+  if (action === "hit") { audition(pitch, track); recordHit(track, pitch); }
+  else if (action === "power") channel({ mute: !track.mute });
+  else if (action === "volume") channel({ volume: knobGain(value) }, commit);
+  else if (action === "tempo") send({ type: "setBpm", bpm: Math.round(40 + value * 200) });
+  else if (action === "shape") { send({ type: "setPadKnobs", id: track.id, pitch, values }); send({ type: "padWave", id: track.id, pitch }); audition(pitch, track); }
+  else if (action === "select") send({ type: "padWave", id: track.id, pitch });
+  else if (action === "preset") {
+    const at = presetOf(track).number - 1;
+    const rows = kDrumPresets[at < 0 ? 0 : (at + step + kDrumPresets.length) % kDrumPresets.length][1];
+    send({ type: "setRows", id: track.id, rows: [...rows, ...(track.rows ?? []).filter((p) => p >= kFirstCustom)] });
+  }
+  else if (action === "play") send({ type: "togglePlay" });
+  else if (action === "rec") { drumRec.on = !drumRec.on; syncBassPanel(rollTrack()); }
   else if (action === "add") addPad();
   else if (action === "midi") openMidi();
   else if (action === "midiPick") pickMidi(device);
@@ -41,4 +72,25 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
   else if (action === "reset") send({ type: "setSample", id: track.id, pitch });
   else return false;
   return true;
+}
+
+// REC が点いていて再生中なら、叩いた所を 1/16 に寄せて書き込む
+function recordHit(track, pitch) {
+  if (!drumRec.on || !drumRec.playing) return;
+  const beat = Math.round((drumRec.beat + ((performance.now() - drumRec.at) / 60000) * project.bpm) * 4) / 4;
+  if (track.notes.some((n) => n[0] === pitch && Math.abs(n[1] - beat) < 0.01)) return;
+  const end = Math.max(beat, ...track.notes.map((n) => n[1])) + 1;
+  send({ type: "setNotes", track: track.id, from: 0, to: end, notes: [...track.notes, [pitch, beat, 0.25, 0, 100]] });
+}
+
+// 再生の位置(拍が変わるたびに届く)と、本体が作った波形
+function drumMessage(data) {
+  if (data.type === "transport") {
+    const changed = drumRec.playing !== data.playing;
+    Object.assign(drumRec, { playing: data.playing, beat: data.beat, at: performance.now() });
+    if (changed) syncBassPanel(rollTrack());
+  } else {
+    drumWave = { id: data.id, pitch: data.pitch, peaks: data.peaks };
+    syncBassPanel(rollTrack());
+  }
 }

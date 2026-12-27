@@ -18,7 +18,10 @@ function playMidi({ data: [status, pitch, velocity] }) {
   const track = (bassPanel.shown && trackOf(bassPanel.id)) || rollTrack();
   if (!track) return;
   send({ type: "audition", id: track.id, pitch });
-  if (track.drum) midiIn.hit = { pitch, count: (midiIn.hit?.count ?? 0) + 1 };
+  if (track.drum) {
+    midiIn.hit = { pitch, count: (midiIn.hit?.count ?? 0) + 1 };
+    recordHit(track, pitch);
+  }
   syncBassPanel(rollTrack());
 }
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "Drums.h"
+#include "PadShape.h"
 
 namespace dropa {
 
@@ -17,8 +18,7 @@ std::vector<PlayNote> schedule(const Project& project) {
             play.velocity = note.velocity / 127.0f;  // 曲は 1〜127、音源は 0〜1
             if (track.drum) {
                 if (!drums::isPad(note.pitch)) continue;  // 段の無い高さは鳴らさない
-                const auto loaded = track.pads.find(note.pitch);
-                play.sample = loaded != track.pads.end() ? loaded->second : drums::builtin(note.pitch);
+                play.sample = drums::padSound(track, note.pitch);
                 if (!play.sample) continue;  // 音を外した楽器は鳴らさない
                 play.stop = note.chord == 1 && drums::isCymbal(note.pitch);
             }

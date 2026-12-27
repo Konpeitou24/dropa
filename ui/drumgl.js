@@ -3,7 +3,7 @@
 // ドラムの画面の面を GPU(WebGL2)で描く。部品の場所は DOM から受け取り、厚み・影・金属の筋・
 // ランプの光をシェーダーで作る。文字とアイコンと操作は、上に重ねた DOM が受け持つ。
 // 描くのは変わった時と、ランプが消えていく間だけ
-const kDrumParts = { screen: 1, button: 2, key: 3, tray: 4, jack: 5, knob: 6, slot: 7 };
+const kDrumParts = { screen: 1, button: 2, key: 3, tray: 4, jack: 5, round: 6, slot: 7, knob: 8, black: 9, power: 10, darkKey: 11 };
 const kDrumMaxParts = 48;
 
 const drumFragment = `#version 300 es
@@ -35,28 +35,62 @@ vec3 bevel(vec2 p, vec2 b, float r, float width, float depth, vec3 base, float g
     return base * (0.45 + 0.85 * diffuse) + gloss * spark;
 }
 
+const vec3 GOLD = vec3(0.83, 0.74, 0.55);
+const vec3 RED = vec3(1.0, 0.34, 0.12);
+
+// 高さのあるつまみ。斜め上から見るので、天面は height だけ上にずれ、側面に刻みが見える
+vec3 knobAt(vec3 c, vec2 q, float r, float value, bool dark) {
+    float height = r * 0.95;
+    float ring = length(q) - r * 1.42;
+    c = mix(c, GOLD * 0.92, cover(abs(ring + 0.12 * unit) - 0.14 * unit));
+    c = mix(c, vec3(0.03), cover(length(q) - r * 1.18));
+    c *= 1.0 - 0.6 * exp(-max(length((q - vec2(r * 0.3, r * 0.35)) * vec2(1.0, 0.85)) - r, 0.0) / (0.25 * r));
+    // 胴: 根元の円から天面の円までをつないだ形
+    float t = clamp(-q.y / height, 0.0, 1.0);
+    float body = length(q + vec2(0.0, t * height)) - r;
+    float around = asin(clamp(q.x / r, -1.0, 1.0));
+    float ribs = 0.5 + 0.5 * cos(around * 22.0 + value * 30.0);
+    float shade = 0.45 + 0.55 * cos(around + 0.5);
+    vec3 side = dark ? vec3(0.05) + 0.16 * ribs * shade + 0.05 * shade
+                     : mix(vec3(0.36, 0.33, 0.31), vec3(0.95, 0.92, 0.88), shade * (0.35 + 0.65 * ribs));
+    float glow = dark ? 0.0 : exp(-pow((q.y - r * 0.35) / (0.7 * r), 2.0));
+    side = mix(side, RED * (0.75 + 0.45 * ribs), glow * 0.28);
+    c = mix(c, side, cover(body));
+    // 天面
+    vec2 top = q + vec2(0.0, height);
+    float d = length(top) - r;
+    vec3 cap = bevel(top, vec2(r), r, 0.28 * r, 1.0, dark ? vec3(0.09) : vec3(0.72, 0.68, 0.65), dark ? 0.25 : 0.6);
+    if (!dark) cap = mix(cap, RED, 0.1 * exp(-dot(top, top) / (0.5 * r * r)));
+    float a = radians(-135.0 + 270.0 * value);
+    vec2 dir = vec2(sin(a), -cos(a));
+    float along = clamp(dot(top, dir), r * 0.35, r * 0.9);
+    cap = mix(cap, dark ? vec3(0.95) : vec3(0.12), cover(length(top - dir * along) - r * 0.09));
+    c = mix(c, cap, cover(d));
+    if (!dark) c += RED * 0.12 * exp(-max(length(q) - r, 0.0) / (0.4 * r)) * step(r, length(top));
+    return c;
+}
+
 void main() {
     vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
-    float split = 42.7 * unit;
-    // 面: 左は梨地の黒い樹脂、右は髪の毛ほどの筋を引いた金属
-    vec3 resin = vec3(0.085, 0.09, 0.10) + (noise(p * 0.9) - 0.5) * 0.025;
+    // 左は黒、右は金。境目はゆるい S 字
+    float split = (53.0 - 7.0 * smoothstep(8.0, 34.0, p.y / unit)) * unit;
+    vec3 black = vec3(0.078, 0.07, 0.066) + (noise(p * 0.9) - 0.5) * 0.028;
     float hair = noise(vec2(p.x * 0.015, p.y * 1.3)) - 0.5 + (noise(vec2(p.x * 0.06, p.y * 2.7)) - 0.5) * 0.5;
     float sweep = exp(-pow((p.x - p.y * 0.8 - size.x * 0.62) / (size.x * 0.16), 2.0));
-    vec3 metal = vec3(0.74, 0.72, 0.68) + hair * 0.11 + sweep * 0.14 - p.y / size.y * 0.09;
-    // しずくの波紋の刻印
-    float ring = length(p - vec2(size.x - 8.0 * unit, 5.0 * unit));
-    metal -= 0.07 * smoothstep(0.8, 0.0, abs(mod(ring, 3.4 * unit) - 1.7 * unit) - 0.3) * smoothstep(26.0 * unit, 8.0 * unit, ring);
-    vec3 c = mix(resin, metal, smoothstep(split - 1.0, split + 1.0, p.x));
-    c *= 1.0 - 0.7 * cover(abs(p.x - split) - 0.15 * unit);
-    c += 0.25 * cover(abs(p.y - 1.0) - 1.0);
-    // 四隅のねじ
-    for (int i = 0; i < 4; i++) {
-        vec2 at = vec2((i & 1) == 0 ? 1.5 * unit : size.x - 1.5 * unit, i < 2 ? 1.5 * unit : size.y - 1.5 * unit);
+    vec3 gold = GOLD + hair * 0.09 + sweep * 0.13 - p.y / size.y * 0.1;
+    float ring = length(p - vec2(68.0 * unit, 20.0 * unit));
+    gold += 0.09 * smoothstep(0.8, 0.0, abs(mod(ring, 4.2 * unit) - 2.1 * unit) - 0.4) * smoothstep(24.0 * unit, 6.0 * unit, ring);
+    vec3 c = mix(black, gold, smoothstep(split - 0.8, split + 0.8, p.x));
+    c *= 1.0 - 0.5 * cover(abs(p.x - split) - 0.12 * unit);
+    c += 0.18 * cover(abs(p.y - 1.0) - 1.0);
+    for (int i = 0; i < 4; i++) {   // 四隅のねじ
+        vec2 at = vec2((i & 1) == 0 ? 1.4 * unit : size.x - 1.4 * unit, i < 2 ? 1.4 * unit : size.y - 1.4 * unit);
+        if (i == 1) continue;       // 右上は閉じるボタン
         vec2 q = p - at; float d = length(q) - 0.75 * unit;
         c *= 1.0 - 0.45 * exp(-max(length(q - vec2(0.1, 0.25) * unit) - 0.75 * unit, 0.0) / (0.3 * unit));
         float a = i == 0 || i == 3 ? 0.6 : -0.85;
         vec2 s = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
-        vec3 head = bevel(q, vec2(0.75 * unit), 0.75 * unit, 0.45 * unit, 1.0, vec3(0.62), 0.6);
+        vec3 head = bevel(q, vec2(0.75 * unit), 0.75 * unit, 0.45 * unit, 1.0, vec3(0.34), 0.6);
         head *= 1.0 - 0.75 * cover(rbox(s, vec2(0.52, 0.11) * unit, 0.05 * unit));
         c = mix(c, head, cover(d));
     }
@@ -64,56 +98,53 @@ void main() {
         int kind = int(look[i].x);
         float state = look[i].y, glow = look[i].z, press = look[i].w;
         vec2 b = box[i].zw, q = p - box[i].xy;
-        float inside = kind == 3 || kind == 7 ? cover(rbox(p - clip.xy, clip.zw, 0.9 * unit)) : 1.0;
+        bool isKey = kind == 3 || kind == 11;
+        float inside = isKey || kind == 7 ? cover(rbox(p - clip.xy, clip.zw, 0.9 * unit)) : 1.0;
         if (inside <= 0.0) continue;
-        if (kind == 1) {          // 液晶: 樹脂の枠と、奥まったガラス
-            c *= 1.0 - 0.5 * exp(-max(rbox(q - vec2(0.2, 0.7) * unit, b, 1.2 * unit), 0.0) / (0.7 * unit));
-            c = mix(c, bevel(q, b, 1.2 * unit, 0.5 * unit, 1.0, vec3(0.23, 0.24, 0.27), 0.35), cover(rbox(q, b, 1.2 * unit)));
-            vec2 g = b - 0.9 * unit;
+        if (kind == 1) {          // 液晶
+            c *= 1.0 - 0.6 * exp(-max(rbox(q - vec2(0.2, 0.8) * unit, b, 1.2 * unit), 0.0) / (0.8 * unit));
+            c = mix(c, bevel(q, b, 1.2 * unit, 0.5 * unit, 1.0, vec3(0.12, 0.11, 0.11), 0.3), cover(rbox(q, b, 1.2 * unit)));
+            vec2 g = b - 1.0 * unit;
             float glass = rbox(q, g, 0.5 * unit);
-            vec3 lcd = vec3(0.025, 0.03, 0.035) + tint * 0.2 * exp(-dot(q / g, q / g) * 1.6);
-            lcd *= 0.82 + 0.18 * step(1.0, mod(p.y, 3.0));
-            lcd *= 0.55 + 0.45 * clamp(-glass / (1.4 * unit), 0.0, 1.0);
-            lcd += 0.05 * smoothstep(0.02, 0.0, q.x / b.x * 0.55 + q.y / b.y + 0.35);
+            vec3 lcd = vec3(0.07, 0.022, 0.012) + vec3(0.16, 0.035, 0.0) * exp(-dot(q / g, q / g) * 1.4);
+            lcd *= 0.6 + 0.4 * clamp(-glass / (1.4 * unit), 0.0, 1.0);
+            lcd += 0.045 * smoothstep(0.02, 0.0, q.x / b.x * 0.55 + q.y / b.y + 0.35);
             c = mix(c, lcd, cover(glass));
-        } else if (kind == 4) {   // キーの溝
+        } else if (kind == 4) {   // キーの受け皿(金の縁と、乳白の台)
             float d = rbox(q, b, 1.0 * unit);
-            c += 0.3 * cover(abs(rbox(q - vec2(0, 0.15 * unit), b, 1.0 * unit)) - 0.1 * unit);
-            c = mix(c, vec3(0.05, 0.052, 0.06) * (0.35 + 0.65 * clamp((q.y + b.y) / (2.5 * unit), 0.0, 1.0)), cover(d));
-        } else if (kind == 2 || kind == 3) {
-            float key = float(kind == 3);
-            float r = mix(1.0, 0.55, key) * unit;
+            c = mix(c, vec3(0.03), cover(d - 0.35 * unit));
+            c = mix(c, vec3(0.86, 0.83, 0.74) - 0.06 * clamp(q.y / b.y, -1.0, 1.0), cover(d));
+            c *= 1.0 - 0.3 * cover(d) * exp(d / (0.7 * unit));
+        } else if (kind == 2) {   // 白い枠の四角いボタン。下から橙に光る
+            float r = 0.7 * unit;
             vec2 down = vec2(0.0, press * 0.4 * unit);
-            float side = rbox(q - vec2(0.0, 0.45 * unit), b, r);
-            c *= 1.0 - 0.55 * inside * exp(-max(rbox(q - vec2(0.3, 1.0) * unit, b, r), 0.0) / (0.6 * unit));
-            c = mix(c, mix(vec3(0.42, 0.40, 0.36), vec3(0.0), key), cover(side) * inside);
+            float side = rbox(q - vec2(0.0, 0.6 * unit), b, r);
+            float lit = max(press, state);
+            c += RED * lit * 0.55 * exp(-max(rbox(q - vec2(0.0, 0.7 * unit), b, r), 0.0) / (0.9 * unit));
+            c *= 1.0 - 0.5 * exp(-max(rbox(q - vec2(0.3, 1.1) * unit, b, r), 0.0) / (0.6 * unit));
+            c = mix(c, mix(vec3(0.55, 0.52, 0.48), RED, lit), cover(side));
             q -= down;
+            vec3 cap = bevel(q, b, r, 0.35 * unit, 1.0, vec3(0.95, 0.94, 0.91), 0.25);
+            vec2 face = b - 0.6 * unit;
+            vec3 pad = bevel(q, face, 0.4 * unit, 0.5 * unit, 0.5, vec3(0.53, 0.54, 0.55), 0.1);
+            cap = mix(cap, mix(pad, vec3(1.0, 0.62, 0.45), lit * 0.8), cover(rbox(q, face, 0.4 * unit)));
+            c = mix(c, cap, cover(rbox(q, b, r)));
+        } else if (isKey) {       // 平らな半透明のキーと、赤いランプ
+            float r = 0.35 * unit;
+            q.y -= press * 0.25 * unit;
             float d = rbox(q, b, r);
-            vec3 cap;
-            if (kind == 2) {      // 白い枠と、中の黒いゴム
-                cap = bevel(q, b, r, 0.35 * unit, 1.0, vec3(0.95, 0.94, 0.91), 0.25);
-                vec2 rubber = b - 0.6 * unit;
-                vec3 dark = bevel(q, rubber, 0.6 * unit, 0.8 * unit, 0.6, vec3(0.12, 0.125, 0.14), 0.12);
-                dark += tint * (state > 1.5 ? 0.0 : 0.14 + glow * 0.6) * exp(-dot(q / rubber, q / rubber) * 1.4);
-                cap = mix(cap, dark, cover(rbox(q, rubber, 0.6 * unit)));
-            } else {              // 半透明のキー。選んだキーは暗くなる
-                vec3 base = state > 0.5 && state < 1.5 ? vec3(0.17, 0.18, 0.2) : vec3(0.86, 0.845, 0.81) - (q.y / b.y) * 0.07;
-                cap = bevel(q, b, r, 0.55 * unit, 0.9, base, 0.3) + tint * glow * 0.45;
-                cap += 0.06 * smoothstep(0.35, 0.0, abs(q.x / b.x + 0.55));
-            }
+            c *= 1.0 - 0.3 * inside * exp(-max(rbox(q - vec2(0.0, 0.4) * unit, b, r), 0.0) / (0.35 * unit));
+            vec3 cap = kind == 11 ? vec3(0.075, 0.072, 0.072) : vec3(0.6, 0.61, 0.6);
+            cap += 0.05 * (1.0 - q.y / b.y) + 0.12 * cover(abs(d + 0.12 * unit) - 0.06 * unit);
+            cap = mix(cap, RED, glow * 0.6);
             c = mix(c, cap, cover(d) * inside);
-            if (kind == 3) {      // ランプ
-                vec2 l = q - vec2(0.0, -b.y + 1.35 * unit);
-                float lit = max(glow, state > 0.5 && state < 1.5 ? 0.85 : 0.0);
-                vec3 lamp = mix(vec3(0.3, 0.13, 0.12), tint * 1.15, lit);
-                lamp += 0.5 * exp(-dot(l - vec2(-0.15, -0.15) * unit, l - vec2(-0.15, -0.15) * unit) / (0.05 * unit * unit));
-                c = mix(c, lamp, cover(length(l) - 0.55 * unit) * inside);
-                c += tint * lit * 0.45 * exp(-max(length(l) - 0.5 * unit, 0.0) / (0.55 * unit)) * inside;
-            }
-        } else if (kind == 7) {   // 段を足す空きスロット
-            float d = rbox(q, b - 0.15 * unit, 0.55 * unit);
-            float dash = step(0.5, fract((p.x + p.y) / (1.1 * unit)));
-            c = mix(c, vec3(0.42, 0.44, 0.48) + tint * glow, cover(abs(d) - 0.1 * unit) * dash * inside);
+            if (state > 0.5) c = mix(c, RED, cover(abs(d) - 0.14 * unit) * inside);
+            vec2 l = q - vec2(0.0, -b.y + 1.5 * unit);
+            float lit = max(glow, state > 0.5 ? 1.0 : 0.25);
+            c = mix(c, mix(vec3(0.3, 0.08, 0.05), vec3(1.0, 0.55, 0.35), lit), cover(length(l) - 0.48 * unit) * inside);
+            c += RED * lit * 0.55 * exp(-max(length(l) - 0.4 * unit, 0.0) / (0.6 * unit)) * inside;
+        } else if (kind == 7) {   // 段を足す場所と空き
+            c = mix(c, c * 0.88, cover(rbox(q, b, 0.35 * unit)) * inside);
         } else if (kind == 5) {   // MIDI IN の端子(5ピン DIN)
             float radius = b.x, d = length(q);
             c *= 1.0 - 0.5 * exp(-max(length(q - vec2(0.2, 0.6) * unit) - radius, 0.0) / (0.5 * unit));
@@ -124,11 +155,13 @@ void main() {
                 float a = radians(180.0 - 45.0 * float(n));
                 c = mix(c, vec3(0.0), cover(length(q - vec2(cos(a), sin(a)) * radius * 0.4) - radius * 0.085));
             }
-            c = mix(c, vec3(0.03), cover(rbox(q - vec2(0, radius * 0.66), vec2(0.13, 0.1) * radius, 1.0)));
-            c += tint * (state > 0.5 ? 0.9 : glow) * exp(-abs(d - radius * 0.7) / (0.18 * unit));
-        } else if (kind == 6) {   // 閉じるボタン
+            c += RED * (state > 0.5 ? 0.9 : 0.0) * exp(-abs(d - radius * 0.7) / (0.18 * unit));
+        } else if (kind == 6 || kind == 10) {   // 閉じる / 電源(音が出る時は赤いふち)
             c *= 1.0 - 0.45 * exp(-max(length(q - vec2(0.1, 0.4) * unit) - b.x, 0.0) / (0.4 * unit));
-            c = mix(c, bevel(q, b, b.x, 0.6 * unit, 1.0, vec3(0.2, 0.21, 0.23), 0.4), cover(length(q) - b.x));
+            c = mix(c, bevel(q, b, b.x, 0.6 * unit, 1.0, vec3(0.14, 0.14, 0.15), 0.5), cover(length(q) - b.x));
+            if (kind == 10) c += RED * state * 0.9 * exp(-abs(length(q) - b.x * 1.12) / (0.14 * unit));
+        } else if (kind == 8 || kind == 9) {
+            if (length(q) < b.x * 3.0) c = knobAt(c, q - vec2(0.0, b.y * 0.22), b.x * 0.66, state, kind == 9);
         }
     }
     color = vec4(c + (hash(p) - 0.5) / 255.0, 1.0);
@@ -186,7 +219,7 @@ void main() { gl_Position = vec4((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 
       box.set(place(node), i * 4);
       look.set([kDrumParts[kind], state, glow, press], i * 4);
     });
-    const tint = getComputedStyle(host).getPropertyValue("--tc").trim().match(/\w\w/g) ?? ["d9", "8f", "6b"];
+    const tint = ["ff", "5a", "20"];
     gl.uniform2f(uniform.size, width, height);
     gl.uniform1f(uniform.unit, width / 100);
     gl.uniform3f(uniform.tint, ...tint.map((hex) => parseInt(hex, 16) / 255));
