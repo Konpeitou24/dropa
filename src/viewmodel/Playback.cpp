@@ -38,6 +38,16 @@ void MainViewModel::publishWaves() {
     view_.send(json{{"type", "waves"}, {"tracks", std::move(tracks)}}.dump());
 }
 
+void MainViewModel::setCache(const nlohmann::json& r) {
+    const double gigabytes = std::clamp(r.value("capGb", 5.0), 1.0, 500.0);
+    audio_.setCacheOptions(r.value("everyTrack", false), static_cast<std::uint64_t>(gigabytes * 1024 * 1024 * 1024),
+                           std::clamp(r.value("waitSeconds", 3.0), 1.0, 60.0));
+}
+
+void MainViewModel::publishCacheUsage() {
+    view_.send(json{{"type", "cacheUsage"}, {"bytes", audio_.cacheBytes()}}.dump());
+}
+
 void MainViewModel::loadAudio() {
     audio_.resetWaves();
     if (!project_) return audio_.setNotes({});
@@ -78,6 +88,10 @@ void MainViewModel::tick() {
     if (!audio_.isPlaying()) {  // 出力先が抜けたなど
         stopPlayback();
         return publishError("audio");
+    }
+    if (audio_.timedOut()) {  // 音の準備が間に合わない。裏で作るのは続く
+        stopPlayback();
+        return publishError("slow");
     }
     publishMeters();
     if (audio_.beat() != sentBeat_ || audio_.loading() != sentLoading_) publishTransport();  // 変わった時だけ送る

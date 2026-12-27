@@ -5,6 +5,7 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -49,7 +50,13 @@ public:
     void start(double sampleRate, double from = 0.0);
     void setBpm(double bpm);        // 画面側のスレッドから
     void enableLookahead() { lookaheadOn_ = true; }  // 音を先に作って鳴らす。次の setNotes から効く
-    void cancelLookahead() { lookahead_.cancel(); }
+    // 作った音をディスクにも残す。鳴らす前に呼ぶ
+    void setDiskCache(DiskCache* store, int delayMillis = 3000) { lookahead_.setStore(store, delayMillis); }
+    void setWaitSeconds(double seconds) { waitSeconds_ = seconds; }  // 再生中に待てる長さ
+    bool timedOut() const { return timedOut_.load(); }  // 待ちきれない。画面側が再生を止める
+    // 再生中に音の準備で止まった記録。無ければ空
+    std::string stallReport() const;
+    void cancelLookahead() { lookahead_.cancel(); }  // テスト用
     void waitLookahead() { lookahead_.wait(); }  // テスト用
     int loading() const { return loading_.load(); }  // 先読み待ちなら 0〜99、待っていなければ -1
     std::vector<TrackWave> takeWaves();              // 前に呼んでから変わった波形(画面側のスレッドから)
@@ -94,6 +101,7 @@ private:
     void publishCaches();                                   // mutex_ を取ってから
     void refresh(std::map<int, std::vector<PlayNote>> notes, double bpm);  // 先読みを作り直して渡す
     bool cacheReady();                                      // 音声スレッド。false なら、位置を進めずに待つ
+    void waited(int frames);                                // 同上。待った長さを数える
     void meterChannels(int frames);
 
     Metronome metronome_;
@@ -110,6 +118,14 @@ private:
     bool holding_ = false;                                 // 音声スレッドが使う
     bool fresh_ = true;                                    // 同上。鳴らし始める前(音量はすぐに合わせてよい)
     std::atomic<int> loading_{-1};
+    std::atomic<double> waitSeconds_{3.0};
+    std::atomic<bool> timedOut_{false};
+    bool started_ = false;               // 音声スレッドが使う。一度でも鳴ったか
+    long long stalled_ = 0;              // 同上。いま待っているサンプル数
+    const CachedTrack* lacking_ = nullptr;  // 同上。いちばん時間のかかる、まだのトラック
+    int lackingBars_ = 0;
+    std::atomic<int> stalls_{0}, stallBar_{0}, stallTrack_{0};
+    std::atomic<long long> longestStall_{0};
 
     double sampleRate_ = 48000.0;
 

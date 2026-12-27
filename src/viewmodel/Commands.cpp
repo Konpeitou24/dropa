@@ -23,6 +23,9 @@ void MainViewModel::handle(const std::string& message) {
         {"home", [](MainViewModel& self, const json&) { self.goHome(); }},
         {"logError", [](MainViewModel& self, const json& r) { self.log_.write("ui", r.at("detail").get<std::string>()); }},
         {"setMetronome", [](MainViewModel& self, const json& r) { self.setMetronome(r.at("on").get<bool>()); }},
+        {"cacheSettings", [](MainViewModel& self, const json& r) { self.setCache(r); }},
+        {"cacheUsage", [](MainViewModel& self, const json&) { self.publishCacheUsage(); }},
+        {"cacheClear", [](MainViewModel& self, const json&) { self.audio_.clearCache(); self.publishCacheUsage(); }},
         {"scanPlugins", [](MainViewModel& self, const json& r) { self.publishPlugins(r); }},
     };
 

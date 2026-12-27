@@ -37,6 +37,14 @@ body:not(.has-project)[data-area="work"] #nav-pages { display: none; }
 .time-track i { width: calc(var(--v) * 100%); background: var(--accent); }
 .time-track b { position: absolute; left: calc(var(--v) * 100%); top: 0.1rem; bottom: 0.1rem; width: 0.6rem; margin-left: -0.3rem; border-radius: 0.2rem; background: #fff; box-shadow: 0 0.1rem 0.3rem #0008; }
 #meter-sample { display: block; width: 0.8rem; }
+/* 先読み: 使用量の棒、上限、削除を1行に */
+.cache-used { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#cache-bar { flex: 1; min-width: 2rem; height: 0.5rem; border-radius: 1rem; background: linear-gradient(90deg, var(--accent) calc(var(--v, 0) * 100%), var(--bg) 0); }
+.cache-used label, .cache-wait { display: flex; align-items: center; gap: 0.3rem; }
+.cache-used input, .cache-wait input { width: 3.5rem; text-align: right; padding: 0.1rem 0.4rem; }
+.cache-wait { padding: 0 0.5rem; }
+#cache-clear:disabled { opacity: 0.3; }
+[data-cache-mode][aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 /* 操作の割り当て: 右の欄を押して、使いたいキーを押す */
 .key-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.1rem 0.5rem; border-radius: 0.25rem; }
 .key-chip { min-width: 7rem; padding: 0.05rem 0.5rem; border-radius: 0.25rem; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); background: var(--bg); white-space: nowrap; }

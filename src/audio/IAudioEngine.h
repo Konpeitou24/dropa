@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <vector>
 
 #include "../core/Player.h"
@@ -23,6 +24,11 @@ public:
     virtual void resetWaves() {}                              // 次は全部渡し直す
     virtual bool wavesPending() const { return false; }       // まだ作っている途中
     virtual int loading() const { return -1; }              // 先読み待ちなら 0〜99
+    virtual bool timedOut() const { return false; }           // 再生中に音の準備が間に合わなくなった
+    // 先読みの設定: everyTrack = 速さ優先、capBytes = ディスクの上限、waitSeconds = 再生中に待てる長さ
+    virtual void setCacheOptions(bool, std::uint64_t, double) {}
+    virtual std::uint64_t cacheBytes() { return 0; }  // ディスクで使っている大きさ
+    virtual void clearCache() {}
     // 打ち込み中の試し聞き。再生の有無に関係なく、seconds 秒だけ押さえて鳴らす
     virtual void audition(const PlayNote& note, double seconds, Mix mix) = 0;
 };

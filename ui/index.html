@@ -149,6 +149,7 @@
       <button role="tab" data-section="roll" data-i18n="settings.roll"></button>
       <button role="tab" data-section="chord" data-i18n="settings.chord"></button>
       <button role="tab" data-section="keys" data-i18n="settings.keys"></button>
+      <button role="tab" data-section="cache" data-i18n="settings.cache"></button>
     </div>
     <div class="settings-body">
     <div role="group" data-section="look" data-i18n-label="style.group">
@@ -212,6 +213,27 @@
         <label class="tonic-row"><span data-i18n="tonic.hue"></span><input type="range" id="tonic-hue" min="0" max="359"></label>
         <label class="tonic-row"><span data-i18n="tonic.sat"></span><input type="range" id="tonic-sat" min="0" max="100"></label>
         <button type="button" class="row" id="tonic-reset" data-i18n="tonic.reset"></button>
+    </div>
+    <div role="group" data-section="cache" data-i18n-label="cache.keep">
+      <h3 data-i18n="cache.keep"></h3>
+        <div class="choices">
+          <button class="row" data-cache-mode="heavy" data-i18n="cache.heavy"></button>
+          <button class="row" data-cache-mode="all" data-i18n="cache.all"></button>
+        </div>
+    </div>
+    <div role="group" data-section="cache" data-i18n-label="cache.disk">
+      <h3 data-i18n="cache.disk"></h3>
+        <div class="cache-used">
+          <i id="cache-bar"></i>
+          <output id="cache-used"></output>
+          <span>/</span>
+          <label><input type="number" id="cache-cap" min="1" max="500">GB</label>
+          <button type="button" id="cache-clear" class="icon" data-i18n-title="cache.clear" data-i18n-label="cache.clear"><svg><use href="#i-trash"/></svg></button>
+        </div>
+    </div>
+    <div role="group" data-section="cache" data-i18n-label="cache.wait">
+      <h3 data-i18n="cache.wait"></h3>
+        <label class="cache-wait"><input type="number" id="cache-wait" min="1" max="60"><span data-i18n="cache.seconds"></span></label>
     </div>
     <div role="group" data-section="keys" data-i18n-label="keys.group.play">
       <h3 data-i18n="keys.group.play"></h3>
@@ -400,6 +422,7 @@
   <script src="tabs.js"></script>
   <script src="keymap.js"></script>
   <script src="shortcutpage.js"></script>
+  <script src="cachepage.js"></script>
   <script src="sounds.js"></script>
   <script src="around.js"></script>
   <script src="glide.js"></script>

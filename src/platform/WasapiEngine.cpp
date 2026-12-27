@@ -85,11 +85,12 @@ bool WasapiEngine::play(double from) {
 }
 
 void WasapiEngine::stop() {
-    const bool waiting = playing_ && player_.loading() >= 0;
+    const bool wasRunning = thread_.joinable();
     quit_ = true;
     if (thread_.joinable()) thread_.join();
     playing_ = false;
-    if (waiting) player_.cancelLookahead();  // 待つのをやめた時は作るのもやめる(出来た小節は残る)
+    // 待つのをやめても、作るのは裏で続ける(次に押した時にすぐ鳴るように)
+    if (const std::string report = player_.stallReport(); wasRunning && !report.empty()) log_.write("lookahead", report);
     const long long after = soundAfter_.exchange(-1);
     if (after >= 0 && player_.lookaheadMillis() > 0) {
         log_.write("lookahead", "sound after " + std::to_string(after) + " ms, build " +
