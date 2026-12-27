@@ -53,7 +53,7 @@ if not exist bin mkdir bin
 if not exist obj mkdir obj
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
@@ -63,12 +63,14 @@ call :compile 27 src\core\TrackRenderer.cpp || exit /b 1
 call :compile 28 src\core\Schedule.cpp || exit /b 1
 call :compile 30 src\core\Project.cpp || exit /b 1
 call :compile 32 src\core\Drums.cpp || exit /b 1
+call :compile 32 src\core\PadShape.cpp || exit /b 1
 call :compile 33 src\core\PluginCatalog.cpp || exit /b 1
 call :compile 35 src\core\ProjectArchive.cpp || exit /b 1
 call :compile 40 src\core\ProjectStore.cpp || exit /b 1
 call :compile 50 src\core\FolderBrowser.cpp || exit /b 1
 call :compile 55 src\viewmodel\MainViewModel.cpp || exit /b 1
 call :compile 55 src\viewmodel\Commands.cpp || exit /b 1
+call :compile 55 src\viewmodel\PadCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\TrackCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\Publish.cpp || exit /b 1
 call :compile 55 src\viewmodel\Playback.cpp || exit /b 1

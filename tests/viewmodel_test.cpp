@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../src/core/Drums.h"
+#include "../src/core/PadShape.h"
 #include "../src/core/PathText.h"
 #include "../src/core/PluginCatalog.h"
 #include "../src/core/ProjectArchive.h"
@@ -434,6 +435,20 @@ int main() {
             kit.setRows(id, {36, 84});
             check(kit.renamePad(id, 84, "hit") && kit.tracks()[0].padNames.at(84) == "hit", "a drum row can be named");
             check(kit.removePad(id, 84, {36}) && kit.tracks()[0].padNames.empty() && kit.tracks()[0].rows == std::vector<int>({36}), "removing a row forgets its name");
+        }
+        {
+            dropa::Project kit;
+            const int id = kit.addInstrumentTrack().id;
+            kit.setDrum(id, true);
+            const auto plain = dropa::drums::padSound(kit.tracks()[0], 36);
+            check(!kit.setPadKnobs(id, 36, dropa::kFlatKnobs) && kit.setPadKnobs(id, 36, {0.25, 1.0, 0.0, 1.0, 1.0, 0.5}), "pad knobs are kept only when turned");
+            const auto turned = dropa::drums::padSound(kit.tracks()[0], 36);
+            check(turned->data.size() < plain->data.size() && turned->data.size() * 2 + 2 >= plain->data.size(), "an octave up is half as long");
+            check(dropa::drums::padSound(kit.tracks()[0], 36) == turned, "the shaped sound is made once");
+            kit.setPadKnobs(id, 36, {0.5, 0.5, 0.0, 1.0, 0.2, 0.5});
+            check(dropa::drums::padSound(kit.tracks()[0], 36)->data.size() < plain->data.size() / 4, "release cuts the tail");
+            check(dropa::drums::peaks(*plain, 8).size() == 16, "waveform columns");
+            check(kit.setPadKnobs(id, 36, dropa::kFlatKnobs) && kit.tracks()[0].padKnobs.empty(), "back to flat forgets the knobs");
         }
         for (const int pitch : {52, 54, 55, 81, 82}) {
             const auto sound = dropa::drums::builtin(pitch);

@@ -25,8 +25,9 @@ const drum = createDrumView({
 });
 drum.node.hidden = true;
 document.body.append(drum.node);
-drum.node.querySelector("header").addEventListener("pointerdown", (event) => {
-  if (!event.target.closest("button")) dragWindow(drum.node, event);
+// ドラムは、部品の無い所を持つとウィンドウごと動く
+drum.node.addEventListener("pointerdown", (event) => {
+  if (!event.target.closest("button, .drum-knob, .drum-midi, .drum-tray")) dragWindow(drum.node, event);
 });
 
 // 上の帯を持つと、ウィンドウごと動く

@@ -2,6 +2,7 @@
 #include <algorithm>
 
 #include "../core/Drums.h"
+#include "../core/PadShape.h"
 #include "MainViewModel.h"
 
 #include <algorithm>
@@ -76,8 +77,7 @@ void MainViewModel::audition(const nlohmann::json& r) {
         if (track.id != id) continue;
         if (track.drum) {
             if (!drums::isPad(note.pitch)) return;
-            const auto loaded = track.pads.find(note.pitch);
-            note.sample = loaded != track.pads.end() ? loaded->second : drums::builtin(note.pitch);
+            note.sample = drums::padSound(track, note.pitch);
             if (!note.sample) return;
         } else if (track.bass808) {
             note.bass808 = true;
