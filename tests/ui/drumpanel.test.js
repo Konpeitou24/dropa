@@ -25,14 +25,16 @@ test("the drum sampler has its own window: the card and the roll button open it,
   for (const size of [{ width: 736, height: 307 }, { width: 1104, height: 460 }, { width: 480, height: 200 }]) {
     const panel = await app.open(size, "panel.html");
     await panel.evaluate(() => window.deliver({ type: "state", kind: "drum", id: 2, color: "#d98f6b",
-      pads: [36, 38, 39, 42, 45, 46, 49, 51].map((pitch) => ({ pitch, name: `ドラム ${pitch}` })),
-      text: { load: "読み込む", reset: "内蔵に戻す", builtin: "内蔵の音", close: "閉じる" } }));
+      pads: [[36, "kick", "キック"], [38, "snare", "スネア"], [39, "clap", "クラップ"], [42, "closedHat", "ハット閉"], [45, "lowTom", "フロアタム"], [46, "openHat", "ハット開"], [49, "crash", "クラッシュ"], [51, "ride", "ライド"]].map(([pitch, key, name]) => ({ pitch, key, name })),
+      text: { load: "読み込み", reset: "元の音", close: "閉じる" } }));
     await panel.waitForFunction(() => window.sent.includes("drawn"));
     assert.equal(await panel.locator(".drum-pad").count(), 8);
     await panel.locator('.drum-pad[data-pitch="36"]').click();
     assert.match(await panel.evaluate(() => window.sent.join()), /"action":"hit","id":2,"pitch":36/);
+    await panel.waitForTimeout(300);
     const over = await panel.evaluate(() => [...document.querySelectorAll("#drum-panel, .drum-grid, .drum-screen, .drum-tools")]
       .flatMap((n) => [n.scrollWidth - n.clientWidth, n.scrollHeight - n.clientHeight]).concat(document.documentElement.scrollHeight - innerHeight));
+    await panel.screenshot({ path: `/tmp/drum${size.width}.png` });
     assert.deepEqual(over.filter((v) => v > 0), []);
     await panel.screenshot({ path: `/tmp/drum${size.width}.png` });
     assert.deepEqual(panel.errors, []);
