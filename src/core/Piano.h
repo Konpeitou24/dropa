@@ -17,7 +17,7 @@ public:
 
 private:
     static constexpr int kVoices = 48;
-    static constexpr int kPartials = 56;
+    static constexpr int kPartials = 120;
     static constexpr int kStrings = 3;
     static constexpr int kPhantoms = 32;  // 強く弾いた低音に現れる、倍音同士の和の高さ
     static constexpr int kBloom = 24;     // 胴にこもって、後からふくらむ響きの数
