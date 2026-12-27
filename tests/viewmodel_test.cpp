@@ -184,6 +184,7 @@ int main() {
         project.addInstrumentTrack();
         check(project.setNotes(1, 4, 8, {{69, 5.0, 1.0}, {200, 4.0, 1.0}, {60, 9.0, 1.0}}), "set notes in focus");
         check(project.setNotes(1, 0, 4, {{60, 0.0, 1.0}}), "set notes in another range");
+        check(project.tracks()[0].notes.front().velocity == dropa::kDefaultVelocity, "default velocity");
         const auto notes = dropa::schedule(project);
         check(notes.size() == 2 && notes[0].start == 0.0 && notes[1].start == 5.0, "only the focused range changes");
 

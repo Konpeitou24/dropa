@@ -15,7 +15,7 @@ const shiftOf = (track, beat) => (track?.drum ? 0 : shiftAt(beat));
 // 打ち込んだ高さから、盤に出して鳴らす高さまでの量
 const viewShift = (track, beat) => shiftOf(track, beat);
 const rollNotes = (track) => (track.drum || !shiftList().length ? track.notes
-  : track.notes.map(([p, s, l, c]) => [p + shiftAt(s), s, l, c]));
+  : track.notes.map(([p, ...rest]) => [p + shiftAt(rest[0]), ...rest]));
 
 
 // bar から先の移調を value にする(次の切り替わりまで)。前と同じになる切り替わりは消える

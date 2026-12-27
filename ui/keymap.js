@@ -19,6 +19,7 @@ const shortcutGroups = {
     "edit.duplicate": { keys: ["Ctrl+KeyD"] },
     "edit.duplicateBar": { keys: ["Ctrl+Shift+KeyD"] },
     "edit.delete": { keys: ["Delete", "Backspace"] },
+    "velocity.hold": { keys: ["KeyV"] },  // 押している間
   },
   view: {
     "page.next": { keys: ["Tab"] },

@@ -97,7 +97,7 @@ test("a cymbal rings as a tail until you drag where it stops", async () => {
   await page.mouse.down();
   await page.mouse.move(grid.x + grid.width * (1.5 / 4), grip.y + grip.height / 2, { steps: 5 });
   await page.mouse.up();
-  assert.deepEqual(await page.evaluate(() => notes[0]), [49, 0, 1.5, 1]);
+  assert.deepEqual(await page.evaluate(() => notes[0]), [49, 0, 1.5, 1, 100]);
   assert.deepEqual(page.errors, []);
 });
 

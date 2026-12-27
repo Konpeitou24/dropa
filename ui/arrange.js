@@ -37,7 +37,7 @@ function pruneRegion() {
 function copyRegion() {
   if (!region) return;
   laneClipboard = { span: region.to - region.from, rows: region.tracks.map((id) =>
-    rangeNotes(trackOf(id), region.from, region.to).map(([p, s, l, c]) => [p, s - region.from, l, c])) };
+    rangeNotes(trackOf(id), region.from, region.to).map(([p, s, ...rest]) => [p, s - region.from, ...rest])) };
 }
 
 function eraseRegion() {
@@ -58,7 +58,7 @@ function pasteRegion(trackId, beat) {
   const from = beat, to = beat + laneClipboard.span;
   const targets = project.tracks.slice(top, top + laneClipboard.rows.length);
   const ranges = targets.map((track, k) => {
-    const added = laneClipboard.rows[k].map(([p, s, l, c]) => [p, from + s, l, c]);
+    const added = laneClipboard.rows[k].map(([p, s, ...rest]) => [p, from + s, ...rest]);
     const kept = rangeNotes(track, from, to).filter((n) => !added.some((a) => a[0] === n[0] && a[1] === n[1]));
     return { track: track.id, from, to, notes: [...kept, ...added] };
   });
