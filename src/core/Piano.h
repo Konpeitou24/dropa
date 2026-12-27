@@ -48,6 +48,7 @@ private:
     void render(float* left, float* right, float* knock, int frames) noexcept;
     void board(float* left, float* right, const float* knock, int frames) noexcept;
     void room(float* left, float* right, int frames) noexcept;
+    double boardGain(double hz) const;
     void trim(Voice& voice) const;  // 聞こえなくなった倍音と声を外す
 
     double rate_ = 48000.0;
