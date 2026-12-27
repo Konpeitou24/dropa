@@ -1,0 +1,46 @@
+/* ドライバスタジオ: 上に出し方、下に出力と入力 */
+#driver { position: fixed; inset: var(--header) 0 0 0; z-index: 9; background: var(--bg); display: flex; flex-direction: column; gap: 0.7rem; padding: 0.7rem 0.9rem; overflow-y: auto; }
+#driver[hidden] { display: none; }
+#driver-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; width: 100%; max-width: 64rem; margin: 0 auto; }
+#driver-modes button { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.6rem 0.4rem; border-radius: 0.4rem; background: var(--panel); border: 1px solid transparent; font-size: var(--fs-m); transition: border-color 0.1s var(--ease), background 0.1s var(--ease); }
+#driver-modes svg { width: 3.6rem; max-width: 100%; height: 1.8rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
+#driver-modes button:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+#driver-modes [aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+#driver-modes [aria-pressed="true"] svg { stroke: var(--accent); opacity: 1; }
+.driver-sides { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.6rem; width: 100%; max-width: 64rem; margin: 0 auto; align-items: start; }
+.driver-sides article { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; padding: 0.7rem; border-radius: 0.4rem; background: var(--panel); }
+.driver-sides header { display: flex; align-items: center; gap: 0.45rem; min-height: 1.8rem; }
+.driver-sides header > svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: var(--accent); }
+.driver-sides h3 { font-size: var(--fs-m); font-weight: 600; }
+.driver-sides header small { padding: 0 0.45rem; border-radius: 1rem; font-size: var(--fs-s); border: 1px solid color-mix(in srgb, var(--text) 30%, transparent); }
+#driver-failed { color: var(--meter-over); border-color: var(--meter-over); }
+#driver-failed[hidden] { display: none; }
+.driver-sides header output { margin-left: auto; font-variant-numeric: tabular-nums; }
+.driver-sides header button { width: 2rem; height: 1.8rem; display: grid; place-items: center; border-radius: 0.3rem; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.driver-sides header button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.driver-sides header button:disabled { opacity: 0.3; }
+.driver-sides header button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; }
+#driver-test { margin-left: auto; }
+#driver-test svg { fill: currentColor; stroke: none; }
+.driver-list { list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 14rem; overflow-y: auto; }
+.driver-list button { width: 100%; display: flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.55rem; border-radius: 0.3rem; text-align: left; }
+.driver-list button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.driver-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.driver-list i { width: 0.55rem; height: 0.55rem; flex-shrink: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text) 40%, transparent); }
+.driver-list [aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.driver-list [aria-pressed="true"] i { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0.4rem var(--accent); }
+.driver-empty { padding: 0.35rem 0.55rem; opacity: 0.5; }
+#driver-in .driver-list { opacity: 0.6; }
+.driver-rates { display: flex; flex-wrap: wrap; gap: 0.3rem; min-height: 1.6rem; }
+.driver-rates button { padding: 0.15rem 0.6rem; border-radius: 1rem; background: var(--bg); font-variant-numeric: tabular-nums; }
+.driver-rates [aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.driver-buffer { display: flex; align-items: flex-end; gap: 0.8rem; }
+#driver-latency { min-width: 6.5rem; font-size: 2rem; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#driver-latency small { margin-left: 0.2rem; font-size: var(--fs-s); opacity: 0.6; }
+#driver-sizes { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 0.25rem; height: 5.2rem; }
+#driver-sizes button { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 0.2rem; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+#driver-sizes i { height: calc(var(--h) * 3.6rem + 0.3rem); border-radius: 0.2rem; background: color-mix(in srgb, var(--text) 16%, transparent); transition: background 0.1s var(--ease); }
+#driver-sizes button:hover i { background: color-mix(in srgb, var(--accent) 50%, transparent); }
+#driver-sizes [aria-pressed="true"] i { background: var(--accent); }
+#driver.waiting .driver-sides { opacity: 0.5; }
+@media (max-width: 40rem) { .driver-sides { grid-template-columns: minmax(0, 1fr); } #driver-latency { min-width: 5rem; font-size: 1.5rem; } }

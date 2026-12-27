@@ -588,6 +588,7 @@ int main() {
     }
 
     lookahead_test::run([](bool ok, const char* what) { check(ok, what); });
+    lookahead_test::rateChange([](bool ok, const char* what) { check(ok, what); });
 
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");
     return failures == 0 ? 0 : 1;

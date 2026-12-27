@@ -49,6 +49,15 @@ if not exist "%VST%\base\funknown.h" (
   if exist third_party\vst3.zip del third_party\vst3.zip
 )
 
+rem ASIO SDK (GPL-3.0), pinned to one commit
+set "ASIO=third_party\asio"
+if not exist "%ASIO%\common\iasiodrv.h" (
+  if not exist "%ASIO%" mkdir "%ASIO%"
+  curl -L --fail -o third_party\asio.zip https://github.com/audiosdk/asio/archive/496a0765b8bb9c26f764f22f9a9712a937177db2.zip || exit /b 1
+  tar -xf third_party\asio.zip -C "%ASIO%" --strip-components=1 || exit /b 1
+  del third_party\asio.zip
+)
+
 if not exist bin mkdir bin
 if not exist obj mkdir obj
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /Fo"obj\\""
@@ -87,13 +96,16 @@ call :compile 80 src\platform\Places.cpp || exit /b 1
 call :compile 85 src\view\WebViewHost.cpp || exit /b 1
 call :compile 90 src\view\WindowFrame.cpp || exit /b 1
 call :compile 91 src\view\PanelWindow.cpp || exit /b 1
-call :compile 92 src\platform\WasapiEngine.cpp || exit /b 1
+call :compile 92 src\platform\AudioEngine.cpp || exit /b 1
+call :compile 92 src\platform\WasapiOutput.cpp || exit /b 1
+call :progress 92 "Compiling AsioOutput"
+cl %CPPFLAGS% /I"%ASIO%\common" src\platform\AsioOutput.cpp || exit /b 1
 
 call :progress 93 "Linking"
 rem Close the running Dropa (it saves first) so the exe can be replaced. taskkill could miss the main window
 if "%MODE%"=="watch" call :close_app
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
-link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\WasapiEngine.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
+link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\AsioOutput.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
 rem License texts go with the program (the screen also reads the GPL from ui)

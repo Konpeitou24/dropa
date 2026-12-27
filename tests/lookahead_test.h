@@ -176,3 +176,23 @@ void run(Check check) {
 }
 
 }  // namespace lookahead_test
+
+namespace lookahead_test {
+// 出力の速さが変わったら、先読みした音を作り直す
+template <class Check>
+void rateChange(Check check) {
+    dropa::Player player;
+    player.enableLookahead();
+    player.setNotes(song(7));
+    player.waitLookahead();
+    player.start(44100);
+    player.waitLookahead();
+    std::vector<float> block(2 * 4410, 0.0f);
+    float peak = 0.0f;
+    for (int i = 0; i < 10; ++i) {
+        player.render(block.data(), 4410, 2);
+        for (const float v : block) peak = std::fmax(peak, std::fabs(v));
+    }
+    check(player.loading() < 0 && peak > 0.05f, "lookahead follows a new output rate");
+}
+}  // namespace lookahead_test

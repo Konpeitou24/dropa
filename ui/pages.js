@@ -4,7 +4,7 @@
 // 一緒に使う画面は同じタブに置く。画面を足す時は areas に名前を足す。
 const areas = {
   work: ["edit", "mixer"],    // 制作: 曲を作る時に行き来する画面
-  env: ["plugins", "look"],   // 環境: 曲ではなく道具の準備。オーディオ(ASIO)の設定もここ
+  env: ["driver", "plugins", "look"],  // 環境: 曲ではなく道具の準備
 };
 const lastPage = { work: "edit", env: "plugins" };  // タブに戻った時は、前に見ていたページ
 let currentPage = "edit";
@@ -13,12 +13,13 @@ const areaOf = (page) => Object.keys(areas).find((area) => areas[area].includes(
 const inEnv = () => areaOf(currentPage) === "env";
 
 // 重ね方の順。後ろの画面へ進む時は右から重ね、戻る時は上の画面を右へ抜く
-const depth = ["edit", "mixer", "plugins", "look"];
+const depth = ["edit", "mixer", "driver", "plugins", "look"];
 let settleTurn = () => {};
 
 function showPage(page) {
   // 「環境」は制作の画面の上に重ねるので、下の画面はそのままにしておく
   if (!areas.env.includes(page)) showMixer(page === "mixer");
+  showDriver(page === "driver");
   showPlugins(page === "plugins");
   showSettings(page === "look");
 }
@@ -38,9 +39,10 @@ function openPage(page) {
   if (top === "mixer") editor.classList.add("turning");
   if (!areas.env.includes(page)) showMixer(page === "mixer");
   // 移る先と今の画面を両方出して、上の方だけを動かす
+  showDriver(page === "driver" || from === "driver");
   showPlugins(page === "plugins" || from === "plugins");
   showSettings(page === "look" || from === "look");
-  const node = $({ mixer: "mixer", plugins: "plugins", look: "settings" }[top]);
+  const node = $({ mixer: "mixer", driver: "driver", plugins: "plugins", look: "settings" }[top]);
   node.style.zIndex = areas.env.includes(top) ? 10 : "";
   node.classList.toggle("leaving", !forward);
   settleTurn = turn(node, forward, () => {
