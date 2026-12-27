@@ -49,7 +49,7 @@
   .track[data-color="4"], #roll[data-color="4"], #sources[data-color="4"] { --tc: #7fc29b; }
   .track[data-color="5"], #roll[data-color="5"], #sources[data-color="5"] { --tc: #d68fae; }
   .track-head {
-    display: grid; grid-template-columns: 1.5rem auto auto 1fr auto auto; grid-template-rows: 1fr 1fr;
+    display: grid; grid-template-columns: 1.5rem auto auto minmax(max-content, 1fr) auto auto; grid-template-rows: 1fr 1fr;
     column-gap: 0.3rem; align-items: center; padding: 0.25rem 0.5rem 0.35rem 0;
     border-radius: 0; border-left: 3px solid var(--tc, var(--text));
   }
