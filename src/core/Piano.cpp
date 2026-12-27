@@ -150,7 +150,7 @@ int Piano::sounding() const {
 }
 
 // 弦の音から削る低い方の境目(基音の何倍か)。高い鍵は胴の低い鳴りが C7 より多く残るので、少し高めにする
-static double lowCut(int pitch) { return 0.45 + 0.22 * std::clamp((pitch - 81) / 4.0, 0.0, 1.0); }
+static double lowCut(int pitch) { return 0.45 - 0.2 * std::clamp((45 - pitch) / 8.0, 0.0, 1.0) + 0.22 * std::clamp((pitch - 81) / 4.0, 0.0, 1.0); }
 
 void Piano::strike(int pitch, float velocity) {
     // 同じ鍵を打ち直したら、前の音は短く消す(弦は1組しか無い)
@@ -294,7 +294,9 @@ void Piano::strike(int pitch, float velocity) {
     for (int n = 0; n < partials; ++n) {
         for (int string = 0; string < kStrings; ++string) {
             const double loss = (1.0 + fade * n) * kT60 / (sustain * unison[string][2] * (string == strings - 1 ? kHold : prompt)) + (string == strings - 1 ? 0.9e-7 : 0.36e-7) * (pitch < 46 ? 0.46 : 1.6) * hz[n] * hz[n];  // 高い倍音ほど早く消える
-            const double f = hz[n] * std::pow(2.0, unison[string][0] * (1.0 + 0.09 * (n % 4)) / 1200.0);
+            // 低い鍵は倍音ごとにずれ方をばらつかせて、ゆっくりした揺らぎを出す
+            const double sway = n > 0 ? 3.0 * std::clamp((52 - pitch) / 12.0, 0.0, 1.0) * std::fmod(n * 0.618, 1.0) : 0.0;
+            const double f = hz[n] * std::pow(2.0, unison[string][0] * (1.0 + 0.09 * (n % 4) + sway) / 1200.0);
             const double turn = 2.0 * kPi * f / rate_;
             const double keep = std::exp(-loss / rate_);
             const int k = count++;
