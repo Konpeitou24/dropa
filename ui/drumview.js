@@ -33,7 +33,7 @@ function createDrumView(host) {
 
   const node = make("div");
   node.id = "drum-panel";
-  let state = null, picked = null, face = null, running = 0, heard = 0, asked = "";
+  let state = null, picked = null, face = null, running = 0, heard = 0, asked = "", laid = "";
   const lamps = new Map();  // 光と押し込みが消えていく途中の部品 → 始まった時刻
 
   // つまみ: 上下に引くか、ホイール。ダブルクリックでそのままの値へ
@@ -131,8 +131,8 @@ function createDrumView(host) {
   keys.addEventListener("scroll", () => face?.draw());
   const tray = make("div", "drum-tray");
   tray.append(keys);
-  const chain = make("div", "drum-chain");  // ATTACK — DECAY — RELEASE をつなぐ線
-  node.append(chain, bank, header, ...resonator.map((part) => part.box), power, screen, midi.node, volume.box, tempo.box, ...padKnobs.map((part) => part.box),
+  const links = [0, 1, 2, 3, 4].map((i) => make("div", `drum-link drum-l${i}`));  // 回路のつながりを示す線
+  node.append(...links, make("div", "drum-eg", "EG"), bank, header, ...resonator.map((part) => part.box), power, screen, midi.node, volume.box, tempo.box, ...padKnobs.map((part) => part.box),
     ...controls.map(([control, caption, name]) => slot(name, caption, control)), brand, model, tray, close, input);
 
   const padOf = (pitch) => state?.pads.find((pad) => pad.pitch === pitch);
@@ -231,17 +231,44 @@ function createDrumView(host) {
   node.addEventListener("drop", (event) => { event.preventDefault(); taking(false); });
   new ResizeObserver(() => showScreen()).observe(screen);
 
+  // 再生中は、ノートの始まりでそのキーを光らせる。拍の間は時計で埋める
+  const clock = { playing: false, beat: 0, at: 0, done: 0, frame: 0 };
+  function follow() {
+    clock.frame = 0;
+    if (!clock.playing || !state) return;
+    const now = clock.beat + Math.min(1.5, ((performance.now() - clock.at) / 60000) * state.bpm);
+    for (const [pitch, start] of state.notes ?? []) {
+      if (start > clock.done && start <= now) light([...keys.children].find((key) => Number(key.dataset.pitch) === pitch));
+    }
+    clock.done = Math.max(clock.done, now);
+    clock.frame = requestAnimationFrame(follow);
+  }
+  function keep(data) {
+    if (data.playing && (!clock.playing || data.beat !== clock.beat)) {
+      // 始まった時と飛んだ時(ループ・頭出し)は、そこから数え直す
+      if (!clock.playing || Math.abs(data.beat - clock.done) > 0.9) clock.done = data.beat - 0.001;
+      Object.assign(clock, { beat: data.beat, at: performance.now() });
+    }
+    clock.playing = !!data.playing;
+    if (clock.playing) clock.frame ||= requestAnimationFrame(follow);
+  }
+
   function show(data) {
+    keep(data);
     const grown = state && state.id === data.id && data.pads.length > state.pads.length;
     state = data;
     // 内蔵の楽器は低い順に左から。足した段はその右に並ぶ
     const pads = [...data.pads].sort((a, b) => (a.key === "custom") - (b.key === "custom") || a.pitch - b.pitch);
-    const add = button("drum-add", () => host.add(), "add");
-    add.setAttribute("aria-label", data.text.add);
-    const empty = Array.from({ length: Math.max(0, kKeySlots - pads.length - 1) }, () => make("span", "drum-empty"));
-    const left = keys.scrollLeft;
-    keys.replaceChildren(...pads.map(makeKey), add, ...empty);
-    keys.scrollLeft = grown ? keys.scrollWidth : left;
+    const layout = JSON.stringify([data.id, pads.map((pad) => [pad.pitch, pad.name])]);
+    if (layout !== laid) {
+      laid = layout;
+      const add = button("drum-add", () => host.add(), "add");
+      add.setAttribute("aria-label", data.text.add);
+      const empty = Array.from({ length: Math.max(0, kKeySlots - pads.length - 1) }, () => make("span", "drum-empty"));
+      const left = keys.scrollLeft;
+      keys.replaceChildren(...pads.map(makeKey), add, ...empty);
+      keys.scrollLeft = grown ? keys.scrollWidth : left;
+    }
     close.setAttribute("aria-label", data.text.close);
     if (!volume.node.matches(":active")) volume.set(data.volume ?? volume.value);
     tempo.set(((data.bpm ?? 120) - 40) / 200);

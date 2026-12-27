@@ -22,7 +22,8 @@ const gainKnob = (gain) => (gain <= 0 ? 0 : Math.max(0, Math.min(1, (20 * Math.l
 function drumState(track) {
   return {
     type: "state", kind: "drum", id: track.id, midi: midiState(), hit: midiIn.hit,
-    resonator: track.resonator, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
+    resonator: track.resonator,
+    notes: track.notes.map((n) => [n[0], n[1]]), beat: drumRec.playing ? drumRec.beat : 0, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
     playing: drumRec.playing, rec: drumRec.on, preset: presetOf(track),
     wave: drumWave?.id === track.id ? drumWave : null,
     pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch] })),
@@ -89,7 +90,7 @@ function drumMessage(data) {
   if (data.type === "transport") {
     const changed = drumRec.playing !== data.playing;
     Object.assign(drumRec, { playing: data.playing, beat: data.beat, at: performance.now() });
-    if (changed) syncBassPanel(rollTrack());
+    if (changed || (data.playing && drumPanelOpen)) syncBassPanel(rollTrack());
   } else {
     drumWave = { id: data.id, pitch: data.pitch, peaks: data.peaks };
     syncBassPanel(rollTrack());

@@ -42,12 +42,12 @@ const vec3 RED = vec3(1.0, 0.34, 0.12);
 void main() {
     vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
     // 左は黒、右は金。境目はゆるい S 字
-    float split = (53.0 - 7.0 * smoothstep(8.0, 34.0, p.y / unit)) * unit;
+    float split = (67.0 - 6.0 * smoothstep(8.0, 34.0, p.y / unit)) * unit;
     vec3 black = vec3(0.078, 0.07, 0.066) + (noise(p * 0.9) - 0.5) * 0.028;
     float hair = noise(vec2(p.x * 0.015, p.y * 1.3)) - 0.5 + (noise(vec2(p.x * 0.06, p.y * 2.7)) - 0.5) * 0.5;
     float sweep = exp(-pow((p.x - p.y * 0.8 - size.x * 0.62) / (size.x * 0.16), 2.0));
     vec3 gold = GOLD + hair * 0.09 + sweep * 0.13 - p.y / size.y * 0.1;
-    float ring = length(p - vec2(68.0 * unit, 20.0 * unit));
+    float ring = length(p - vec2(81.5 * unit, 41.75 * unit));
     gold += 0.09 * smoothstep(0.8, 0.0, abs(mod(ring, 4.2 * unit) - 2.1 * unit) - 0.4) * smoothstep(24.0 * unit, 6.0 * unit, ring);
     vec3 c = mix(black, gold, smoothstep(split - 0.8, split + 0.8, p.x));
     c *= 1.0 - 0.5 * cover(abs(p.x - split) - 0.12 * unit);
@@ -90,22 +90,21 @@ void main() {
             plate = mix(plate, vec3(0.90, 0.90, 0.87) - 0.1 * smoothstep(-b.y, -b.y + 1.6 * unit, q.y), lip);
             plate += 0.12 * cover(abs(q.y + b.y - 0.25 * unit) - 0.08 * unit);
             c = mix(c, plate, cover(d));
-        } else if (kind == 2) {   // 白い枠の四角いボタン。下から橙に光る
-            float r = 0.7 * unit;
-            vec2 down = vec2(0.0, press * 0.4 * unit);
-            float side = rbox(q - vec2(0.0, 0.6 * unit), b, r);
-            float lit = max(press, state);
-            float under = max(lit, glow * 0.7);   // ふだんから下が橙に灯るボタン
-            c += RED * under * 0.55 * exp(-max(rbox(q - vec2(0.0, 0.7 * unit), b, r), 0.0) / (0.9 * unit));
-            c *= 1.0 - 0.5 * exp(-max(rbox(q - vec2(0.3, 1.1) * unit, b, r), 0.0) / (0.6 * unit));
-            c = mix(c, mix(vec3(0.55, 0.52, 0.48), RED * 1.2, under), cover(side));
-            q -= down;
-            vec3 cap = bevel(q, b, r, 0.35 * unit, 1.0, vec3(0.95, 0.94, 0.91), 0.25);
-            vec2 face = b - 0.6 * unit;
-            vec3 pad = bevel(q, face, 0.4 * unit, 0.5 * unit, 0.5, vec3(0.53, 0.54, 0.55), 0.1);
-            cap = mix(cap, mix(pad, vec3(1.0, 0.62, 0.45), lit * 0.8), cover(rbox(q, face, 0.4 * unit)));
-            cap = mix(cap, vec3(1.0, 0.66, 0.42), under * 0.5 * smoothstep(-0.2, 1.0, q.y / b.y));
-            c = mix(c, cap, cover(rbox(q, b, r)));
+        } else if (kind == 2) {   // 乳白の枠と灰色の天面。灯る時は枠の中から橙がにじむ
+            float r = 0.55 * unit;
+            float lit = max(press, state), warm = max(lit, glow * 0.55);
+            c *= 1.0 - 0.6 * exp(-max(rbox(q - vec2(0.0, 0.25) * unit, b + 0.25 * unit, r), 0.0) / (0.35 * unit));
+            c = mix(c, vec3(0.025), cover(rbox(q, b + 0.3 * unit, r + 0.2 * unit)));   // はまっている溝
+            c += RED * warm * 0.22 * exp(-max(rbox(q, b, r), 0.0) / (0.7 * unit));
+            float d = rbox(q, b, r);
+            vec3 cap = bevel(q, b, r, 0.45 * unit, 1.0, vec3(0.80, 0.79, 0.76) - press * 0.08, 0.12);
+            cap = mix(cap, vec3(1.0, 0.63, 0.42), warm * 0.65 * smoothstep(-0.3, 1.0, q.y / b.y));
+            vec2 face = b - 0.62 * unit;
+            float f = rbox(q, face, 0.25 * unit);
+            vec3 pad = vec3(0.56, 0.565, 0.57) - 0.035 * (q.y / face.y) + (noise(p * 1.8) - 0.5) * 0.03;
+            cap *= 1.0 - 0.12 * exp(-max(f, 0.0) / (0.14 * unit)) * step(0.0, f);
+            cap = mix(cap, mix(pad, vec3(0.93, 0.62, 0.48), lit * 0.6), cover(f));
+            c = mix(c, cap, cover(d));
         } else if (isKey) {       // 一枚の面に並ぶ平らなキー。丸い穴の中に赤いランプ
             float r = 0.25 * unit;
             float d = rbox(q, b, r);
@@ -115,13 +114,12 @@ void main() {
             cap += RED * (glow * 0.45 + state * 0.22 * smoothstep(-0.2, 1.0, q.y / b.y));
             cap += 0.10 * cover(abs(d + 0.14 * unit) - 0.05 * unit);
             c = mix(c, cap, cover(d) * inside);
-            vec2 hole = q - vec2(-b.x * 0.34, -b.y + 1.35 * unit);
-            float lit = max(glow, state);
-            c = mix(c, vec3(0.88, 0.80, 0.60), cover(length(hole) - 0.52 * unit) * inside);
-            c = mix(c, mix(vec3(0.05, 0.035, 0.03), vec3(1.0, 0.5, 0.25), lit), cover(length(hole) - 0.36 * unit) * inside);
-            c += RED * lit * 0.7 * exp(-max(length(hole) - 0.3 * unit, 0.0) / (0.55 * unit)) * inside;
+            vec2 hole = q - vec2(0.0, -b.y + 1.4 * unit);
+            float lit = max(glow, state > 0.5 ? 1.0 : 0.25);   // 消えている時もうっすら赤い
+            c = mix(c, mix(vec3(0.3, 0.08, 0.05), vec3(1.0, 0.55, 0.35), lit), cover(length(hole) - 0.48 * unit) * inside);
+            c += RED * lit * 0.55 * exp(-max(length(hole) - 0.4 * unit, 0.0) / (0.6 * unit)) * inside;
             vec2 dot_ = q - vec2(0.0, -b.y - 0.85 * unit);   // 上の帯の小さな点
-            c = mix(c, mix(vec3(0.74, 0.72, 0.82), vec3(1.0, 0.6, 0.35), lit), cover(length(dot_) - 0.26 * unit) * inside);
+            c = mix(c, mix(vec3(0.74, 0.72, 0.82), vec3(1.0, 0.55, 0.35), max(glow, state)), cover(length(dot_) - 0.26 * unit) * inside);
         } else if (kind == 7) {   // 段を足す場所と空き(まだ何も印刷していないキー)
             c = mix(c, vec3(0.67, 0.66, 0.62), 0.55 * cover(rbox(q, b, 0.25 * unit)) * inside);
         } else if (kind == 5) {   // MIDI IN の端子(5ピン DIN)
@@ -141,7 +139,7 @@ void main() {
             if (kind == 10) c += RED * state * 0.9 * exp(-abs(length(q) - b.x * 1.12) / (0.14 * unit));
         } else if (kind == 8 || kind == 9) {
             c *= 1.0 - 0.42 * smoothstep(b.x * 1.5, b.x * 0.3, length(q - vec2(0.55, 0.75) * b.x));   // 右下へ落ちる影
-            if (abs(q.x) < b.x * 1.8 && abs(q.y) < b.y * 1.8) c = knobAt(c, q - vec2(0.0, b.y * 0.06), b.x * 0.72, state, kind == 9, (box[i].xy - size * vec2(0.5, 0.72)) / (size.x * 1.05));
+            if (abs(q.x) < b.x * 1.8 && abs(q.y) < b.y * 1.8) c = knobAt(c, q - vec2(0.0, b.y * 0.06), b.x * 0.72, state, kind == 9, (box[i].xy - size * vec2(0.5, 0.6)) / (size.x * 3.0));
         }
     }
     // 面全体を1つの光(左上の窓)でそろえ、斜めの照り返しと、液晶の漏れ光を足す
