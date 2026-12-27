@@ -83,7 +83,7 @@ void MainViewModel::publishState() {
                 const SamplePtr sample = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
                 if (sample) ring[std::to_string(pitch)] = drums::seconds(*sample);
             }
-            tracks.push_back({{"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
+            tracks.push_back({{"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"resonator", track.resonator}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
         json transposes = json::array();

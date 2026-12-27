@@ -5,11 +5,40 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <tuple>
 
 namespace dropa::drums {
 
-SamplePtr shaped(const Sample& source, const PadKnobs& knobs) {
-    const auto [level, pitch, attack, decay, release, body] = knobs;
+namespace {
+
+// 共鳴器: 音の高さ 1 周期ぶん前の出力を、少し丸めて戻す。重ね合わせが効くので、パッドごとに掛けても同じ響きになる
+void resonate(std::vector<float>& data, int channels, int rate, double send, const Resonator& values) {
+    const auto [decay, body, tune] = values;
+    const std::size_t delay = std::max<std::size_t>(2, static_cast<std::size_t>(rate / (55.0 * std::pow(2.0, tune * 4.0))));  // 55〜880Hz
+    const double seconds = 0.05 * std::pow(50.0, decay);                                     // 余韻 0.05〜2.5 秒
+    const double back = std::pow(0.001, delay / (seconds * rate));
+    const double bright = 0.12 + 0.88 * body;                                                // 左は木のように丸く、右は金属のように明るい
+    const std::size_t dry = data.size() / channels;
+    const std::size_t length = dry + static_cast<std::size_t>(seconds * rate);
+    data.resize(length * channels, 0.0f);
+    std::vector<double> line(delay);
+    for (int c = 0; c < channels; ++c) {
+        std::fill(line.begin(), line.end(), 0.0);
+        double held = 0.0;
+        for (std::size_t i = 0; i < length; ++i) {
+            float& sample = data[i * channels + c];
+            const double echo = line[i % delay];
+            held += (echo - held) * bright;
+            line[i % delay] = sample + held * back;
+            sample = static_cast<float>(std::clamp(sample + held * send * 0.6, -1.0, 1.0));
+        }
+    }
+}
+
+}  // namespace
+
+SamplePtr shaped(const Sample& source, const PadKnobs& knobs, const Resonator& resonator) {
+    const auto [level, pitch, attack, decay, release, send] = knobs;
     const int channels = std::max(1, source.channels);
     const std::size_t frames = source.data.size() / channels;
     const double step = std::pow(2.0, (pitch - 0.5) * 2.0);  // ±12 半音(読む速さを変える)
@@ -28,19 +57,14 @@ SamplePtr shaped(const Sample& source, const PadKnobs& knobs) {
     const double rise = attack * 0.2 * source.rate;         // 立ち上がり 0〜200ms
     // 右いっぱいはそのまま。左へ回すほど早く消える(時定数 10ms〜2s)
     const double fall = decay >= 0.999 ? 0.0 : 1.0 / (0.01 * std::pow(200.0, decay) * source.rate);
-    const double low = 1.0 - std::exp(-2.0 * 3.14159265358979 * 220.0 / source.rate);
-    const double boost = (body - 0.5) * 2.0;                // 低い胴鳴りを足す・引く
 
     for (int c = 0; c < channels; ++c) {
-        double held = 0.0;
         for (std::size_t i = 0; i < length; ++i) {
             const double at = i * step;
             const std::size_t a = static_cast<std::size_t>(at);
             const std::size_t b = std::min(a + 1, frames - 1);
             const double t = at - a;
             double v = source.data[a * channels + c] * (1.0 - t) + source.data[b * channels + c] * t;
-            held += (v - held) * low;
-            v += held * boost * (boost > 0.0 ? 1.5 : 1.0);
             double envelope = gain;
             if (i < rise) envelope *= i / rise;
             if (fall > 0.0) envelope *= std::exp(-fall * i);
@@ -48,6 +72,7 @@ SamplePtr shaped(const Sample& source, const PadKnobs& knobs) {
             out->data[i * channels + c] = static_cast<float>(std::clamp(v * envelope, -1.0, 1.0));
         }
     }
+    if (send > 0.001) resonate(out->data, channels, out->rate, send, resonator);
     return out;
 }
 
@@ -58,11 +83,13 @@ SamplePtr padSound(const Track& track, int pitch) {
     if (!source || knobs == track.padKnobs.end()) return source;
 
     // 同じ音と同じつまみは作り直さない。元の音も持っておくので、番地が別の音に使い回されない
-    static std::map<std::pair<SamplePtr, PadKnobs>, SamplePtr> made;
-    const auto key = std::make_pair(source, knobs->second);
+    static std::map<std::tuple<SamplePtr, PadKnobs, Resonator>, SamplePtr> made;
+    // 送っていないパッドは、共鳴器を回しても作り直さない
+    const Resonator resonator = knobs->second[5] > 0.001 ? track.resonator : kFlatResonator;
+    const auto key = std::make_tuple(source, knobs->second, resonator);
     if (const auto found = made.find(key); found != made.end()) return found->second;
     if (made.size() >= 128) made.clear();
-    return made[key] = shaped(*source, knobs->second);
+    return made[key] = shaped(*source, knobs->second, resonator);
 }
 
 std::vector<float> peaks(const Sample& sample, int columns) {

@@ -105,7 +105,8 @@ void writeInto(json& document, const Project& project) {
         item["padNames"] = std::move(names);
         json shapes = json::object();
         for (const auto& [pitch, knobs] : track.padKnobs) shapes[std::to_string(pitch)] = knobs;
-        item["padKnobs"] = std::move(shapes);
+        item["padShape"] = std::move(shapes);
+        item["resonator"] = track.resonator;
         json notes = json::array();
         for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity});
         item["notes"] = std::move(notes);
@@ -159,13 +160,18 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             track.rows = item.value("rows", std::vector<int>{});  // 以前の曲には無い
             const json names = item.value("padNames", json::object());
             for (const auto& entry : names.items()) track.padNames[std::atoi(entry.key().c_str())] = entry.value().get<std::string>();
-            const json shapes = item.value("padKnobs", json::object());  // 以前の曲には無い
+            const json shapes = item.value("padShape", json::object());  // 以前の曲には無い
             for (const auto& entry : shapes.items()) {
                 PadKnobs values = kFlatKnobs;
                 for (std::size_t i = 0; i < entry.value().size() && i < values.size(); ++i) {
                     values[i] = std::clamp(entry.value().at(i).get<double>(), 0.0, 1.0);
                 }
                 track.padKnobs[std::atoi(entry.key().c_str())] = values;
+            }
+            if (const auto saved = item.find("resonator"); saved != item.end()) {
+                for (std::size_t i = 0; i < saved->size() && i < track.resonator.size(); ++i) {
+                    track.resonator[i] = std::clamp(saved->at(i).get<double>(), 0.0, 1.0);
+                }
             }
             const json pads = item.value("pads", json::object());
             for (const auto& pad : pads.items()) {

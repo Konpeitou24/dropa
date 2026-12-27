@@ -11,7 +11,7 @@ namespace {
 
 constexpr int kRate = 48000;
 constexpr double kTau = 6.283185307179586;
-constexpr int kPads[] = {36, 37, 38, 39, 42, 44, 45, 46, 47, 49, 50, 51, 52, 54, 55, 81, 82};
+constexpr int kPads[] = {36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 54, 55, 81, 82};
 
 // 毎回同じ音になるように、乱数は自前で持つ
 struct Noise {
@@ -69,10 +69,14 @@ std::vector<float> render(int pitch) {
                 v = high.next(noise.next()) * 0.65 * burst;
                 break;
             }
+            case 41:
+            case 43:
             case 45:
             case 47:
+            case 48:
             case 50: {  // タム
-                const double base = pitch == 45 ? 90 : pitch == 47 ? 128 : 176;
+                // 低い順に 6 種(GM の並び)
+                const double base = pitch == 41 ? 66 : pitch == 43 ? 78 : pitch == 45 ? 90 : pitch == 47 ? 128 : pitch == 48 ? 150 : 176;
                 phase += (base * (1.0 + 0.5 * decay(0.05))) / kRate;
                 v = std::sin(kTau * phase) * 0.85 * decay(0.16) + noise.next() * 0.12 * decay(0.02);
                 break;

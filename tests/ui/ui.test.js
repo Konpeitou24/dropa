@@ -70,7 +70,7 @@ test("+ adds a numbered drum row at once; double-click and right-click rename or
   const added = await last();
   assert.deepEqual([added.type, added.rows.at(-1)], ["setRows", 84]);
   await page.evaluate((rows) => { project.tracks[0].rows = rows; openRoll(); }, added.rows);
-  assert.equal(await page.locator("#keys > .pad").last().locator(".pad-name").textContent(), "ドラム1");
+  assert.equal(await page.locator("#keys > .pad").last().locator(".pad-name").textContent(), "Drum 1");
   assert.equal(await page.locator(".pad-load.wanted").count(), 1);
   await page.locator('#keys > .pad[data-pitch="84"] .pad-name').dblclick();
   await page.locator("#keys .name-input").fill("手拍子");
@@ -78,7 +78,7 @@ test("+ adds a numbered drum row at once; double-click and right-click rename or
   assert.deepEqual([(await last()).type, (await last()).name], ["renamePad", "手拍子"]);
   await page.locator('#keys > .pad[data-pitch="84"]').click({ button: "right" });
   await page.getByRole("menuitem", { name: "内蔵の楽器を並べる…" }).click();
-  await page.getByRole("menuitem", { name: "タンバリン" }).click();
+  await page.getByRole("menuitem", { name: "Tambourine" }).click();
   assert.ok((await last()).rows.includes(54));
   assert.deepEqual(page.errors, []);
 });

@@ -22,9 +22,9 @@ test("the drum sampler has its own window: the card and the roll button open it,
   await page.evaluate(() => window.deliver({ type: "panel", action: "close", id: project.tracks[1].id }));
   await page.waitForFunction(() => window.sent.includes("panel hide"));
   assert.deepEqual(page.errors, []);
-  for (const size of [{ width: 820, height: 492 }, { width: 1230, height: 738 }, { width: 480, height: 288 }]) {
+  for (const size of [{ width: 820, height: 547 }, { width: 1230, height: 820 }, { width: 480, height: 320 }]) {
     const panel = await app.open(size, "panel.html");
-    const pads = [[36, "kick", "キック"], [38, "snare", "スネア"], [39, "clap", "クラップ"], [42, "closedHat", "ハット閉"], [45, "lowTom", "フロアタム"], [46, "openHat", "ハット開"], [49, "crash", "クラッシュ"], [51, "ride", "ライド"]].map(([pitch, key, name]) => ({ pitch, key, name }));
+    const pads = [[36, "kick", "Kick"], [38, "snare", "Snare"], [39, "clap", "Clap"], [42, "closedHat", "Closed Hat"], [45, "lowTom", "Floor Tom"], [46, "openHat", "Open Hat"], [49, "crash", "Crash"], [51, "ride", "Ride"]].map(([pitch, key, name]) => ({ pitch, key, name }));
     const peaks = Array.from({ length: 400 }, (_, i) => (i % 2 ? 1 : -1) * Math.exp(-i / 90) * Math.abs(Math.sin(i * 1.7)));
     const state = { type: "state", kind: "drum", id: 2, mute: false, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" }, pads,
       wave: { id: 2, pitch: 36, peaks }, midi: { list: [{ id: "a", name: "USB MIDI Keyboard" }], selected: "" }, text: { add: "段を足す", close: "閉じる", none: "機器なし" } };
@@ -41,7 +41,17 @@ test("the drum sampler has its own window: the card and the roll button open it,
     for (const action of ["power", "preset", "play", "rec", "select"]) assert.match(await sent(), new RegExp(`"action":"${action}"`));
     await panel.locator(".drum-pk3 .drum-knob").focus();
     await panel.keyboard.press("ArrowDown");
-    assert.match(await sent(), /"action":"shape","id":2,"pitch":36,"values":\[0.5,0.5,0,0.96,1,0.5\]/);
+    assert.match(await sent(), /"action":"shape","id":2,"pitch":36,"values":\[0.5,0.5,0,0.96,1,0\]/);
+    await panel.locator(".drum-rk2 .drum-knob").focus();
+    await panel.keyboard.press("ArrowUp");
+    assert.match(await sent(), /"action":"resonator"/);
+    // 引いている途中でも、波形の頼み直しが飛ぶ
+    const dial = await panel.locator(".drum-pk2 .drum-knob").boundingBox();
+    await panel.mouse.move(dial.x + dial.width / 2, dial.y + dial.height / 2);
+    await panel.mouse.down();
+    await panel.mouse.move(dial.x + dial.width / 2, dial.y - 20, { steps: 4 });
+    assert.match(await sent(), /"action":"select","id":2,"pitch":36,"values":\[/);
+    await panel.mouse.up();
     await panel.locator(".drum-volume .drum-knob").hover();
     await panel.mouse.wheel(0, 100);
     await panel.waitForFunction(() => window.sent.some((m) => m.includes('"action":"volume"')));

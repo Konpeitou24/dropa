@@ -3,8 +3,7 @@
 // ドラムの画面のつまみ。立体の形に光線を当てて描く(GPU)。
 // 透明の樹脂は、表の映り込み → 中で屈折 → 軸か向こう側の面、の順にたどる。黒いつまみは不透明
 const kDrumKnobShader = `
-const vec3 VIEW = vec3(0.0, -0.309, -0.951);   // ほぼ真上(面の描き方にそろえ、側面が少し見える 18°)
-const vec3 DOWN = vec3(0.0, 0.951, -0.309);    // 画面の下向き
+vec3 VIEW;    // 視線。つまみごとに、見る人の目(面の真ん中より少し下)からの向きにする
 const float TALL = 2.0;
 float turn;   // このつまみの回し角
 
@@ -46,9 +45,9 @@ vec3 seat(vec3 under, vec2 at) {
 
 // q は根元の中心からの位置(半径が 1)。rgb と、つまみに覆われる割合を返す
 vec4 knobRay(vec2 q, vec3 under, bool dark) {
-    vec3 ro = vec3(q.x, 0.0, 0.0) + DOWN * q.y - VIEW * 6.0;
-    float t = 3.5, h = 1.0;
-    for (int i = 0; i < 64 && t < 9.0; i++) {
+    vec3 ro = vec3(q, 0.0) - VIEW * 6.0;   // q は面の上の点(画面の点そのもの)
+    float t = 2.6, h = 1.0;
+    for (int i = 0; i < 64 && t < 9.5; i++) {
         h = shape(ro + VIEW * t);
         if (h < 0.002) break;
         t += h * 0.8;
@@ -108,13 +107,15 @@ vec4 knobRay(vec2 q, vec3 under, bool dark) {
 }
 
 // 影と座の上に、2×2 の点を取ってなめらかに重ねる
-vec3 knobAt(vec3 c, vec2 q, float r, float value, bool dark) {
+vec3 knobAt(vec3 c, vec2 q, float r, float value, bool dark, vec2 lean) {
+    VIEW = normalize(vec3(lean, -1.0));
     turn = radians(-135.0 + 270.0 * value);
     vec2 at = q / r;
     vec3 under = c;
-    c = seat(c, vec2(at.x, at.y / 0.951));
+    c = seat(c, at);
     c *= 1.0 - 0.55 * exp(-max(length((at - vec2(0.28, 0.22)) / vec2(1.05, 0.8)) - 0.95, 0.0) * 5.0);
-    if (abs(at.x) > 1.15 || at.y < -1.8 || at.y > 1.2) return c;
+    vec2 reach = lean * TALL;   // 天面が外へずれる分
+    if (length(at - reach * clamp(dot(at, reach) / max(dot(reach, reach), 0.001), 0.0, 1.0)) > 1.15) return c;
     vec3 sum = vec3(0.0);
     for (int i = 0; i < 4; i++) {
         vec2 jitter = (vec2(float(i & 1), float(i >> 1)) - 0.5) * 0.5 / r;
