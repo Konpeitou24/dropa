@@ -192,5 +192,13 @@ for (const tab of $("sources-tabs").children) {
 for (const button of $("sources-filter").children) {
   button.addEventListener("click", () => { sourceFilter = button.dataset.filter; renderSources(); });
 }
+// 他の場所を押したら閉じる。中ボタン(画面の移動)では閉じない
+document.addEventListener("pointerdown", (event) => {
+  if (!sourcesOpen() || event.button === 1 || !(event.target instanceof Element)) return;
+  if (event.target.closest("#sources, .sound-switch")) return;
+  closeSources();
+  // 閉じるための左クリックで、ノートを置いてしまわない
+  if (event.button === 0 && event.target.closest("#grid")) event.stopPropagation();
+}, true);
 $("sources-search").addEventListener("input", renderSources);
 $("sources-close").addEventListener("click", closeSources);

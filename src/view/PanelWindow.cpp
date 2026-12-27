@@ -209,8 +209,12 @@ LRESULT CALLBACK PanelWindow::procedure(HWND window, UINT message, WPARAM wParam
                      SWP_NOZORDER | SWP_NOACTIVATE);
         return 0;
     }
-    case WM_CLOSE:  // Alt+F4。閉じたことを本体に伝えて、隠すだけにする
+    case WM_SYSCOMMAND:  // Alt+F4。閉じたことを本体に伝えて、隠すだけにする
+        if ((wParam & 0xFFF0) != SC_CLOSE) return DefWindowProcW(window, message, wParam, lParam);
         if (self) self->main_.send("{\"type\":\"panel\",\"action\":\"close\"}");
+        return 0;
+    case WM_CLOSE:  // 外からの終了の合図(ビルド前の taskkill)は、このパネルに届くことがある。本体へ回す
+        if (self) PostMessageW(self->owner_, WM_CLOSE, 0, 0);
         return 0;
     default:
         return DefWindowProcW(window, message, wParam, lParam);
