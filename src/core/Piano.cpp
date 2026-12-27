@@ -311,7 +311,8 @@ void Piano::strike(int pitch, float velocity) {
         const double soft = kSoft[i][n - 1] + (kSoft[i + 1][n - 1] - kSoft[i][n - 1]) * (at - i);
         const double strong = kStrong[i][n - 1] + (kStrong[i + 1][n - 1] - kStrong[i][n - 1]) * (at - i);
         const double colour = std::clamp(boardGain(hz[0]) / boardGain(hz[n]), 0.1, 10.0);  // 響板で削られる分・持ち上がる分を先に戻す
-        const double size = top * colour * std::pow(10.0, (soft + (strong - soft) * hardness) / 20.0) * heard[0] * level;
+        const double a5 = n == 1 ? 4.0 * std::clamp(1.0 - std::abs(pitch - 81) / 4.0, 0.0, 1.0) : 0.0;  // A5 あたりの2番目は C7 で強い
+        const double size = top * colour * std::pow(10.0, (soft + (strong - soft) * hardness + a5) / 20.0) * heard[0] * level;
         for (int string = 0; string < strings; ++string) {  // 減り方は基音と同じ
             const bool last = string == strings - 1;
             const double loss = kT60 / (sustain * unison[string][2] * (last ? kHold : prompt)) + (last ? 0.9e-7 : 0.36e-7) * hz[n] * hz[n];
@@ -325,6 +326,21 @@ void Piano::strike(int pitch, float velocity) {
             v.gain[k] = static_cast<float>(size * unison[string][1] * (last ? kLong : 1.0));
             v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) * (1.0 + hz[n] / 3000.0) / rate_));
         }
+    }
+    // 高い鍵は弦の音だけだと細い。C7 にある、基音より下の胴の「コツ」という鳴りを足す(高域通過と響板で削られる分は先に戻す)
+    for (double f : {75.0, 115.0, 165.0, 235.0, 320.0}) {
+        if (top <= 0.0) break;
+        const double fc = 0.45 * base, lost = (f * f + fc * fc) / (f * f);
+        const double colour = std::clamp(boardGain(hz[0]) / boardGain(f), 0.1, 10.0);
+        const double keep = std::exp(-kT60 / 0.3 / rate_), turn = 2.0 * kPi * f / rate_;
+        const int k = count++;
+        v.re[k] = 1.0f;
+        v.im[k] = 0.0f;
+        v.cos[k] = static_cast<float>(keep * std::cos(turn));
+        v.sin[k] = static_cast<float>(keep * std::sin(turn));
+        v.push[k] = 0.0f;
+        v.gain[k] = static_cast<float>(top * (0.025 - 0.018 * std::clamp((pitch - 79) / 6.0, 0.0, 1.0)) * colour * lost * heard[0] * level);
+        v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) / rate_));
     }
     // 幽霊倍音: 弦の張りが揺れるせいで、2つの倍音を足した高さも鳴る。低中音を強く弾くほど目立つ
     const int phantoms = pitch < 66 ? (std::min)(kPhantoms, partials - 1) : 0;
