@@ -41,3 +41,13 @@ document.addEventListener("pointerdown", (event) => {
   window.addEventListener("pointercancel", end);
   window.addEventListener("blur", end);
 }, true);
+
+// 上の一覧の横送り。Shift+ホイール(割り当ては変えられる)か、タッチパッドの横の動き。右へはいくらでも行ける
+$("arrange").addEventListener("wheel", (event) => {
+  const byKey = wheelAction(wheelChord(event)) === "wheel.scrollX";
+  const sideways = !event.ctrlKey && Math.abs(event.deltaX) > Math.abs(event.deltaY);
+  if (!byKey && !sideways) return;
+  event.preventDefault();
+  event.stopPropagation();
+  panTimeline(viewBar, -(byKey ? event.deltaY || event.deltaX : event.deltaX));
+}, { passive: false, capture: true });

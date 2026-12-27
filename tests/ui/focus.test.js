@@ -142,3 +142,20 @@ test("notes stay on their rows while the roll is zooming", async () => {
     assert.ok(worst < 1.5, String(worst));
   }
 });
+
+test("Shift+wheel scrolls the arrange view sideways without an end, but not before bar 1", async () => {
+  const page = await app.open({ width: 1366, height: 768 });
+  const box = await page.locator(".lane").first().boundingBox();
+  await page.mouse.move(box.x + 200, box.y + 10);
+  const first = () => page.evaluate(() => Number($("ruler").dataset.first));
+  await page.keyboard.down("Shift");
+  for (let i = 0; i < 60; i++) await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(300);
+  const far = await first();
+  assert.ok(far > 100, String(far));
+  for (let i = 0; i < 80; i++) await page.mouse.wheel(0, -400);
+  await page.waitForTimeout(300);
+  assert.equal(await first(), 0);
+  await page.keyboard.up("Shift");
+  assert.deepEqual(page.errors, []);
+});
