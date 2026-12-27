@@ -94,7 +94,7 @@ function renderRoll() {
   const shifts = JSON.stringify(shiftList());
   if (shifts !== drawnShifts) { drawnShifts = shifts; selection.clear(); }  // 高さが変わると、選んだ音を指せなくなる
   const inRange = rollNotes(track).filter((n) => n[1] >= focus.from && n[1] < focus.to)
-    .map(([p, s, l, c]) => [p, s - focus.from, l, c ?? 0]);
+    .map(([p, s, l, c, v]) => [p, s - focus.from, l, c ?? 0, velOf(v)]);
   notes = inRange.filter((n) => rowOf(n[0]) >= 0);
   unplayed = inRange.filter((n) => rowOf(n[0]) < 0);
   const firstBar = focus.from / 4 + 1, lastBar = focus.to / 4;
@@ -165,7 +165,8 @@ function renderRollRuler() {
 }
 
 // ドラムは叩いた瞬間を1マスで見せる。手で止める印がある時だけ、長さを見せる
-function placeNote(node, [pitch, start, length, mark], shift = 0) {
+function placeNote(node, [pitch, start, length, mark, velocity], shift = 0) {
+  if (velocity !== undefined) node.style.setProperty("--vel", velocity / 127);
   const shown = drumRoll && !mark ? kStep : length;
   node.style.left = `${(start / rollLength()) * 100}%`;
   node.style.width = `${(Math.min(shown, rollLength() - start) / rollLength()) * 100}%`;
@@ -231,13 +232,14 @@ function renderNotes() {
 }
 
 const sendNotes = () => send({ type: "setNotes", track: focus.track, from: focus.from, to: focus.to,
-  notes: [...notes, ...unplayed].map(([p, s, l, c]) => [p - viewShift(rollTrack(), focus.from + s), focus.from + s, l, c]) });
+  notes: [...notes, ...unplayed].map(([p, s, ...rest]) => [p - viewShift(rollTrack(), focus.from + s), focus.from + s, ...rest]) });
 
 function onGridPointer(event) {
   if (!rollOpen()) return;
   if (event.button === 2) return rightPress(event);
   if (event.button !== 0) return;
   event.preventDefault();
+  if (velocityHeld) return velocityPress(event);
   const length = rollLength();
   const grid = $("grid"), box = grid.getBoundingClientRect();
   const rowHeight = box.height / rowCount();
@@ -251,7 +253,7 @@ function onGridPointer(event) {
   if (created) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
     const pitch = pitchOf(Math.min(rowCount() - 1, Math.max(0, Math.floor((event.clientY - box.y) / rowHeight))));
-    index = notes.push([pitch, start, kStep, 0]) - 1;
+    index = notes.push([pitch, start, kStep, 0, kDefaultVelocity]) - 1;
     selection = new Set([keyOf(notes[index])]);
     resizing = !drumRoll;  // ドラムは叩くだけなので、引くと置く場所が動く
   } else {

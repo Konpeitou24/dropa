@@ -1,7 +1,7 @@
 "use strict";
 
 // 選んだノートへの操作: 削除 / コピー / 切り取り / 貼り付け / 複製 / 和音の予想の対象、と右ボタンの操作
-let clipboard = [];  // [pitch, 先頭からの拍, length, chord]
+let clipboard = [];  // [pitch, 先頭からの拍, length, chord, velocity]
 
 const keyOf = (note) => `${note[0]}:${focus.from + note[1]}`;  // 並び順が変わっても同じ音を指せる名前
 const selectedNotes = () => notes.filter((n) => selection.has(keyOf(n)));
@@ -23,7 +23,7 @@ function copySelection() {
   const picked = selectedNotes();
   if (!picked.length) return;
   const base = Math.min(...picked.map((n) => n[1]));
-  clipboard = written(picked).map(([p, s, l, c]) => [p, s - base, l, c]);
+  clipboard = written(picked).map(([p, s, ...rest]) => [p, s - base, ...rest]);
 }
 
 function cutSelection() {
@@ -32,11 +32,11 @@ function cutSelection() {
 }
 
 // 打ち込んだ高さ(移調前)に直す。別のキーの所へ貼った時に、そのキーへ移るように
-const written = (list) => list.map(([p, s, l, c]) => [p - viewShift(rollTrack(), focus.from + s), s, l, c]);
+const written = (list) => list.map(([p, s, ...rest]) => [p - viewShift(rollTrack(), focus.from + s), s, ...rest]);
 
 // 曲の拍で指定したノート(移調前の高さ)を足す。範囲の外へ出る時は、表示を小節単位で広げる
 function insertNotes(added) {
-  added = added.map(([p, s, l, c]) => [p + viewShift(rollTrack(), s), s, l, c]).filter((n) => rowOf(n[0]) >= 0);  // ドラムの段に無い高さは貼らない
+  added = added.map(([p, s, ...rest]) => [p + viewShift(rollTrack(), s), s, ...rest]).filter((n) => rowOf(n[0]) >= 0);  // ドラムの段に無い高さは貼らない
   if (!added.length) return;
   const last = Math.max(...added.map((n) => n[1]));
   if (last >= focus.to) {
@@ -44,8 +44,8 @@ function insertNotes(added) {
     openRoll();
   }
   selection = new Set();
-  for (const [p, s, l, c] of added) {
-    const note = [p, s - focus.from, l, c];
+  for (const [p, s, l, c, v] of added) {
+    const note = [p, s - focus.from, l, c, velOf(v)];
     const same = notes.findIndex((n) => n[0] === p && n[1] === note[1]);
     if (same >= 0) notes.splice(same, 1, note);
     else notes.push(note);
@@ -55,7 +55,7 @@ function insertNotes(added) {
   sendNotes();
 }
 
-const pasteAt = (beat) => insertNotes(clipboard.map(([p, s, l, c]) => [p, beat + s, l, c]));
+const pasteAt = (beat) => insertNotes(clipboard.map(([p, s, ...rest]) => [p, beat + s, ...rest]));
 
 // bar: 次の小節の同じ位置へ / after: 選んだ音のすぐ後ろへ
 function duplicate(kind) {
@@ -64,7 +64,7 @@ function duplicate(kind) {
   const first = focus.from + Math.min(...picked.map((n) => n[1]));
   const end = focus.from + Math.max(...picked.map((n) => n[1] + n[2]));
   const offset = kind === "bar" ? Math.ceil(end / 4 - 1e-6) * 4 - barStart(first) : end - first;
-  insertNotes(written(picked).map(([p, s, l, c]) => [p, focus.from + s + offset, l, c]));
+  insertNotes(written(picked).map(([p, s, ...rest]) => [p, focus.from + s + offset, ...rest]));
 }
 
 // 印(ノートの4番目)。仮音源: 0 = 自動で判断 / 1 = 和音の予想から外す / 2 = 必ず入れる。ドラム: 1 = 手で止める

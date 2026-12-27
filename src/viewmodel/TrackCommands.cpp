@@ -103,7 +103,8 @@ bool MainViewModel::replaceNotes(const json& request) {
     std::vector<Note> notes;
     for (const json& item : request.at("notes")) {
         notes.push_back({item.at(0).get<int>(), item.at(1).get<double>(), item.at(2).get<double>(),
-                         item.size() > 3 ? item.at(3).get<int>() : 0});
+                         item.size() > 3 ? item.at(3).get<int>() : 0,
+                         item.size() > 4 ? item.at(4).get<int>() : kDefaultVelocity});
     }
     return project_->setNotes(request.at("track").get<int>(), request.at("from").get<double>(),
                               request.at("to").get<double>(), notes);

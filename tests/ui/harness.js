@@ -16,8 +16,8 @@ function demoProject() {
   const chords = [[53, 57, 60, 64], [55, 59, 62, 65], [52, 55, 59, 62], [57, 60, 64, 67]];
   const keys = [], drums = [];
   for (let bar = 0; bar < 8; bar++) {
-    for (const pitch of chords[bar % 4]) keys.push([pitch + 12, bar * 4, 3.5, 0]);
-    for (let beat = 0; beat < 4; beat++) drums.push([beat % 2 ? 38 : 36, bar * 4 + beat, 0.25, 0]);
+    for (const pitch of chords[bar % 4]) keys.push([pitch + 12, bar * 4, 3.5, 0, 100]);
+    for (let beat = 0; beat < 4; beat++) drums.push([beat % 2 ? 38 : 36, bar * 4 + beat, 0.25, 0, 100]);
   }
   return { name: "demo", bpm: 120, path: "demo", master: 1, dirty: false, saveFailed: false,
     tracks: [track(1, "Drums", drums), track(2, "Chords", keys)] };

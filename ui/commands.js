@@ -16,6 +16,7 @@ const commands = {
       send({ type: "setMetronome", on });
     },
   },
+  "velocity.hold": { enabled: () => !mixerOpen() && rollOpen(), run: () => setVelocityMode(true) },
   "track.add": { run: () => send({ type: "addTrack" }) },
   "page.next": { enabled: () => !!project || inEnv(), run: () => nextPage() },
   "mixer.toggle": { enabled: () => !!project, run: () => openPage(currentPage === "mixer" ? "edit" : "mixer") },

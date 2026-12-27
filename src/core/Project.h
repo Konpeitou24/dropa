@@ -8,6 +8,8 @@
 
 namespace dropa {
 
+constexpr int kDefaultVelocity = 100;
+
 // MIDI のノート。start と length は拍。start は曲の先頭から数える
 struct Note {
     int pitch;  // MIDI ノート番号(60 = C4)
@@ -17,6 +19,7 @@ struct Note {
     //   仮音源: 和音の予想 0=自動 / 1=外す / 2=入れる
     //   ドラム: 1=右端で手で止める(シンバル)
     int chord = 0;
+    int velocity = kDefaultVelocity;  // 打つ強さ 1〜127
 };
 
 constexpr double kMaxGain = 2.0;  // 約 +6dB

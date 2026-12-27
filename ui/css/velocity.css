@@ -1,0 +1,23 @@
+/* ノートの強さ: 下から塗った高さで見せる。上の薄い所が、まだ出していない力 */
+#notes .note:not(.ghost) { --fill: var(--tc, var(--accent)); background: linear-gradient(0deg, var(--fill) calc(var(--vel, 1) * 100%), color-mix(in srgb, var(--fill) 48%, #23262c) 0); }
+:root:not([data-style="studio"]) #notes .note.selected:not(.ghost) { --fill: var(--accent2); }
+
+/* V を押している間 */
+#roll.vel-mode :is(#grid, #grid .note, #grid .grip) { cursor: crosshair; }
+#roll.vel-mode #notes .note { transition: none; }
+.vel-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.vel-overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vel-overlay path { fill: none; stroke: #ffd84d; stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
+.vel-tag { position: absolute; translate: 0.7rem -1.6rem; padding: 0 0.35rem; border-radius: 3px; background: #0e0f12e6; color: #ffd84d; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+
+/* ノリの帯 */
+#groove { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; padding: 0.3rem 0.8rem; border-bottom: 1px solid color-mix(in srgb, var(--text) 14%, transparent); font-size: var(--fs-s); }
+#groove[hidden] { display: none; }
+#groove label { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+#groove input { appearance: none; border: 0; padding: 0; outline-offset: 2px; width: clamp(5rem, 14vw, 11rem); height: 1rem; margin: 0; background: none; cursor: pointer; }
+#groove input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--filled), color-mix(in srgb, var(--text) 18%, transparent) 0); }
+#groove input::-webkit-slider-thumb { appearance: none; width: 5px; height: 0.9rem; margin-top: calc(1.5px - 0.45rem); border-radius: 2px; background: var(--text); }
+#groove button { display: flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.6rem; background: none; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 3px; color: inherit; font: inherit; cursor: pointer; }
+#groove button:hover { border-color: var(--accent); }
+#groove button svg { width: 0.95rem; height: 0.95rem; }
+#groove-toggle[aria-pressed="true"] { color: var(--accent); }

@@ -52,6 +52,7 @@ bool Project::setNotes(int trackId, double from, double to, const std::vector<No
         if (n.pitch >= 0 && n.pitch <= 127 && inRange(n.start) && n.length > 0.0 && n.length <= kMaxBeats) {
             all.push_back(n);
             all.back().chord = std::clamp(n.chord, 0, 2);
+            all.back().velocity = std::clamp(n.velocity, 1, 127);
         }
     }
     std::stable_sort(all.begin(), all.end(), [](const Note& a, const Note& b) { return a.start < b.start; });
