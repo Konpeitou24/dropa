@@ -333,7 +333,6 @@ void Piano::strike(int pitch, float velocity) {
     for (; count % 4 != 0; ++count) v.re[count] = v.im[count] = v.cos[count] = v.sin[count] = v.push[count] = v.gain[count] = v.damper[count] = 0.0f;
     v.count = count;
 
-    const double key = std::clamp((pitch - 21) / 87.0, 0.0, 1.0);
     const float pan = static_cast<float>(std::clamp((pitch - 63) / 30.0, -0.45, 0.4));  // 弾く人の位置。低い鍵は左(量は C7 の録音に合わせた)
     v.left = std::sqrt(0.5f * (1.0f - pan));
     v.right = std::sqrt(0.5f * (1.0f + pan));
