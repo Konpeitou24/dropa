@@ -470,26 +470,30 @@ test("switching over and over never piles up screens or animations", async () =>
   assert.deepEqual(page.errors, []);
 });
 
-test("the source list replaces the roll, switches sources and closes with Escape", async () => {
+test("the source tree opens at the right edge, keeps the roll, and closes with Escape", async () => {
   for (const size of [{ width: 1280, height: 720 }, { width: 800, height: 500 }, { width: 480, height: 700 }]) {
     const page = await app.open(size);
     await page.evaluate(() => { setFocus(project.tracks[1].id, 0, 4); openRoll(); });
     await page.waitForTimeout(400);
     const width = await page.evaluate(() => $("grid").offsetWidth);
-    await page.locator(".track").nth(1).locator(".sound-switch button").click();
-    await page.locator("#sources-list li").nth(1).waitFor();
-    assert.equal(await page.locator("#grid").isVisible(), false);
-    assert.equal(await page.locator("#sources-list li.picked b").innerText(), "仮音源");
+    const row = page.locator(".track").nth(1);
+    await row.locator('.sound-switch [data-mode="sound"]').click();
+    await page.locator("#sources-list .branch").first().waitFor();
+    assert.equal(await page.locator("#grid").isVisible(), true);
+    assert.deepEqual(await page.locator("#sources .fold b").allInnerTexts(), ["Synth", "Guitar", "Keyboard", "Bass", "Drums", "Other"]);
+    assert.equal(await page.locator("#sources .leaf.picked b").innerText(), "仮音源");
+    assert.equal(await page.locator("#sources", { hasText: "808" }).count(), 0);
+    await page.locator('#sources .fold[data-category="synth"]').click();
+    assert.equal(await page.locator("#sources .leaf.picked").count(), 0);
+    await page.locator('#sources .fold[data-category="synth"]').click();
+    await row.locator('.sound-switch [data-mode="sampler"]').click();
+    assert.deepEqual(await page.locator("#sources .leaf b").allInnerTexts(), ["ドラムサンプラー"]);
     await page.evaluate(() => { window.sent.length = 0; });
-    await page.locator("#sources-list .pick").nth(1).click();
-    assert.match(await page.evaluate(() => window.sent.join()), /"setBass808".*"bass808":true/);
-    await page.locator('#sources-kind [data-kind="drum"]').click();
+    await page.locator("#sources .leaf .pick").click();
     assert.match(await page.evaluate(() => window.sent.join()), /"setDrum".*"drum":true/);
-    assert.ok(await page.locator("#sources-list .pick").last().isDisabled());
-    const over = await page.evaluate(() => [...document.querySelectorAll(".track-head, #sources header, #sources-list")].map((n) => n.scrollWidth - n.clientWidth)
+    const over = await page.evaluate(() => [...document.querySelectorAll(".track-head, #sources, #sources header, #sources-list")].map((n) => n.scrollWidth - n.clientWidth)
       .concat(document.documentElement.scrollHeight - innerHeight));
     assert.deepEqual(over.filter((v) => v > 0), []);
-    assert.equal(await page.locator("[role=dialog]:visible").count(), 0);
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#sources").isVisible(), false);
     assert.equal(await page.evaluate(() => $("grid").offsetWidth), width);
