@@ -101,3 +101,9 @@ test("the track handle shows up on hover in both styles", async () => {
   await page.screenshot({ path: "/tmp/grip.png", clip: { x: 0, y: 40, width: 420, height: 220 } });
   assert.deepEqual(page.errors, []);
 });
+
+test("the first unnamed track has no number, and numbering starts from the second", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  const names = await page.evaluate(() => [1, 2, 3].map((number) => defaultName({ id: 9, number })).concat(defaultName({ id: 9, number: 1, drum: true })));
+  assert.deepEqual(names, ["トラック", "トラック 1", "トラック 2", "ドラム"]);
+});

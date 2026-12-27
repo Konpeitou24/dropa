@@ -13,7 +13,11 @@ function selectTrack(id) {
 let renaming = null;  // { id, text }
 let rebuildingTracks = false;
 
-const defaultName = (track) => t(track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", track.number || track.id);
+// 既定の名前は、種類ごとに1つ目が「トラック」、2つ目から「トラック 1」「トラック 2」…
+const defaultName = (track) => {
+  const after = (track.number || track.id) - 1;
+  return t(track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", after || "").trim();
+};
 const trackName = (track) => track.name || defaultName(track);
 
 function nameEditor(track) {
