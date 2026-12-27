@@ -294,5 +294,7 @@ function createDrumView(host) {
     }
   }
 
-  return { node, show };
+  // 窓を見せる前に、面と液晶を描き終える
+  const flush = () => { showScreen(); face?.finish(); };
+  return { node, show, flush };
 }

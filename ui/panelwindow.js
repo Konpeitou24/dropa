@@ -68,6 +68,11 @@ host?.addEventListener("message", ({ data }) => {
     view.show(data.values, fresh);
     view.flush();  // 窓が現れる前に描き終える
   }
-  setTimeout(() => post("drawn"), 50);
+  // 窓の大きさが替わるのを少し待ってから描き直し、描き終えてから知らせる(黒いままの窓を見せない)
+  setTimeout(() => {
+    if (isDrum) drum.flush();
+    else view.flush();
+    post("drawn");
+  }, 120);
 });
 post("ready");

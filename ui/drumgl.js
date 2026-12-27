@@ -252,5 +252,7 @@ void main() { gl_Position = vec4((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 
   }
   const draw = () => { frame ||= requestAnimationFrame(paint); };
   new ResizeObserver(draw).observe(host);
-  return { draw, paint };
+  // 今すぐ描いて、GPU が描き終えるまで待つ(窓を見せる前に使う。初回はシェーダーの準備で時間がかかる)
+  const finish = () => { paint(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };
+  return { draw, paint, finish };
 }
