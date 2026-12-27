@@ -218,12 +218,15 @@ void Piano::strike(int pitch, float velocity) {
         amp[n] = bridge * radiate * std::pow(1.0 + hz[n] / 900.0, 0.55) / (1.0 + std::pow(hz[n] / edge, 0.72));
         // 一番低い方は今の音のまま、そこから A2 にかけて直しを効かせる
         amp[n] *= std::pow(10.0, std::clamp((pitch - 33) / 12.0, 0.0, 1.0) * tone(hz[n], velocity) / 20.0);
-        // 弦らしさ(2番から上の倍音)は、強く弾くほど出て、弱いと引っ込む。高い鍵ほど控えめ
+        // 弦らしさ(2番から上の倍音)は、強く弾くと出て、弱いと引っ込む(量は C7 の録音を基準に、少し強調)
         if (n > 0) {
-            const double high = std::clamp((pitch - 57) / 12.0, 0.0, 1.0);
-            const double soft = -2.5 - 5.0 * high, strong = 4.5 - 2.0 * high * std::clamp((pitch - 65) / 12.0, 0.0, 1.0);
+            constexpr double kAt[][3] = {{33, 0, 0}, {45, -3, 0}, {57, -1, 4}, {61, -3, 3.5}, {69, -6, 2}, {77, -7, 1}};  // 鍵, 弱, 強(dB)
+            std::size_t i = 1;
+            while (i + 1 < std::size(kAt) && pitch > kAt[i][0]) ++i;
+            const double t = std::clamp((pitch - kAt[i - 1][0]) / (kAt[i][0] - kAt[i - 1][0]), 0.0, 1.0);
+            const double soft = kAt[i - 1][1] + (kAt[i][1] - kAt[i - 1][1]) * t, strong = kAt[i - 1][2] + (kAt[i][2] - kAt[i - 1][2]) * t;
             const double hardness = std::clamp((velocity - 0.45) / 0.55, 0.0, 1.0);
-            amp[n] *= std::pow(10.0, std::clamp((pitch - 33) / 12.0, 0.0, 1.0) * (soft + (strong - soft) * hardness) / 20.0);
+            amp[n] *= std::pow(10.0, (soft + (strong - soft) * hardness) / 20.0);
         }
         // 実際に鳴らす時と同じ刻みで、この力がその倍音をどれだけ揺らすかを測る
         const double c = std::cos(omega[n] / rate_), d = std::sin(omega[n] / rate_);
@@ -257,7 +260,7 @@ void Piano::strike(int pitch, float velocity) {
     const auto& unison = kUnison[strings - 1];
     int count = 0;
     // 上の倍音の引き方。低・中音は弦らしさが残り、高くなるほど早く引く(C7 の録音に合わせた)
-    const double fade = (0.084 + 0.59 * std::clamp((pitch - 61) / 8.0, 0.0, 1.0)) * (1.6 - 1.1 * std::clamp((velocity - 0.45) / 0.55, 0.0, 1.0));
+    const double fade = (0.084 + 0.59 * std::clamp((pitch - 61) / 8.0, 0.0, 1.0)) * (1.25 - 0.45 * std::clamp((velocity - 0.45) / 0.55, 0.0, 1.0));
     for (int n = 0; n < partials; ++n) {
         for (int string = 0; string < kStrings; ++string) {
             const double loss = (1.0 + fade * n) * kT60 / (sustain * unison[string][2] * (string == strings - 1 ? kHold : prompt)) + (string == strings - 1 ? 0.9e-7 : 0.36e-7) * hz[n] * hz[n];  // 高い倍音ほど早く消える
