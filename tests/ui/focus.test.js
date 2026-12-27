@@ -159,3 +159,18 @@ test("Shift+wheel scrolls the arrange view sideways without an end, but not befo
   await page.keyboard.up("Shift");
   assert.deepEqual(page.errors, []);
 });
+
+test("the roll zooms out past the focus width, showing the bars around as ghosts", async () => {
+  const page = await app.open({ width: 1366, height: 768 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(400);
+  const [grid, view, ghosts, overflow] = await page.evaluate(() => {
+    for (let i = 0; i < 12; i++) { const box = $("grid").getBoundingClientRect(); zoomRoll({ deltaY: 100, clientX: box.x + 5, clientY: 600 }, true); }
+    return [$("grid").offsetWidth, $("roll-scroll").clientWidth, document.querySelectorAll(".aside-area .note").length,
+      $("roll-scroll").scrollWidth - $("roll-scroll").clientWidth];
+  });
+  assert.ok(grid < view / 4, `${grid} of ${view}`);
+  assert.ok(ghosts > 0);
+  assert.equal(overflow, 0);
+  assert.deepEqual(page.errors, []);
+});

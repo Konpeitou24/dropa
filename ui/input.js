@@ -66,8 +66,9 @@ function fitZoom() {
   if (bars < kWidestBars) return bars / kWidestBars;
   return barsShown ? Math.max(1, bars / barsShown) : 1;
 }
-// 横に縮められる下限。短い範囲は、初めの表示の半分まで縮められる
-const minZoom = () => (fitZoom() < 1 ? fitZoom() / 2 : 1);
+// 横はフォーカスの幅より小さく縮められる(空いた両側には、前後の音が薄く出る)。下限は画面に32小節
+const kMostBars = 32;
+const minZoom = () => (focus ? Math.min(fitZoom() / 2, rollLength() / 4 / kMostBars) : 1);
 const shownZoom = () => Math.max(minZoom(), zoomX * fitZoom());
 
 function applyBarsShown(count) {
@@ -110,6 +111,7 @@ function zoomRoll(event, sideways) {
   hideHover();
   holdNotes();
   applyZoom();
+  $("grid").classList.toggle("long", rollLength() / shownZoom() > 32);  // 多く見える時は16分の線を省く
   placeAround();
   window.refreshFollow?.();
   const after = $("grid").getBoundingClientRect();

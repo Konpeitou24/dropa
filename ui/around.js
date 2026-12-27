@@ -4,7 +4,9 @@
 function sideNotes(track, low, high) {
   const beats = high - low;
   const nodes = [];
+  const dense = $("grid").offsetWidth / rollLength() < 14;  // 大きく縮めた時は、拍の線を省いて小節の線だけ
   for (let beat = Math.ceil(low); beat < high; beat++) {
+    if (dense && beat % 4 !== 0) continue;
     const line = element("i", beat % 4 === 0 ? "line bar-line" : "line beat-line");
     line.style.left = `${((beat - low) / beats) * 100}%`;
     nodes.push(line);
