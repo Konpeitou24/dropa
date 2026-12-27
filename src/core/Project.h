@@ -46,8 +46,8 @@ struct Sample {
 using SamplePtr = std::shared_ptr<const Sample>;
 
 // パッドのつまみ: LEVEL, PITCH, ATTACK, DECAY, RELEASE, SEND(0〜1)
-using PadKnobs = std::array<double, 6>;
-constexpr PadKnobs kFlatKnobs{0.5, 0.5, 0.0, 1.0, 1.0, 0.0};
+using PadKnobs = std::array<double, 8>;
+constexpr PadKnobs kFlatKnobs{0.5, 0.5, 0.0, 1.0, 1.0, 0.0, 0.0, 0.5};
 // SEND で送った音を響かせる共鳴器: DECAY, BODY, TUNE(0〜1)
 using Resonator = std::array<double, 3>;
 constexpr Resonator kFlatResonator{0.5, 0.5, 0.5};

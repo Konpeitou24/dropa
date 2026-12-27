@@ -4,8 +4,8 @@
 // どれも本物の操作で、本体(DAW)のトラックとつながる。キーは DAW の段の数だけ右へ並ぶ。
 // 面の形と影は drumgl.js が GPU で描き、ここは部品の場所と操作を受け持つ
 // パッドのつまみ(順番は src/core/Project.h の PadKnobs)と、そのままの値
-const kPadKnobs = ["LEVEL", "PITCH", "ATTACK", "DECAY", "RELEASE", "SEND"];
-const kFlatPad = [0.5, 0.5, 0, 1, 1, 0];
+const kPadKnobs = ["LEVEL", "PITCH", "ATTACK", "DECAY", "RELEASE", "SEND", "AMOUNT", "RATE"];
+const kFlatPad = [0.5, 0.5, 0, 1, 1, 0, 0, 0.5];
 // 右側: SEND で送った音を響かせる共鳴器(src/core/Project.h の Resonator)
 const kResonator = ["DECAY", "BODY", "TUNE"];
 const kKeySlots = 16;
@@ -125,14 +125,14 @@ function createDrumView(host) {
   const brand = make("div", "drum-brand");
   brand.append(make("b", "", "DROPA"));
   const model = make("div", "drum-model");
-  model.append(make("b", "", "dropa drum"), make("small", "", "DIGITAL PERCUSSION SAMPLER"));
+  model.append(drumWordmark(), make("small", "", "DIGITAL PERCUSSION SAMPLER"));
   const keys = make("div", "drum-keys");
   keys.addEventListener("wheel", (event) => { event.preventDefault(); keys.scrollLeft += event.deltaY + event.deltaX; }, { passive: false });
   keys.addEventListener("scroll", () => face?.draw());
   const tray = make("div", "drum-tray");
   tray.append(keys);
-  const links = [0, 1, 2, 3, 4].map((i) => make("div", `drum-link drum-l${i}`));  // 回路のつながりを示す線
-  node.append(...links, make("div", "drum-eg", "EG"), bank, header, ...resonator.map((part) => part.box), power, screen, midi.node, volume.box, tempo.box, ...padKnobs.map((part) => part.box),
+  const links = [0, 1, 2, 3].map((i) => make("div", `drum-link drum-l${i}`));  // 回路のつながりを示す線
+  node.append(...links, make("div", "drum-eg", "EG"), make("div", "drum-mod", "MOD"), bank, header, ...resonator.map((part) => part.box), power, screen, midi.node, volume.box, tempo.box, ...padKnobs.map((part) => part.box),
     ...controls.map(([control, caption, name]) => slot(name, caption, control)), brand, model, tray, close, input);
 
   const padOf = (pitch) => state?.pads.find((pad) => pad.pitch === pitch);
@@ -168,7 +168,7 @@ function createDrumView(host) {
     const pad = padOf(picked);
     if (!pad) return;
     const index = [...keys.children].findIndex((key) => Number(key.dataset.pitch) === picked);
-    const [level, pitch, attack, decay, release, sent] = padKnobs.map((part) => part.value);
+    const [level, pitch, attack, decay, release, sent, amount, speed] = padKnobs.map((part) => part.value);
     const signed = (value) => `${value > 0 ? "+" : ""}${value}`;
     lcd.draw({
       preset: `PRESET ${state.preset?.number ?? 0}:${state.preset?.name ?? "USER"}`,
@@ -176,8 +176,8 @@ function createDrumView(host) {
       title: `${String(index + 1).padStart(2, "0")} ${pad.name}`,
       source: pad.file ? pad.file : "PRESET SOUND",
       peaks: state.wave?.pitch === picked ? state.wave.peaks : [],
-      values: [["LV", Math.round(level * 99)], ["PT", signed(Math.round((pitch - 0.5) * 24))], ["AT", Math.round(attack * 99)],
-        ["DC", Math.round(decay * 99)], ["RL", Math.round(release * 99)], ["SD", Math.round(sent * 99)]],
+      values: [["LV", Math.round(level * 99)], ["PT", signed(Math.round((pitch - 0.5) * 24))], ["MA", Math.round(amount * 99)], ["MR", Math.round(speed * 99)],
+        ["AT", Math.round(attack * 99)], ["DC", Math.round(decay * 99)], ["RL", Math.round(release * 99)], ["SD", Math.round(sent * 99)]],
     });
   }
 

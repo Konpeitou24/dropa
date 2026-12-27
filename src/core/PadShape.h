@@ -3,7 +3,7 @@
 
 #include <vector>
 
-// ドラムのパッドごとの音作り(LEVEL / PITCH / ATTACK / DECAY / RELEASE / SEND)。値はすべて 0〜1
+// ドラムのパッドごとの音作り(LEVEL / PITCH / ATTACK / DECAY / RELEASE / SEND / MOD の AMOUNT と RATE)。値はすべて 0〜1
 namespace dropa::drums {
 
 // 鳴らす音: 読み込んだ音(無ければ内蔵の音)に、そのパッドのつまみを掛けたもの。無音の段は null
