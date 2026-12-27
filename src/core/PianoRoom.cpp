@@ -4,6 +4,7 @@
 #include "Piano.h"
 
 namespace dropa {
+constexpr float kRoomLevel = 0.22f;
 
 // 最初の反射の後ろに、8本の遅延を混ぜ合わせた長い響きが続く
 void Piano::room(float* left, float* right, int frames) noexcept {

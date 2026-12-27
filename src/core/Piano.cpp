@@ -15,7 +15,6 @@ constexpr double kT60 = 6.907755;  // ln(1000)。60dB 下がるまでの時間�
 constexpr int kNoDamper = 90;      // これより上の鍵にはダンパーが無い(実物と同じ)
 constexpr double kBloomLevel = 0.013;  // 胴の響きの大きさ(録音の、倍音の間の響きに合わせた)
 constexpr double kRoomSeconds = 1.8;  // 部屋の響きが消えるまで
-constexpr float kRoomLevel = 0.22f;
 constexpr double kHold = 1.09;   // 長く残る弦の長さの倍率(録音の減り方に合わせる)
 constexpr double kLong = 0.14;  // 長く残る弦の大きさ
 constexpr int kBlockFrames = 256;
