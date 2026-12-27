@@ -13,14 +13,17 @@ const kLcdFont = Object.fromEntries(("0:0E11131519110E 1:040C040404040E 2:0E1101
 function createDrumLcd() {
   const canvas = document.createElement("canvas");
   canvas.className = "drum-lcd";
-  const kWide = 200, kHigh = 104;
-  const g = canvas.getContext("2d");
+  const kWide = 200, kHigh = 104, kLeft = 4, kTop = 2;  // 文字を置く升目と、ガラスの端までの余白
+  const kAll = { x: kWide + kLeft * 2, y: kHigh + kTop * 2 };
+  const view = canvas.getContext("2d");
+  const lit = document.createElement("canvas"), dark = document.createElement("canvas");  // 光っている粒と、消えている粒
+  const g = lit.getContext("2d");
   const small = document.createElement("canvas");
   Object.assign(small, { width: kWide, height: 16 });
   const sg = small.getContext("2d", { willReadFrequently: true });
   let dot = 1;
   const put = (x, y, w = 1, h = 1) => {
-    for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) g.fillRect(i * dot, j * dot, dot * 0.84, dot * 0.84);
+    for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) g.fillRect((i + kLeft) * dot, (j + kTop) * dot, dot * 0.82, dot * 0.82);
   };
 
   // 左上が (x, y)。scale は1粒を何粒にするか。描いた幅を返す
@@ -49,15 +52,18 @@ function createDrumLcd() {
     const box = canvas.getBoundingClientRect();
     if (!box.width) return;
     const scale = devicePixelRatio || 1;
-    dot = Math.max(1, (box.width * scale) / kWide);
-    canvas.width = Math.round(kWide * dot);
-    canvas.height = Math.round(kHigh * dot);
-    g.fillStyle = "#ff8a2a";
-    g.globalAlpha = 0.07;
-    put(0, 0, kWide, kHigh);  // 消えている粒もうっすら見える
-    g.globalAlpha = 1;
-    g.shadowColor = "#ff6a10";
-    g.shadowBlur = dot * 2.2;
+    dot = Math.max(1, (box.width * scale) / kAll.x);
+    const wide = Math.round(kAll.x * dot), high = Math.round(kAll.y * dot);
+    if (canvas.width !== wide || canvas.height !== high) {
+      Object.assign(canvas, { width: wide, height: high });
+      Object.assign(lit, { width: wide, height: high });
+      Object.assign(dark, { width: wide, height: high });
+      const d = dark.getContext("2d");
+      d.fillStyle = "rgba(255, 122, 40, 0.085)";
+      for (let i = 0; i < kAll.x; i++) for (let j = 0; j < kAll.y; j++) d.fillRect(i * dot, j * dot, dot * 0.82, dot * 0.82);
+    }
+    g.clearRect(0, 0, wide, high);
+    g.fillStyle = "#ff8c2c";
     text(info.preset, 3, 3);
     text(info.status, kWide - 3 - width(info.status), 3);
     put(0, 13, kWide, 1);
@@ -79,6 +85,22 @@ function createDrumLcd() {
       text(label, x, y);
       text(value, x + width(label) + 3, y);
     });
+    shine();
+  }
+
+  // 消えている粒 → 広いにじみ → 近いにじみ → 粒 → 芯の白み の順に重ねて、自分で光っているように見せる
+  function shine() {
+    view.clearRect(0, 0, canvas.width, canvas.height);
+    view.drawImage(dark, 0, 0);
+    view.globalCompositeOperation = "lighter";
+    for (const [blur, alpha] of [[7, 0.5], [1.8, 0.65], [0, 1], [0, 0.22]]) {
+      view.filter = blur ? `blur(${blur * dot}px)` : "none";
+      view.globalAlpha = alpha;
+      view.drawImage(lit, 0, 0);
+    }
+    view.filter = "none";
+    view.globalAlpha = 1;
+    view.globalCompositeOperation = "source-over";
   }
   return { node: canvas, draw };
 }

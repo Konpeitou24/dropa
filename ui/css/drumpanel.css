@@ -10,7 +10,15 @@
 
 #drum-panel .drum-power { position: absolute; left: 4vw; top: 4vw; width: 4.6vw; height: 4.6vw; border-radius: 50%; display: grid; place-items: center; }
 .drum-power .drum-icon { width: 2.2vw; height: 2.2vw; }
-.drum-screen { left: 12vw; top: 2.2vw; width: 36vw; height: 19.6vw; padding: 1.3vw; }
+.drum-screen { left: 12vw; top: 2.2vw; width: 36vw; height: 19.6vw; padding: 1vw; }
+/* 表示の手前にあるガラス: 枠の影、左上の照明の映り込み、斜めの薄い筋、下の縁の光 */
+.drum-screen::after { content: ""; position: absolute; inset: 1vw; border-radius: 0.5vw; pointer-events: none;
+  background:
+    radial-gradient(115% 78% at 16% -24%, #fff3e83d 0, #fff3e817 52%, #fff3e800 63%),
+    linear-gradient(113deg, #fff0 57%, #ffffff0c 60.5%, #ffffff04 70%, #fff0 71%, #fff0 74%, #ffffff09 75%, #fff0 78.5%),
+    linear-gradient(to top, #ffe2c812, #fff0 34%),
+    radial-gradient(130% 130% at 50% 45%, #0000 62%, #0008);
+  box-shadow: inset 0 0.55vw 0.9vw #000c, inset 0.2vw 0 0.5vw #0007, inset 0 -0.07vw 0 #ffd9b855, inset 0 0 0 0.09vw #000; }
 .drum-lcd { display: block; width: 100%; height: 100%; }
 #drum-panel .drum-close { position: absolute; right: 1vw; top: 1vw; width: 2.8vw; height: 2.8vw; border-radius: 50%; display: grid; place-items: center; }
 .drum-close .drum-icon { width: 1.2vw; height: 1.2vw; }
