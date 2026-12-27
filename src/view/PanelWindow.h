@@ -37,6 +37,7 @@ private:
     Microsoft::WRL::ComPtr<ICoreWebView2> webview_;
     std::string state_;  // 映す内容。画面の準備ができる前の分も覚えておく
     bool ready_ = false, wanted_ = false, placed_ = false;
+    bool drum_ = false;  // 映しているのがドラムの画面か
     POINT offset_{};     // 本体の左上からの位置
     POINT dragFrom_{}, dragCursor_{};
 };

@@ -169,7 +169,10 @@ void main() {
             if (kind == 10) c += RED * state * 0.9 * exp(-abs(length(q) - b.x * 1.12) / (0.14 * unit));
         } else if (kind == 8 || kind == 9) {
             c *= 1.0 - 0.42 * smoothstep(b.x * 1.5, b.x * 0.3, length(q - vec2(0.55, 0.75) * b.x));   // 右下へ落ちる影
-            if (abs(q.x) < b.x * 1.8 && abs(q.y) < b.y * 1.8) c = knobAt(c, q - vec2(0.0, b.y * 0.06), b.x * 0.72, state, kind == 9, (box[i].xy - size * vec2(0.5, 0.6)) / (size.x * 3.0));
+            if (abs(q.x) < b.x * 1.8 && abs(q.y) < b.y * 1.8) {
+                lamp = kind == 9 ? 0.0 : glow;
+                c = knobAt(c, q - vec2(0.0, b.y * 0.06), b.x * 0.72, state, kind == 9, (box[i].xy - size * vec2(0.5, 0.6)) / (size.x * 3.0));
+            }
         }
     }
     // 面全体を1つの光(左上の窓)でそろえ、斜めの照り返しと、液晶の漏れ光を足す

@@ -6,6 +6,8 @@ const kDrumKnobShader = `
 vec3 VIEW;    // 視線。つまみごとに、見る人の目(面の真ん中より少し下)からの向きにする
 const float TALL = 2.0;
 float turn;   // このつまみの回し角
+float lamp;   // 中のランプ(0 消灯 1 点灯)
+const vec3 WARM = vec3(1.0, 0.52, 0.16);
 
 // 明かりの置き方: 左上の大きな面光源、右の細い光、天井のうっすらした明るさ
 vec3 studio(vec3 d) {
@@ -102,6 +104,11 @@ vec4 knobRay(vec2 q, vec3 under, bool dark) {
     float frost = top * (0.55 + 0.25 * fract(sin(dot(floor(p.xy * 90.0), vec2(12.99, 78.23))) * 43758.5));
     c = mix(c, vec3(0.74, 0.72, 0.70) + 0.2 * smoothstep(0.7, -0.9, p.x + p.y), frost * 0.8);
     c += 0.35 * smoothstep(0.09, 0.0, abs(length(p.xy) - 0.8)) * smoothstep(TALL - 0.25, TALL, p.z) * smoothstep(0.2, -0.8, p.x * 0.7 + p.y * 0.7);
+    // 中の根元に置いた小さな電球: 樹脂の濁りで散って、側面の下ほど明るくにじむ。天面はほとんど変えない
+    float low = 1.0 - smoothstep(0.35, TALL, p.z);
+    float warm = lamp * (1.0 - 0.97 * top) * (0.25 + 0.75 * low);
+    c = mix(c, WARM * (0.86 + 0.22 * groove + 0.18 * low), warm * 0.7);
+    c += lamp * vec3(0.05, 0.022, 0.004) * (1.0 - smoothstep(0.0, 0.16, abs(length(p.xy) - 0.78))) * top;  // 天面のふちに少し透ける
     c = mix(c, vec3(0.16, 0.14, 0.13), mark);
     return vec4(c, 1.0);
 }
@@ -113,6 +120,7 @@ vec3 knobAt(vec3 c, vec2 q, float r, float value, bool dark, vec2 lean) {
     vec2 at = q / r;
     vec3 under = c;
     c = seat(c, at);
+    c += lamp * WARM * 0.16 * exp(-max(length(at) - 0.95, 0.0) * 3.2);  // 根元から座へこぼれる光
     c *= 1.0 - 0.55 * exp(-max(length((at - vec2(0.28, 0.22)) / vec2(1.05, 0.8)) - 0.95, 0.0) * 5.0);
     vec2 reach = lean * TALL;   // 天面が外へずれる分
     if (length(at - reach * clamp(dot(at, reach) / max(dot(reach, reach), 0.001), 0.0, 1.0)) > 1.15) return c;

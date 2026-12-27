@@ -42,7 +42,7 @@ function createDrumView(host) {
     control.tabIndex = 0;
     control.setAttribute("role", "slider");
     control.setAttribute("aria-label", caption);
-    const part = { node: control, value: flat, dark: false };
+    const part = { node: control, value: flat, dark: false, zero: 0, near: 0.005 };  // zero: 表示が 0 になる位置
     part.set = (value) => {
       part.value = Math.max(0, Math.min(1, value));
       control.setAttribute("aria-valuenow", String(Math.round(part.value * 100)));
@@ -93,6 +93,9 @@ function createDrumView(host) {
     host.tell("resonator", { pitch: picked, values: resonator.map((part) => part.value) });
   }));
   padKnobs[0].dark = volume.dark = true;
+  Object.assign(padKnobs[1], { zero: 0.5, near: 1 / 48 });  // PITCH は半音で 0
+  for (const part of resonator) part.zero = 0.5;
+  tempo.zero = -1;  // TEMPO に 0 は無い
 
   // 回している間も、波形を追いかける(本体に作ってもらうのは 1 秒に 30 回まで)
   let previewed = 0;
@@ -121,7 +124,8 @@ function createDrumView(host) {
   const next = button("drum-btn", () => host.tell("preset", { step: 1 }), "next");
   const play = button("drum-btn", () => host.tell("play"), "play");
   const rec = button("drum-btn", () => host.tell("rec"), "rec");
-  const controls = [[load, "LOAD", "drum-load"], [reset, "INIT", "drum-init"], [prev, "◀", "drum-prev"], [next, "▶", "drum-next"], [play, "PLAY", "drum-play"], [rec, "REC", "drum-rec"]];
+  const monitor = button("drum-btn", () => host.tell("monitor"), "speaker");
+  const controls = [[monitor, "PREVIEW", "drum-monitor"], [load, "LOAD", "drum-load"], [reset, "INIT", "drum-init"], [prev, "◀", "drum-prev"], [next, "▶", "drum-next"], [play, "PLAY", "drum-play"], [rec, "REC", "drum-rec"]];
   for (const [control, caption, name] of controls) control.setAttribute("aria-label", name === "drum-prev" ? "PRESET-" : name === "drum-next" ? "PRESET+" : caption);
   const bank = make("div", "drum-bank", "PRESET");  // ◀▶ の2つをまとめる名札
   const header = make("div", "drum-wave", "RESONATOR");  // 逆三角の線が集まる名札
@@ -146,9 +150,11 @@ function createDrumView(host) {
     { kind: "screen", node: screen },
     { kind: "power", node: power, state: state?.mute ? 0 : 1 },
     ...controls.map(([control]) => ({ kind: "button", node: control, press: fade(control, 160),
-      state: (control === play && state?.playing) || (control === rec && state?.rec) ? 1 : 0,
+      state: (control === play && state?.playing) || (control === rec && state?.rec) || (control === monitor && state?.monitor) ? 1 : 0,
       glow: control === load || control === prev || control === next ? 1 : 0 })),
-    ...[volume, swing, tempo, ...padKnobs, ...resonator].map((part) => ({ kind: part.dark ? "black" : "knob", node: part.node, state: part.value })),
+    // 値が 0 でないつまみは、中のランプが点く
+    ...[volume, swing, tempo, ...padKnobs, ...resonator].map((part) => ({ kind: part.dark ? "black" : "knob", node: part.node, state: part.value,
+      glow: Math.abs(part.value - part.zero) > part.near ? 1 : 0 })),
     { kind: "jack", node: midi.jack, state: midi.connected() ? 1 : 0 },
     { kind: "round", node: close },
     { kind: "tray", node: tray },

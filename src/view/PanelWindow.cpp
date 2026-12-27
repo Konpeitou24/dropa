@@ -29,8 +29,12 @@ bool PanelWindow::command(const std::string& command) {
     if (action.rfind("show ", 0) == 0) {
         state_ = action.substr(5);
         wanted_ = true;
+        const bool drum = state_.find("\"kind\":\"drum\"") != std::string::npos;
+        const bool resize = drum != drum_;  // 窓は使い回すので、映す筐体が替わったら大きさも替える
+        drum_ = drum;
         if (!window_) create();
         else if (ready_) {
+            if (resize) placeDefault();
             if (!IsWindowVisible(window_)) show();
             send(state_);
         }
@@ -157,14 +161,13 @@ void PanelWindow::place(int x, int y) {
 // 本体の下の中央に置く
 void PanelWindow::placeDefault() {
     // ドラムは実機のような 10:7、808 は 12:5
-    const bool drum = state_.find("\"kind\":\"drum\"") != std::string::npos;
-    int width = MulDiv(drum ? kDrumWidth : kWidth, GetDpiForWindow(owner_), 96);
+    int width = MulDiv(drum_ ? kDrumWidth : kWidth, GetDpiForWindow(owner_), 96);
     MONITORINFO monitor{sizeof(monitor)};
     if (GetMonitorInfoW(MonitorFromWindow(owner_, MONITOR_DEFAULTTONEAREST), &monitor)) {  // 小さい画面でははみ出さない大きさに
         const RECT& work = monitor.rcWork;
         width = std::min<int>({width, (work.right - work.left) * 94 / 100, (work.bottom - work.top) * 94 / 100 * 10 / 7});
     }
-    const int height = drum ? width * 7 / 10 : width * 5 / 12;
+    const int height = drum_ ? width * 7 / 10 : width * 5 / 12;
     RECT owner{};
     GetWindowRect(owner_, &owner);
     SetWindowPos(window_, nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);

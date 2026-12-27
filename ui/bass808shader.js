@@ -37,7 +37,12 @@ vec2 scene(vec3 p) {
     float screw = max(length(s - vec3(0, 0, -7)) - 10.5, cyl(s, 7.5, 5.0, 0.5));
     float turn = p.x * p.y > 0.0 ? 0.5 : -0.9;
     vec2 slot = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * s.xy;
-    hit = pick(hit, max(screw, -rbox(vec3(slot, s.z - 2.5), vec3(9, 1.3, 2.5), 0.3)), 6.0);
+    float groove = rbox(vec3(slot, s.z - 2.5), vec3(9, 1.3, 2.5), 0.3);
+    if (p.x > 0.0 && p.y > 0.0) {   // 右上は閉じるボタン: 十字の溝を斜めに切って × に見せる
+        vec2 x = mat2(0.7071, -0.7071, 0.7071, 0.7071) * s.xy;
+        groove = min(rbox(vec3(x, s.z - 2.5), vec3(5.6, 1.5, 3.0), 0.5), rbox(vec3(x.yx, s.z - 2.5), vec3(5.6, 1.5, 3.0), 0.5));
+    }
+    hit = pick(hit, max(screw, -groove), 6.0);
 
     int i = int(clamp(floor((p.x + 250.0) / 112.0 + 0.5), 0.0, 4.0));
     vec3 k = p - vec3(-250.0 + 112.0 * float(i), -16.0, 0.0);
