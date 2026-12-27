@@ -19,6 +19,14 @@ test("the drum sampler has its own window: the card and the roll button open it,
   assert.equal(await page.locator("#instrument-ui").isVisible(), true);
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "hit", id: project.tracks[1].id, pitch: 36 }); });
   await page.waitForFunction(() => window.sent.some((m) => m.includes('"audition"')));
+  // つまみを回した後の試し鳴らしは、PREVIEW を押すまでは鳴らない
+  const turned = () => page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "shape", id: project.tracks[1].id, pitch: 36, values: [0.5, 0.5, 0, 1, 1, 0, 0, 0.5] }); });
+  await turned();
+  await page.waitForFunction(() => window.sent.some((m) => m.includes('"padWave"')));
+  assert.doesNotMatch(await sent(), /"audition"/);
+  await page.evaluate(() => window.deliver({ type: "panel", action: "monitor", id: project.tracks[1].id }));
+  await turned();
+  await page.waitForFunction(() => window.sent.some((m) => m.includes('"audition"')));
   await page.evaluate(() => window.deliver({ type: "panel", action: "close", id: project.tracks[1].id }));
   await page.waitForFunction(() => window.sent.includes("panel hide"));
   assert.deepEqual(page.errors, []);
@@ -37,8 +45,8 @@ test("the drum sampler has its own window: the card and the roll button open it,
     assert.equal(await panel.locator("#drum-panel.gl > canvas").count(), 1, "the face is drawn on the GPU");
     await panel.waitForTimeout(300);
     await panel.screenshot({ path: `/tmp/drum${size.width}.png` });
-    for (const name of [".drum-power", ".drum-prev button", ".drum-next button", ".drum-play button", ".drum-rec button"]) await panel.locator(name).click();
-    for (const action of ["power", "preset", "play", "rec", "select"]) assert.match(await sent(), new RegExp(`"action":"${action}"`));
+    for (const name of [".drum-power", ".drum-prev button", ".drum-next button", ".drum-play button", ".drum-rec button", ".drum-monitor button"]) await panel.locator(name).click();
+    for (const action of ["power", "preset", "play", "rec", "monitor", "select"]) assert.match(await sent(), new RegExp(`"action":"${action}"`));
     // 再生ボタンを押した後の Space は、この窓が受けて本体へ渡す(窓を移らない・二重に押さない)
     await panel.locator(".drum-play button").click();
     await panel.evaluate(() => { window.sent.length = 0; });

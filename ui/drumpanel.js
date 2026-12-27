@@ -9,6 +9,7 @@ const kDrumPresets = [["BASIC", kBasicRows], ["ACOUSTIC", [36, 37, 38, 41, 42, 4
   ["PERC", [36, 38, 39, 42, 46, 54, 81, 82]], ["FULL", kDrumPads.map((pad) => pad.pitch)]];
 const drumRec = { on: false, beat: 0, at: 0, playing: false };
 let drumWave = null;
+let drumMonitor = load("drumMonitor", false);  // つまみを回した後に試し鳴らしをするか(PREVIEW)
 
 function presetOf(track) {
   const rows = (track.rows?.length ? track.rows : kBasicRows).filter((p) => p < kFirstCustom);
@@ -30,7 +31,7 @@ function drumState(track) {
     type: "state", kind: "drum", id: track.id, midi: midiState(), hit: midiIn.hit,
     resonator: track.resonator, swing: track.swing ?? 0,
     notes: track.notes.map((n) => [n[0], swung(n[1], track.swing ?? 0)]), beat: drumRec.playing ? drumRec.beat : 0, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
-    playing: drumRec.playing, rec: drumRec.on, preset: presetOf(track),
+    playing: drumRec.playing, rec: drumRec.on, monitor: drumMonitor, preset: presetOf(track),
     wave: drumWave?.id === track.id ? drumWave : null,
     pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch] })),
     text: { add: t("drum.add"), none: t("midi.none"), denied: t("midi.denied"), close: t("roll.close") },
@@ -64,8 +65,9 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
   else if (action === "volume") channel({ volume: knobGain(value) }, commit);
   else if (action === "tempo") send({ type: "setBpm", bpm: Math.round(40 + value * 200), commit });
   else if (action === "swing") send({ type: "setSwing", id: track.id, value, commit });
-  else if (action === "shape") { send({ type: "setPadKnobs", id: track.id, pitch, values }); send({ type: "padWave", id: track.id, pitch }); audition(pitch, track); }
-  else if (action === "resonator") { send({ type: "setResonator", id: track.id, values }); send({ type: "padWave", id: track.id, pitch }); audition(pitch, track); }
+  else if (action === "shape") { send({ type: "setPadKnobs", id: track.id, pitch, values }); send({ type: "padWave", id: track.id, pitch }); if (drumMonitor) audition(pitch, track); }
+  else if (action === "resonator") { send({ type: "setResonator", id: track.id, values }); send({ type: "padWave", id: track.id, pitch }); if (drumMonitor) audition(pitch, track); }
+  else if (action === "monitor") { drumMonitor = !drumMonitor; store("drumMonitor", drumMonitor); syncBassPanel(rollTrack()); }
   else if (action === "select") {
     if (values) {  // 回している途中: 曲の音も追いかける(履歴に残すのは離した時)
       send({ type: "setPadKnobs", id: track.id, pitch, values, commit: false });

@@ -27,6 +27,7 @@ const kDrumIcons = (() => {
     din: `<circle cx="12" cy="12" r="9"/><circle class="fill" cx="6.500" cy="12" r="1.200"/><circle class="fill" cx="8.100" cy="8.100" r="1.200"/><circle class="fill" cx="12" cy="6.500" r="1.200"/><circle class="fill" cx="15.900" cy="8.100" r="1.200"/><circle class="fill" cx="17.500" cy="12" r="1.200"/><path d="M10.500 21v-3.500h3V21"/>`,
     unplugged: `<path d="M3 21l4-4M6 14l4 4a3 3 0 0 0 4-4l-4-4a3 3 0 0 0-4 4ZM21 3l-4 4M18 10l-4-4a3 3 0 0 1 4-2l2 2a3 3 0 0 1-2 4Z"/>`,
     power: `<path d="M12 3v8"/><path d="M7 6.500a8 8 0 1 0 10 0"/>`,
+    speaker: `<path class="fill" d="M4 9h3l5-4v14l-5-4H4Z"/><path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>`,
     rec: `<circle class="fill" cx="12" cy="12" r="6.500"/>`,
     prev: `<path d="M15 5l-7 7 7 7"/>`,
     next: `<path d="M9 5l7 7-7 7"/>`,

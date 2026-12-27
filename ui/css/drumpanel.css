@@ -61,6 +61,7 @@
 .drum-load, .drum-init, .drum-prev, .drum-next, .drum-play, .drum-rec { top: 47.8vw; width: 4.8vw; }
 .drum-load { left: 14.5vw; } .drum-init { left: 21.3vw; } .drum-prev { left: 30.5vw; } .drum-next { left: 36.5vw; } .drum-play { left: 45.7vw; } .drum-rec { left: 52.5vw; }
 .drum-prev .drum-cap, .drum-next .drum-cap { visibility: hidden; }
+#drum-panel > .drum-monitor { left: 53.3vw; top: 27.5vw; width: 4.8vw; }  /* RATE の右の空き */
 .drum-bank { left: 30.6vw; top: 53.3vw; width: 10.6vw; text-align: center; border-top: 0.14vw solid #e8d9b3; font-size: 1.1vw; font-weight: 700; letter-spacing: 0.2vw; }
 .drum-rec .drum-icon { color: #b81d10; }
 .drum-midi { left: 50.5vw; top: 12vw; width: 9vw; display: flex; flex-direction: column; align-items: center; gap: 0.6vw; color: #e8d9b3; }
