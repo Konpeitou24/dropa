@@ -38,38 +38,7 @@ vec3 bevel(vec2 p, vec2 b, float r, float width, float depth, vec3 base, float g
 const vec3 GOLD = vec3(0.83, 0.74, 0.55);
 const vec3 RED = vec3(1.0, 0.34, 0.12);
 
-// 高さのあるつまみ。斜め上から見るので、天面は height だけ上にずれ、側面に刻みが見える
-vec3 knobAt(vec3 c, vec2 q, float r, float value, bool dark) {
-    float height = r * 0.95;
-    float ring = length(q) - r * 1.42;
-    c = mix(c, GOLD * 0.92, cover(abs(ring + 0.12 * unit) - 0.14 * unit));
-    c = mix(c, vec3(0.03), cover(length(q) - r * 1.18));
-    c *= 1.0 - 0.6 * exp(-max(length((q - vec2(r * 0.3, r * 0.35)) * vec2(1.0, 0.85)) - r, 0.0) / (0.25 * r));
-    // 胴: 根元の円から天面の円までをつないだ形
-    float t = clamp(-q.y / height, 0.0, 1.0);
-    float body = length(q + vec2(0.0, t * height)) - r;
-    float around = asin(clamp(q.x / r, -1.0, 1.0));
-    float ribs = 0.5 + 0.5 * cos(around * 22.0 + value * 30.0);
-    float shade = 0.45 + 0.55 * cos(around + 0.5);
-    vec3 side = dark ? vec3(0.05) + 0.16 * ribs * shade + 0.05 * shade
-                     : mix(vec3(0.36, 0.33, 0.31), vec3(0.95, 0.92, 0.88), shade * (0.35 + 0.65 * ribs));
-    float glow = dark ? 0.0 : exp(-pow((q.y - r * 0.35) / (0.7 * r), 2.0));
-    side = mix(side, RED * (0.75 + 0.45 * ribs), glow * 0.28);
-    c = mix(c, side, cover(body));
-    // 天面
-    vec2 top = q + vec2(0.0, height);
-    float d = length(top) - r;
-    vec3 cap = bevel(top, vec2(r), r, 0.28 * r, 1.0, dark ? vec3(0.09) : vec3(0.72, 0.68, 0.65), dark ? 0.25 : 0.6);
-    if (!dark) cap = mix(cap, RED, 0.1 * exp(-dot(top, top) / (0.5 * r * r)));
-    float a = radians(-135.0 + 270.0 * value);
-    vec2 dir = vec2(sin(a), -cos(a));
-    float along = clamp(dot(top, dir), r * 0.35, r * 0.9);
-    cap = mix(cap, dark ? vec3(0.95) : vec3(0.12), cover(length(top - dir * along) - r * 0.09));
-    c = mix(c, cap, cover(d));
-    if (!dark) c += RED * 0.12 * exp(-max(length(q) - r, 0.0) / (0.4 * r)) * step(r, length(top));
-    return c;
-}
-
+` + kDrumKnobShader + `
 void main() {
     vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
     // 左は黒、右は金。境目はゆるい S 字
@@ -161,7 +130,7 @@ void main() {
             c = mix(c, bevel(q, b, b.x, 0.6 * unit, 1.0, vec3(0.14, 0.14, 0.15), 0.5), cover(length(q) - b.x));
             if (kind == 10) c += RED * state * 0.9 * exp(-abs(length(q) - b.x * 1.12) / (0.14 * unit));
         } else if (kind == 8 || kind == 9) {
-            if (length(q) < b.x * 3.0) c = knobAt(c, q - vec2(0.0, b.y * 0.22), b.x * 0.66, state, kind == 9);
+            if (abs(q.x) < b.x * 1.8 && abs(q.y) < b.y * 1.8) c = knobAt(c, q - vec2(0.0, b.y * 0.06), b.x * 0.72, state, kind == 9);
         }
     }
     color = vec4(c + (hash(p) - 0.5) / 255.0, 1.0);
