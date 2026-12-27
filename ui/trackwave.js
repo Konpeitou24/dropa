@@ -46,7 +46,7 @@ function paintTrackWaves() {
       if (!wave) continue;
       const shown = Math.min(1, (now - wave.born) / kWaveAppear);
       appearing ||= shown < 1;
-      pen.globalAlpha = 0.16 * shown;
+      pen.globalAlpha = 0.07 * shown;
       const left = (bar - viewBar) * perBar, size = wave.peaks.length;
       // 画面の1点ごとに、そこに入る区間の一番大きい値を出す
       for (let x = Math.floor(left); x < left + perBar; x++) {
