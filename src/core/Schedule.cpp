@@ -6,11 +6,15 @@
 
 namespace dropa {
 
+// 曲の既定の強さと、音源側の「ふつう」は同じ大きさ
+static_assert(kDefaultVelocity / 127.0f == kNormalVelocity);
+
 std::vector<PlayNote> schedule(const Project& project) {
     std::vector<PlayNote> result;
     for (const Track& track : project.tracks()) {
         for (const Note& note : track.notes) {
             PlayNote play{note.start, note.start + note.length, note.pitch, track.id};
+            play.velocity = note.velocity / 127.0f;  // 曲は 1〜127、音源は 0〜1
             if (track.drum) {
                 if (!drums::isPad(note.pitch)) continue;  // 段の無い高さは鳴らさない
                 const auto loaded = track.pads.find(note.pitch);

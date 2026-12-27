@@ -16,7 +16,7 @@ struct PlayNote {
     bool stop = false;   // サンプルを end で止める(手で押さえる)
     bool bass808 = false;
     Bass808Knobs knobs808 = kBass808Knobs;
-    float velocity = kDefaultVelocity;
+    float velocity = kNormalVelocity;
     bool pedal = false;  // 音ではなくペダル。start で踏み、end で離す(差し込み音源だけが使う)
 };
 

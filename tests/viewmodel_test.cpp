@@ -500,6 +500,12 @@ int main() {
     }
 
     {
+        dropa::Project loud;
+        loud.addInstrumentTrack();
+        loud.setNotes(loud.tracks()[0].id, 0.0, 4.0, {{60, 0.0, 1.0, 0, 127}, {62, 1.0, 1.0}});
+        const auto played = dropa::schedule(loud);
+        check(played[0].velocity == 1.0f && played[1].velocity == dropa::kNormalVelocity, "note velocity is played");
+
         dropa::Project project;
         const int id = project.addInstrumentTrack().id;
         project.setNotes(id, 0.0, 16.0, {{60, 0.0, 1.0, 0}, {60, 8.0, 1.0, 0}});

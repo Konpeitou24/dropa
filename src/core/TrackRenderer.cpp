@@ -113,7 +113,7 @@ TrackRenderer::Voice* TrackRenderer::startVoice(const PlayNote& note, int offset
     *voice = {true, 0.0, frequency / sampleRate_, note.end};
     voicing_ = true;
     voice->pitch = note.pitch;
-    voice->gain = note.velocity / kDefaultVelocity;
+    voice->gain = note.velocity / kNormalVelocity;
     if (note.sample) {
         voice->sample = note.sample.get();
         voice->step = note.sample->rate / sampleRate_;
