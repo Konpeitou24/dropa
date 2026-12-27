@@ -84,6 +84,8 @@ call :compile 91 src\view\PanelWindow.cpp || exit /b 1
 call :compile 92 src\platform\WasapiEngine.cpp || exit /b 1
 
 call :progress 93 "Linking"
+rem Dropa may have been reopened while compiling; close it again (it saves first) so the exe can be replaced
+if "%~1"=="watch" taskkill /im %APP%.exe >nul 2>&1 && timeout /t 3 /nobreak >nul
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
 link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\WasapiEngine.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
 call :progress 97 "Copying UI"
