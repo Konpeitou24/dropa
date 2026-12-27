@@ -22,7 +22,7 @@ test("the drum sampler has its own window: the card and the roll button open it,
   await page.evaluate(() => window.deliver({ type: "panel", action: "close", id: project.tracks[1].id }));
   await page.waitForFunction(() => window.sent.includes("panel hide"));
   assert.deepEqual(page.errors, []);
-  for (const size of [{ width: 820, height: 547 }, { width: 1230, height: 820 }, { width: 480, height: 320 }]) {
+  for (const size of [{ width: 1080, height: 756 }, { width: 1400, height: 980 }, { width: 640, height: 448 }]) {
     const panel = await app.open(size, "panel.html");
     const pads = [[36, "kick", "Kick"], [38, "snare", "Snare"], [39, "clap", "Clap"], [42, "closedHat", "Closed Hat"], [45, "lowTom", "Floor Tom"], [46, "openHat", "Open Hat"], [49, "crash", "Crash"], [51, "ride", "Ride"]].map(([pitch, key, name]) => ({ pitch, key, name }));
     const peaks = Array.from({ length: 400 }, (_, i) => (i % 2 ? 1 : -1) * Math.exp(-i / 90) * Math.abs(Math.sin(i * 1.7)));
@@ -67,6 +67,14 @@ test("the drum sampler has its own window: the card and the roll button open it,
       .flatMap((n) => [n.scrollWidth - n.clientWidth, n.scrollHeight - n.clientHeight]).concat(document.documentElement.scrollHeight - innerHeight));
     assert.deepEqual(over.filter((v) => v > 0), []);
     // 段が増えるとキーは右へ並び、列だけが横に送れる
+    // 再生中はノートの所でキーが光り、キーは作り直さない
+    await panel.evaluate(() => { window.keyBefore = document.querySelector(".drum-pad"); });
+    await deliver({ ...state, playing: true, beat: 0, notes: [[38, 0.1]] });
+    await panel.waitForTimeout(150);
+    await deliver({ ...state, playing: true, beat: 1, notes: [[38, 0.1]] });
+    await panel.waitForTimeout(50);
+    assert.equal(await panel.evaluate(() => window.keyBefore === document.querySelector(".drum-pad")), true);
+    await deliver(state);
     await panel.locator(".drum-add").click();
     assert.match(await sent(), /"action":"add"/);
     await deliver({ ...state, pads: Array.from({ length: 22 }, (_, i) => ({ pitch: 84 + i, key: "custom", name: `ドラム${i + 1}`, file: i ? undefined : "a.wav" })) });
