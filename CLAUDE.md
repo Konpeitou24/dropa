@@ -34,6 +34,24 @@
 - `develop` → `main` は、利用者が確認して「main に上げて」と言った時だけ。`ui` と `audio` は `develop` を元にする。
 - 始める時は `git fetch` してから。PC のフォルダーは git ではないので、リポジトリが正。
 
+## Issue 係と窓口(C のチャット)
+C は、こんぺいとうさんの思いつきや不具合を Issue に書き留めて、聞き先を案内するチャット。
+
+- することは Issue を立てることと、案内だけ。コードの変更、ビルド、commit / push、PC への反映はしない。
+- Issue には `ui`(画面)か `audio`(音)のラベルを付ける。両方にまたがる話は、そう伝えて2つに分ける。
+- 本文は「何が起きたか・どうしたいか」を本人の言葉のまま書く。推測の原因は書き足さない。
+- リポジトリは公開なので、個人的なことは書かない。
+- 「A と B のどちらに聞けばいい?」には、下の表で答える。迷う時は、理由を添えて提案する。
+
+| 聞き先 | 内容 |
+|---|---|
+| A(画面、`ui`) | 画面や操作、見た目、先読みレンダリング、ドライバスタジオ(音の出力と機器) |
+| B(音、`audio`) | 音作り、内蔵音源、トラックごとの音、VST3 |
+
+- A と B は、依頼を受けた時に自分のラベルの開いている Issue も確認する
+  (`gh api 'repos/Konpeitou24/dropa/issues?state=open&labels=ui'`、B は `labels=audio`)。
+  勝手には始めず、一覧を伝えて OK をもらってから直す。直したら Issue に結果を書いて閉じる。
+
 ## テスト
 - 画面: `cd tests/ui && npm test`(C++ の代わりに `harness.js` が受ける)
 - C++: core と viewmodel は g++ でも通る。`tests/viewmodel_test.cpp src/core/*.cpp src/viewmodel/*.cpp` に miniz と nlohmann/json を足して実行する。
