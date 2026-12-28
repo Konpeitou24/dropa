@@ -51,6 +51,7 @@ function createDrumView(host) {
     const move = (value, done) => { part.set(value); change(part.value, done); showScreen(); };
     control.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
+      control.classList.add("touched");  // マウスで触った時は、後でキーを押しても枠を出さない
       control.setPointerCapture(event.pointerId);
       part.held = true;
       const from = part.value, y = event.clientY;
@@ -64,6 +65,7 @@ function createDrumView(host) {
     });
     control.addEventListener("wheel", (event) => { event.preventDefault(); move(part.value - Math.sign(event.deltaY) * 0.04, true); }, { passive: false });
     control.addEventListener("dblclick", () => move(flat, true));
+    control.addEventListener("blur", () => control.classList.remove("touched"));
     control.addEventListener("keydown", (event) => {
       const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
       if (way) { event.preventDefault(); event.stopPropagation(); move(part.value + way * 0.04, true); }
