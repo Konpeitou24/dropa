@@ -43,6 +43,11 @@ window.LANG = {
   "error.open": "開けませんでした",
   "error.folder": "フォルダを開けません",
   "error.newFolder": "フォルダを作れません",
+  "error.paste": "貼り付けられませんでした",
+  "error.delete": "削除できませんでした",
+  "menu.newFolder": "新しいフォルダー",
+  "menu.pasteFile": "貼り付け",
+  "menu.copyPath": "パスをコピー",
 
   "settings.look": "見た目",
   "settings.roll": "ピアノロール",
