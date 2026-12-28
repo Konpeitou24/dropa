@@ -32,7 +32,7 @@ namespace {
         }                                                          \
     } while (false)
 
-bool near(float a, float b) { return std::fabs(a - b) < 1e-4f; }
+bool closeTo(float a, float b) { return std::fabs(a - b) < 1e-4f; }
 
 fake::Factory factory;
 
@@ -41,7 +41,7 @@ std::shared_ptr<vst3::Instrument> make() { return vst3::Instrument::create(facto
 float play(IInstrument& instrument, std::vector<NoteEvent> events) {
     float left[256] = {}, right[256] = {};
     instrument.process(events.data(), events.size(), left, right, 256);
-    CHECK(near(left[255], right[255]));
+    CHECK(closeTo(left[255], right[255]));
     return left[255];
 }
 
@@ -52,19 +52,19 @@ void instrument() {
     auto synth = make();
     CHECK(synth);
     synth->prepare(48000, 256);
-    CHECK(near(play(*synth, {{0, 60, true, 0.8f}}), 0.4f));
-    CHECK(near(play(*synth, {{0, 60, false}}), 0.0f));
+    CHECK(closeTo(play(*synth, {{0, 60, true, 0.8f}}), 0.4f));
+    CHECK(closeTo(play(*synth, {{0, 60, false}}), 0.0f));
     // 鳴らしっぱなしでも reset で止まる
     play(*synth, {{0, 60, true, 1.0f}});
     synth->reset();
-    CHECK(near(play(*synth, {}), 0.0f));
+    CHECK(closeTo(play(*synth, {}), 0.0f));
     // 状態を保存して、別の1台に戻す
     const float half = 0.25f;
     synth->setState({std::string(reinterpret_cast<const char*>(&half), sizeof(half)), ""});
     auto other = make();
     other->setState(synth->state());
     other->prepare(48000, 256);
-    CHECK(near(play(*other, {{0, 60, true, 1.0f}}), 0.25f));
+    CHECK(closeTo(play(*other, {{0, 60, true, 1.0f}}), 0.25f));
 }
 
 void player() {
@@ -79,7 +79,7 @@ void player() {
     player.render(out.data(), 512, 2);
     CHECK(std::fabs(out[100]) > 0.1f);  // 試し聞きは差し込み音源で鳴り
     player.render(out.data(), 512, 2);
-    CHECK(near(out[1000], 0.0f));  // 決めた長さで離れる
+    CHECK(closeTo(out[1000], 0.0f));  // 決めた長さで離れる
 }
 
 struct View : IViewChannel {
@@ -155,7 +155,7 @@ void project(const fs::path& work) {
     model.handle(nlohmann::json{{"type", "open"}, {"path", toUtf8(work / "song.dropa")}}.dump());
     CHECK(audio.instruments.count(1) == 1 && view.errors == 0);
     audio.instruments[1]->prepare(48000, 256);
-    CHECK(near(play(*audio.instruments[1], {{0, 60, true, 1.0f}}), 0.25f));
+    CHECK(closeTo(play(*audio.instruments[1], {{0, 60, true, 1.0f}}), 0.25f));
     CHECK(view.state.find("\"missing\":false") != std::string::npos);
     // 内蔵の音へ戻して、取り消すと、同じ状態の音源が戻る
     model.handle(R"({"type":"setBass808","id":1,"bass808":false})");
@@ -166,7 +166,7 @@ void project(const fs::path& work) {
     model.handle(setPlugin("gone"));
     CHECK(view.errors == 1 && view.state.find("\"missing\":true") != std::string::npos);
     audio.instruments[1]->prepare(48000, 256);
-    CHECK(near(play(*audio.instruments[1], {{0, 60, true, 1.0f}}), 0.0f));
+    CHECK(closeTo(play(*audio.instruments[1], {{0, 60, true, 1.0f}}), 0.0f));
 }
 
 #ifdef _WIN32
@@ -181,7 +181,7 @@ void real(const fs::path& plugin, const fs::path& work) {
     const auto synth = host.load({path, fake::kSynthHex, "Fake Synth"});
     CHECK(synth);
     synth->prepare(48000, 256);
-    CHECK(near(play(*synth, {{0, 60, true, 0.8f}}), 0.4f));
+    CHECK(closeTo(play(*synth, {{0, 60, true, 0.8f}}), 0.4f));
     CHECK(!host.state(*synth).first.empty());
 }
 #endif
