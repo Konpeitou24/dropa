@@ -90,3 +90,18 @@ test("the key lane and tonic settings fit every size", async () => {
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("the transpose row can be folded away and stays folded", async () => {
+  for (const size of [{ width: 1366, height: 768 }, { width: 480, height: 720 }]) {
+    const page = await app.open(size);
+    await page.locator("#key-toggle").click();
+    assert.ok(await page.locator("#key-row").isHidden());
+    await page.evaluate(() => renderKeyLane());
+    assert.ok(await page.locator("#key-row").isHidden());
+    await page.locator("#key-toggle").click();
+    assert.ok(await page.locator("#key-row").isVisible());
+    const fits = await page.evaluate(() => { const b = $("key-toggle").getBoundingClientRect(), h = $("lane-head").getBoundingClientRect(); return b.right <= h.right + 0.5 && b.width > 0; });
+    assert.ok(fits, String(size.width));
+    assert.deepEqual(page.errors, []);
+  }
+});

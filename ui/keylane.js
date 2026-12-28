@@ -6,6 +6,7 @@ const shiftLabel = (semi) => (semi > 0 ? `+${semi}` : `${semi}`);
 
 function renderKeyLane() {
   const area = $("key-area");
+  showKeyRow();
   if (!project) return area.replaceChildren();
   const list = shiftList();
   const starts = [[0, shiftAt(0, list)], ...list.filter(([at]) => at > 0)];

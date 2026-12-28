@@ -186,6 +186,7 @@ window.LANG = {
   "plugins.none": "VST3が見つかりませんでした",
   "plugins.noMatch": "当てはまるものはありません",
   "key.track": "移調",
+  "key.toggle": "移調の段を開く / たたむ",
   "key.tip": "上下に引く: 半音ずつ / 押す: キーを選ぶ / ホイール: 区間を半音 / 右クリック: 切り替わりを消す",
   "keystyle.group": "キーの表示",
   "tonic.group": "主音の色分け",

@@ -82,7 +82,10 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
   }
   else if (action === "play") send({ type: "togglePlay" });
   else if (action === "rec") { drumRec.on = !drumRec.on; syncBassPanel(rollTrack()); }
-  else if (action === "add") addPad();
+  else if (action === "add") {
+    const at = addPad();  // ファイルを落とした時は、足した段にその音を入れる
+    if (at && pcm) send({ type: "setSample", id: track.id, pitch: at, name, rate, channels, pcm });
+  }
   else if (action === "midi") openMidi();
   else if (action === "midiPick") pickMidi(device);
   else if (action === "sample") send({ type: "setSample", id: track.id, pitch, name, rate, channels, pcm });

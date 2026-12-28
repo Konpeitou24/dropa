@@ -19,7 +19,7 @@ const drum = createDrumView({
   hit: (pitch) => tell("hit", { pitch }),
   sample: (pitch, sample) => tell("sample", { pitch, ...sample }),
   reset: (pitch) => tell("reset", { pitch }),
-  add: () => tell("add"),
+  add: (sample) => tell("add", sample ?? {}),
   tell,
   close: () => tell("close"),
 });

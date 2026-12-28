@@ -144,8 +144,8 @@ function dropFiles(event) {
   else loadFiles(files, dropPitch(event));
 }
 
-function showDropRow(pitch) {
-  [...$("keys").children].forEach((row) => row.classList.toggle("dropping", Number(row.dataset.pitch) === pitch));
+function showDropRow(pitch, over) {
+  [...$("keys").children].forEach((row) => row.classList.toggle("dropping", row === over || Number(row.dataset.pitch) === pitch));
 }
 
 // ---- 切り替えとパラアウト ----
@@ -164,7 +164,7 @@ function buildDrums() {
     event.preventDefault();
     const onRoll = rollOpen() && rollTrack()?.drum && event.target.closest("#roll");
     event.dataTransfer.dropEffect = onRoll ? "copy" : "none";
-    showDropRow(onRoll ? dropPitch(event) : undefined);
+    showDropRow(onRoll ? dropPitch(event) : undefined, onRoll ? event.target.closest("#add-row") : null);
   });
   document.addEventListener("dragleave", (event) => { if (!event.relatedTarget) showDropRow(); });
   document.addEventListener("drop", (event) => {
