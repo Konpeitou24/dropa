@@ -7,13 +7,15 @@
 const kCategories = ["synth", "guitar", "keyboard", "bass", "drums", "other"];
 const kSounds = [
   { key: "synth", icon: "sound", pitch: 60, category: "synth",
-    is: (track) => !track.drum && !track.bass808, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
+    is: (track) => !track.drum && !track.bass808 && !track.plugin, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
   { key: "808", icon: "bass", retired: true,
     is: (track) => !track.drum && !!track.bass808 },
   { key: "drum", icon: "drum", art: "art-drum-sampler", pitch: 36, sampler: true,
     is: (track) => !!track.drum, use: (track) => setDrum(track, true) },
 ];
-const soundOf = (track) => kSounds.find((sound) => sound.is(track));
+// VST3 を差したトラックは、内蔵の一覧には無い
+const soundOf = (track) => kSounds.find((sound) => sound.is(track))
+  ?? { key: "plugin", icon: "panel", name: track.plugin.name, pitch: 60 };
 
 function chooseSound(trackId, key) {
   const track = trackOf(trackId), sound = kSounds.find((other) => other.key === key);
@@ -37,9 +39,12 @@ function showSound(node, track) {
   node.track = track.id;
   const button = node.firstChild, sound = soundOf(track);
   button.setAttribute("aria-expanded", String(sourceTrack === track.id));
-  if (button.dataset.sound === sound.key) return;
+  const name = sound.name ?? t(`sound.${sound.key}`);
+  button.classList.toggle("missing", !!track.plugin?.missing);
+  if (button.dataset.sound === sound.key && button.dataset.name === name) return;
   button.dataset.sound = sound.key;
-  button.title = `${t("sources.sound")}: ${t(`sound.${sound.key}`)}`;
+  button.dataset.name = name;
+  button.title = `${t("sources.sound")}: ${name}`;
   button.setAttribute("aria-label", button.title);
   button.replaceChildren(icon(sound.icon), element("span", "", t("sources.sound")));
 }
@@ -83,7 +88,7 @@ function showSoundButtons() {
 }
 
 // ツリーの1行。お気に入りは環境のプラグインと同じ記録(内蔵は "builtin:…")
-function sourceLeaf({ id, name, note, iconName, picked, run }) {
+function sourceLeaf({ id, name, note, iconName, picked, run, open, missing }) {
   const leaf = element("li", picked ? "leaf picked" : "leaf");
   const pick = element("button", "pick");
   pick.type = "button";
@@ -93,7 +98,10 @@ function sourceLeaf({ id, name, note, iconName, picked, run }) {
   pick.append(icon(iconName), element("b", "", name), element("small", "", note ?? ""));
   if (run) pick.addEventListener("click", run);
   else pick.querySelector("small").append(icon("lock"));
-  leaf.append(pick, sourceStar(id));
+  leaf.classList.toggle("missing", !!missing);
+  leaf.append(pick);
+  if (open) leaf.append(iconButton("open-plugin", "window", "sources.openPanel", open));
+  leaf.append(sourceStar(id));
   return leaf;
 }
 
@@ -155,6 +163,20 @@ function sourceBranch(category, leaves, searching) {
   return branch;
 }
 
+// 調べが済んだ VST3 の音源。曲で使っていて一覧に無い物(この PC に無いなど)も出す
+function instrumentsFor(track) {
+  const list = pluginScan?.instruments ?? [], used = track.plugin;
+  if (!used || list.some((p) => p.path === used.path && p.classId === used.classId)) return list;
+  return [...list, { path: used.path, classId: used.classId, name: used.name, vendor: "", category: "other" }];
+}
+
+function choosePlugin(trackId, plugin) {
+  const track = trackOf(trackId);
+  if (!track || (track.plugin?.path === plugin.path && track.plugin?.classId === plugin.classId)) return;
+  send({ type: "setPlugin", id: trackId, path: plugin.path, classId: plugin.classId, name: plugin.name });
+  audition(60, track);
+}
+
 function renderSources() {
   if (!sourcesOpen()) return;
   const track = trackOf(sourceTrack);
@@ -180,14 +202,19 @@ function renderSources() {
     nodes = kSounds.filter((s) => s.sampler).map((s) => samplerCard({ id: `builtin:${s.key}`, name: t(`sound.${s.key}`),
       art: s.art, picked: s.is(track), run: () => chooseSound(track.id, s.key) }));
   } else {
-    // VST3 は並べるだけ(読み込みは音の処理の側ができてから)。分類の情報がまだ無いので Other に入れる
-    const plugins = (pluginScan?.plugins ?? []).filter((p) => !pluginHidden.has(p.path) && fits(p.path, p.name))
-      .map((p) => sourceLeaf({ id: p.path, name: p.name, note: t("sources.notYet"), iconName: "panel" }));
+    const plugins = instrumentsFor(track).filter((p) => !pluginHidden.has(p.path) && fits(p.path, p.name));
+    const pluginLeaf = (p) => {
+      const picked = track.plugin?.path === p.path && track.plugin?.classId === p.classId;
+      const missing = picked && track.plugin.missing;
+      return sourceLeaf({ id: p.path, name: p.name, note: p.vendor, iconName: "panel", picked, missing,
+        run: () => choosePlugin(track.id, p),
+        open: picked && !missing ? () => send({ type: "openPlugin", id: track.id }) : null });
+    };
     nodes = kCategories.map((category) => sourceBranch(category,
-      category === "other" ? [...leavesOf(category), ...plugins] : leavesOf(category), query !== "" || favorites));
+      [...leavesOf(category), ...plugins.filter((p) => p.category === category).map(pluginLeaf)], query !== "" || favorites));
   }
   $("sources-list").replaceChildren(...nodes);
-  $("sources-empty").hidden = sampler || !!pluginScan;
+  $("sources-empty").hidden = sampler || (!!pluginScan && !pluginScan.scanning);
   $("sources-empty").textContent = t("plugins.scanning");
 }
 

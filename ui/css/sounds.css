@@ -54,6 +54,11 @@
 #sources .pick svg { width: 1rem; height: 1rem; flex-shrink: 0; }
 #sources .pick b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sources .pick small { margin-left: auto; font-size: var(--fs-s); opacity: 0.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#sources-list .open-plugin { display: flex; padding: 0.4rem 0.25rem; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; }
+#sources-list .open-plugin:hover { opacity: 1; }
+#sources-list .open-plugin svg { width: 0.95rem; height: 0.95rem; }
+#sources .leaf.missing .pick { color: #ff8f7a; text-decoration: line-through; }
+.sound-switch button.missing { color: #ff8f7a; }
 #sources-list .star { display: flex; padding: 0.4rem; margin-right: 0.2rem; border: 0; background: none; color: inherit; opacity: 0.4; cursor: pointer; }
 #sources-list .star svg { fill: none; }
 #sources-list .star[aria-pressed="true"] { opacity: 1; color: #ffd84d; }
