@@ -67,6 +67,13 @@ function updateLane(lane, track) {
   for (const mini of rest) leave(mini, [{ opacity: 1 }, { opacity: 0 }]);
 }
 
+// レーンの横の位置が指す拍
+function beatOn(area, x) {
+  const rect = area.getBoundingClientRect();
+  const first = Number($("ruler").dataset.first ?? 0) * 4;
+  return first + (Math.min(rect.width - 1, Math.max(0, x - rect.x)) / rect.width) * barsInView() * 4;
+}
+
 function createLane(track) {
   const lane = element("div", "lane");
   const area = element("div", "area");
@@ -79,27 +86,37 @@ function createLane(track) {
   lane.addEventListener("pointerdown", (event) => {
     if (event.button === 2) return lanePress(event, lane, track.id);
     if (event.button !== 0) return;
-    clearRegion();
-    const rect = area.getBoundingClientRect();
-    const count = barsInView() * 4;
-    const first = Number($("ruler").dataset.first ?? 0) * 4;
-    const beatAt = (x) => first + (Math.min(rect.width - 1, Math.max(0, x - rect.x)) / rect.width) * count;
-    const anchor = barStart(beatAt(event.clientX));
-    let picking = !(rollOpen() && focus && focus.track !== track.id);  // 別のトラックは、引くまで幅を保つ
-    const pick = (x) => {
-      const bar = barStart(beatAt(x));
-      const from = Math.min(anchor, bar), to = Math.max(anchor, bar) + 4;
-      if (focus?.track === track.id && focus.from === from && focus.to === to && rollOpen()) return;
-      setFocus(track.id, from, to);
-      openRoll();  // 引いている間も、下の表示がついてくる
+    const press = () => {
+      clearRegion();
+      const beatAt = (x) => beatOn(area, x);
+      const anchor = barStart(beatAt(event.clientX));
+      let picking = !(rollOpen() && focus && focus.track !== track.id);  // 別のトラックは、引くまで幅を保つ
+      const pick = (x) => {
+        const bar = barStart(beatAt(x));
+        const from = Math.min(anchor, bar), to = Math.max(anchor, bar) + 4;
+        if (focus?.track === track.id && focus.from === from && focus.to === to && rollOpen()) return;
+        setFocus(track.id, from, to);
+        openRoll();  // 引いている間も、下の表示がついてくる
+      };
+      if (picking) pick(event.clientX);
+      else moveFocus(track.id, anchor);
+      const x = event.clientX;
+      drag(lane, event, (dx) => {
+        picking ||= barStart(beatAt(x + dx)) !== anchor;
+        if (picking) pick(x + dx);
+      }, () => {});
     };
-    if (picking) pick(event.clientX);
-    else moveFocus(track.id, anchor);
-    const x = event.clientX;
-    drag(lane, event, (dx) => {
-      picking ||= barStart(beatAt(x + dx)) !== anchor;
-      if (picking) pick(x + dx);
-    }, () => {});
+    // 選んだ範囲の中は、引くと音ごと運ぶ。押しただけなら、いつもどおり
+    if (!inRegion(track.id, beatOn(area, event.clientX))) return press();
+    carryRegion(event, lane, () => {
+      clearRegion();
+      const bar = barStart(beatOn(area, event.clientX));
+      if (rollOpen() && focus && focus.track !== track.id) moveFocus(track.id, bar);
+      else { setFocus(track.id, bar, bar + 4); openRoll(); }
+    });
+  });
+  lane.addEventListener("pointermove", (event) => {
+    if (!event.buttons) lane.style.cursor = inRegion(track.id, beatOn(area, event.clientX)) ? "grab" : "";
   });
   return lane;
 }

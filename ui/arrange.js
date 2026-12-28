@@ -129,6 +129,80 @@ function lanePress(event, lane, trackId) {
   lane.addEventListener("pointercancel", end);
 }
 
+// 選んだ範囲の中かどうか(左で引くと、中の音ごと運べる)
+const inRegion = (trackId, beat) => !!region?.tracks.includes(trackId) && beat >= region.from && beat < region.to;
+
+// 選んだ範囲の音を delta 拍、rows 段ずらす。行き先の同じ高さ・同じ位置の音は置き換える
+function moveRegion(delta, rows) {
+  if (!delta && !rows) return;
+  const all = project.tracks.map((track) => track.id);
+  const { from, to } = region;
+  const targets = region.tracks.map((id) => all[all.indexOf(id) + rows]);
+  const carried = new Map(region.tracks.map((id, k) => [targets[k], rangeNotes(trackOf(id), from, to).map(([p, s, ...rest]) => [p, s + delta, ...rest])]));
+  const ranges = [...new Set([...region.tracks, ...targets])].map((id) => {
+    const source = region.tracks.includes(id), added = carried.get(id);
+    const low = Math.min(source ? from : Infinity, added ? from + delta : Infinity);
+    const high = Math.max(source ? to : -Infinity, added ? to + delta : -Infinity);
+    const kept = rangeNotes(trackOf(id), low, high).filter((n) => !(source && n[1] >= from && n[1] < to)
+      && !added?.some((a) => a[0] === n[0] && a[1] === n[1]));
+    return { track: id, from: low, to: high, notes: [...kept, ...(added ?? [])] };
+  });
+  send({ type: "setRanges", ranges });
+  region = { tracks: targets, from: from + delta, to: to + delta };
+}
+
+// 選んだ範囲を左で引く: 小節とトラックの単位で運ぶ。引かずに離した時は clicked
+function carryRegion(event, lane, clicked) {
+  const items = [...$("tracks").querySelectorAll(".track:not(.leaving)")];
+  const ids = items.map((item) => Number(item.dataset.id));
+  const rows = region.tracks.map((id) => ids.indexOf(id));
+  const home = { ...region };
+  const barWidth = lane.firstElementChild.getBoundingClientRect().width / barsInView();
+  const startRow = items.findIndex((item) => item.contains(lane));
+  let pointerY = event.clientY, delta = 0, step = 0, ghosts = [];
+  const note = (e) => { pointerY = e.clientY; };
+  const clean = () => {
+    for (const ghost of ghosts) ghost.remove();
+    for (const mini of $("tracks").querySelectorAll(".mini.lifted")) mini.classList.remove("lifted");
+  };
+  // 運んでいる音は行き先の枠の中に写して見せ、元の場所のものは薄くする
+  const preview = () => {
+    clean();
+    region = { tracks: rows.map((row) => ids[row + step]), from: home.from + delta, to: home.to + delta };
+    showRegion();
+    ghosts = rows.flatMap((row) => [...items[row].querySelectorAll(".mini:not(.leaving)")]
+      .filter((mini) => mini.value[1] >= home.from && mini.value[1] < home.to)
+      .map((mini) => {
+        mini.classList.add("lifted");
+        const ghost = element("i", "ghost");
+        ghost.style.left = `${((mini.value[1] - home.from) / (home.to - home.from)) * 100}%`;
+        ghost.style.width = `${(mini.value[2] / (home.to - home.from)) * 100}%`;
+        ghost.style.top = mini.style.top;
+        items[row + step].querySelector(".region").append(ghost);
+        return ghost;
+      }));
+  };
+  lane.addEventListener("pointermove", note);
+  lane.style.cursor = "grabbing";
+  drag(lane, event, (dx) => {
+    const over = items.findIndex((item) => pointerY < item.getBoundingClientRect().bottom);
+    const nextStep = Math.max(-Math.min(...rows), Math.min(items.length - 1 - Math.max(...rows), (over < 0 ? items.length - 1 : over) - startRow));
+    const nextDelta = Math.max(-home.from, Math.round(dx / barWidth) * 4);
+    if (nextStep === step && nextDelta === delta) return;
+    step = nextStep;
+    delta = nextDelta;
+    preview();
+  }, (moved) => {
+    lane.removeEventListener("pointermove", note);
+    lane.style.cursor = "";
+    clean();
+    region = home;
+    moveRegion(delta, step);
+    showRegion();
+    if (!moved) clicked();
+  });
+}
+
 function openTrackMenu(x, y, item) {
   const id = Number(item.dataset.id), track = trackOf(id);
   if (!track) return;
