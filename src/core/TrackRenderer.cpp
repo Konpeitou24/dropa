@@ -53,6 +53,14 @@ void TrackRenderer::seek(double position) {
     }
 }
 
+void TrackRenderer::wrap(double length, double from) {
+    for (Voice& v : voices_) v.end -= length;
+    for (std::size_t i = 0; i < heldCount_; ++i) held_[i].first -= length;
+    const double pedal = pedalUntil_ - length;
+    seek(from);
+    pedalUntil_ = (std::max)(pedalUntil_, pedal);
+}
+
 void TrackRenderer::audition(const PlayNote& note, double seconds) {
     if (Voice* voice = startVoice(note, 0)) voice->hold = seconds;
 }

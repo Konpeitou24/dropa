@@ -25,6 +25,12 @@ void Metronome::start(double sampleRate, double from) {
     age_ = -1;
 }
 
+void Metronome::jump(double to) {
+    position_ = to;
+    nextBeat_ = static_cast<long long>(std::ceil(to - 1e-9));
+    beat_ = static_cast<long long>(to);
+}
+
 float Metronome::nextSample() {
     // 1e-9 は足し算の誤差で拍が1サンプル遅れるのを防ぐ
     if (position_ + 1e-9 >= static_cast<double>(nextBeat_)) {

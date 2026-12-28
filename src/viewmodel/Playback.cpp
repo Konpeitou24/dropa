@@ -107,6 +107,10 @@ void MainViewModel::togglePlay() {
     if (!playing_) publishError("audio");
 }
 
+void MainViewModel::setLoop(double from, double to) {
+    audio_.setLoop(std::clamp(from, 0.0, 100000.0), std::clamp(to, 0.0, 100000.0));
+}
+
 void MainViewModel::seek(double beat) {
     startBeat_ = std::clamp(beat, 0.0, 100000.0);
     if (!playing_) return publishTransport();

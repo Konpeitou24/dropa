@@ -25,6 +25,7 @@ public:
     void swapInstrument(std::shared_ptr<IInstrument>& instrument);       // 空なら内蔵の音で鳴る
     void seek(double position);  // position より前に始まる音は、鳴らし直さない
     void audition(const PlayNote& note, double seconds);
+    void wrap(double length, double from);  // 繰り返しで length 拍戻って from へ。鳴っている音は残りの長さを保つ
 
     // positions[i] は i サンプル目の曲の位置(拍)。left と right へは上書きする。frames は kBlock まで
     void render(const double* positions, int frames, float* left, float* right) noexcept;

@@ -11,6 +11,7 @@ public:
 
     void start(double sampleRate, double from = 0.0);  // from 拍目から
     void render(float* interleaved, int frames, int channels);
+    void jump(double to);  // 鳴っているクリックは切らずに、位置だけ移す
 
     void setBpm(double bpm) { bpm_ = bpm; }                  // 再生中でも変えられる
     double bpm() const { return bpm_; }
