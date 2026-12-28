@@ -44,7 +44,7 @@ function showHover(event) {
   if (beat >= rollLength()) return hideHover();
   hoverBeat = focus.from + beat;
   const ghost = $("hover");
-  const apply = () => placeNote(ghost, [pitch, beat, kStep]);
+  const apply = () => placeNote(ghost, [pitch, beat, drumRoll ? kStep : snapStep]);
   if (ghost.hidden) { ghost.hidden = false; jump(ghost, apply); }
   else apply();
   [...$("keys").children].forEach((key, row) => key.classList.toggle("hovered", row === rowOf(pitch)));

@@ -66,3 +66,12 @@ button { transition: background-color 0.08s, color 0.08s, opacity 0.08s; }
 /* kawaii は横並びで狭いので、名前を変えている間はほかの部品を引っ込めて、入力欄を広げる */
 :root[data-style="kawaii"] .track-head:has(.name-input) > :not(.name-input, .track-grip) { display: none; }
 
+
+/* 区切りと線の細かさ */
+#grid-sizes { display: flex; align-items: center; flex-shrink: 0; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.25rem; }
+#grid-sizes button { display: flex; align-items: center; gap: 0.2rem; height: 1.35rem; padding: 0 0.3rem; background: none; border: 0; color: inherit; font: inherit; font-size: var(--fs-s); cursor: pointer; }
+#grid-sizes svg { width: 0.9rem; height: 0.9rem; }
+#grid-sizes b { min-width: 2.1em; font-weight: 600; font-variant-numeric: tabular-nums; }
+#grid-link { opacity: 0.4; }
+#grid-link[aria-pressed="true"] { opacity: 1; color: var(--accent); }
+@media (max-width: 40rem) { #grid-sizes svg { display: none; } #grid-link svg { display: block; } }
