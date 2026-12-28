@@ -1,7 +1,7 @@
 "use strict";
 
 // パッドごとの音量(横のつまみ棒)と左右の位置(小さなつまみ)。キーの中に置き、詳細を開かずに直せる
-function createPadMix(key, tell, show) {
+function createPadMix(key, tell, show, redraw) {
   const value = { volume: 1, pan: 0 };
   let held = false, sent = 0;
   const part = (className, label, name, low, high, flat) => {
@@ -53,6 +53,7 @@ function createPadMix(key, tell, show) {
     volume.style.setProperty("--fill", value.volume / 2);
     pan.setAttribute("aria-valuenow", value.pan.toFixed(2));
     volume.setAttribute("aria-valuenow", value.volume.toFixed(2));
+    redraw?.();
   }
   paint();
   key.insertBefore(pan, key.querySelector("span:not([role])"));

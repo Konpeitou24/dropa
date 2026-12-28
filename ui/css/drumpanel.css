@@ -1,6 +1,6 @@
-/* ---- ドラムサンプラーの画面(別ウィンドウ。panel.html だけが読む)。10:7 の実機の面。位置も大きさも窓の幅に比例する ---- */
+/* ---- ドラムサンプラーの画面(別ウィンドウ。panel.html だけが読む)。100:78 の実機の面。位置も大きさも窓の幅に比例する ---- */
 @font-face { font-family: "Panel"; src: local("Segoe UI"), local("Arial"); }
-#drum-panel { position: relative; width: 100%; aspect-ratio: 10 / 7; overflow: hidden; background: linear-gradient(98deg, #161413 63%, #cdb98d 63.2%); color: #e8d9b3; font: 1.2vw/1.2 Panel, "Meiryo", sans-serif; user-select: none; }
+#drum-panel { position: relative; width: 100%; aspect-ratio: 100 / 78; overflow: hidden; background: linear-gradient(98deg, #161413 63%, #cdb98d 63.2%); color: #e8d9b3; font: 1.2vw/1.2 Panel, "Meiryo", sans-serif; user-select: none; }
 #drum-panel[hidden] { display: none; }
 #drum-panel button { position: relative; min-width: 0; min-height: 0; margin: 0; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; background: none; }
 .drum-icon { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
@@ -74,8 +74,8 @@
 .drum-wordmark text { stroke: none; fill: currentColor; font: 700 52px Panel, sans-serif; }
 
 /* キー: 平らな板。16 個分の場所があり、増えたら右へ伸びる */
-.drum-tray { left: 1.6vw; top: 56.4vw; width: 96.8vw; height: 13vw; display: flex; padding: 0 0.7vw; border-radius: 0.9vw; background: #d9d2bd; }
-.drum-keys { flex: 1; display: flex; gap: 0.16vw; min-width: 0; min-height: 0; padding: 1.9vw 0 0.6vw; overflow: auto hidden; scrollbar-width: none; }
+.drum-tray { left: 1.6vw; top: 56.4vw; width: 96.8vw; height: 18.8vw; display: flex; padding: 0 0.7vw; border-radius: 0.9vw; background: #d9d2bd; }
+.drum-keys { flex: 1; display: flex; gap: 0.16vw; min-width: 0; min-height: 0; padding: 1.9vw 0 6.4vw; overflow: auto hidden; scrollbar-width: none; }
 .drum-keys::-webkit-scrollbar { display: none; }
 .drum-keys > * { flex: 0 0 5.8vw; border-radius: 0.25vw; }
 #drum-panel .drum-pad { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 3.1vw 0.2vw 0.5vw; color: #fff; background: #8b8c89; text-shadow: 0 0.08vw 0.2vw #0008; }
@@ -104,11 +104,10 @@
 .drum-devices p { display: flex; align-items: center; justify-content: center; gap: 0.8vw; margin: 0; padding: 0.8vw; color: #9aa1ad; font-size: 1.3vw; }
 .drum-devices p .drum-icon { width: 2.8vw; height: 2.8vw; }
 
-/* パッドごとの左右と音量。下半分に寄せて、上は叩く場所として空ける */
-#drum-panel .drum-pad { padding-top: 2.4vw; padding-bottom: 0.35vw; }
-.pad-pan { position: relative; flex-shrink: 0; width: 1.6vw; height: 1.6vw; margin-top: auto; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fbf9f2, #c9c5b8 55%, #8d897d); box-shadow: 0 0 0 0.22vw #1b1917, 0 0 0 0.3vw #ffffff2e, 0 0.35vw 0.5vw 0.1vw #0009; cursor: ns-resize; touch-action: none; transform: rotate(var(--turn, 0deg)); }
-.pad-pan i { position: absolute; top: 0.1vw; left: calc(50% - 0.11vw); width: 0.22vw; height: 0.7vw; border-radius: 0.2vw; background: #e4591a; }
-.pad-volume { position: relative; flex-shrink: 0; width: 82%; height: 1.15vw; margin: 0.45vw 0 0.1vw; cursor: ew-resize; touch-action: none; }
+/* パッドごとの左右と音量。キーには何も載せず、掘り込みの下の段で、それぞれのキーの真下に置く */
+.pad-pan { position: absolute; top: calc(100% + 0.7vw); left: calc(50% - 1.45vw); width: 2.9vw; height: 2.9vw; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fbf9f2, #c9c5b8 55%, #8d897d); box-shadow: 0 0.35vw 0.5vw #0007; cursor: ns-resize; touch-action: none; transform: rotate(var(--turn, 0deg)); }
+.pad-pan i { position: absolute; top: 0.15vw; left: calc(50% - 0.14vw); width: 0.28vw; height: 1.1vw; border-radius: 0.2vw; background: #e4591a; }
+.pad-volume { position: absolute; top: calc(100% + 4.5vw); left: 9%; width: 82%; height: 1.3vw; cursor: ew-resize; touch-action: none; }
 .pad-volume::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 0.14vw); height: 0.28vw; border-radius: 0.2vw; background: #14120f; box-shadow: 0 0.09vw 0 #ffffff40, inset 0 0.08vw 0.12vw #000; }
 .pad-volume i { position: absolute; top: 0; bottom: 0; left: calc(var(--fill, 0.5) * (100% - 0.8vw)); width: 0.8vw; border-radius: 0.14vw; background: linear-gradient(90deg, #8d897d, #fbf9f2 30%, #e4591a 43% 57%, #e9e5da 70%, #8d897d); box-shadow: 0 0.22vw 0.35vw #000a, inset 0 -0.12vw 0 #0004; }
 .pad-pan:focus, .pad-volume:focus { outline: none; }

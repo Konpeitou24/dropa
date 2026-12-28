@@ -4,3 +4,6 @@
 #drum-panel.gl .drum-tray, #drum-panel.gl .drum-jack, #drum-panel.gl .drum-pad, #drum-panel.gl .drum-pad.black, #drum-panel.gl .drum-empty, #drum-panel.gl .drum-add { background: none; }
 #drum-panel.gl .drum-jack .drum-icon { visibility: hidden; }
 #drum-panel.gl .drum-pad.dropping, #drum-panel.gl .drum-add.dropping { background: #ff7a2a; }
+/* 下の段のつまみも、本体のつまみと同じに GPU が描く。回しても当たる範囲は変えない */
+#drum-panel.gl .pad-pan { background: none; box-shadow: none; transform: none; }
+#drum-panel.gl .pad-pan i { display: none; }

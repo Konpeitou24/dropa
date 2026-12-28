@@ -160,6 +160,11 @@ function createDrumView(host) {
     { kind: "jack", node: midi.jack, state: midi.connected() ? 1 : 0 },
     { kind: "round", node: close },
     { kind: "tray", node: tray },
+    // キーの下の段: 左右のつまみ。真ん中でなければランプが点く
+    ...[...keys.querySelectorAll(".pad-pan")].map((knob) => {
+      const pan = Number(knob.getAttribute("aria-valuenow"));
+      return { kind: "knob", node: knob, state: (pan + 1) / 2, glow: Math.abs(pan) > 0.01 ? 1 : 0 };
+    }),
     ...[...keys.children].map((key) => (key.classList.contains("drum-pad")
       ? { kind: key.classList.contains("black") ? "darkKey" : "key", node: key, state: key.classList.contains("picked") ? 1 : 0, glow: fade(key, 420), press: fade(key, 140) }
       : { kind: key.classList.contains("drum-add") ? "key" : "slot", node: key,
@@ -237,7 +242,7 @@ function createDrumView(host) {
       key.classList.remove("dropping");
       if (event.dataTransfer.files[0]) { select(pad.pitch); read(pad.pitch, event.dataTransfer.files[0]); }
     });
-    mixes.set(pad.pitch, createPadMix(key, (mix, done) => host.tell("padMix", { pitch: pad.pitch, ...mix, commit: done }), () => select(pad.pitch)));
+    mixes.set(pad.pitch, createPadMix(key, (mix, done) => host.tell("padMix", { pitch: pad.pitch, ...mix, commit: done }), () => select(pad.pitch), () => face?.draw()));
     return key;
   }
   // ファイルを窓へ持ってきた時と、離れた・落とした時
