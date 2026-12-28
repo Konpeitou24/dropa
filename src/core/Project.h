@@ -2,6 +2,7 @@
 #include "Bass808.h"
 #include <array>
 #include <map>
+#include <optional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -58,6 +59,14 @@ struct PadMix {
 using Resonator = std::array<double, 3>;
 constexpr Resonator kFlatResonator{0.5, 0.5, 0.5};
 
+// 差し込みの音源(VST3)。state は音源が保存した中身(取り消しの履歴と共有する)
+struct PluginRef {
+    std::string path;     // .vst3 の場所(UTF-8)
+    std::string classId;  // 中の音源の ID(16進)
+    std::string name;
+    std::shared_ptr<const std::string> component, controller;
+};
+
 struct Track {
     int id;
     std::string name;  // UTF-8。空なら画面側が既定の名前を出す
@@ -74,6 +83,7 @@ struct Track {
     double swing = 0.0;  // 裏の 16 分を後ろへずらす量 0〜1(ドラムだけ)
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
     int number = 0;                   // 既定の名前の番号(種類ごと)。名前を付けたトラックは 0
+    std::optional<PluginRef> plugin{};  // 差し込み音源(ドラムでも 808 でもない時だけ)
 };
 
 // 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
@@ -104,6 +114,9 @@ public:
     bool moveTrack(int id, int to);  // 一覧の to 番目(0始まり)へ。範囲外は端に丸める
     bool setDrum(int id, bool drum);
     bool setBass808(int id, bool bass808);  // 音程のある音源を選ぶ(ドラムはやめる)
+    bool setPlugin(int id, PluginRef plugin);  // 音程のある音源を差し込み音源にする
+    // 音源の状態を覚え直す(取り消しの対象ではない)。変わらなければ false
+    bool setPluginState(int id, const std::string& component, const std::string& controller);
     bool setKnob808(int id, int knob, double value);
     bool setSample(int id, int pitch, SamplePtr sample);  // nullptr で内蔵の音に戻す
     bool setPadMix(int id, int pitch, PadMix mix);  // そのままの値に戻すと消える

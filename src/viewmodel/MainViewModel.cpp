@@ -28,6 +28,7 @@ void MainViewModel::openProject(const fs::path& file) {
     if (!closeProject()) return publishState();
     project_ = store_.open(file);
     if (project_) history_.reset(*project_);
+    syncPlugins();  // 画面に出す前に読み込んでおく
     publishState();
     loadAudio();
     if (!project_) publishError("open");
@@ -88,6 +89,7 @@ void MainViewModel::restore(std::optional<Project> project) {
 
 void MainViewModel::apply() {
     dirty_ = true;
+    syncPlugins();
     audio_.setNotes(schedule(*project_));
     audio_.setMix(mixdown(*project_));
     autoSaver_.schedule();
@@ -96,6 +98,7 @@ void MainViewModel::apply() {
 
 bool MainViewModel::save() {
     autoSaver_.cancel();
+    capturePlugins();
     if (!project_ || !dirty_) return true;
     try {
         saveFailed_ = !store_.save(*project_);
@@ -131,6 +134,9 @@ void MainViewModel::discardProject() {
     project_.reset();
     history_.reset(Project{});
     dirty_ = saveFailed_ = false;
+    syncPlugins();
+    remembered_.clear();
+    audio_.setMonitoring(false);
     store_.close();
 }
 

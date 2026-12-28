@@ -21,7 +21,7 @@ Track* Project::findTrack(int id) {
 }
 
 void Project::assignNumbers() {
-    const auto kind = [](const Track& t) { return t.drum ? 2 : t.bass808 ? 1 : 0; };
+    const auto kind = [](const Track& t) { return t.drum ? 2 : t.bass808 ? 1 : t.plugin ? 3 : 0; };
     std::set<std::pair<int, int>> used;  // (種類, 番号)
     for (Track& t : tracks_) {
         if (!t.name.empty() || (t.number > 0 && !used.insert({kind(t), t.number}).second)) t.number = 0;
@@ -82,14 +82,40 @@ bool Project::setDrum(int id, bool drum) {
     Track* track = findTrack(id);
     if (!track || track->drum == drum) return false;
     track->drum = drum;
+    track->plugin.reset();
     track->number = 0;  // 種類が変わったので、番号を振り直す
     assignNumbers();
     return true;
 }
 
+bool Project::setPlugin(int id, PluginRef plugin) {
+    Track* track = findTrack(id);
+    if (!track || plugin.path.empty() || plugin.classId.empty()) return false;
+    if (track->plugin && track->plugin->path == plugin.path && track->plugin->classId == plugin.classId) return false;
+    track->drum = track->bass808 = false;
+    track->plugin = std::move(plugin);
+    track->number = 0;
+    assignNumbers();
+    return true;
+}
+
+bool Project::setPluginState(int id, const std::string& component, const std::string& controller) {
+    Track* track = findTrack(id);
+    if (!track || !track->plugin) return false;
+    PluginRef& plugin = *track->plugin;
+    const auto same = [](const std::shared_ptr<const std::string>& a, const std::string& b) {
+        return a ? *a == b : b.empty();
+    };
+    if (same(plugin.component, component) && same(plugin.controller, controller)) return false;
+    plugin.component = std::make_shared<const std::string>(component);
+    plugin.controller = std::make_shared<const std::string>(controller);
+    return true;
+}
+
 bool Project::setBass808(int id, bool bass808) {
     Track* track = findTrack(id);
-    if (!track || (!track->drum && track->bass808 == bass808)) return false;
+    if (!track || (!track->drum && !track->plugin && track->bass808 == bass808)) return false;
+    track->plugin.reset();
     track->drum = false;
     track->bass808 = bass808;
     track->number = 0;

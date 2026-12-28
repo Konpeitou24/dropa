@@ -23,6 +23,7 @@ public:
     // 画面側のスレッドから。音を作り始める前の支度と、残っている音の後始末
     virtual void prepare(double sampleRate, int maxFrames) = 0;
     virtual void reset() = 0;
+    virtual void setTempo(double) {}
 
     // 音声スレッドから。待たない・確保しない・例外を投げない。left と right は 0 で渡される
     virtual void process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept = 0;

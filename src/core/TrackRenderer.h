@@ -54,6 +54,13 @@ private:
     };
     static constexpr std::size_t kHeld = 64;  // 差し込み音源で同時に押さえられる音
 
+    struct Audition {  // 差し込み音源の試し聞き: 残りのサンプル数で離す
+        long left = 0;
+        int pitch = 0;
+    };
+    std::array<Audition, 8> auditions_{};
+    void releaseAuditions(int offset);
+
     Voice* startVoice(const PlayNote& note, int offset);  // 差し込み音源に頼んだ時は nullptr
     void press(const PlayNote& note, int offset);         // 差し込み音源へ
     void releaseDue(double position, int offset);

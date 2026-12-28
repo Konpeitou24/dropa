@@ -90,6 +90,7 @@ void MainViewModel::testSound() {
 
 void MainViewModel::loadAudio() {
     audio_.resetWaves();
+    syncPlugins();
     if (!project_) return audio_.setNotes({});
     audio_.setBpm(project_->bpm);
     audio_.setNotes(schedule(*project_));
@@ -129,6 +130,7 @@ void MainViewModel::stopPlayback() {
 void MainViewModel::tick() {
     publishWaves();
     publishUpdate();
+    if (plugins_ && plugins_->takeFound()) sendPluginList();
     if (!playing_) return;
     if (!audio_.isPlaying()) {  // 出力先が抜けたなど
         stopPlayback();
@@ -161,6 +163,8 @@ void MainViewModel::audition(const nlohmann::json& r) {
             if (!drums::isPad(note.pitch)) return;
             note.sample = drums::padSound(track, note.pitch);
             if (!note.sample) return;
+        } else if (track.plugin) {
+            seconds = 0.4;
         } else if (track.bass808) {
             note.bass808 = true;
             note.knobs808 = track.knobs808;

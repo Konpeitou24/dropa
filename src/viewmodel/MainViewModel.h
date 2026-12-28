@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "../core/IProjectStore.h"
 #include "../core/IUpdater.h"
 #include "IAutoSaver.h"
+#include "IPluginHost.h"
 #include "IViewChannel.h"
 
 namespace dropa {
@@ -27,6 +29,8 @@ public:
           places_(std::move(places)), folder_(std::move(startFolder)), log_(log) {}
 
     void setStandardPluginFolders(std::vector<std::filesystem::path> folders) { pluginFolders_ = std::move(folders); }
+    void setPluginHost(IPluginHost& host);
+    void pluginEdited();  // 音源の画面で何か変えた: 保存を予約する
     void setUpdater(IUpdater& updater) { updater_ = &updater; }
     void setTrash(IFileTrash& trash) { trash_ = &trash; }
     void publishPickedFolder(const std::filesystem::path& folder);  // フォルダ選択の窓で選ばれた
@@ -36,7 +40,9 @@ public:
     bool closeProject();  // 保存してから閉じる。保存できなければ閉じない
     void discardProject();
 
-    bool busy() const { return playing_ || audio_.wavesPending() || updating(); }  // tick を呼び続ける必要がある
+    bool busy() const {
+        return playing_ || audio_.wavesPending() || updating() || (plugins_ && plugins_->scanning());
+    }  // tick を呼び続ける必要がある
 
     bool isPlaying() const { return playing_; }
     void tick();  // 再生中に定期的に呼んで、位置を画面へ送る
@@ -108,6 +114,17 @@ private:
     void publishPlaces();
     void publishInfo(const std::filesystem::path& file);
     void publishPlugins(const nlohmann::json& request);
+    void sendPluginList();
+    struct Loaded {
+        std::string key;  // 場所と ID
+        std::shared_ptr<IInstrument> instrument;
+        bool ok = false;  // false は、読めなくて無音の代わりを入れた
+    };
+    void syncPlugins();
+    void forgetPlugin(int id, const Loaded& loaded);
+    void capturePlugins();
+    void setPlugin(const nlohmann::json& request);
+    void openPlugin(const nlohmann::json& request);
     void publishError(const char* where);
     void recover();  // 思わぬ失敗の後: 知らせて、画面を今の状態に合わせ直す
 
@@ -125,6 +142,10 @@ private:
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
     IErrorLog& log_;
     IUpdater* updater_ = nullptr;
+    IPluginHost* plugins_ = nullptr;
+    std::map<int, Loaded> loaded_;  // トラックに読み込んだ音源
+    std::map<std::string, std::pair<std::shared_ptr<const std::string>, std::shared_ptr<const std::string>>> remembered_;
+    nlohmann::json pluginList_;  // 画面に出した一覧(調べが進んだら送り直す)
     IFileTrash* trash_ = nullptr;
     UpdateStatus sentUpdate_;
     std::optional<Project> project_;

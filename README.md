@@ -8,7 +8,7 @@
 - Instrument tracks with a simple built-in synth, and a piano roll without clips: drag across bars on the timeline and edit them below
 - Drum sampler: built-in sounds, drag and drop your own files, hi-hat choke, cymbal stop, one-click parallel out
 - Mixer, chord name estimation, ghost notes, undo/redo, autosave
-- VST3: lists installed plug-ins. **Loading and playing them is not implemented yet**
+- VST3 instruments: scanned in a separate process, played on tracks, saved with the project, with their own editor windows. Effects and VST2 are not supported yet
 
 ## Build and run
 Requirements: Windows 10/11 and Visual Studio 2022 (or Build Tools) with *Desktop development with C++*.

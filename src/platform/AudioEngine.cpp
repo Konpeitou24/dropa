@@ -17,6 +17,7 @@ bool AudioEngine::play(double from) {
     pressed_ = GetTickCount64();
     soundAfter_ = -1;
     if (!ensureOutput()) return false;
+    lendInstruments(true);
     player_.start(status_.rate, from);
     std::lock_guard<std::mutex> lock(mixMutex_);
     playing_ = true;
@@ -29,6 +30,7 @@ void AudioEngine::stop() {
         std::lock_guard<std::mutex> lock(mixMutex_);  // ここを抜けたら、音声のスレッドは player_ に触らない
         wasPlaying = playing_.exchange(false);
     }
+    if (wasPlaying) lendInstruments(false);
     {
         std::lock_guard<std::mutex> lock(lifeMutex_);
         keepUntil_ = GetTickCount64() + kKeepOpen;
@@ -44,14 +46,34 @@ void AudioEngine::stop() {
 
 void AudioEngine::audition(const PlayNote& note, double seconds, Mix mix) {
     if (!ensureOutput()) return;
-    if (!previewOn_) {
-        preview_.metronome().setClickEnabled(false);
-        preview_.start(status_.rate);
-        std::lock_guard<std::mutex> lock(mixMutex_);
-        previewOn_ = true;
-    }
+    // 再生中の差し込み音源は、再生している側で鳴らす(1つの音源を2か所で動かさない)
+    if (playing_ && instruments_.count(note.track)) return player_.audition(note, seconds);
+    startPreview();
     preview_.setMix(std::move(mix));
     preview_.audition(note, seconds);
+}
+
+void AudioEngine::startPreview() {
+    if (previewOn_) return;
+    preview_.metronome().setClickEnabled(false);
+    preview_.start(status_.rate);
+    std::lock_guard<std::mutex> lock(mixMutex_);
+    previewOn_ = true;
+}
+
+void AudioEngine::setInstruments(const Instruments& instruments) {
+    instruments_ = instruments;
+    lendInstruments(playing_);
+}
+
+void AudioEngine::lendInstruments(bool toPlayer) {
+    (toPlayer ? preview_ : player_).setInstruments({});
+    (toPlayer ? player_ : preview_).setInstruments(instruments_);
+}
+
+void AudioEngine::setMonitoring(bool on) {
+    monitor_ = on;
+    if (on && ensureOutput()) startPreview();
 }
 
 AudioStatus AudioEngine::setAudio(const AudioConfig& config, bool probe) {
@@ -142,7 +164,7 @@ void AudioEngine::run(std::promise<AudioStatus> started) {
                 continue;
             }
             std::lock_guard<std::mutex> lock(lifeMutex_);
-            if (!playing_ && GetTickCount64() >= keepUntil_) break;
+            if (!playing_ && !monitor_ && GetTickCount64() >= keepUntil_) break;
         }
         panel_ = false;
         output.reset();  // COM の後始末より先に閉じる
