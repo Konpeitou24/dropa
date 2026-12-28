@@ -49,6 +49,12 @@ public:
 
     void start(double sampleRate, double from = 0.0);
     void setBpm(double bpm);        // 画面側のスレッドから
+    // from〜to 拍を繰り返す。to が from 以下なら繰り返さない。画面側のスレッドから、再生中でもよい
+    void setLoop(double from, double to) {
+        loopTo_ = 0.0;
+        loopFrom_ = from;
+        loopTo_ = to;
+    }
     void enableLookahead() { lookaheadOn_ = true; }  // 音を先に作って鳴らす。次の setNotes から効く
     // 作った音をディスクにも残す。鳴らす前に呼ぶ
     void setDiskCache(DiskCache* store, int delayMillis = 3000) { lookahead_.setStore(store, delayMillis); }
@@ -128,6 +134,8 @@ private:
     std::atomic<long long> longestStall_{0};
 
     double sampleRate_ = 48000.0;
+    std::atomic<double> loopFrom_{0.0}, loopTo_{0.0};
+    double fadeAt_ = 0.0;  // 音声スレッド。先読みした音を、この拍の手前で絞る(0 は絞らない)
 
     std::mutex mutex_;
     std::map<int, std::unique_ptr<Lane>> registry_;  // 持ち主。音声スレッドが動いている間は消さない

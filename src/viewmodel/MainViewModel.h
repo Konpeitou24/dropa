@@ -97,6 +97,7 @@ private:
     void apply();    // 保存の予約、音と画面の更新
     void restore(std::optional<Project> project);
     void togglePlay();
+    void setLoop(double from, double to);
     void seek(double beat);  // 再生位置を移す。停止中も覚えておき、次はそこから鳴らす
     void stopPlayback();
     void publishTransport();

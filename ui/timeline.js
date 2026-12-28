@@ -60,6 +60,7 @@ function renderRuler() {
   ruler.querySelectorAll("i").forEach((tick, i) => tick.classList.toggle("now", i === now));
   window.drawWave?.();
   window.drawTrackWaves?.();
+  window.showLoop?.();
 }
 new ResizeObserver(() => { renderRuler(); if (!frame) movePlayhead(); }).observe($("ruler"));
 

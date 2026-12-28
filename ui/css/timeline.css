@@ -19,3 +19,8 @@
 .mini { height: 0.15rem; min-width: 2px; border-radius: 0.1rem; background: var(--text); pointer-events: none; transition: left 0.11s var(--ease), width 0.11s var(--ease), top 0.11s var(--ease); }
 .grip { position: absolute; top: 0; bottom: 0; right: 0; width: min(0.5rem, 35%); cursor: ew-resize; }
 #arrange.sliding :is(.mini, .focus, .key-span, .region, #playhead) { transition: none !important; }
+
+/* 繰り返す範囲 */
+#ruler-row { position: relative; }
+#loop-range { position: absolute; top: 0; bottom: 0; pointer-events: none; background: color-mix(in srgb, var(--accent) 30%, transparent); border-top: 3px solid var(--accent); box-sizing: border-box; }
+#loop-range svg { position: absolute; top: 1px; right: 2px; width: 0.8rem; height: 0.8rem; color: var(--accent); }

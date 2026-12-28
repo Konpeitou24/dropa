@@ -381,6 +381,12 @@ void Player::mixTrack(Lane& t, const double* positions, int frames, float* left,
                 l = beforeL + (l - beforeL) * mix;
                 r = beforeR + (r - beforeR) * mix;
             }
+            if (fadeAt_ > 0.0) {  // 繰り返しの切れ目でプツッと言わないように、直前だけ絞る
+                const double fade = metronome_.bpm() / 60.0 / sampleRate_ * kFade;
+                const float gain = static_cast<float>(std::clamp((fadeAt_ - positions[i]) / fade, 0.0, 1.0));
+                l *= gain;
+                r *= gain;
+            }
             dryLeft[i] += l;
             dryRight[i] += r;
         }
@@ -441,7 +447,15 @@ void Player::render(float* interleaved, int frames, int channels) {
     std::array<float, kBlock> mixLeft, mixRight, clicks;
     std::array<double, kBlock> positions;
     while (frames > 0) {
-        const int count = std::min(frames, kBlock);
+        int count = std::min(frames, kBlock);
+        // 繰り返しの終わりをまたがないように区切る。終わりより後ろから鳴らした時は、そのまま進む
+        const double from = loopFrom_.load(), to = loopTo_.load();
+        const bool looping = to > from && metronome_.position() < to - 1e-9;
+        if (looping) {
+            const double left = (to - metronome_.position()) / (metronome_.bpm() / 60.0 / sampleRate_);
+            if (left < count) count = std::max(1, static_cast<int>(std::ceil(left - 1e-6)));
+        }
+        fadeAt_ = looping ? to : 0.0;
         if (!cacheReady()) {  // 出来るまで位置を進めずに、無音で待つ
             waited(frames);
             std::fill(interleaved, interleaved + static_cast<std::size_t>(frames) * channels, 0.0f);
@@ -478,6 +492,11 @@ void Player::render(float* interleaved, int frames, int channels) {
             }
         }
         frames -= count;
+        if (looping && metronome_.position() >= to - 1e-9) {
+            const double length = metronome_.position() - from;
+            metronome_.jump(from);
+            for (Lane* t : tracks_) t->renderer.wrap(length, from);
+        }
     }
     raise(output_[0], peak[0]);
     raise(output_[1], peak[1]);

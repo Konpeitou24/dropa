@@ -40,6 +40,7 @@ public:
     }
     std::uint64_t cacheBytes() override { return disk_.usage(); }
     void clearCache() override { disk_.clear(); }
+    void setLoop(double from, double to) override { player_.setLoop(from, to); }
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
