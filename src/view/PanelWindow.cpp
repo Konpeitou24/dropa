@@ -1,4 +1,5 @@
 #include "PanelWindow.h"
+#include "WebViewGuard.h"
 
 #include <algorithm>
 #include <dwmapi.h>
@@ -120,6 +121,7 @@ void PanelWindow::onControllerCreated(ICoreWebView2Controller* controller) {
     RECT bounds{};
     GetClientRect(window_, &bounds);
     controller_->put_Bounds(bounds);
+    keepInsideUi(webview_.Get());
     webview_->Navigate(L"https://dropa.ui/panel.html");
 }
 
