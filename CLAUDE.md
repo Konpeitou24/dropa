@@ -17,10 +17,11 @@ A と B は同じ立場の作業員。画面と音で担当を分けず、1つ�
 |---|---|---|
 | `main` | まとまった変更の版(アーリーアクセス版の公開元) | ― |
 | `develop` | 両方の作業をまとめた版(テストと PC のビルドが通ったもの) | ― |
-| `ui` | A | `C:\pg\ws\Dropa` |
-| `audio` | B | `C:\pg\ws\Dropa-thread-B` |
+| `worker-a` | A作業員 | `C:\pg\ws\Dropa` |
+| `worker-b` | B作業員 | `C:\pg\ws\Dropa-thread-B` |
 
-- ブランチ名は昔の分担のなごりで、今は「A 用」「B 用」の意味。
+- チャットの呼び名は「α司令塔」「A作業員」「B作業員」。
+- 旧ブランチ `ui` は `worker-a`、`audio` は `worker-b` に移した。旧名には push しない。
 - 作業は自分のブランチに commit / push する。`Dropa-thread-B` のビルドは `Dropa-thread-B.exe` になる。
 - `Dropa-thread-B` のビルドは、終わっても自動で開かない(どちらの画面か分からなくなるため)。
 - 始める時は `git fetch origin '+refs/heads/*:refs/remotes/origin/*'` してから、`git merge origin/develop`。
@@ -42,7 +43,7 @@ A と B は同じ立場の作業員。画面と音で担当を分けず、1つ�
 - 本文に「Requires: #番号」があり、その Issue がまだ開いている時は飛ばす。
 - 直したら `develop` に入れ、Issue に結果(未確認の点も)を書いて閉じる。中断する時は印を外して、途中の状態を書く。
 
-## Issue 係(α のチャット)
+## Issue 係(α司令塔のチャット)
 α は、こんぺいとうさんの思いつきや不具合を Issue に書き留めるチャット。
 
 - することは Issue を立てることと、md の書き換え(`develop` に commit / push)。ソースコードの変更、ビルド、PC への反映はしない。
