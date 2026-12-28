@@ -27,6 +27,7 @@ private:
     static constexpr int kLines = 8;     // 部屋の響きを作る遅延の本数
     static constexpr int kEarly = 8192;  // 壁・床・ふたからの最初の反射を作る長さ
     static constexpr int kLineSize = 8192;
+    static constexpr int kEven = 4096;  // 響板の凸凹を打ち消す表(20Hz〜20kHz)
 
     struct Voice {
         bool active = false;
@@ -57,9 +58,12 @@ private:
     void board(float* left, float* right, const float* knock, int frames) noexcept;
     void room(float* left, float* right, int frames) noexcept;
     double boardGain(double hz) const;
+    void measureBoard();         // 響板が高さごとに何倍にするかを、表にしておく
+    void evenOut(Voice& voice) const;  // 響板の凸凹を打ち消して、鍵ごとの音色をそろえる
     void trim(Voice& voice) const;  // 聞こえなくなった倍音と声を外す
 
     double rate_ = 48000.0;
+    std::array<float, kEven> even_{};
     std::array<Voice, kVoices> voices_{};
     bool pedal_ = false;
     float knockLow_ = 0.0f;

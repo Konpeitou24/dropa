@@ -120,10 +120,11 @@ void Piano::prepare(double sampleRate, int) {
         // 低い胴鳴りと中音を厚めに、高い方は控えめに。左右は少しだけ変えて、広がりを出す
         const double tone = std::pow(hz / 300.0, hz < 300.0 ? 0.25 : -0.35);
         const double amount = tone * (random() * 2.0 - 1.0);
-        const double spread = tone * (random() * 2.0 - 1.0) * 0.1;  // 大きく変えると、鍵ごとに左右がばらつく
+        const double spread = tone * (random() * 2.0 - 1.0) * 0.7;  // 左右の違いが小さいと、平たく乾いて聞こえる
         boardLeft_[k] = static_cast<float>(amount + spread);
         boardRight_[k] = static_cast<float>(amount - spread);
     }
+    measureBoard();
     reset();
 }
 
@@ -276,7 +277,7 @@ void Piano::strike(int pitch, float velocity) {
     }
     const double loud = std::pow(hard, 1.25);
     const double treble = std::pow(2.0, std::clamp(pitch - 60, 0, 48) / 36.0);  // 高い鍵は小さく聞こえるので足す
-    const double level = total > 0.0 ? 0.62 * loud * treble / std::sqrt(total) : 0.0;
+    const double level = total > 0.0 ? 0.62 * loud * treble * std::pow(10.0, std::clamp((pitch - 72) * 0.7, 0.0, 7.0) / 20.0) / std::sqrt(total) : 0.0;
 
     // 弦の本数は実物と同じで、低い方から1本・2本・3本。少しずつ高さがずれていて、うねりになる
     // 録音に合わせて、高い鍵ほど長く残す。先に消える分は速く消す
@@ -320,9 +321,8 @@ void Piano::strike(int pitch, float velocity) {
         const int i = (std::min)(static_cast<int>(at), 1);
         const double soft = kSoft[i][n - 1] + (kSoft[i + 1][n - 1] - kSoft[i][n - 1]) * (at - i);
         const double strong = kStrong[i][n - 1] + (kStrong[i + 1][n - 1] - kStrong[i][n - 1]) * (at - i);
-        const double colour = std::clamp(boardGain(hz[0]) / boardGain(hz[n]), 0.1, 10.0);  // 響板で削られる分・持ち上がる分を先に戻す
         const double a5 = n == 1 ? 4.0 * std::clamp(1.0 - std::abs(pitch - 81) / 4.0, 0.0, 1.0) : 0.0;  // A5 あたりの2番目は C7 で強い
-        const double size = top * colour * std::pow(10.0, (soft + (strong - soft) * hardness + a5) / 20.0) * heard[0] * level;
+        const double size = top * std::pow(10.0, (soft + (strong - soft) * hardness + a5 + (n < 3 ? 5.0 : 0.0)) / 20.0) * heard[0] * level;
         for (int string = 0; string < strings; ++string) {  // 減り方は基音と同じ
             const bool last = string == strings - 1;
             const double loss = kT60 / (sustain * unison[string][2] * (last ? kHold : prompt)) + (last ? 0.9e-7 : 0.36e-7) * hz[n] * hz[n];
@@ -341,7 +341,6 @@ void Piano::strike(int pitch, float velocity) {
     for (double f : {75.0, 115.0, 165.0, 235.0, 320.0}) {
         if (top <= 0.0) break;
         const double fc = lowCut(pitch) * base, lost = (f * f + fc * fc) / (f * f);
-        const double colour = std::clamp(boardGain(hz[0]) / boardGain(f), 0.1, 10.0);
         const double keep = std::exp(-kT60 / 0.3 / rate_), turn = 2.0 * kPi * f / rate_;
         const int k = count++;
         v.re[k] = 1.0f;
@@ -349,7 +348,7 @@ void Piano::strike(int pitch, float velocity) {
         v.cos[k] = static_cast<float>(keep * std::cos(turn));
         v.sin[k] = static_cast<float>(keep * std::sin(turn));
         v.push[k] = 0.0f;
-        v.gain[k] = static_cast<float>(top * (0.025 - 0.018 * std::clamp((pitch - 79) / 6.0, 0.0, 1.0)) * colour * lost * heard[0] * level);
+        v.gain[k] = static_cast<float>(top * (0.025 - 0.018 * std::clamp((pitch - 79) / 6.0, 0.0, 1.0)) * lost * heard[0] * level);
         v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) / rate_));
     }
     // 幽霊倍音: 弦の張りが揺れるせいで、2つの倍音を足した高さも鳴る。低中音を強く弾くほど目立つ
@@ -410,6 +409,7 @@ void Piano::strike(int pitch, float velocity) {
     v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(lowCut(pitch) * base, 0.2 * rate_) / rate_));
     v.low1 = v.low2 = 0.0f;
     v.knock = static_cast<float>(0.03 * loud / peak);  // 叩いた力そのものが響板を鳴らす(打音)
+    evenOut(v);
     // 低音は、ここで作った弦の音を引っ込めて(打音だけ残す)、測定値の声に入れ替える
     const float mix = static_cast<float>(std::clamp((45 - pitch) / 4.0, 0.0, 1.0));
     if (mix <= 0.0f || !kDeepReady) return;  // 測定値が無ければ、計算の音のまま

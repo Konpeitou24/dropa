@@ -1,10 +1,11 @@
 // 部屋と2本のマイク
+#include <algorithm>
 #include <cmath>
 
 #include "Piano.h"
 
 namespace dropa {
-constexpr float kRoomLevel = 0.22f;
+constexpr float kRoomLevel = 0.34f;
 
 // 最初の反射の後ろに、8本の遅延を混ぜ合わせた長い響きが続く
 void Piano::room(float* left, float* right, int frames) noexcept {
@@ -35,6 +36,29 @@ void Piano::room(float* left, float* right, int frames) noexcept {
         cursor_ = (cursor_ + 1) % kLineSize;
         left[i] = left[i] * 0.8f + nearLeft * 0.7f + kRoomLevel * (out[0] - out[2] + out[4] - out[6]);
         right[i] = right[i] * 0.8f + nearRight * 0.7f + kRoomLevel * (out[1] - out[3] + out[5] - out[7]);
+    }
+}
+
+// 響板の共鳴は飛び飛びなので、そのままだと倍音が高さしだいで 20dB も上下し、鍵ごとに音色が変わる
+void Piano::measureBoard() {
+    constexpr int kWide = kEven / 20;  // ならす幅(およそ半オクターブ)
+    std::array<float, kEven> raw{};
+    for (int i = 0; i < kEven; ++i) raw[i] = static_cast<float>(boardGain(20.0 * std::pow(1000.0, i / (kEven - 1.0))));
+    for (int i = 0; i < kEven; ++i) {
+        const int from = (std::max)(0, i - kWide), to = (std::min)(kEven - 1, i + kWide);
+        double sum = 0.0;
+        for (int j = from; j <= to; ++j) sum += std::log((std::max)(raw[j], 1e-6f));
+        even_[i] = static_cast<float>(std::clamp(std::exp(sum / (to - from + 1)) / (std::max)(raw[i], 1e-6f), 0.1, 8.0));
+    }
+}
+
+void Piano::evenOut(Voice& v) const {
+    constexpr double kPi = 3.14159265358979323846;
+    for (int k = 0; k < v.count; ++k) {
+        if (v.gain[k] == 0.0f) continue;
+        const double hz = std::atan2(v.sin[k], v.cos[k]) * rate_ / (2.0 * kPi);
+        const double at = std::log((std::max)(hz, 20.0) / 20.0) / std::log(1000.0) * (kEven - 1);
+        v.gain[k] *= even_[static_cast<int>(std::clamp(at, 0.0, kEven - 1.0) + 0.5)];
     }
 }
 
