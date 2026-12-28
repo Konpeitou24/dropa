@@ -29,3 +29,13 @@ test("a downloaded update shows a title bar button that applies it", async () =>
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("the chosen settings section survives switching pages", async () => {
+  const page = await app.open();
+  await page.evaluate(() => { openPage("look"); });
+  await page.locator('#settings-tabs [data-section="cache"]').click();
+  await page.evaluate(() => { openPage("edit"); openPage("look"); });
+  assert.equal(await page.locator('#settings-tabs [data-section="cache"]').getAttribute("aria-selected"), "true");
+  assert.equal(await page.locator('#settings [data-section="look"][role="group"]').first().getAttribute("hidden"), "");
+  assert.deepEqual(page.errors, []);
+});
