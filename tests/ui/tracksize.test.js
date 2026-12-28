@@ -11,6 +11,7 @@ test.after(async () => { await app.stop(); });
 test("dragging the bottom edge of a track resizes every track, double-click restores", async () => {
   const page = await app.open({ width: 1280, height: 720 });
   const tall = () => page.locator(".track").evaluateAll((list) => list.map((item) => item.offsetHeight));
+  await page.waitForTimeout(500);  // 行が現れる動きが終わってから、端の位置を測る
   const flat = await tall();
   const box = await page.locator(".track").nth(0).boundingBox();
   await page.evaluate(() => { window.sent.length = 0; });
