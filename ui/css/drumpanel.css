@@ -111,3 +111,5 @@
 .pad-volume::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 0.14vw); height: 0.28vw; border-radius: 0.2vw; background: #14120f; box-shadow: 0 0.09vw 0 #ffffff40, inset 0 0.08vw 0.12vw #000; }
 .pad-volume i { position: absolute; top: 0; bottom: 0; left: calc(var(--fill, 0.5) * (100% - 0.8vw)); width: 0.8vw; border-radius: 0.14vw; background: linear-gradient(90deg, #8d897d, #fbf9f2 30%, #e4591a 43% 57%, #e9e5da 70%, #8d897d); box-shadow: 0 0.22vw 0.35vw #000a, inset 0 -0.12vw 0 #0004; }
 .pad-pan:focus, .pad-volume:focus { outline: none; }
+/* パネルに印刷した英字は、縦を少しつぶす(位置はそのまま) */
+.drum-cap, .drum-mod, .drum-eg, .drum-wave, .drum-bank, .drum-midi > span { scale: 1 0.8; }
