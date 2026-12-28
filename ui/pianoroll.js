@@ -23,7 +23,7 @@ const rowCount = () => (drumRoll ? pads.length : kHighPitch - kLowPitch + 1);
 const rowOf = (pitch) => (drumRoll ? pads.findIndex((pad) => pad.pitch === pitch) : kHighPitch - pitch);
 const pitchOf = (row) => (drumRoll ? pads[row].pitch : kHighPitch - row);
 const isBlackKey = (pitch) => [1, 3, 6, 8, 10].includes(pitch % 12);
-const snap = (beat) => Math.floor(beat / kStep + 1e-6) * kStep;
+const snap = (beat) => Math.floor(beat / snapStep + 1e-6) * snapStep;
 
 // 下から出てくる。高さを動かすので、上の一覧も一緒に滑らかに縮む
 const rollFrames = () => [{ height: "0px", opacity: 0, marginTop: "0px" },
@@ -115,10 +115,10 @@ function renderRoll() {
 
   // 線は使い回して、範囲の長さが変わる時は滑って詰まる
   const box = $("grid-lines");
-  const count = length / kStep + 1;  // 両端も小節の太線
+  const count = length / gridStep + 1;  // 両端も小節の太線
   const kept = box.querySelectorAll(".line:not(.leaving)");
   for (let step = 0; step < count; step++) {
-    const beat = step * kStep;
+    const beat = step * gridStep;
     const kind = beat % 4 === 0 ? "line bar-line" : beat % 1 === 0 ? "line beat-line" : "line step-line";
     let line = kept[step];
     if (!line) {
@@ -268,7 +268,7 @@ function onGridPointer(event) {
   if (created) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
     const pitch = pitchOf(Math.min(rowCount() - 1, Math.max(0, Math.floor((event.clientY - box.y) / rowHeight))));
-    index = notes.push([pitch, start, kStep, 0, kDefaultVelocity]) - 1;
+    index = notes.push([pitch, start, drumRoll ? kStep : snapStep, 0, kDefaultVelocity]) - 1;
     selection = new Set([keyOf(notes[index])]);
     resizing = !drumRoll;  // ドラムは叩くだけなので、引くと置く場所が動く
   } else {
@@ -312,28 +312,28 @@ function onGridPointer(event) {
     if (fromStart) {
       // 左端は、マウスに近い方の区切り(右へ行き過ぎても1マスは残る)
       const head = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
-      delta = within(Math.round(head / kStep) * kStep - start, -start, noteWidth - kStep);
+      delta = within(Math.round(head / snapStep) * snapStep - start, -start, noteWidth - snapStep);
       along = head - start;
     } else if (resizing) {
       // 右端はマウスの位置。影は、マウスに近い方の区切りまで(左へ行き過ぎても1マスは残る)
       const end = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
-      delta = within(Math.round(end / kStep) * kStep - start, kStep, length - start) - noteWidth;
+      delta = within(Math.round(end / snapStep) * snapStep - start, snapStep, length - start) - noteWidth;
       along = end - start - noteWidth;
     } else {
       down = rows(Math.round(dy / rowHeight));
-      delta = beatsWithin(Math.round(dx / beatWidth / kStep) * kStep);
+      delta = beatsWithin(Math.round(dx / beatWidth / snapStep) * snapStep);
     }
     group.forEach((i, k) => {
       const [p, s, l] = origin[k];
       if (fromStart) {
         const end = s + l;
-        notes[i][1] = within(s + delta, 0, end - kStep);
+        notes[i][1] = within(s + delta, 0, end - Math.min(snapStep, l));
         notes[i][2] = end - notes[i][1];
-        const shown = within(s + along, 0, end - kStep);
+        const shown = within(s + along, 0, end - Math.min(snapStep, l));
         placeNote(nodes[k], [p, shown, end - shown]);
       } else if (resizing) {
-        notes[i][2] = within(l + delta, kStep, length - s);
-        let shown = within(l + along, kStep, length - s);
+        notes[i][2] = within(l + delta, Math.min(snapStep, l), length - s);
+        let shown = within(l + along, Math.min(snapStep, l), length - s);
         if (cutting) {  // 鳴り切る所まで引いたら、止める印を外す
           const full = notes[i][2] >= Math.min(ringBeats(p, s), length - s) - kStep / 2;
           notes[i][3] = full ? 0 : 1;
