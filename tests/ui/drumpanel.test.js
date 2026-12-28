@@ -30,7 +30,7 @@ test("the drum sampler has its own window: the card and the roll button open it,
   await page.evaluate(() => window.deliver({ type: "panel", action: "close", id: project.tracks[1].id }));
   await page.waitForFunction(() => window.sent.includes("panel hide"));
   assert.deepEqual(page.errors, []);
-  for (const size of [{ width: 1080, height: 756 }, { width: 1400, height: 980 }, { width: 640, height: 448 }]) {
+  for (const size of [{ width: 1080, height: 842 }, { width: 1400, height: 1092 }, { width: 640, height: 499 }]) {
     const panel = await app.open(size, "panel.html");
     const pads = [[36, "kick", "Kick"], [38, "snare", "Snare"], [39, "clap", "Clap"], [42, "closedHat", "Closed Hat"], [45, "lowTom", "Floor Tom"], [46, "openHat", "Open Hat"], [49, "crash", "Crash"], [51, "ride", "Ride"]].map(([pitch, key, name]) => ({ pitch, key, name }));
     const peaks = Array.from({ length: 400 }, (_, i) => (i % 2 ? 1 : -1) * Math.exp(-i / 90) * Math.abs(Math.sin(i * 1.7)));
@@ -99,7 +99,7 @@ test("the drum sampler has its own window: the card and the roll button open it,
 });
 
 test("a file dropped on the dashed plus in the drum window asks for a new pad with that sound", async () => {
-  const panel = await app.open({ width: 1080, height: 756 }, "panel.html");
+  const panel = await app.open({ width: 1080, height: 842 }, "panel.html");
   await panel.evaluate(() => window.deliver({ type: "state", kind: "drum", id: 2, mute: false, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" },
     pads: [{ pitch: 36, key: "kick", name: "Kick" }], midi: { list: [], selected: "" }, text: { add: "add", close: "close", none: "none" } }));
   await panel.locator(".drum-add").waitFor();
@@ -115,12 +115,15 @@ test("a file dropped on the dashed plus in the drum window asks for a new pad wi
 });
 
 test("each pad has its own volume bar and pan knob, without opening anything", async () => {
-  const panel = await app.open({ width: 1400, height: 980 }, "panel.html");
+  const panel = await app.open({ width: 1400, height: 1092 }, "panel.html");
   const pads = [[36, "kick", "Kick"], [38, "snare", "Snare"]].map(([pitch, key, name]) => ({ pitch, key, name, mix: pitch === 38 ? [0.5, -1] : undefined }));
   await panel.evaluate((d) => window.deliver(d), { type: "state", kind: "drum", id: 2, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" }, pads, midi: { list: [], selected: "" }, text: { add: "add", none: "-", close: "x" } });
   const kick = panel.locator('.drum-pad[data-pitch="36"]'), snare = panel.locator('.drum-pad[data-pitch="38"]');
   assert.equal(await snare.locator(".pad-volume").getAttribute("aria-valuenow"), "0.50");
   assert.equal(await snare.locator(".pad-pan").getAttribute("aria-valuenow"), "-1.00");
+  // キーには何も載せない。左右のつまみと音量は、そのキーの真下で、掘り込みの中に収まる
+  const [key, pan, volume, tray] = await Promise.all([kick, kick.locator(".pad-pan"), kick.locator(".pad-volume"), panel.locator(".drum-tray")].map((part) => part.boundingBox()));
+  assert.ok(pan.y >= key.y + key.height && volume.y >= pan.y + pan.height - 1 && volume.y + volume.height <= tray.y + tray.height);
   await panel.evaluate(() => { window.sent.length = 0; });
   const bar = await kick.locator(".pad-volume").boundingBox();
   await panel.mouse.click(bar.x + bar.width * 0.25, bar.y + bar.height / 2);

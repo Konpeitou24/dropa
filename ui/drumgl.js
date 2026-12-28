@@ -4,7 +4,7 @@
 // ランプの光をシェーダーで作る。文字とアイコンと操作は、上に重ねた DOM が受け持つ。
 // 描くのは変わった時と、ランプが消えていく間だけ
 const kDrumParts = { screen: 1, button: 2, key: 3, tray: 4, jack: 5, round: 6, slot: 7, knob: 8, black: 9, power: 10, darkKey: 11 };
-const kDrumMaxParts = 48;
+const kDrumMaxParts = 96;  // キーが16個並ぶと、下の段のつまみも16個
 
 const drumFragment = `#version 300 es
 precision highp float;

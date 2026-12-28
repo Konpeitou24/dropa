@@ -12,7 +12,7 @@ namespace dropa {
 namespace {
 
 constexpr wchar_t kClass[] = L"DropaPanelWindow";
-constexpr int kDrumWidth = 1080;
+constexpr int kDrumWidth = 1000;
 constexpr int kWidth = 736;  // 96dpi の時の幅。高さは筐体の比(12:5)
 constexpr DWORD kCornerAttribute = 33;  // DWMWA_WINDOW_CORNER_PREFERENCE (古い SDK には無い)
 constexpr DWORD kRoundCorner = 2;       // DWMWCP_ROUND
@@ -166,14 +166,14 @@ void PanelWindow::place(int x, int y) {
 
 // 本体の下の中央に置く
 void PanelWindow::placeDefault() {
-    // ドラムは実機のような 10:7、808 は 12:5
+    // ドラムは実機のような 100:78、808 は 12:5
     int width = MulDiv(drum_ ? kDrumWidth : kWidth, GetDpiForWindow(owner_), 96);
     MONITORINFO monitor{sizeof(monitor)};
     if (GetMonitorInfoW(MonitorFromWindow(owner_, MONITOR_DEFAULTTONEAREST), &monitor)) {  // 小さい画面でははみ出さない大きさに
         const RECT& work = monitor.rcWork;
-        width = std::min<int>({width, (work.right - work.left) * 94 / 100, (work.bottom - work.top) * 94 / 100 * 10 / 7});
+        width = std::min<int>({width, (work.right - work.left) * 94 / 100, (work.bottom - work.top) * 94 / 100 * (drum_ ? 100 : 10) / (drum_ ? 78 : 7)});
     }
-    const int height = drum_ ? width * 7 / 10 : width * 5 / 12;
+    const int height = drum_ ? width * 78 / 100 : width * 5 / 12;
     RECT owner{};
     GetWindowRect(owner_, &owner);
     SetWindowPos(window_, nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
