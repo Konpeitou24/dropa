@@ -72,6 +72,7 @@ function toggleSources(id) {
   if (sourceTrack === id) return closeSources();
   const wasClosed = !sourcesOpen();
   sourceTrack = id;
+  pinnedRecent = [...recentPlugins];
   sourceMode = trackOf(id)?.drum ? "sampler" : "sound";
   selectTrack(id);
   if (rollOpen() && focus && focus.track !== id) moveFocus(id);
@@ -106,7 +107,7 @@ function sourceLeaf({ id, name, note, iconName, picked, run, open, missing }) {
   pick.disabled = !run;
   pick.title = note ? `${name} / ${note}` : name;
   pick.setAttribute("aria-pressed", String(!!picked));
-  pick.append(icon(iconName), element("b", "", name), element("small", "", note ?? ""));
+  pick.append(icon(iconName), element("b", "", name), element("small"));
   if (run) pick.addEventListener("click", run);
   else pick.querySelector("small").append(icon("lock"));
   leaf.classList.toggle("missing", !!missing);
@@ -174,6 +175,19 @@ function sourceBranch(category, leaves, searching) {
   return branch;
 }
 
+// 分類を名乗らない音源(サンプラーなど)は、名前で見当をつける
+const kNameHints = [["bass", /bass/i], ["drums", /drum|groove|beat/i], ["keyboard", /piano|keys|organ|klimper/i], ["guitar", /guitar|strat|tele/i],
+  ["synth", /synth|orchestra|vocal|pad/i]];
+const categoryFor = (p) => (p.category !== "other" ? p.category : kNameHints.find(([, word]) => word.test(p.name))?.[0] ?? "other");
+
+// 最近使った音源。開いている間は並びを変えない(押した行が逃げないように)
+let recentPlugins = load("recentPlugins", []);
+let pinnedRecent = [];
+function rememberPlugin(path) {
+  recentPlugins = [path, ...recentPlugins.filter((other) => other !== path)].slice(0, 4);
+  store("recentPlugins", recentPlugins);
+}
+
 // 調べが済んだ VST3 の音源。曲で使っていて一覧に無い物(この PC に無いなど)も出す
 function instrumentsFor(track) {
   const list = pluginScan?.instruments ?? [], used = track.plugin;
@@ -186,6 +200,7 @@ function choosePlugin(trackId, plugin) {
   if (!track) return;
   const same = track.plugin?.path === plugin.path && track.plugin?.classId === plugin.classId;
   if (!same) send({ type: "setPlugin", id: trackId, path: plugin.path, classId: plugin.classId, name: plugin.name });
+  rememberPlugin(plugin.path);
   send({ type: "openPlugin", id: trackId });  // 選んだら、そのまま音源の画面を出す
   if (!same) audition(60, track);
 }
@@ -223,8 +238,13 @@ function renderSources() {
         run: () => choosePlugin(track.id, p),
         open: picked && !missing ? () => send({ type: "openPlugin", id: track.id }) : null });
     };
+    // よく使う物(お気に入りと最近)は先頭へ。探している間は分類の中で見せる
+    const searching = query !== "" || favorites;
+    const often = (p) => !searching && (pluginFavorites.has(p.path) || pinnedRecent.includes(p.path));
+    const top = plugins.filter(often);
     nodes = kCategories.map((category) => sourceBranch(category,
-      [...leavesOf(category), ...plugins.filter((p) => p.category === category).map(pluginLeaf)], query !== "" || favorites));
+      [...leavesOf(category), ...plugins.filter((p) => !often(p) && categoryFor(p) === category).map(pluginLeaf)], searching));
+    if (top.length) nodes.unshift(sourceBranch("often", top.map(pluginLeaf), false));
   }
   $("sources-list").replaceChildren(...nodes);
   $("sources-empty").hidden = sampler || (!!pluginScan && !pluginScan.scanning);
