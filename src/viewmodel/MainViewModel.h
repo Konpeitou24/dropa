@@ -58,6 +58,8 @@ private:
     void setMetronome(bool on);
     void addTrack();
     void removeTrack(int id);
+    void moveTracks(const std::vector<int>& ids, int to);  // 並びを保ったまま、残りの中の to 番目へ
+    void removeTracks(const std::vector<int>& ids);
     void moveTrack(int id, int to);
     void setBpm(double bpm, bool commit = true);
     void renameTrack(int id, const std::string& name);

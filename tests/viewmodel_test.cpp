@@ -20,9 +20,7 @@
 #include "loop_test.h"
 namespace fs = std::filesystem;
 using nlohmann::json;
-
 namespace {
-
 // 押さえている間だけ 0.5 を出す、差し込み口の確認用の音源
 struct FakeInstrument : dropa::IInstrument {
     int held = 0, resets = 0;
@@ -37,7 +35,6 @@ struct FakeInstrument : dropa::IInstrument {
         }
     }
 };
-
 struct FakeView : dropa::IViewChannel {
     json state, folder, error;
     void send(const std::string& text) override {
@@ -47,13 +44,11 @@ struct FakeView : dropa::IViewChannel {
         if (message["type"] == "error") error = message["where"];
     }
 };
-
 struct FakeSaver : dropa::IAutoSaver {
     bool pending = false;
     void schedule() override { pending = true; }
     void cancel() override { pending = false; }
 };
-
 struct FakeAudio : dropa::IAudioEngine {
     bool playing = false;
     double bpm = 0;
@@ -300,6 +295,11 @@ int main() {
     viewModel.handle(command({{"type", "addTrack"}}));
     viewModel.handle(command({{"type", "addTrack"}}));
     viewModel.handle(command({{"type", "removeTrack"}, {"id", 1}}));
+    viewModel.handle(command({{"type", "addTrack"}})), viewModel.handle(command({{"type", "addTrack"}}));
+    viewModel.handle(command({{"type", "moveTracks"}, {"ids", {3, 4}}, {"to", 0}}));
+    check(view.state["tracks"][0]["id"] == 3 && view.state["tracks"][1]["id"] == 4 && view.state["tracks"][2]["id"] == 2, "move tracks together");
+    viewModel.handle(command({{"type", "removeTracks"}, {"ids", {3, 4}}}));
+    check(view.state["tracks"].size() == 1 && view.state["tracks"][0]["id"] == 2, "remove tracks together");
     check(saver.pending && view.state["dirty"] == true, "change schedules save");
     check(viewModel.save() && !saver.pending && view.state["dirty"] == false, "auto save");
 

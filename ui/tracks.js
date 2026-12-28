@@ -4,9 +4,28 @@
 // 選択は画面だけの状態なので、曲には保存しない
 let selectedTrack = null;
 
+let pickedTracks = new Set();  // まとめて選んだトラック。selectedTrack も含む
+
 function selectTrack(id) {
   selectedTrack = id;
-  for (const item of $("tracks").children) item.classList.toggle("selected", Number(item.dataset.id) === id);
+  pickedTracks = new Set([id]);
+  showPicked();
+}
+
+function showPicked() {
+  for (const item of $("tracks").children) item.classList.toggle("selected", pickedTracks.has(Number(item.dataset.id)));
+}
+
+// Ctrl は1つずつ足し引き、Shift は選んでいた行からそこまで
+function pickTrack(id, range) {
+  const ids = project.tracks.map((track) => track.id);
+  const from = ids.indexOf(selectedTrack), to = ids.indexOf(id);
+  if (range && from >= 0) pickedTracks = new Set(ids.slice(Math.min(from, to), Math.max(from, to) + 1));
+  else if (!pickedTracks.delete(id)) {
+    pickedTracks.add(id);
+    selectedTrack = id;
+  } else if (selectedTrack === id) selectedTrack = [...pickedTracks].pop() ?? null;
+  showPicked();
 }
 
 // 名前の変更中の状態。一覧が描き直されても入力は続けられる
@@ -108,9 +127,21 @@ function createTrackElement(track) {
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = trackName(track);
-  item.classList.toggle("selected", track.id === selectedTrack);
+  item.classList.toggle("selected", pickedTracks.has(track.id));
   item.addEventListener("pointerdown", (event) => {
     if (!event.target.closest(".ms, .sound-switch") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) {
+      if ((event.ctrlKey || event.shiftKey) && !event.target.closest(".lane, input")) {
+        if (event.button === 0) pickTrack(track.id, event.shiftKey);
+        return;
+      }
+      // まとめて選んだ行を掴んだ時は、選択を保つ(そのまま運べる。動かさず離せば1つに戻る)
+      if (pickedTracks.size > 1 && pickedTracks.has(track.id) && !event.target.closest(".lane")) {
+        const x = event.clientX, y = event.clientY;
+        if (event.button === 0) item.addEventListener("pointerup", (up) => {
+          if (Math.hypot(up.clientX - x, up.clientY - y) < 4) selectTrack(track.id);
+        }, { once: true });
+        return;
+      }
       selectTrack(track.id);
       // 名前などを押して選んだ時も、開いている鍵盤は同じ幅でそのトラックへ(レーンは自分で扱う)
       if (event.button === 0 && !event.target.closest(".lane") && rollOpen() && focus && focus.track !== track.id) moveFocus(track.id);
@@ -153,6 +184,7 @@ function renderTracks() {
       { height: "0px", opacity: 0, transform: "translateX(-1.5rem)", marginTop: "-0.15rem" }], 220);
   }
   rebuildingTracks = false;
+  pickedTracks = new Set([...pickedTracks].filter((id) => project.tracks.some((track) => track.id === id)));  // 消えた行は外す
   window.renderSources?.();
   showFocus();
   window.drawTrackWaves?.();

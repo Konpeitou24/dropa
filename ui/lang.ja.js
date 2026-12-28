@@ -171,6 +171,7 @@ window.LANG = {
   "menu.rename": "名前を変更",
   "menu.unmute": "ミュートを解除",
   "menu.unsolo": "ソロを解除",
+  "menu.removeTracks": "{0}本のトラックを削除",
   "menu.removeTrack": "トラックを削除",
   "plugins.search": "名前で探す",
   "plugins.rescan": "再スキャン",

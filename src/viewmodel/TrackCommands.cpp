@@ -80,6 +80,19 @@ void MainViewModel::removeTrack(int id) {
     if (project_->removeTrack(id)) changed();
 }
 
+void MainViewModel::moveTracks(const std::vector<int>& ids, int to) {
+    bool moved = false;
+    for (int id : ids) moved = project_->moveTrack(id, static_cast<int>(project_->tracks().size())) || moved;  // いったん末尾に並べる
+    for (std::size_t i = 0; i < ids.size(); ++i) moved = project_->moveTrack(ids[i], to + static_cast<int>(i)) || moved;
+    if (moved) changed();
+}
+
+void MainViewModel::removeTracks(const std::vector<int>& ids) {
+    bool removed = false;
+    for (int id : ids) removed = project_->removeTrack(id) || removed;
+    if (removed) changed();
+}
+
 void MainViewModel::setBpm(double bpm, bool commit) {
     const double before = project_->bpm;
     project_->setBpm(bpm);

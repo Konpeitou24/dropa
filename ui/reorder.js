@@ -10,17 +10,23 @@ function startReorder(event) {
   const list = $("tracks"), item = grip.closest(".track");
   const rows = [...list.querySelectorAll(".track:not(.leaving)")];
   const from = rows.indexOf(item);
-  if (from < 0 || rows.length < 2) return;
+  if (from < 0 || rows.length < 2 || event.ctrlKey || event.shiftKey) return;
+  // まとめて選んだ行を掴んだら、まとめて運ぶ
+  const picked = (row) => pickedTracks.has(Number(row.dataset.id));
+  const group = picked(item) ? rows.filter(picked) : [item];
+  const others = rows.filter((row) => !group.includes(row));
+  const home = rows.slice(0, from).filter((row) => !group.includes(row)).length;  // 掴んだ行より上の、残る行の数
+  const orderAt = (at) => [...others.slice(0, at), ...group, ...others.slice(at)];
 
   const startY = event.clientY, startScroll = list.scrollTop;
-  let pointerY = startY, to = from, step = 0, carrying = false, frame = 0;
+  let pointerY = startY, to = home, step = 0, carrying = false, frame = 0;
 
   const place = () => {
     const shift = pointerY - startY + list.scrollTop - startScroll;
-    to = Math.max(0, Math.min(rows.length - 1, from + Math.round(shift / step)));
+    to = Math.max(0, Math.min(others.length, home + Math.round(shift / step)));
+    const order = orderAt(to);
     rows.forEach((row, i) => {
-      const move = row === item ? (to - from) * step
-        : i > from && i <= to ? -step : i < from && i >= to ? step : 0;
+      const move = (order.indexOf(row) - i) * step;
       row.style.transform = move ? `translateY(${move}px)` : "";
     });
   };
@@ -39,7 +45,7 @@ function startReorder(event) {
     step = rows[1].offsetTop - rows[0].offsetTop;
     carrying = true;
     rows.forEach((row) => row.classList.remove("new"));
-    item.classList.add("carried");
+    for (const row of group) row.classList.add("carried");
     document.body.classList.add("reordering");
     frame = requestAnimationFrame(scroll);
   };
@@ -60,13 +66,14 @@ function startReorder(event) {
     if (!carrying) return;  // 引いていない = ただのクリック
     cancelAnimationFrame(frame);
     document.body.classList.remove("reordering");
-    item.classList.remove("carried");
+    for (const row of group) row.classList.remove("carried");
     list.classList.add("settling");  // 並びを入れ替える瞬間は、滑らせない
     rows.forEach((row) => { row.style.transform = ""; });
-    const id = Number(item.dataset.id);
-    if (commit && to !== from && item.isConnected) {
-      list.insertBefore(item, to > from ? rows[to].nextSibling : rows[to]);
-      send({ type: "moveTrack", id, to });
+    const order = orderAt(to);
+    if (commit && order.some((row, i) => row !== rows[i]) && group.every((row) => row.isConnected)) {
+      for (const row of order) list.append(row);
+      const ids = group.map((row) => Number(row.dataset.id));
+      send(ids.length > 1 ? { type: "moveTracks", ids, to } : { type: "moveTrack", id: ids[0], to });
     }
     void list.offsetHeight;
     list.classList.remove("settling");
