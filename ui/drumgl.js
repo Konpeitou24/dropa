@@ -93,8 +93,13 @@ void main() {
             c = mix(c, lcd, cover(glass));
         } else if (kind == 4) {   // キーの面: シャンパン色の一枚板と、上の透明な帯
             float d = rbox(q, b, 0.7 * unit);
-            c *= 1.0 - 0.55 * exp(-max(rbox(q - vec2(0.5, 1.2) * unit, b, 0.7 * unit), 0.0) / (0.8 * unit));
-            c = mix(c, vec3(0.03), cover(d - 0.3 * unit));
+            // 掘り込み: 外へは影を落とさない。底へ下る斜めの壁を描く。光は左上からなので、上と左の壁は陰り、下と右の壁が光る
+            vec2 side = q / b;
+            float facing = abs(q.y) - b.y > abs(q.x) - b.x ? sign(side.y) : sign(side.x) * 0.6;
+            vec3 slope_ = mix(vec3(0.05, 0.045, 0.035), vec3(0.62, 0.55, 0.40), smoothstep(-0.6, 1.0, facing));
+            float rim_ = rbox(q, b + 0.55 * unit, 1.1 * unit);
+            c = mix(c, slope_, cover(rim_));
+            c += 0.14 * cover(abs(rim_ - 0.06 * unit) - 0.08 * unit) * smoothstep(0.0, 1.0, facing);   // 下の角に当たる光
             vec3 plate = vec3(0.86, 0.80, 0.64) + (noise(p * vec2(0.05, 1.1)) - 0.5) * 0.05;
             float lip = smoothstep(1.0, -1.0, q.y - (-b.y + 1.6 * unit));
             plate = mix(plate, vec3(0.90, 0.90, 0.87) - 0.1 * smoothstep(-b.y, -b.y + 1.6 * unit, q.y), lip);
@@ -168,12 +173,19 @@ void main() {
             c = mix(c, bevel(q, b, b.x, 0.6 * unit, 1.0, vec3(0.14, 0.14, 0.15), 0.5), cover(length(q) - b.x));
             if (kind == 10) c += RED * state * 0.9 * exp(-abs(length(q) - b.x * 1.12) / (0.14 * unit));
         } else if (kind == 8 || kind == 9) {
-            c *= 1.0 - 0.42 * smoothstep(b.x * 1.5, b.x * 0.3, length(q - vec2(0.55, 0.75) * b.x));   // 右下へ落ちる影
+            c *= 1.0 - 0.2 * smoothstep(b.x * 1.15, b.x * 0.5, length(q - vec2(0.18, 0.26) * b.x));   // 右下へ落ちる影
             if (abs(q.x) < b.x * 1.8 && abs(q.y) < b.y * 1.8) {
                 lamp = kind == 9 ? 0.0 : glow;
                 c = knobAt(c, q - vec2(0.0, b.y * 0.06), b.x * 0.72, state, kind == 9, (box[i].xy - size * vec2(0.5, 0.6)) / (size.x * 3.0));
             }
         }
+    }
+    for (int i = 0; i < count; i++) {   // 掘り込みの壁の影は、底に並ぶキーやつまみの上にも落ちる
+        if (int(look[i].x) != 4) continue;
+        vec2 b = box[i].zw, q = p - box[i].xy;
+        float floor_ = cover(rbox(q, b, 0.7 * unit));
+        float wall = 0.6 * exp(-(q.y + b.y) / (1.1 * unit)) + 0.35 * exp(-(q.x + b.x) / (0.7 * unit));
+        c *= 1.0 - min(wall, 0.7) * floor_;
     }
     // 面全体を1つの光(左上の窓)でそろえ、斜めの照り返しと、液晶の漏れ光を足す
     vec2 uv = p / size;
