@@ -21,10 +21,12 @@ document.addEventListener("pointerdown", (event) => {
   if (event.button !== 1 || !(event.target instanceof Element)) return;
   const { time, x, y } = panTargets(event.target);
   const start = { x: event.clientX, y: event.clientY, left: x?.scrollLeft, top: y?.scrollTop, bar: viewBar };
+  const roll = event.target.closest("#roll") && focus ? { x: start.x, left: start.left } : null;
   const move = (next) => {
     if (!(next.buttons & 4)) return end();
     const dx = next.clientX - start.x, dy = next.clientY - start.y;
-    if (x) x.scrollLeft = start.left - dx;
+    if (roll) panRoll(roll, next.clientX, x);
+    else if (x) x.scrollLeft = start.left - dx;
     if (y) y.scrollTop = start.top - dy;
     if (time) panTimeline(start.bar, dx);
   };
@@ -41,6 +43,20 @@ document.addEventListener("pointerdown", (event) => {
   window.addEventListener("pointercancel", end);
   window.addEventListener("blur", end);
 }, true);
+
+// ピアノロールの横送り。端より先へ引くと、1小節ずつフォーカスが移る
+function panRoll(from, at, scroller) {
+  const max = scroller.scrollWidth - scroller.clientWidth;
+  const wanted = from.left - (at - from.x), left = Math.max(0, Math.min(max, wanted));
+  scroller.scrollLeft = left;
+  const bars = Math.trunc((wanted - left) / ($("grid").offsetWidth / rollLength() * 4));
+  const next = Math.max(0, focus.from + bars * 4);
+  if (!bars || next === focus.from) return;
+  setFocus(focus.track, next, next + focus.to - focus.from);
+  openRoll();
+  from.x = at;
+  from.left = bars > 0 ? 0 : scroller.scrollWidth - scroller.clientWidth;
+}
 
 // 上の一覧の横送り。Shift+ホイール(割り当ては変えられる)か、タッチパッドの横の動き。右へはいくらでも行ける
 $("arrange").addEventListener("wheel", (event) => {

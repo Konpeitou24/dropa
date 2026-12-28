@@ -67,6 +67,38 @@ function updateLane(lane, track) {
   for (const mini of rest) leave(mini, [{ opacity: 1 }, { opacity: 0 }]);
 }
 
+// 幅を保ったまま、bar の小節が入るところまで動かす
+function reachFocus(bar) {
+  if (bar >= focus.from && bar < focus.to) return;
+  const width = focus.to - focus.from;
+  const from = Math.max(0, bar < focus.from ? bar : bar + 4 - width);
+  setFocus(focus.track, from, from + width);
+  openRoll();
+}
+
+// 選んだ範囲の左右の端。掴める所なら "from" か "to"
+function focusEdge(area, trackId, x) {
+  if (focus?.track !== trackId || !rollOpen()) return null;
+  const box = area.querySelector(".focus").getBoundingClientRect();
+  if (Math.abs(x - box.right) <= 6) return "to";
+  return Math.abs(x - box.x) <= 6 ? "from" : null;
+}
+
+// 端を引くと、小節ずつ広がる・縮む
+function widenFocus(event, lane, area, edge) {
+  event.preventDefault();
+  clearRegion();
+  const x = event.clientX;
+  drag(lane, event, (dx) => {
+    const bar = Math.max(0, Math.round(beatOn(area, x + dx) / 4) * 4);
+    const from = edge === "from" ? Math.min(bar, focus.to - 4) : focus.from;
+    const to = edge === "to" ? Math.max(bar, focus.from + 4) : focus.to;
+    if (from === focus.from && to === focus.to) return;
+    setFocus(focus.track, from, to);
+    openRoll();
+  }, () => {});
+}
+
 // レーンの横の位置が指す拍
 function beatOn(area, x) {
   const rect = area.getBoundingClientRect();
@@ -86,6 +118,8 @@ function createLane(track) {
   lane.addEventListener("pointerdown", (event) => {
     if (event.button === 2) return lanePress(event, lane, track.id);
     if (event.button !== 0) return;
+    const edge = focusEdge(area, track.id, event.clientX);
+    if (edge) return widenFocus(event, lane, area, edge);
     const press = () => {
       clearRegion();
       const beatAt = (x) => beatOn(area, x);
@@ -98,7 +132,10 @@ function createLane(track) {
         setFocus(track.id, from, to);
         openRoll();  // 引いている間も、下の表示がついてくる
       };
-      if (picking) pick(event.clientX);
+      // 同じトラックの範囲の外は、押しただけなら幅を保って移る(引けば選び直し)
+      const outside = picking && rollOpen() && focus?.track === track.id && (anchor < focus.from || anchor >= focus.to);
+      if (outside) { picking = false; reachFocus(anchor); }
+      else if (picking) pick(event.clientX);
       else moveFocus(track.id, anchor);
       const x = event.clientX;
       drag(lane, event, (dx) => {
@@ -116,7 +153,8 @@ function createLane(track) {
     });
   });
   lane.addEventListener("pointermove", (event) => {
-    if (!event.buttons) lane.style.cursor = inRegion(track.id, beatOn(area, event.clientX)) ? "grab" : "";
+    if (event.buttons) return;
+    lane.style.cursor = focusEdge(area, track.id, event.clientX) ? "ew-resize" : inRegion(track.id, beatOn(area, event.clientX)) ? "grab" : "";
   });
   return lane;
 }
