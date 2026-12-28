@@ -36,3 +36,27 @@ test("a VST3 instrument can be chosen, shown and opened", async () => {
     await app.stop();
   }
 });
+
+test("instrument names are shown in full, sorted by kind, with the recent ones on top", async () => {
+  const app = await start();
+  try {
+    const page = await app.open({ width: 1280, height: 720 });
+    const list = ["BBC Symphony Orchestra Professional Edition", "MODO BASS 2", "Kontakt 8"].map((name, i) => ({ path: `p${i}`, classId: "AA", name, vendor: "Maker", category: "other" }));
+    const button = page.locator(".track .sound-switch button").nth(1);
+    await button.click();
+    await page.evaluate((instruments) => window.deliver({ type: "plugins", plugins: [], standard: [], missing: [], scanning: false, instruments }), list);
+    await page.locator("#sources .leaf", { hasText: "Kontakt" }).waitFor();
+    assert.equal(await page.locator('#sources .branch:has([data-category="bass"]) .leaf').innerText(), "MODO BASS 2");
+    const cut = await page.evaluate(() => [...document.querySelectorAll("#sources .pick b")].filter((n) => n.scrollWidth > n.clientWidth).length);
+    assert.equal(cut, 0);
+    await page.locator("#sources .leaf", { hasText: "Kontakt" }).locator(".pick").click();
+    await button.click();
+    await button.click();
+    assert.equal(await page.locator('#sources .branch:has([data-category="often"]) .leaf b').innerText(), "Kontakt 8");
+    assert.equal(await page.locator("#sources .leaf", { hasText: "Kontakt" }).count(), 1);
+    await page.screenshot({ path: "/tmp/list.png" });
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await app.stop();
+  }
+});

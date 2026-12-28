@@ -248,6 +248,7 @@ window.LANG = {
   "midi.none": "機器なし",
   "midi.denied": "許可なし",
   "sources.sampler": "サンプラー",
+  "category.often": "よく使う",
   "category.synth": "Synth",
   "category.guitar": "Guitar",
   "category.keyboard": "Keyboard",

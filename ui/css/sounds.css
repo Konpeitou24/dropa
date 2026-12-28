@@ -39,7 +39,7 @@
 #sources ul { list-style: none; margin: 0; padding: 0; }
 #sources-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 #sources-list .branch > ul { margin-left: 0.9rem; border-left: 1px solid var(--edge); }
-#sources button.fold, #sources button.pick { display: flex; align-items: center; gap: 0.45rem; min-width: 0; height: 1.7rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#sources button.fold, #sources button.pick { display: flex; align-items: center; gap: 0.45rem; min-width: 0; min-height: 1.9rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 #sources button.fold { width: 100%; padding: 0 0.6rem; }
 #sources button.fold:disabled { cursor: default; opacity: 0.4; }
 #sources .fold svg { width: 0.7rem; height: 0.7rem; flex-shrink: 0; transition: rotate 0.08s; }
@@ -52,8 +52,8 @@
 #sources button.pick { flex: 1; padding: 0 0.4rem 0 0.7rem; }
 #sources button.pick:disabled { cursor: default; opacity: 0.45; }
 #sources .pick svg { width: 1rem; height: 1rem; flex-shrink: 0; }
-#sources .pick b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#sources .pick small { margin-left: auto; font-size: var(--fs-s); opacity: 0.55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#sources .pick b { flex: 1; min-width: 0; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+#sources .pick small { display: flex; flex-shrink: 0; opacity: 0.55; }
 #sources-list .open-plugin { display: flex; padding: 0.4rem 0.25rem; border: 0; background: none; color: inherit; opacity: 0.7; cursor: pointer; }
 #sources-list .open-plugin:hover { opacity: 1; }
 #sources-list .open-plugin svg { width: 0.95rem; height: 0.95rem; }
@@ -77,4 +77,4 @@
 #sources .sampler-card.picked .star { bottom: 2.5rem; }
 /* まだ鳴らせないもの */
 .leaf .pick:disabled { opacity: 0.45; cursor: default; }
-.leaf .pick:disabled > small svg { width: 0.85rem; height: 0.85rem; vertical-align: middle; }
+.leaf .pick:disabled > small svg { width: 0.85rem; height: 0.85rem; }
