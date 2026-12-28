@@ -1,0 +1,17 @@
+#pragma once
+#include <filesystem>
+#include <fstream>
+
+#include "../src/core/FileOps.h"
+
+// 曲選びの画面の、ファイルの写しと移動
+template <class Check>
+void testFileOps(const std::filesystem::path& box, Check check) {
+    namespace fs = std::filesystem;
+    fs::create_directories(box / "to");
+    { std::ofstream(box / "a.dropa") << "x"; }
+    check(dropa::transferProject(box / "a.dropa", box, false) && fs::exists(box / "a (2).dropa"), "copy beside itself gets a number");
+    check(dropa::transferProject(box / "a.dropa", box / "to", true) && !fs::exists(box / "a.dropa") && fs::exists(box / "to" / "a.dropa"), "cut and paste moves");
+    check(!dropa::transferProject(box / "none.dropa", box, false), "nothing to paste");
+    fs::remove_all(box);
+}
