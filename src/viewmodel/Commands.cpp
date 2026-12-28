@@ -52,6 +52,8 @@ void MainViewModel::handle(const std::string& message) {
         {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},
         {"setNotes", [](MainViewModel& self, const json& r) { self.setNotes(r); }},
         {"setRanges", [](MainViewModel& self, const json& r) { self.setRanges(r); }},
+        {"setPlugin", [](MainViewModel& self, const json& r) { self.setPlugin(r); }},
+        {"openPlugin", [](MainViewModel& self, const json& r) { self.openPlugin(r); }},
         {"setDrum", [](MainViewModel& self, const json& r) { self.setDrum(r); }},
         {"set808", [](MainViewModel& self, const json& r) { self.setKnob808(r); }},
         {"setBass808", [](MainViewModel& self, const json& r) { self.setBass808(r); }},

@@ -1,0 +1,104 @@
+#pragma once
+#include <array>
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "pluginterfaces/base/ipluginbase.h"
+#include "pluginterfaces/gui/iplugview.h"
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
+#include "pluginterfaces/vst/ivstcomponent.h"
+#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+
+#include "../core/Instrument.h"
+#include "Vst3Objects.h"
+
+namespace dropa::vst3 {
+
+// 部品の中の、音源ひとつ
+struct ClassEntry {
+    std::string id;  // クラスID(16進 32 文字)
+    std::string name;
+    std::string vendor;
+    std::string categories;  // "Instrument|Synth" のような並び
+    bool instrument = false;
+};
+std::vector<ClassEntry> listClasses(Steinberg::IPluginFactory& factory);
+
+// 保存する状態: 処理側と操作側
+struct State {
+    std::string component;
+    std::string controller;
+};
+
+// VST3 の音源を IInstrument にする。作る・消す・状態・画面は画面側のスレッドから、process は音声スレッドから
+class Instrument : public IInstrument, private Object<Steinberg::Vst::IComponentHandler> {
+public:
+    // module は、部品を読み込んだままにしておく持ち手。作れなければ nullptr
+    static std::shared_ptr<Instrument> create(Steinberg::IPluginFactory& factory, const std::string& classId,
+                                              std::shared_ptr<void> module);
+    ~Instrument() override;
+
+    void prepare(double sampleRate, int maxFrames) override;
+    void reset() override;
+    void process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override;
+
+    void setTempo(double bpm) override { tempo_ = bpm; }
+    State state();
+    void setState(const State& state);
+    bool failed() const { return failed_; }  // 処理の中で落ちた。以後は無音
+    Steinberg::IPlugView* createView();      // 無ければ nullptr。返した物は呼んだ側が release する
+    void setOnEdit(std::function<void()> edited) { edited_ = std::move(edited); }  // 画面のつまみが動いた
+
+private:
+    Instrument() = default;
+    bool setup(Steinberg::IPluginFactory& factory, const Steinberg::TUID classId);
+    void activate(bool on);
+    void run(int frames) noexcept;
+
+    Steinberg::tresult PLUGIN_API beginEdit(Steinberg::Vst::ParamID) override { return Steinberg::kResultOk; }
+    Steinberg::tresult PLUGIN_API performEdit(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) override;
+    Steinberg::tresult PLUGIN_API endEdit(Steinberg::Vst::ParamID) override;
+    Steinberg::tresult PLUGIN_API restartComponent(Steinberg::int32) override { return Steinberg::kResultOk; }
+
+    std::shared_ptr<void> module_;  // いちばん先に作り、いちばん後に放す
+    HostApplication host_;
+    Steinberg::Vst::IComponent* component_ = nullptr;
+    Steinberg::Vst::IAudioProcessor* processor_ = nullptr;
+    Steinberg::Vst::IEditController* controller_ = nullptr;
+    bool separate_ = false;  // 操作側が別の部品
+
+    std::mutex lock_;  // 支度と処理が重ならないように。処理側は待たない
+    bool active_ = false;
+    double sampleRate_ = 0.0;
+    int maxFrames_ = 0;
+    std::atomic<double> tempo_{120.0};
+    std::atomic<bool> failed_{false};
+    std::function<void()> edited_;
+
+    // 画面で回したつまみ: 画面側が積み、音声側が取る
+    static constexpr std::size_t kEdits = 512;
+    struct Edit {
+        Steinberg::Vst::ParamID id;
+        double value;
+    };
+    std::array<Edit, kEdits> edits_{};
+    std::atomic<std::size_t> written_{0}, read_{0};
+
+    Events events_;
+    ParameterChanges changes_;
+    Steinberg::Vst::ProcessContext context_{};
+    Steinberg::Vst::ProcessData data_;
+    std::vector<Steinberg::Vst::AudioBusBuffers> inputs_, outputs_;
+    std::vector<std::vector<float>> buffers_;   // 全部のバスの全チャンネル
+    std::vector<std::vector<float*>> pointers_;  // バスごと
+    int mainOutput_ = -1;
+    Steinberg::Vst::ParamID pedal_ = Steinberg::Vst::kNoParamId;  // ダンパーペダルのつまみ
+};
+
+}  // namespace dropa::vst3

@@ -42,13 +42,14 @@ if not exist "%JS%\nlohmann\json.hpp" (
   call :verify "%JS%\nlohmann\json.hpp" 9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6 || exit /b 1
 )
 
-rem VST3 interfaces (MIT). Not compiled yet, so a failed download does not stop the build.
+rem VST3 interfaces (MIT)
 set "VST=third_party\vst3\pluginterfaces"
 if not exist "%VST%\base\funknown.h" (
   if not exist "%VST%" mkdir "%VST%"
-  curl -L --fail -o third_party\vst3.zip https://github.com/steinbergmedia/vst3_pluginterfaces/archive/refs/tags/v3.8.1_build_84.zip && call :verify third_party\vst3.zip 1822ab6940b9b3be9a95b58b758710c7ac564c74ec0ec820fd8140639413fe8b && tar -xf third_party\vst3.zip -C "%VST%" --strip-components=1 || echo WARNING: VST3 interfaces were not downloaded
+  curl -L --fail -o third_party\vst3.zip https://github.com/steinbergmedia/vst3_pluginterfaces/archive/refs/tags/v3.8.1_build_84.zip && call :verify third_party\vst3.zip 1822ab6940b9b3be9a95b58b758710c7ac564c74ec0ec820fd8140639413fe8b && tar -xf third_party\vst3.zip -C "%VST%" --strip-components=1 || echo ERROR: VST3 interfaces were not downloaded
   if exist third_party\vst3.zip del third_party\vst3.zip
 )
+if not exist "%VST%\base\funknown.h" (echo ERROR: VST3 interfaces are missing & exit /b 1)
 
 rem ASIO SDK (GPL-3.0), pinned to one commit
 set "ASIO=third_party\asio"
@@ -66,9 +67,9 @@ rem Only a release build has a version, so a local build is never overwritten by
 set "RELEASE="
 if "%MODE%"=="release" set "RELEASE=%DROPA_VERSION%"
 >obj\version.h echo #define DROPA_RELEASE_VERSION "%RELEASE%"
-set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"obj" /Fo"obj\\""
+set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"obj" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\UpdateCommands.obj obj\Release.obj obj\Install.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
@@ -93,9 +94,19 @@ call :compile 55 src\viewmodel\TrackCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\Publish.cpp || exit /b 1
 call :compile 55 src\viewmodel\Playback.cpp || exit /b 1
 call :compile 56 src\viewmodel\UpdateCommands.cpp || exit /b 1
+call :compile 56 src\viewmodel\PluginCommands.cpp || exit /b 1
 call :compile 57 src\core\Release.cpp || exit /b 1
 call :compile 58 src\core\Install.cpp || exit /b 1
 call :compile 60 tests\viewmodel_test.cpp || exit /b 1
+call :compile 61 src\plugin\Vst3Instrument.cpp || exit /b 1
+call :compile 62 src\plugin\Vst3Iids.cpp || exit /b 1
+call :compile 63 "%VST%\base\funknown.cpp" || exit /b 1
+call :compile 64 "%VST%\base\coreiids.cpp" || exit /b 1
+set "VSTOBJ=obj\Vst3Instrument.obj obj\Vst3Iids.obj obj\funknown.obj obj\coreiids.obj"
+call :compile 65 tests\vst3_test.cpp || exit /b 1
+call :compile 66 tests\fake_vst3.cpp || exit /b 1
+call :progress 68 "Building the test synth"
+link /nologo /DLL /OUT:"obj\FakeSynth.vst3" obj\fake_vst3.obj obj\funknown.obj obj\coreiids.obj obj\Vst3Iids.obj ole32.lib || exit /b 1
 
 call :progress 70 "Running tests"
 link /nologo /OUT:"bin\viewmodel_test.exe" obj\viewmodel_test.obj %CORE% || exit /b 1
@@ -103,6 +114,11 @@ bin\viewmodel_test.exe || exit /b 1
 
 call :compile 75 src\main.cpp || exit /b 1
 call :compile 80 src\platform\Places.cpp || exit /b 1
+call :compile 80 src\platform\PluginHost.cpp || exit /b 1
+call :compile 80 src\platform\PluginEditor.cpp || exit /b 1
+link /nologo /OUT:"bin\vst3_test.exe" obj\vst3_test.obj %VSTOBJ% obj\PluginHost.obj obj\PluginEditor.obj %CORE% user32.lib gdi32.lib ole32.lib shell32.lib dwmapi.lib || exit /b 1
+bin\vst3_test.exe obj\FakeSynth.vst3 || exit /b 1
+del bin\vst3_test.exe
 call :compile 81 src\platform\Trash.cpp || exit /b 1
 call :compile 82 src\platform\Http.cpp || exit /b 1
 call :compile 83 src\platform\Updater.cpp || exit /b 1
@@ -119,7 +135,7 @@ call :progress 93 "Linking"
 rem Close the running Dropa (it saves first) so the exe can be replaced. taskkill could miss the main window
 if "%MODE%"=="watch" call :close_app
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
-link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\AsioOutput.obj obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
+link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\AsioOutput.obj obj\PluginHost.obj obj\PluginEditor.obj %VSTOBJ% obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
 rem License texts go with the program (the screen also reads the GPL from ui)

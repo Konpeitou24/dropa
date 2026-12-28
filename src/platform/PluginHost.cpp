@@ -1,0 +1,284 @@
+#include "PluginHost.h"
+
+#include <shellapi.h>
+
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+
+#include <nlohmann/json.hpp>
+
+#include "../core/PathText.h"
+
+namespace fs = std::filesystem;
+using nlohmann::json;
+
+namespace dropa::platform {
+namespace {
+
+constexpr DWORD kScanLimit = 30000;  // ミリ秒。これを超えて返事が無ければ打ち切る
+
+// 読み込んだ部品。最後の持ち手が無くなったら放す
+class Module {
+public:
+    static std::shared_ptr<Module> load(const std::string& path) {
+        static std::map<std::string, std::weak_ptr<Module>> open;  // 画面側のスレッドだけが使う
+        if (auto held = open[path].lock()) return held;
+        fs::path file = fromUtf8(path);
+        std::error_code error;
+        if (fs::is_directory(file, error)) file = file / L"Contents" / L"x86_64-win" / file.filename();
+        std::shared_ptr<Module> module(new Module);
+        module->library_ = LoadLibraryExW(file.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        if (!module->library_) return nullptr;
+        if (const auto start = reinterpret_cast<bool (*)()>(GetProcAddress(module->library_, "InitDll"))) {
+            if (!start()) return nullptr;
+        }
+        const auto get = reinterpret_cast<Steinberg::IPluginFactory*(PLUGIN_API*)()>(
+            GetProcAddress(module->library_, "GetPluginFactory"));
+        module->factory_ = get ? get() : nullptr;
+        if (!module->factory_) return nullptr;
+        open[path] = module;
+        return module;
+    }
+    ~Module() {
+        if (factory_) factory_->release();
+        if (!library_) return;
+        if (const auto stop = reinterpret_cast<bool (*)()>(GetProcAddress(library_, "ExitDll"))) stop();
+        FreeLibrary(library_);
+    }
+    Steinberg::IPluginFactory& factory() { return *factory_; }
+
+private:
+    Module() = default;
+    HMODULE library_ = nullptr;
+    Steinberg::IPluginFactory* factory_ = nullptr;
+};
+
+long long stampOf(const std::string& path) {
+    std::error_code error;
+    const auto time = fs::last_write_time(fromUtf8(path), error);
+    return error ? 0 : static_cast<long long>(time.time_since_epoch().count());
+}
+
+// 音源の分類(VST3 の言い方)を、画面のツリーの分類へ
+std::string categoryOf(const std::string& sub) {
+    const auto has = [&sub](const char* word) { return sub.find(word) != std::string::npos; };
+    if (has("Drum")) return "drums";
+    if (has("Piano") || has("Keyboard") || has("Organ")) return "keyboard";
+    if (has("Guitar")) return "guitar";
+    if (has("Bass")) return "bass";
+    if (has("Synth")) return "synth";
+    return "other";
+}
+
+std::string readText(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::ostringstream text;
+    text << in.rdbuf();
+    return text.str();
+}
+
+}  // namespace
+
+bool runPluginScanProcess() {
+    int count = 0;
+    wchar_t** args = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!args) return false;
+    const bool wanted = count == 4 && std::wstring(args[1]) == L"--scan-plugin";
+    if (wanted) {
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);  // 落ちても窓を出さない
+        CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        const std::string path = toUtf8(fs::path(args[3]));
+        json parts = json::array();
+        if (auto module = Module::load(path)) {
+            for (const vst3::ClassEntry& entry : vst3::listClasses(module->factory())) {
+                parts.push_back({{"id", entry.id}, {"name", entry.name}, {"vendor", entry.vendor},
+                                 {"instrument", entry.instrument}, {"category", categoryOf(entry.categories)}});
+            }
+        }
+        std::ofstream(fs::path(args[2]), std::ios::binary) << parts.dump(-1, ' ', false, json::error_handler_t::replace);
+    }
+    LocalFree(args);
+    return wanted;
+}
+
+PluginHost::PluginHost(IErrorLog& log, fs::path folder, HWND owner) : log_(log), folder_(std::move(folder)), owner_(owner) {
+    std::error_code error;
+    fs::create_directories(folder_, error);
+    const json saved = json::parse(readText(folder_ / L"plugins.json"), nullptr, false);
+    if (saved.is_object()) {
+        try {
+            for (const auto& [path, item] : saved.items()) {
+                Known known{item.at("stamp").get<long long>(), {}};
+                for (const json& p : item.at("parts")) {
+                    known.parts.push_back({path, p.at("id"), p.at("name"), p.at("vendor"), p.at("category"), p.at("instrument")});
+                }
+                known_[path] = std::move(known);
+            }
+        } catch (const json::exception&) {
+            known_.clear();  // 壊れていたら調べ直す
+        }
+    }
+    std::istringstream blocked(readText(folder_ / L"blocked.txt"));
+    for (std::string line; std::getline(blocked, line);) blocked_.insert(line);
+    // 前回、読み込みの途中で落ちた物は、もう自動では読まない
+    if (const std::string crashed = readText(folder_ / L"loading.txt"); !crashed.empty()) {
+        blocked_.insert(crashed);
+        std::ofstream(folder_ / L"blocked.txt", std::ios::binary | std::ios::app) << crashed << '\n';
+        log_.write("plugin", "disabled after a crash: " + crashed);
+        fs::remove(folder_ / L"loading.txt", error);
+    }
+}
+
+PluginHost::~PluginHost() {
+    quit_ = true;
+    if (thread_.joinable()) thread_.join();
+    editors_.clear();
+}
+
+std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& plugin) {
+    const std::string mark = plugin.path + "|" + std::to_string(stampOf(plugin.path));
+    if (blocked_.count(mark)) return nullptr;
+    std::ofstream(folder_ / L"loading.txt", std::ios::binary) << mark;
+    std::shared_ptr<vst3::Instrument> instrument;
+    try {
+        if (auto module = Module::load(plugin.path)) {
+            instrument = vst3::Instrument::create(module->factory(), plugin.classId, module);
+        }
+        if (instrument) {
+            instrument->setState({plugin.component ? *plugin.component : "", plugin.controller ? *plugin.controller : ""});
+            instrument->setOnEdit([this] { if (edited_) edited_(); });
+        }
+    } catch (...) {
+        instrument = nullptr;
+    }
+    std::error_code error;
+    fs::remove(folder_ / L"loading.txt", error);
+    return instrument;
+}
+
+std::pair<std::string, std::string> PluginHost::state(IInstrument& instrument) {
+    auto* plugin = dynamic_cast<vst3::Instrument*>(&instrument);
+    if (!plugin) return {};
+    const vst3::State state = plugin->state();
+    return {state.component, state.controller};
+}
+
+void PluginHost::openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) {
+    editors_.erase(std::remove_if(editors_.begin(), editors_.end(), [](const auto& e) { return !e->isOpen(); }),
+                   editors_.end());
+    for (const auto& editor : editors_) {
+        if (editor->shows(*instrument)) return editor->raise();
+    }
+    auto plugin = std::dynamic_pointer_cast<vst3::Instrument>(instrument);
+    if (!plugin) return;
+    auto editor = PluginEditor::open(owner_, std::move(plugin), title, [this] { if (edited_) edited_(); });
+    if (editor) editors_.push_back(std::move(editor));
+    else log_.write("plugin", "no editor: " + title);
+}
+
+void PluginHost::closeEditor(IInstrument& instrument) {
+    editors_.erase(std::remove_if(editors_.begin(), editors_.end(),
+                                  [&instrument](const auto& e) { return !e->isOpen() || e->shows(instrument); }),
+                   editors_.end());
+}
+
+void PluginHost::scan(const std::vector<std::string>& paths) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        listed_ = paths;
+        queue_.clear();
+        for (const std::string& path : paths) {
+            const auto known = known_.find(path);
+            if (known == known_.end() || known->second.stamp != stampOf(path)) queue_.push_back(path);
+        }
+        if (queue_.empty() || working_) return;
+    }
+    if (thread_.joinable()) thread_.join();
+    working_ = true;
+    thread_ = std::thread([this] { work(); });
+}
+
+std::vector<FoundPlugin> PluginHost::found() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<FoundPlugin> out;
+    for (const std::string& path : listed_) {
+        if (const auto known = known_.find(path); known != known_.end()) {
+            out.insert(out.end(), known->second.parts.begin(), known->second.parts.end());
+        }
+    }
+    return out;
+}
+
+void PluginHost::work() {
+    while (!quit_) {
+        std::string path;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (queue_.empty()) break;
+            path = queue_.front();
+            queue_.erase(queue_.begin());
+        }
+        Known known{stampOf(path), {}};
+        if (!examine(path, known.parts)) log_.write("plugin", "scan failed: " + path);
+        std::lock_guard<std::mutex> lock(mutex_);
+        known_[path] = std::move(known);  // 失敗した物も覚えて、更新されるまで調べ直さない
+        fresh_ = true;
+    }
+    if (!quit_) remember();
+    working_ = false;
+}
+
+bool PluginHost::examine(const std::string& path, std::vector<FoundPlugin>& parts) {
+    wchar_t self[32768];
+    if (!GetModuleFileNameW(nullptr, self, 32768)) return false;
+    const fs::path out = folder_ / L"scan.json";
+    std::error_code error;
+    fs::remove(out, error);
+    std::wstring command = L"\"" + std::wstring(self) + L"\" --scan-plugin \"" + out.wstring() + L"\" \"" +
+                           fromUtf8(path).wstring() + L"\"";
+    STARTUPINFOW startup{sizeof(startup)};
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
+        return false;
+    }
+    DWORD waited = 0;
+    while (WaitForSingleObject(process.hProcess, 100) == WAIT_TIMEOUT) {
+        waited += 100;
+        if (waited >= kScanLimit || quit_) {
+            TerminateProcess(process.hProcess, 1);
+            break;
+        }
+    }
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    const json found = json::parse(readText(out), nullptr, false);
+    fs::remove(out, error);
+    if (!found.is_array()) return false;
+    try {
+        for (const json& p : found) {
+            parts.push_back({path, p.at("id"), p.at("name"), p.at("vendor"), p.at("category"), p.at("instrument")});
+        }
+    } catch (const json::exception&) {
+        return false;
+    }
+    return true;
+}
+
+void PluginHost::remember() {
+    json saved = json::object();
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& [path, known] : known_) {
+            json parts = json::array();
+            for (const FoundPlugin& p : known.parts) {
+                parts.push_back({{"id", p.classId}, {"name", p.name}, {"vendor", p.vendor}, {"category", p.category},
+                                 {"instrument", p.instrument}});
+            }
+            saved[path] = {{"stamp", known.stamp}, {"parts", parts}};
+        }
+    }
+    std::ofstream(folder_ / L"plugins.json", std::ios::binary) << saved.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
+}  // namespace dropa::platform
