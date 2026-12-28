@@ -1,0 +1,26 @@
+# main に上がった版を公開版にする。本体はここの latest を見て更新する
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set version
+        shell: bash
+        run: echo "DROPA_VERSION=$(tr -d '\r\n' < VERSION).$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - run: .\build.bat release
+        shell: cmd
+      - name: Package
+        shell: cmd
+        working-directory: bin
+        run: tar -a -c -f ..\Dropa-win64.zip Dropa.exe ui LICENSE.txt LICENSE-EXCEPTION.txt THIRD-PARTY-LICENSES.txt
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$DROPA_VERSION" Dropa-win64.zip --target "$GITHUB_SHA" --title "Dropa $DROPA_VERSION" --generate-notes

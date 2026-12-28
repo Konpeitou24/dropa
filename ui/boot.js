@@ -4,3 +4,4 @@
 send("window ready");
 send({ type: "ready" });
 send({ type: "setMetronome", on: load("metronome", true) });
+if (updateAuto) sendUpdateCheck();

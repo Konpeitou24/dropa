@@ -1,0 +1,35 @@
+#pragma once
+#include <string>
+
+namespace dropa {
+
+enum class UpdateState {
+    Unsupported,  // 手元でビルドした版。公開版で上書きしない
+    Idle,
+    Checking,
+    Latest,
+    Downloading,
+    Ready,  // 取得して照合まで済み。入れ替えて再起動できる
+    Failed,
+};
+
+struct UpdateStatus {
+    UpdateState state = UpdateState::Unsupported;
+    std::string current;  // 動いている版
+    std::string next;     // 見つかった新しい版
+    int percent = 0;      // 取得の進み
+
+    bool operator==(const UpdateStatus& other) const {
+        return state == other.state && current == other.current && next == other.next && percent == other.percent;
+    }
+};
+
+class IUpdater {
+public:
+    virtual ~IUpdater() = default;
+    virtual UpdateStatus status() const = 0;
+    virtual void check() = 0;  // 裏で確認し、新しい版があれば取得まで進める
+    virtual bool apply() = 0;  // 入れ替えて新しい版を起動する。成功したら、呼んだ側は終了する
+};
+
+}  // namespace dropa

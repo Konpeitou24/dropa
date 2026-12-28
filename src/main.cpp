@@ -7,6 +7,8 @@
 #include "platform/FileLog.h"
 #include "platform/Places.h"
 #include "platform/AudioEngine.h"
+#include "platform/Updater.h"
+#include "version.h"  // build.bat が obj に作る
 #include "view/PanelWindow.h"
 #include "view/WebViewHost.h"
 #include "view/WindowFrame.h"
@@ -98,9 +100,10 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 }  // namespace
 
 // ここで部品を組み立てて注入する(DI)。
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCommand) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
+    dropa::platform::finishUpdate(commandLine);
 
     dropa::platform::FileLog log;
     dropa::platform::watchCrashes(log);
@@ -133,6 +136,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
                                    dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder(), log);
     viewModel.setStandardPluginFolders(dropa::platform::standardPluginFolders());
+    dropa::platform::Updater updater(log, dropa::platform::appDataFolder() / L"update", DROPA_RELEASE_VERSION);
+    viewModel.setUpdater(updater);
     dropa::PanelWindow panel(window, view, log);
     AppContext app{&view, &viewModel, &panel};
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));
@@ -141,7 +146,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     ShowWindow(window, showCommand);
 
     // ウィンドウ操作は View 側で、曲の操作は ViewModel で処理する
-    const auto onCommand = [&viewModel, &view, &panel, window](const std::string& command) {
+    const auto onCommand = [&viewModel, &view, &panel, &updater, window](const std::string& command) {
         if (command == "window ready") return sendWindowState(window, view);
         if (command == "window pickFolder") {
             PostMessageW(window, kPickFolder, 0, 0);
@@ -151,6 +156,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         if (panel.command(command)) return;
         viewModel.handle(command);
         if (viewModel.busy()) SetTimer(window, kTransportTimer, 30, nullptr);
+        if (updater.restarting()) PostMessageW(window, WM_CLOSE, 0, 0);
     };
     if (!view.create(window, onCommand)) {
         MessageBoxW(window, dropa::lang::kWebViewMissing, dropa::lang::kAppName, MB_ICONERROR);

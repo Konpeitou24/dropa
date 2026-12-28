@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/drums.css">
   <link rel="stylesheet" href="css/plugins.css">
   <link rel="stylesheet" href="css/driver.css">
+  <link rel="stylesheet" href="css/update.css">
   <link rel="stylesheet" href="css/tab-mark.css">
   <link rel="stylesheet" href="css/sounds.css">
   <link rel="stylesheet" href="css/transpose.css">
@@ -70,6 +71,8 @@
     <symbol id="i-restore" viewBox="0 0 24 24"><path d="M5 9h10v10H5zM9 9V5h10v10h-4"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5L12 5l8 6.500M7 10v9h10v-9"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5C3 6.7 3.700 6 4.500 6H9l2 2.500h8.500c.8 0 1.500.7 1.500 1.500v7c0 .8-.7 1.500-1.500 1.500h-15C3.700 18.500 3 17.800 3 17z"/></symbol>
+    <symbol id="i-update" viewBox="0 0 24 24"><path d="M12 4v10M7.5 10 12 14.5 16.5 10M5 19.5h14"/></symbol>
+    <symbol id="i-to" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-desktop" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></symbol>
     <symbol id="i-documents" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></symbol>
@@ -115,6 +118,7 @@
       </div>
     </div>
     <div class="tools">
+      <button id="update" data-i18n-title="update.apply" data-i18n-label="update.apply" hidden><svg><use href="#i-update"/></svg></button>
       <div class="window-buttons">
         <button data-window="minimize" data-i18n-title="window.minimize"><svg><use href="#i-min"/></svg></button>
         <button data-window="toggleMaximize" data-i18n-title="window.maximize">
@@ -186,6 +190,7 @@
       <button role="tab" data-section="chord" data-i18n="settings.chord"></button>
       <button role="tab" data-section="keys" data-i18n="settings.keys"></button>
       <button role="tab" data-section="cache" data-i18n="settings.cache"></button>
+      <button role="tab" data-section="update" data-i18n="settings.update"></button>
       <button role="tab" data-section="license" data-i18n-title="settings.license" data-i18n-label="settings.license"><svg><use href="#i-license"/></svg></button>
     </div>
     <div class="settings-body">
@@ -271,6 +276,15 @@
     <div role="group" data-section="cache" data-i18n-label="cache.wait">
       <h3 data-i18n="cache.wait"></h3>
         <label class="cache-wait"><input type="number" id="cache-wait" min="1" max="60"><span data-i18n="cache.seconds"></span></label>
+    </div>
+    <div role="group" data-section="update" data-i18n-label="update.version">
+      <h3 data-i18n="update.version"></h3>
+        <div class="update-version"><output id="update-version"></output><svg id="update-arrow" hidden><use href="#i-to"/></svg><output id="update-next"></output></div>
+        <i id="update-bar" hidden></i>
+        <small id="update-state" aria-live="polite"></small>
+        <button type="button" class="row" id="update-check" data-i18n="update.check"></button>
+        <button type="button" class="row" id="update-apply" data-i18n="update.apply" hidden></button>
+        <button type="button" class="row" id="update-auto"><i class="switch"></i><span data-i18n="update.auto"></span></button>
     </div>
     <div id="licenses" role="group" data-section="license" data-i18n-label="settings.license"></div>
     <div role="group" data-section="keys" data-i18n-label="keys.group.play">
@@ -463,6 +477,7 @@
   <script src="shortcutpage.js"></script>
   <script src="cachepage.js"></script>
   <script src="licensepage.js"></script>
+  <script src="updatepage.js"></script>
   <script src="sounds.js"></script>
   <script src="around.js"></script>
   <script src="glide.js"></script>
