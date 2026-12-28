@@ -78,6 +78,7 @@ window.LANG = {
   "cache.wait": "再生中に待つ時間",
   "cache.seconds": "秒",
   "error.plugin": "VST3の音源を読み込めませんでした",
+  "error.pluginScreen": "この音源の画面を開けませんでした",
   "error.slow": "音の準備が追いつかないので止めました",
   "keys.group.play": "再生と保存",
   "keys.group.edit": "編集",

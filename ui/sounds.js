@@ -41,12 +41,23 @@ function showSound(node, track) {
   button.setAttribute("aria-expanded", String(sourceTrack === track.id));
   const name = sound.name ?? t(`sound.${sound.key}`);
   button.classList.toggle("missing", !!track.plugin?.missing);
+  showOpenButton(node, !!track.plugin && !track.plugin.missing);
   if (button.dataset.sound === sound.key && button.dataset.name === name) return;
   button.dataset.sound = sound.key;
   button.dataset.name = name;
   button.title = `${t("sources.sound")}: ${name}`;
   button.setAttribute("aria-label", button.title);
   button.replaceChildren(icon(sound.icon), element("span", "", t("sources.sound")));
+}
+
+// VST3 の音源が入っている間は、隣に画面を開くボタンを出す
+function showOpenButton(node, wanted) {
+  const old = node.querySelector(".sound-open");
+  if (!wanted) return old?.remove();
+  if (old) return;
+  const open = iconButton("sound-open", "window", "sources.openPanel", () => send({ type: "openPlugin", id: node.track }));
+  open.type = "button";
+  node.append(open);
 }
 
 // ---- 右端のツリー ----
@@ -172,9 +183,11 @@ function instrumentsFor(track) {
 
 function choosePlugin(trackId, plugin) {
   const track = trackOf(trackId);
-  if (!track || (track.plugin?.path === plugin.path && track.plugin?.classId === plugin.classId)) return;
-  send({ type: "setPlugin", id: trackId, path: plugin.path, classId: plugin.classId, name: plugin.name });
-  audition(60, track);
+  if (!track) return;
+  const same = track.plugin?.path === plugin.path && track.plugin?.classId === plugin.classId;
+  if (!same) send({ type: "setPlugin", id: trackId, path: plugin.path, classId: plugin.classId, name: plugin.name });
+  send({ type: "openPlugin", id: trackId });  // 選んだら、そのまま音源の画面を出す
+  if (!same) audition(60, track);
 }
 
 function renderSources() {

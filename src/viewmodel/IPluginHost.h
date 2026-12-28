@@ -23,7 +23,7 @@ public:
     virtual ~IPluginHost() = default;
     virtual std::shared_ptr<IInstrument> load(const PluginRef& plugin) = 0;  // 読めなければ nullptr
     virtual std::pair<std::string, std::string> state(IInstrument& instrument) = 0;  // {処理側, 操作側}
-    virtual void openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) = 0;
+    virtual bool openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) = 0;
     virtual void closeEditor(IInstrument& instrument) = 0;
     virtual void setOnEdit(std::function<void()> edited) = 0;  // 音源の画面で何か変えた
     // 中身の調査。裏で進み、分かった分は found に増える

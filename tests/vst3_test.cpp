@@ -120,7 +120,7 @@ struct Host : IPluginHost {
         auto* synth = dynamic_cast<vst3::Instrument*>(&instrument);
         return synth ? std::make_pair(synth->state().component, std::string()) : std::make_pair(std::string(), std::string());
     }
-    void openEditor(const std::shared_ptr<IInstrument>&, const std::string&) override {}
+    bool openEditor(const std::shared_ptr<IInstrument>&, const std::string&) override { return true; }
     void closeEditor(IInstrument&) override {}
     void setOnEdit(std::function<void()>) override {}
     void scan(const std::vector<std::string>&) override {}
