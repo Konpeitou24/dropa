@@ -277,6 +277,21 @@ function createDrumView(host) {
       laid = layout;
       const add = button("drum-add", () => host.add(), "add");
       add.setAttribute("aria-label", data.text.add);
+      // 点線の「+」は、音のファイルの落とし先でもある(新しい段になり、キーにファイル名が出る)
+      add.addEventListener("dragover", (event) => { event.preventDefault(); add.classList.add("dropping"); });
+      add.addEventListener("dragleave", () => add.classList.remove("dropping"));
+      add.addEventListener("drop", async (event) => {
+        event.preventDefault();
+        add.classList.remove("dropping");
+        taking(false);
+        event.stopPropagation();
+        const chosen = event.dataTransfer.files[0];
+        if (!chosen) return;
+        try {
+          const sample = await decodeSample(chosen);
+          if (sample) host.add(sample);
+        } catch { /* 読めないファイルは、段が増えないことで分かる */ }
+      });
       const empty = Array.from({ length: Math.max(0, kKeySlots - pads.length - 1) }, () => make("span", "drum-empty"));
       const left = keys.scrollLeft;
       keys.replaceChildren(...pads.map(makeKey), add, ...empty);

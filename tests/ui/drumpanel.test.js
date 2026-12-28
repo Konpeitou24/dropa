@@ -97,3 +97,19 @@ test("the drum sampler has its own window: the card and the roll button open it,
     assert.deepEqual(panel.errors, []);
   }
 });
+
+test("a file dropped on the dashed plus in the drum window asks for a new pad with that sound", async () => {
+  const panel = await app.open({ width: 1080, height: 756 }, "panel.html");
+  await panel.evaluate(() => window.deliver({ type: "state", kind: "drum", id: 2, mute: false, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" },
+    pads: [{ pitch: 36, key: "kick", name: "Kick" }], midi: { list: [], selected: "" }, text: { add: "add", close: "close", none: "none" } }));
+  await panel.locator(".drum-add").waitFor();
+  await panel.evaluate(async () => {
+    window.decodeSample = async (file) => ({ name: file.name, rate: 44100, channels: 1, pcm: "AAAA" });
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "boom.wav", { type: "audio/wav" }));
+    document.querySelector(".drum-add").dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+  await panel.waitForFunction(() => window.sent.some((m) => m.includes('"action":"add"') && m.includes("boom.wav")));
+  await panel.screenshot({ path: "/tmp/i33/add.png" });
+  assert.deepEqual(panel.errors, []);
+});

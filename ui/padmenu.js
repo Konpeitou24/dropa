@@ -14,6 +14,7 @@ function addPad(file) {
   if (pitch > kLastCustom) return notify("error.padFull", true);
   send({ type: "setRows", id: track.id, rows: [...pads.map((pad) => pad.pitch), pitch] });
   if (file) loadSample(track.id, pitch, file);
+  return pitch;
 }
 
 function renamePad(pitch) {

@@ -82,7 +82,9 @@
 #drum-panel .drum-pad.black { background: #131212; color: #f1ead8; }
 .drum-pad em { font: normal 600 2vw/1 Panel, sans-serif; }
 .drum-pad span { max-width: 100%; overflow: hidden; font-size: 1vw; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
-#drum-panel .drum-add { display: grid; place-items: center; color: #6d6553; }
+#drum-panel .drum-add { display: grid; place-items: center; color: #6d6553; outline: 0.18vw dashed currentColor; outline-offset: -0.55vw; transition: color 0.1s, background 0.1s, transform 0.1s; }
+#drum-panel .drum-add.dropping, #drum-panel.taking .drum-add { color: #ff5a20; }
+#drum-panel .drum-add.dropping { background: #ff7a2a33; transform: translateY(-0.3vw); }
 .drum-add .drum-icon { width: 2.4vw; height: 2.4vw; }
 .drum-empty { background: #0001; }
 #drum-panel.taking .drum-pad { outline: 0.2vw dashed #ff5a20; outline-offset: -0.4vw; }

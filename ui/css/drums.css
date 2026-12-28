@@ -21,6 +21,8 @@
 .pad-add { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--row-h); border: 0; border-left: 3px solid transparent; background: var(--panel); color: inherit; opacity: 0.55; cursor: pointer; }
 .pad-add:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
 .pad-add svg { width: 1.1rem; height: 1.1rem; }
+.pad-add { outline: 1px dashed color-mix(in srgb, currentColor 55%, transparent); outline-offset: -3px; }
+#keys .pad-add.dropping { opacity: 1; outline-color: var(--accent); background: color-mix(in srgb, var(--accent) 30%, var(--panel)); }
 #roll.drum .pad { font-size: min(var(--fs-m), calc(var(--row-h) * 0.55)); gap: 0.35rem; }
 #roll.drum .pad svg { width: 1.1rem; height: 1.1rem; }
 /* シンバルの余韻: 鳴り続ける所を薄い帯で見せ、右端を引くとそこで止まる */
