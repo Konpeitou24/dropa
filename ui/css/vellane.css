@@ -1,0 +1,14 @@
+/* ピアノロールの下のベロシティの欄 */
+#vel-lane { display: flex; flex-shrink: 0; height: clamp(3rem, 22%, 6.5rem); border-top: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+#vel-lane.folded { height: 1.3rem; }
+#vel-lane .vel-side { width: var(--keys); flex-shrink: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 0.3rem; padding: 0.25rem 0.5rem; background: var(--panel); border: 0; color: inherit; font: inherit; font-size: var(--fs-s); white-space: nowrap; cursor: pointer; opacity: 0.8; }
+#vel-lane.folded .vel-side { padding-block: 0.1rem; align-items: center; }
+#vel-lane .vel-side:hover { opacity: 1; }
+#vel-lane .vel-side .fold { width: 0.4rem; height: 0.4rem; margin-top: 0.15rem; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; }
+#vel-lane.folded .vel-side .fold { margin-top: 0.3rem; rotate: -135deg; }
+#vel-lane .vel-view { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--bg); cursor: ns-resize; touch-action: none; }
+#vel-lane.folded .vel-view { cursor: default; visibility: hidden; }
+#vel-lane .vel-bars { position: absolute; top: 0.5rem; bottom: 0; }
+#vel-lane .vel-bars i { position: absolute; bottom: 0; width: 3px; height: calc(var(--v) * 100%); background: var(--tc, var(--accent)); }
+#vel-lane .vel-bars i::after { content: ""; position: absolute; top: -0.25rem; left: 0; width: 0.6rem; height: 0.4rem; border-radius: 0.15rem; background: inherit; }
+#vel-lane .vel-bars i.selected { background: var(--text); z-index: 1; }

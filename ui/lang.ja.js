@@ -99,6 +99,7 @@ window.LANG = {
   "keys.edit.duplicate": "後ろに複製",
   "keys.edit.duplicateBar": "次の小節に複製",
   "keys.edit.delete": "削除",
+  "vel.lane": "ベロシティ",
   "keys.velocity.hold": "強さを描く(押している間)",
   "keys.page.next": "次の画面",
   "keys.mixer.toggle": "ミキサーの開け閉め",
