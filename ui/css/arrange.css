@@ -10,7 +10,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0
 #add { transition: background-color 0.08s, transform 0.06s; }
 
 #tracks { list-style: none; display: flex; flex-direction: column; gap: 0.15rem; overflow-y: auto; min-height: 0; }
-.track { display: flex; flex-shrink: 0; height: 2.6rem; }
+.track { display: flex; flex-shrink: 0; height: var(--track-h, 2.6rem); position: relative; }
+.track::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; z-index: 2; }
 .track-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.4rem 0.2rem 0.5rem; background: var(--panel); border-left: 0.2rem solid var(--accent); border-radius: 0.3rem; }
 .lane { flex: 1; min-width: 0; margin-left: 0.15rem; border-radius: 0.3rem; background: color-mix(in srgb, var(--panel) 40%, transparent); }
 .track-head, .lane { transition: background-color 0.08s, box-shadow 0.08s; }

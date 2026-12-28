@@ -41,7 +41,7 @@
   #ruler { border-radius: 0; background: var(--bg); }
   #ruler .bar b { font-size: var(--fs-s); font-weight: 400; opacity: 0.55; }
   #tracks { gap: 0; counter-reset: track; }
-  .track { height: 3.3rem; counter-increment: track; border-bottom: 1px solid var(--line); }
+  .track { height: var(--track-h, 3.3rem); counter-increment: track; border-bottom: 1px solid var(--line); }
   .track[data-color="0"], #roll[data-color="0"], #sources[data-color="0"] { --tc: #6fb7d6; }
   .track[data-color="1"], #roll[data-color="1"], #sources[data-color="1"] { --tc: #d98f6b; }
   .track[data-color="2"], #roll[data-color="2"], #sources[data-color="2"] { --tc: #c9b46a; }
