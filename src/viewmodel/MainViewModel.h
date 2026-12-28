@@ -70,6 +70,7 @@ private:
     void setTranspose(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);
+    void setPadMix(const nlohmann::json& request);
     void setPadKnobs(const nlohmann::json& request);
     void setResonator(const nlohmann::json& request);
     void setSwing(const nlohmann::json& request);

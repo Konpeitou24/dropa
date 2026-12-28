@@ -106,6 +106,9 @@ void writeInto(json& document, const Project& project) {
         json shapes = json::object();
         for (const auto& [pitch, knobs] : track.padKnobs) shapes[std::to_string(pitch)] = knobs;
         item["padShape"] = std::move(shapes);
+        json mixes = json::object();
+        for (const auto& [pitch, mix] : track.padMix) mixes[std::to_string(pitch)] = {mix.volume, mix.pan};
+        item["padMix"] = std::move(mixes);
         item["resonator"] = track.resonator;
         item["swing"] = track.swing;
         json notes = json::array();
@@ -161,6 +164,10 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             track.rows = item.value("rows", std::vector<int>{});  // 以前の曲には無い
             const json names = item.value("padNames", json::object());
             for (const auto& entry : names.items()) track.padNames[std::atoi(entry.key().c_str())] = entry.value().get<std::string>();
+            const json mixes = item.value("padMix", json::object());
+            for (const auto& entry : mixes.items()) {
+                track.padMix[std::atoi(entry.key().c_str())] = {std::clamp(entry.value().at(0).get<double>(), 0.0, 2.0), std::clamp(entry.value().at(1).get<double>(), -1.0, 1.0)};
+            }
             const json shapes = item.value("padShape", json::object());  // 以前の曲には無い
             for (const auto& entry : shapes.items()) {
                 PadKnobs values = kFlatKnobs;
