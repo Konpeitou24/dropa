@@ -130,6 +130,13 @@ test("each pad has its own volume bar and pan knob, without opening anything", a
   const sent = () => panel.evaluate(() => window.sent.join("\n"));
   assert.match(await sent(), /"action":"padMix","id":2,"pitch":36,"volume":0\.[45]\d*,"pan":0,"commit":true/);
   assert.doesNotMatch(await sent(), /"action":"hit"/);
+  // かざしている間だけ、キーの名前の場所に数値が出る
+  await snare.locator(".pad-pan").hover();
+  assert.equal(await snare.locator(".pad-read").textContent(), "PAN L100");
+  await snare.locator(".pad-volume").hover();
+  assert.equal(await snare.locator(".pad-read").textContent(), "VOL 50%");
+  await panel.mouse.move(5, 5);
+  assert.equal(await snare.locator(".pad-read").textContent(), "");
   await kick.locator(".pad-pan").focus();
   await panel.keyboard.press("ArrowRight");
   assert.match(await sent(), /"action":"padMix"[^\n]*"pan":0\.08/);
