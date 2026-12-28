@@ -1,8 +1,9 @@
 /* トラックの「…」と、そこから開くインスペクタ */
-.track-head .more { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1.6rem; height: 1rem; padding: 0; background: none; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); border-radius: 0.25rem; color: inherit; opacity: 0.55; cursor: pointer; }
+/* 枠は付けない。押せる広さは余白で取る */
+.track-head .more { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1.6rem; height: 1rem; margin-inline: 0.15rem; padding: 0; background: none; border: 0; border-radius: 0.25rem; color: inherit; opacity: 0.45; cursor: pointer; }
 .track-head .more svg { width: 1.05rem; height: 0.6rem; }
-.track-head .more.changed { opacity: 1; color: var(--text); border-color: color-mix(in srgb, var(--text) 55%, transparent); }
-.track-head .more:hover, .track-head .more[aria-expanded="true"] { opacity: 1; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.track-head .more.changed { opacity: 1; color: var(--text); }
+.track-head .more:hover, .track-head .more[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, var(--accent) 28%, transparent); }
 :root[data-style="kawaii"] .track-head .more { grid-area: 1 / 6; }
 :root[data-style="kawaii"] .track-head:has(.name-input) .more { display: none; }
 #inspector { position: fixed; z-index: 40; width: min(20rem, calc(100vw - 8px)); max-height: calc(100vh - 8px); overflow: hidden auto; box-sizing: border-box; padding: 0.6rem 0.8rem 0.8rem; background: var(--panel); border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); border-top: 0.2rem solid var(--accent); border-radius: 0.6rem; box-shadow: 0 0.6rem 1.6rem #0008; }
