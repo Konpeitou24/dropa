@@ -130,15 +130,16 @@ void main() {
             vec3 cap = kind == 11 ? vec3(0.055, 0.05, 0.048) : vec3(0.565, 0.57, 0.555);
             cap += (noise(p * 1.7) - 0.5) * 0.025 + 0.035 * (q.y / b.y);
             cap *= 1.0 - 0.16 * press;
-            cap += RED * (glow * 0.45 + state * 0.22 * smoothstep(-0.2, 1.0, q.y / b.y));
+            cap += RED * glow * 0.45;
             cap += 0.10 * cover(abs(d + 0.14 * unit) - 0.05 * unit);
             c = mix(c, cap, cover(d) * inside);
             vec2 hole = q - vec2(0.0, -b.y + 1.4 * unit);
-            float lit = max(glow, state > 0.5 ? 1.0 : 0.25);   // 消えている時もうっすら赤い
+            float lit = max(glow, 0.25);   // 鳴った時だけ光る。消えている時もうっすら赤い
             c = mix(c, mix(vec3(0.3, 0.08, 0.05), vec3(1.0, 0.55, 0.35), lit), cover(length(hole) - 0.48 * unit) * inside);
             c += RED * lit * 0.55 * exp(-max(length(hole) - 0.4 * unit, 0.0) / (0.6 * unit)) * inside;
-            vec2 dot_ = q - vec2(0.0, -b.y - 0.85 * unit);   // 上の帯の小さな点
-            c = mix(c, mix(vec3(0.74, 0.72, 0.82), vec3(1.0, 0.55, 0.35), max(glow, state)), cover(length(dot_) - 0.26 * unit) * inside);
+            vec2 dot_ = q - vec2(0.0, -b.y - 0.85 * unit);   // 上の帯の小さな点。選んでいるキーはここだけ点く
+            c = mix(c, mix(vec3(0.74, 0.72, 0.82), vec3(1.0, 0.55, 0.35), max(glow, state)), cover(length(dot_) - (0.26 + 0.1 * min(state, 1.0)) * unit) * inside);
+            c += RED * min(state, 1.0) * 0.4 * exp(-max(length(dot_) - 0.3 * unit, 0.0) / (0.4 * unit)) * inside;
         } else if (kind == 7) {   // 段を足す場所と空き(まだ何も印刷していないキー)
             c = mix(c, vec3(0.67, 0.66, 0.62), 0.55 * cover(rbox(q, b, 0.25 * unit)) * inside);
         } else if (kind == 5) {   // MIDI IN: パネルに埋まった DIN 5ピン(180°)の受け口。出っ張らない
