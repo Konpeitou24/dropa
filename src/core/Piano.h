@@ -59,7 +59,7 @@ private:
     void room(float* left, float* right, int frames) noexcept;
     double boardGain(double hz) const;
     void measureBoard();         // 響板が高さごとに何倍にするかを、表にしておく
-    void evenOut(Voice& voice, double from, int pitch) const;  // 響板の凸凹を打ち消して、鍵ごとの音色をそろえる
+    void evenOut(Voice& voice, double from) const;  // 響板の凸凹を打ち消して、鍵ごとの音色をそろえる
     void trim(Voice& voice) const;  // 聞こえなくなった倍音と声を外す
 
     double rate_ = 48000.0;

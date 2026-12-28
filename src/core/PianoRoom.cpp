@@ -52,14 +52,11 @@ void Piano::measureBoard() {
     }
 }
 
-void Piano::evenOut(Voice& v, double from, int pitch) const {
+void Piano::evenOut(Voice& v, double from) const {
     constexpr double kPi = 3.14159265358979323846;
-    const double low = std::clamp((60 - pitch) / 12.0, 0.0, 1.0);
     for (int k = 0; k < v.count; ++k) {
         if (v.gain[k] == 0.0f) continue;
         const double hz = std::atan2(v.sin[k], v.cos[k]) * rate_ / (2.0 * kPi);
-        // 低い鍵は柔らかいハンマーにする。700Hz より上が残りすぎると、チェンバロのように聞こえる
-        v.gain[k] *= static_cast<float>(std::pow(1.0 + std::pow(hz / 700.0, 2.0), -0.5 * low));
         if (hz < from) continue;
         const double at = std::log((std::max)(hz, 20.0) / 20.0) / std::log(1000.0) * (kEven - 1);
         v.gain[k] *= even_[static_cast<int>(std::clamp(at, 0.0, kEven - 1.0) + 0.5)];

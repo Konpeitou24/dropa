@@ -409,7 +409,7 @@ void Piano::strike(int pitch, float velocity) {
     v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(lowCut(pitch) * base, 0.2 * rate_) / rate_));
     v.low1 = v.low2 = 0.0f;
     v.knock = static_cast<float>(0.03 * loud / peak);  // 叩いた力そのものが響板を鳴らす(打音)
-    evenOut(v, 0.7 * base, pitch);  // 基音より下の胴の「コツ」は持ち上げない
+    evenOut(v, 0.7 * base);  // 基音より下の胴の「コツ」は持ち上げない
     // 低音は、ここで作った弦の音を引っ込めて(打音だけ残す)、測定値の声に入れ替える
     const float mix = static_cast<float>(std::clamp((45 - pitch) / 4.0, 0.0, 1.0));
     if (mix <= 0.0f || !kDeepReady) return;  // 測定値が無ければ、計算の音のまま
