@@ -47,6 +47,8 @@ void MainViewModel::handle(const std::string& message) {
         {"togglePlay", [](MainViewModel& self, const json&) { self.togglePlay(); }},
         {"addTrack", [](MainViewModel& self, const json&) { self.addTrack(); }},
         {"moveTrack", [](MainViewModel& self, const json& r) { self.moveTrack(r.at("id").get<int>(), r.at("to").get<int>()); }},
+        {"moveTracks", [](MainViewModel& self, const json& r) { self.moveTracks(r.at("ids").get<std::vector<int>>(), r.at("to").get<int>()); }},
+        {"removeTracks", [](MainViewModel& self, const json& r) { self.removeTracks(r.at("ids").get<std::vector<int>>()); }},
         {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},
         {"setNotes", [](MainViewModel& self, const json& r) { self.setNotes(r); }},
         {"setRanges", [](MainViewModel& self, const json& r) { self.setRanges(r); }},

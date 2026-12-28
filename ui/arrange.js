@@ -203,9 +203,24 @@ function carryRegion(event, lane, clicked) {
   });
 }
 
+// まとめて選んだトラックのメニュー。どれも「元に戻す」1回で戻る
+function openTracksMenu(x, y) {
+  const chosen = project.tracks.filter((track) => pickedTracks.has(track.id));
+  const switchAll = (key, on) => chosen.forEach(({ id, volume, pan, mute, solo }, i) =>
+    send({ type: "setChannel", id, volume, pan, mute, solo, [key]: on, commit: i === chosen.length - 1 }));
+  const muted = chosen.every((track) => track.mute), soloed = chosen.every((track) => track.solo);
+  openMenu(x, y, [
+    { label: t(muted ? "menu.unmute" : "mixer.mute"), icon: "mute", run: () => switchAll("mute", !muted) },
+    { label: t(soloed ? "menu.unsolo" : "mixer.solo"), icon: "solo", run: () => switchAll("solo", !soloed) },
+    "-",
+    { label: t("menu.removeTracks", chosen.length), icon: "trash", run: () => send({ type: "removeTracks", ids: chosen.map((track) => track.id) }) },
+  ]);
+}
+
 function openTrackMenu(x, y, item) {
   const id = Number(item.dataset.id), track = trackOf(id);
   if (!track) return;
+  if (pickedTracks.size > 1 && pickedTracks.has(id)) return openTracksMenu(x, y);
   selectTrack(id);
   openMenu(x, y, [
     ...kSounds.map((sound) => ({ label: t(`sound.${sound.key}`), icon: sound.icon, disabled: sound.is(track), run: () => chooseSound(id, sound.key) })),
