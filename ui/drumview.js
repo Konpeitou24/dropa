@@ -162,7 +162,8 @@ function createDrumView(host) {
     { kind: "tray", node: tray },
     ...[...keys.children].map((key) => (key.classList.contains("drum-pad")
       ? { kind: key.classList.contains("black") ? "darkKey" : "key", node: key, state: key.classList.contains("picked") ? 1 : 0, glow: fade(key, 420), press: fade(key, 140) }
-      : { kind: "slot", node: key })),
+      : { kind: key.classList.contains("drum-add") ? "key" : "slot", node: key,
+        state: key.classList.contains("dropping") ? 1 : 0, glow: fade(key, 420), press: fade(key, 140) })),
   ];
   // 光っている間だけ描き続ける
   function run() {
@@ -278,6 +279,7 @@ function createDrumView(host) {
     if (layout !== laid) {
       laid = layout;
       const add = button("drum-add", () => host.add(), "add");
+      add.append(make("span", "", "ADD"));  // ほかのキーと同じ作り。番号の所に「+」
       add.setAttribute("aria-label", data.text.add);
       // 点線の「+」は、音のファイルの落とし先でもある(新しい段になり、キーにファイル名が出る)
       add.addEventListener("dragover", (event) => { event.preventDefault(); add.classList.add("dropping"); });

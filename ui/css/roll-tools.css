@@ -52,3 +52,7 @@
 body.resizing { user-select: none; }
 body.resizing #roll { animation: none; }
 #roll.zooming :is(#roll-scroll, #chords, #roll-ruler) * { transition: none !important; }
+/* 掴んで幅・高さを変える持ち手 */
+#head-grip::before, #roll-grip::before { content: ""; position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 1rem; background: color-mix(in srgb, var(--text) 40%, transparent); pointer-events: none; }
+#head-grip::before { width: 0.25rem; height: 2.2rem; }
+#roll-grip::before { width: 2.8rem; height: 0.25rem; top: 0.2rem; }

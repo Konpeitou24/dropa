@@ -7,7 +7,7 @@
 :root[data-style="kawaii"] .track-head:has(.name-input) .more { display: none; }
 #inspector { position: fixed; z-index: 40; width: min(20rem, calc(100vw - 8px)); max-height: calc(100vh - 8px); overflow: hidden auto; box-sizing: border-box; padding: 0.6rem 0.8rem 0.8rem; background: var(--panel); border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); border-top: 0.2rem solid var(--accent); border-radius: 0.6rem; box-shadow: 0 0.6rem 1.6rem #0008; }
 #inspector h3 { margin: 0 0 0.5rem; font-size: var(--fs-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.inspect-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 3.4rem; align-items: center; gap: 0.5rem; height: 2rem; font-size: var(--fs-s); }
+.inspect-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 3.4rem 1.2rem; align-items: center; gap: 0.5rem; height: 2rem; font-size: var(--fs-s); }
 .inspect-row[hidden] { display: none; }
 .inspect-row output { text-align: right; font-variant-numeric: tabular-nums; opacity: 0.6; }
 .inspect-row.changed output { opacity: 1; color: var(--accent); font-weight: 700; }

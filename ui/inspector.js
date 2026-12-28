@@ -18,7 +18,8 @@ function inspectorRow(key, { min, max, rest, text, read, write }) {
   slider.step = "any";
   const output = element("output");
   node.dataset.key = key;
-  node.append(element("span", "", t(key)), slider, output);
+  const back = resetButton(() => { slider.value = rest; set(true); });
+  node.append(element("span", "", t(key)), slider, output, back);
   const show = () => {
     const track = inspectedTrack();
     if (!track) return;

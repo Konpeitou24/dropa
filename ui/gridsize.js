@@ -34,7 +34,9 @@ let snapStep = 0.25, gridStep = 0.25, gridLinked = true;
   };
   for (const which of ["snap", "grid"]) {
     const node = $(`${which}-size`);
-    node.addEventListener("click", () => turn(which, 1));
+    // 右端の上下の矢印。上で粗く、下で細かく
+    node.append(element("i", "up"), element("i", "down"));
+    node.addEventListener("click", (event) => turn(which, event.target.closest(".up") ? -1 : 1));
     node.addEventListener("contextmenu", (event) => { event.preventDefault(); turn(which, -1); });
     node.addEventListener("wheel", (event) => { event.preventDefault(); turn(which, event.deltaY > 0 ? 1 : -1); }, { passive: false });
   }

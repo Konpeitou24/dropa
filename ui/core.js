@@ -31,6 +31,17 @@ function element(tag, className, text) {
   return node;
 }
 
+// 変えた値を元に戻すボタン。下の部品には知らせない
+function resetButton(run) {
+  const button = element("button", "undo");
+  button.type = "button";
+  button.title = t("value.reset");
+  button.append(icon("reset"));
+  for (const type of ["pointerdown", "dblclick"]) button.addEventListener(type, (event) => event.stopPropagation());
+  button.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); run(); });
+  return button;
+}
+
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");

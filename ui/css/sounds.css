@@ -70,3 +70,6 @@
 #sources .card-open { display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: calc(100% - 0.9rem); margin: 0 0.45rem 0.45rem; padding: 0.4rem 0; border: 0; border-radius: 0.3rem; background: var(--tc, var(--accent)); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
 #sources .card-open svg { width: 1rem; height: 1rem; }
 #sources .sampler-card.picked .star { bottom: 2.5rem; }
+/* まだ鳴らせないもの */
+.leaf .pick:disabled { opacity: 0.45; cursor: default; }
+.leaf .pick:disabled > small svg { width: 0.85rem; height: 0.85rem; vertical-align: middle; }
