@@ -63,6 +63,18 @@ AudioStatus AudioEngine::setAudio(const AudioConfig& config, bool probe) {
     return status_;
 }
 
+AudioStatus AudioEngine::peekAudio(const AudioConfig& config) {
+    stop();
+    close();
+    const AudioConfig used = config_;
+    config_ = config;
+    ensureOutput();
+    const AudioStatus status = status_;
+    close();
+    config_ = used;
+    return status;
+}
+
 void AudioEngine::openAudioPanel() {
     ensureOutput();
     panel_ = true;

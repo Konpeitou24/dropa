@@ -6,6 +6,8 @@
 #driver-modes svg { width: 3.6rem; max-width: 100%; height: 1.8rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
 #driver-modes button:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 #driver-modes [aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+#driver-modes button { position: relative; }
+#driver-modes .using::after { content: ""; position: absolute; top: 0.45rem; right: 0.45rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0.4rem var(--accent); }
 #driver-modes [aria-pressed="true"] svg { stroke: var(--accent); opacity: 1; }
 .driver-sides { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.6rem; width: 100%; max-width: 64rem; margin: 0 auto; align-items: start; }
 .driver-sides article { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; padding: 0.7rem; border-radius: 0.4rem; background: var(--panel); }

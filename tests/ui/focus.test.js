@@ -174,3 +174,46 @@ test("the roll zooms out past the focus width, showing the bars around as ghosts
   assert.equal(overflow, 0);
   assert.deepEqual(page.errors, []);
 });
+
+test("holding Ctrl keeps the picked notes through clicks, box selects and right clicks", async () => {
+  const page = await app.open({ width: 1366, height: 768 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 0, 8); openRoll(); });
+  await page.waitForTimeout(350);
+  const picked = () => page.evaluate(() => selection.size);
+  const boxes = [];
+  for (let i = 0; i < 4; i++) boxes.push(await page.locator("#notes .note:not(.ghost):not(.carried)").nth(i).boundingBox());
+  const middle = (b) => [b.x + b.width / 3, b.y + b.height / 2];
+  await page.keyboard.down("Control");
+  await page.mouse.click(...middle(boxes[0]));
+  await page.mouse.click(...middle(boxes[1]));
+  assert.equal(await picked(), 2);
+  await page.mouse.move(boxes[2].x + 3, boxes[2].y - 2);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(boxes[2].x + boxes[2].width / 2, boxes[2].y + boxes[2].height - 2, { steps: 4 });
+  await page.mouse.up({ button: "right" });
+  assert.equal(await picked(), 3);
+  await page.mouse.click(...middle(boxes[3]), { button: "right" });
+  assert.equal(await picked(), 4);
+  await page.keyboard.up("Control");
+  assert.deepEqual(page.errors, []);
+});
+
+test("looking at another driver tab changes nothing until something is picked there", async () => {
+  const page = await app.open({ width: 1366, height: 768 });
+  const reply = (mode) => page.evaluate((m) => receiveAudio({ mode: m, ok: true, device: "dev-" + m, rate: 48000, frames: 480,
+    rates: [48000], sizes: [240, 480], latency: 10, outputs: [{ id: "dev-" + m, name: m }], inputs: [] }), mode);
+  await page.evaluate(() => { showDriver(true); window.sent.length = 0; });
+  await reply("shared");
+  await page.locator('#driver-modes [data-mode="exclusive"]').click();
+  await reply("exclusive");
+  assert.equal(await page.evaluate(() => audioChoice.mode), "shared");
+  assert.ok(await page.evaluate(() => window.sent.join().includes('"peek":true')));
+  assert.ok(await page.locator('#driver-modes [data-mode="shared"].using').count());
+  assert.equal(await page.locator('#driver-outputs [aria-pressed="true"]').count(), 0);
+  assert.ok(await page.locator("#driver-test").isDisabled());
+  await page.screenshot({ path: "/tmp/driver.png" });
+  await page.locator("#driver-outputs button").click();
+  assert.deepEqual(await page.evaluate(() => [audioChoice.mode, audioChoice.device]), ["exclusive", "dev-exclusive"]);
+  assert.ok(await page.locator('#driver-modes [data-mode="exclusive"].using').count());
+  assert.deepEqual(page.errors, []);
+});

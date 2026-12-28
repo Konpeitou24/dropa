@@ -57,7 +57,7 @@ void MainViewModel::setAudio(const nlohmann::json& r) {
     config.frames = std::clamp(r.value("frames", 0), 0, 16384);
     const bool probe = r.value("probe", false);
     if (playing_) stopPlayback();
-    const AudioStatus status = audio_.setAudio(config, probe);
+    const AudioStatus status = r.value("peek", false) ? audio_.peekAudio(config) : audio_.setAudio(config, probe);
     if (!probe) return;
     const auto places = [](const std::vector<AudioPlace>& list) {
         json out = json::array();
