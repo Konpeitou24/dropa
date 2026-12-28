@@ -284,7 +284,7 @@ function onGridPointer(event) {
   node = $("notes").querySelector(`[data-index="${index}"]`);
   if (!node) return;
 
-  // 選んだ音はまとめて動く。引いている間は指にそのままついてきて、置かれる場所を影で示す
+  // 選んだ音はまとめて動く。移動はマスと段の区切りでカクッと進む。長さは指についてきて、置かれる形を影で示す
   // ドラムで長さを変えられるのは、手で止められるシンバルだけ
   const group = notes.map((_, i) => i).filter((i) => selection.has(keyOf(notes[i]))
     && (!drumRoll || !resizing || drumPad(notes[i][0]).cymbal));
@@ -321,7 +321,6 @@ function onGridPointer(event) {
       along = end - start - noteWidth;
     } else {
       down = rows(Math.round(dy / rowHeight));
-      along = beatsWithin(dx / beatWidth);
       delta = beatsWithin(Math.round(dx / beatWidth / kStep) * kStep);
     }
     group.forEach((i, k) => {
@@ -346,7 +345,7 @@ function onGridPointer(event) {
       } else {
         notes[i][0] = pitchOf(rowOf(p) + down);
         notes[i][1] = s + delta;
-        placeNote(nodes[k], [p, s + along, l, notes[i][3]], rows(dy / rowHeight));
+        placeNote(nodes[k], [p, s + delta, l, notes[i][3]], down);
       }
       placeNote(ghosts[k], notes[i]);
     });
