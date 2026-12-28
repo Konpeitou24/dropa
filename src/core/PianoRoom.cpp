@@ -52,11 +52,12 @@ void Piano::measureBoard() {
     }
 }
 
-void Piano::evenOut(Voice& v) const {
+void Piano::evenOut(Voice& v, double from) const {
     constexpr double kPi = 3.14159265358979323846;
     for (int k = 0; k < v.count; ++k) {
         if (v.gain[k] == 0.0f) continue;
         const double hz = std::atan2(v.sin[k], v.cos[k]) * rate_ / (2.0 * kPi);
+        if (hz < from) continue;
         const double at = std::log((std::max)(hz, 20.0) / 20.0) / std::log(1000.0) * (kEven - 1);
         v.gain[k] *= even_[static_cast<int>(std::clamp(at, 0.0, kEven - 1.0) + 0.5)];
     }

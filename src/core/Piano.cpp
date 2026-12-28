@@ -348,7 +348,7 @@ void Piano::strike(int pitch, float velocity) {
         v.cos[k] = static_cast<float>(keep * std::cos(turn));
         v.sin[k] = static_cast<float>(keep * std::sin(turn));
         v.push[k] = 0.0f;
-        v.gain[k] = static_cast<float>(top * (0.025 - 0.018 * std::clamp((pitch - 79) / 6.0, 0.0, 1.0)) * lost * heard[0] * level);
+        v.gain[k] = static_cast<float>(top * (0.004 - 0.003 * std::clamp((pitch - 79) / 6.0, 0.0, 1.0)) * lost * heard[0] * level);
         v.damper[k] = static_cast<float>(std::exp(-(kT60 / damp) / rate_));
     }
     // 幽霊倍音: 弦の張りが揺れるせいで、2つの倍音を足した高さも鳴る。低中音を強く弾くほど目立つ
@@ -409,7 +409,7 @@ void Piano::strike(int pitch, float velocity) {
     v.cut = static_cast<float>(1.0 - std::exp(-2.0 * kPi * (std::min)(lowCut(pitch) * base, 0.2 * rate_) / rate_));
     v.low1 = v.low2 = 0.0f;
     v.knock = static_cast<float>(0.03 * loud / peak);  // 叩いた力そのものが響板を鳴らす(打音)
-    evenOut(v);
+    evenOut(v, 0.7 * base);  // 基音より下の胴の「コツ」は持ち上げない
     // 低音は、ここで作った弦の音を引っ込めて(打音だけ残す)、測定値の声に入れ替える
     const float mix = static_cast<float>(std::clamp((45 - pitch) / 4.0, 0.0, 1.0));
     if (mix <= 0.0f || !kDeepReady) return;  // 測定値が無ければ、計算の音のまま
