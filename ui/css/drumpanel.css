@@ -102,3 +102,11 @@
 .drum-devices button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .drum-devices p { display: flex; align-items: center; justify-content: center; gap: 0.8vw; margin: 0; padding: 0.8vw; color: #9aa1ad; font-size: 1.3vw; }
 .drum-devices p .drum-icon { width: 2.8vw; height: 2.8vw; }
+
+/* パッドごとの左右と音量。下半分に寄せて、上は叩く場所として空ける */
+#drum-panel .drum-pad { padding-top: 2.4vw; padding-bottom: 0.35vw; }
+.pad-pan { position: relative; flex-shrink: 0; width: 1.7vw; height: 1.7vw; margin-top: auto; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f4f1e8, #9b978a); box-shadow: 0 0.15vw 0.3vw #0007; cursor: ns-resize; touch-action: none; transform: rotate(var(--turn, 0deg)); }
+.pad-pan i { position: absolute; top: 0.1vw; left: calc(50% - 0.11vw); width: 0.22vw; height: 0.7vw; border-radius: 0.2vw; background: #e4591a; }
+.pad-volume { position: relative; flex-shrink: 0; width: 84%; height: 0.85vw; margin: 0.3vw 0 0.2vw; border-radius: 0.5vw; background: #0006; box-shadow: inset 0 0.1vw 0.2vw #0009; overflow: hidden; cursor: ew-resize; touch-action: none; }
+.pad-volume i { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--fill, 0.5) * 100%); background: linear-gradient(90deg, #c8651f, #ff9a3c); }
+.pad-pan:focus, .pad-volume:focus { outline: none; }

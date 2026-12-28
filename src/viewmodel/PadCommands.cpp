@@ -17,6 +17,11 @@ void MainViewModel::setPadKnobs(const json& r) {
     tuned(project_->setPadKnobs(r.at("id").get<int>(), r.at("pitch").get<int>(), knobs), r.value("commit", true));
 }
 
+void MainViewModel::setPadMix(const json& r) {
+    const PadMix mix{r.at("volume").get<double>(), r.at("pan").get<double>()};
+    tuned(project_->setPadMix(r.at("id").get<int>(), r.at("pitch").get<int>(), mix), r.value("commit", true));
+}
+
 void MainViewModel::setResonator(const json& r) {
     Resonator values{};
     const json& list = r.at("values");

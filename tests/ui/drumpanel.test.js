@@ -113,3 +113,25 @@ test("a file dropped on the dashed plus in the drum window asks for a new pad wi
   await panel.screenshot({ path: "/tmp/i33/add.png" });
   assert.deepEqual(panel.errors, []);
 });
+
+test("each pad has its own volume bar and pan knob, without opening anything", async () => {
+  const panel = await app.open({ width: 1400, height: 980 }, "panel.html");
+  const pads = [[36, "kick", "Kick"], [38, "snare", "Snare"]].map(([pitch, key, name]) => ({ pitch, key, name, mix: pitch === 38 ? [0.5, -1] : undefined }));
+  await panel.evaluate((d) => window.deliver(d), { type: "state", kind: "drum", id: 2, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" }, pads, midi: { list: [], selected: "" }, text: { add: "add", none: "-", close: "x" } });
+  const kick = panel.locator('.drum-pad[data-pitch="36"]'), snare = panel.locator('.drum-pad[data-pitch="38"]');
+  assert.equal(await snare.locator(".pad-volume").getAttribute("aria-valuenow"), "0.50");
+  assert.equal(await snare.locator(".pad-pan").getAttribute("aria-valuenow"), "-1.00");
+  await panel.evaluate(() => { window.sent.length = 0; });
+  const bar = await kick.locator(".pad-volume").boundingBox();
+  await panel.mouse.click(bar.x + bar.width * 0.25, bar.y + bar.height / 2);
+  const sent = () => panel.evaluate(() => window.sent.join("\n"));
+  assert.match(await sent(), /"action":"padMix","id":2,"pitch":36,"volume":0\.[45]\d*,"pan":0,"commit":true/);
+  assert.doesNotMatch(await sent(), /"action":"hit"/);
+  await kick.locator(".pad-pan").focus();
+  await panel.keyboard.press("ArrowRight");
+  assert.match(await sent(), /"action":"padMix"[^\n]*"pan":0\.08/);
+  await kick.locator(".pad-pan").dblclick();
+  assert.match(await sent(), /"action":"padMix"[^\n]*"pan":0,"commit":true/);
+  await panel.screenshot({ path: "/tmp/padmix.png" });
+  assert.deepEqual(panel.errors, []);
+});

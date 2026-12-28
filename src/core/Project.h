@@ -48,6 +48,12 @@ using SamplePtr = std::shared_ptr<const Sample>;
 // パッドのつまみ: LEVEL, PITCH, ATTACK, DECAY, RELEASE, SEND(0〜1)
 using PadKnobs = std::array<double, 8>;
 constexpr PadKnobs kFlatKnobs{0.5, 0.5, 0.0, 1.0, 1.0, 0.0, 0.0, 0.5};
+// パッドごとの音量(倍率 0〜2)と左右(-1〜1)
+struct PadMix {
+    double volume = 1.0;
+    double pan = 0.0;
+    bool operator==(const PadMix& other) const { return volume == other.volume && pan == other.pan; }
+};
 // SEND で送った音を響かせる共鳴器: DECAY, BODY, TUNE(0〜1)
 using Resonator = std::array<double, 3>;
 constexpr Resonator kFlatResonator{0.5, 0.5, 0.5};
@@ -63,6 +69,7 @@ struct Track {
     std::map<int, SamplePtr> pads{};  // 音の高さ → 読み込んだ音。無い段は内蔵の音
     std::map<int, std::string> padNames{};  // 段に付けた名前
     std::map<int, PadKnobs> padKnobs{};     // つまみを回したパッドだけ
+    std::map<int, PadMix> padMix{};         // 音量か左右を変えたパッドだけ
     Resonator resonator = kFlatResonator;
     double swing = 0.0;  // 裏の 16 分を後ろへずらす量 0〜1(ドラムだけ)
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
@@ -99,6 +106,7 @@ public:
     bool setBass808(int id, bool bass808);  // 音程のある音源を選ぶ(ドラムはやめる)
     bool setKnob808(int id, int knob, double value);
     bool setSample(int id, int pitch, SamplePtr sample);  // nullptr で内蔵の音に戻す
+    bool setPadMix(int id, int pitch, PadMix mix);  // そのままの値に戻すと消える
     bool setPadKnobs(int id, int pitch, PadKnobs knobs);  // そのままの値に戻すと消える
     bool setResonator(int id, Resonator values);
     bool setSwing(int id, double value);

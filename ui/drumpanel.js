@@ -33,7 +33,7 @@ function drumState(track) {
     notes: track.notes.map((n) => [n[0], swung(n[1], track.swing ?? 0)]), beat: drumRec.playing ? drumRec.beat : 0, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
     playing: drumRec.playing, rec: drumRec.on, monitor: drumMonitor, preset: presetOf(track),
     wave: drumWave?.id === track.id ? drumWave : null,
-    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch] })),
+    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch], mix: track.padMix?.[pad.pitch] })),
     text: { add: t("drum.add"), none: t("midi.none"), denied: t("midi.denied"), close: t("roll.close") },
   };
 }
@@ -55,7 +55,7 @@ function openDrumPanel(id) {
 }
 
 // ドラムの画面だけの操作。それ以外は false
-function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, resonator, commit = true, step }) {
+function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, resonator, volume, pan, commit = true, step }) {
   const channel = (change, done = true) => {
     const { volume, pan, mute, solo } = track;
     send({ type: "setChannel", id: track.id, volume, pan, mute, solo, ...change, commit: done });
@@ -66,6 +66,10 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
   else if (action === "tempo") send({ type: "setBpm", bpm: Math.round(40 + value * 200), commit });
   else if (action === "swing") send({ type: "setSwing", id: track.id, value, commit });
   else if (action === "shape") { send({ type: "setPadKnobs", id: track.id, pitch, values }); send({ type: "padWave", id: track.id, pitch }); if (drumMonitor) audition(pitch, track); }
+  else if (action === "padMix") {
+    send({ type: "setPadMix", id: track.id, pitch, volume, pan, commit });
+    if (commit) { send({ type: "padWave", id: track.id, pitch }); if (drumMonitor) audition(pitch, track); }
+  }
   else if (action === "resonator") { send({ type: "setResonator", id: track.id, values }); send({ type: "padWave", id: track.id, pitch }); if (drumMonitor) audition(pitch, track); }
   else if (action === "monitor") { drumMonitor = !drumMonitor; store("drumMonitor", drumMonitor); syncBassPanel(rollTrack()); }
   else if (action === "select") {

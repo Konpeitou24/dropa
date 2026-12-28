@@ -222,6 +222,7 @@ function createDrumView(host) {
   }
   input.addEventListener("change", () => { if (input.files[0]) read(target ?? picked, input.files[0]); });
 
+  const mixes = new Map();  // パッドの高さ → 音量と左右を画面に合わせる
   function makeKey(pad, index) {
     const key = button(`drum-pad${index % 4 ? "" : " black"}`, () => {});
     key.dataset.pitch = pad.pitch;
@@ -235,6 +236,7 @@ function createDrumView(host) {
       key.classList.remove("dropping");
       if (event.dataTransfer.files[0]) { select(pad.pitch); read(pad.pitch, event.dataTransfer.files[0]); }
     });
+    mixes.set(pad.pitch, createPadMix(key, (mix, done) => host.tell("padMix", { pitch: pad.pitch, ...mix, commit: done }), () => select(pad.pitch)));
     return key;
   }
   // ファイルを窓へ持ってきた時と、離れた・落とした時
@@ -298,6 +300,7 @@ function createDrumView(host) {
       keys.scrollLeft = grown ? keys.scrollWidth : left;
     }
     close.setAttribute("aria-label", data.text.close);
+    for (const pad of pads) mixes.get(pad.pitch)?.(pad.mix);
     if (!volume.node.matches(":active")) volume.set(data.volume ?? volume.value);
     tempo.set(((data.bpm ?? 120) - 40) / 200);
     if (!swing.held) swing.set(data.swing ?? 0);

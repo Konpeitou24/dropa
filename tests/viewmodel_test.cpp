@@ -4,7 +4,6 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
-
 #include "../src/core/Drums.h"
 #include "../src/core/PadShape.h"
 #include "../src/core/PathText.h"
@@ -17,6 +16,7 @@
 #include "update_test.h"
 #include "../src/viewmodel/MainViewModel.h"
 #include "fileops_test.h"
+#include "padmix_test.h"
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -135,7 +135,7 @@ int main() {
     viewModel.handle(command({{"type", "ready"}}));
     check(view.state.is_null(), "no project at start");
 
-    testFileOps(root / "files", check);
+    testFileOps(root / "files", check), testPadMix(check);
     viewModel.handle(command({{"type", "newFolder"}, {"name", "日本語 フォルダ"}}));
     const fs::path folder = root / "songs" / dropa::fromUtf8("日本語 フォルダ");
     check(fs::is_directory(folder), "new folder");

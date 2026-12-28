@@ -85,7 +85,33 @@ SamplePtr shaped(const Sample& source, const PadKnobs& knobs, const Resonator& r
     return out;
 }
 
-SamplePtr padSound(const Track& track, int pitch) {
+namespace {
+
+// 音量と左右を掛ける。真ん中は元のまま、寄せた反対側だけが小さくなる
+SamplePtr placed(const SamplePtr& source, const PadMix& mix) {
+    static std::map<std::tuple<SamplePtr, double, double>, SamplePtr> made;
+    const auto key = std::make_tuple(source, mix.volume, mix.pan);
+    if (const auto found = made.find(key); found != made.end()) return found->second;
+    if (made.size() >= 128) made.clear();
+    const std::size_t channels = source->channels == 2 ? 2 : 1;
+    const float left = static_cast<float>(mix.volume * std::min(1.0, 1.0 - mix.pan));
+    const float right = static_cast<float>(mix.volume * std::min(1.0, 1.0 + mix.pan));
+    auto out = std::make_shared<Sample>();
+    out->id = source->id;
+    out->name = source->name;
+    out->rate = source->rate;
+    out->channels = 2;
+    const std::size_t frames = source->data.size() / channels;
+    out->data.resize(frames * 2);
+    for (std::size_t i = 0; i < frames; ++i) {
+        out->data[i * 2] = source->data[i * channels] * left;
+        out->data[i * 2 + 1] = source->data[i * channels + channels - 1] * right;
+    }
+    return made[key] = out;
+}
+
+// つまみだけを掛けた音
+SamplePtr turned(const Track& track, int pitch) {
     const auto loaded = track.pads.find(pitch);
     const SamplePtr source = loaded != track.pads.end() ? loaded->second : builtin(pitch);
     const auto knobs = track.padKnobs.find(pitch);
@@ -101,13 +127,22 @@ SamplePtr padSound(const Track& track, int pitch) {
     return made[key] = shaped(*source, knobs->second, resonator);
 }
 
+}  // namespace
+
+SamplePtr padSound(const Track& track, int pitch) {
+    const SamplePtr sound = turned(track, pitch);
+    const auto mix = track.padMix.find(pitch);
+    return sound && mix != track.padMix.end() ? placed(sound, mix->second) : sound;
+}
+
 std::vector<float> peaks(const Sample& sample, int columns) {
     std::vector<float> result(static_cast<std::size_t>(columns) * 2, 0.0f);
     const int channels = std::max(1, sample.channels);
     const std::size_t frames = sample.data.size() / channels;
     for (std::size_t i = 0; i < frames; ++i) {
         const std::size_t column = i * columns / frames;
-        const float v = sample.data[i * channels];
+        float v = sample.data[i * channels];
+        if (channels == 2 && std::abs(sample.data[i * 2 + 1]) > std::abs(v)) v = sample.data[i * 2 + 1];  // 右へ寄せた音も波形が出る
         result[column * 2] = std::min(result[column * 2], v);
         result[column * 2 + 1] = std::max(result[column * 2 + 1], v);
     }
