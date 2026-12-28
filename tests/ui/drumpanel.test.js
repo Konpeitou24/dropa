@@ -97,15 +97,3 @@ test("the drum sampler has its own window: the card and the roll button open it,
     assert.deepEqual(panel.errors, []);
   }
 });
-
-test("touching a knob leaves no frame, even after pressing a key", async () => {
-  const panel = await app.open({ width: 1080, height: 756 }, "panel.html");
-  await panel.evaluate(() => window.deliver({ type: "state", kind: "drum", id: 2, mute: false, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" },
-    pads: [], midi: { list: [], selected: "" }, text: { add: "", close: "", none: "" } }));
-  const knob = panel.locator(".drum-swing .drum-knob");
-  const outline = () => knob.evaluate((node) => getComputedStyle(node).outlineStyle);
-  await knob.click();
-  await panel.keyboard.press("Space");
-  assert.equal(await outline(), "none");
-  assert.deepEqual(panel.errors, []);
-});

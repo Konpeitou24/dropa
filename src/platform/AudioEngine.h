@@ -47,7 +47,7 @@ public:
     Levels takeLevels() override { return player_.takeLevels(); }
     void audition(const PlayNote& note, double seconds, Mix mix) override;
     AudioStatus setAudio(const AudioConfig& config, bool probe) override;
-    AudioStatus peekAudio(const AudioConfig& config) override;
+    AudioStatus audioDevices(const std::string& mode) override;
     void openAudioPanel() override;
 
 private:

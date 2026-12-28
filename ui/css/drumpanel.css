@@ -6,8 +6,8 @@
 .drum-icon { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .drum-icon .fill { fill: currentColor; stroke: none; }
 #drum-panel > * { position: absolute; z-index: 1; box-sizing: border-box; }
-#drum-panel button:focus-visible, .drum-knob:focus-visible:not(.touched) { outline: 0.2vw solid #ff7a2a; }
-.drum-knob.touched { outline: none; }
+#drum-panel button:focus-visible, .drum-knob:focus-visible { outline: 0.2vw solid #ff7a2a; }
+.drum-knob.pointed:focus-visible { outline: none; }
 
 #drum-panel .drum-power { position: absolute; left: 4vw; top: 4vw; width: 4.6vw; height: 4.6vw; border-radius: 50%; display: grid; place-items: center; }
 .drum-power .drum-icon { width: 2.2vw; height: 2.2vw; }

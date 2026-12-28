@@ -112,8 +112,7 @@ function rightPress(event) {
   const start = grid.getBoundingClientRect();
   const anchor = { x: event.clientX - start.x, y: event.clientY - start.y };  // スクロールしてもずれないように、盤の中の位置で覚える
   let box = null, moved = false, at = event;
-  const adding = event.ctrlKey || event.shiftKey;  // 押しながらなら、前に選んだ音を残して足す
-  const kept = new Set(adding ? selection : []);
+  const kept = new Set(event.ctrlKey || event.shiftKey ? selection : []);  // Ctrl / Shift は、今の選択に足す
   const draw = () => {
     const rect = grid.getBoundingClientRect();
     const x = at.clientX - rect.x, y = at.clientY - rect.y;
@@ -128,7 +127,7 @@ function rightPress(event) {
       const r = node.getBoundingClientRect();
       const hit = r.right > rect.x + left && r.x < rect.x + right && r.bottom > rect.y + top && r.y < rect.y + bottom;
       if (hit) selection.add(keyOf(node.value));
-      node.classList.toggle("selected", selection.has(keyOf(node.value)));
+      node.classList.toggle("selected", hit || kept.has(keyOf(node.value)));
     }
   };
   const begin = () => {
@@ -154,10 +153,7 @@ function rightPress(event) {
     box?.remove();
     grid.classList.remove("selecting");
     if (moved || e.type === "pointercancel") return renderNotes();
-    if (pressed?.value && !selection.has(keyOf(pressed.value))) {
-      if (!adding) selection.clear();
-      selection.add(keyOf(pressed.value));
-    }
+    if (pressed?.value && !selection.has(keyOf(pressed.value))) selection = new Set([keyOf(pressed.value)]);
     renderNotes();
     openNoteMenu(e.clientX, e.clientY, beat);
   };

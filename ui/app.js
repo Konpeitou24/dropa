@@ -78,6 +78,7 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "waves") receiveWaves(data.tracks);
   if (data.type === "cacheUsage") receiveCacheUsage(data.bytes);
   if (data.type === "audio") receiveAudio(data);
+  if (data.type === "audioDevices") receiveDevices(data);
   if (data.type === "update") receiveUpdate(data);
   if (data.type === "meters") { renderMeters(data); window.addWave?.(data.wave); }
   if (data.type === "folder") { folder = data; renderFolder(); }

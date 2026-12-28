@@ -27,6 +27,7 @@ void MainViewModel::handle(const std::string& message) {
         {"cacheUsage", [](MainViewModel& self, const json&) { self.publishCacheUsage(); }},
         {"cacheClear", [](MainViewModel& self, const json&) { self.audio_.clearCache(); self.publishCacheUsage(); }},
         {"audioSettings", [](MainViewModel& self, const json& r) { self.setAudio(r); }},
+        {"audioDevices", [](MainViewModel& self, const json& r) { self.listAudio(r); }},
         {"audioPanel", [](MainViewModel& self, const json&) { self.audio_.openAudioPanel(); }},
         {"audioTest", [](MainViewModel& self, const json&) { self.testSound(); }},
         {"updateCheck", [](MainViewModel& self, const json& r) { self.checkUpdate(r.value("channel", "")); }},

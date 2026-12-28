@@ -261,6 +261,8 @@ function onGridPointer(event) {
 
   let resizing = event.target.classList.contains("grip");
   const fromStart = resizing && event.target.classList.contains("start");  // 左端: 終わりは動かさない
+  const adding = event.ctrlKey || event.shiftKey;  // 押している間は、選んだ音を外さない
+  if (!node && adding) return;
   const created = !node;
   let index;
   if (created) {
@@ -272,7 +274,7 @@ function onGridPointer(event) {
   } else {
     index = Number(node.dataset.index);
     const key = keyOf(notes[index]);
-    if (event.ctrlKey || event.shiftKey) {  // 選択に足す・外す
+    if (adding) {  // 選択に足す・外す
       if (!selection.delete(key)) selection.add(key);
       return renderNotes();
     }

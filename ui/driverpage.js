@@ -4,16 +4,13 @@
 // 選ぶたびに C++ が実際に開き直し、結果(遅れの長さと、選べる値)が返る
 const audioChoice = { mode: "shared", device: "", input: "", rate: 0, frames: 0, ...load("audio", {}) };
 let audioState = null;
-let viewMode = audioChoice.mode;  // 見ている出し方。何かを選ぶまで、使う出し方は変えない
+let viewing = audioChoice.mode, listed = null;  // 開いているタブ(見るだけ)と、その機器の一覧
 
 const sendAudio = (probe) => send({ type: "audioSettings", ...audioChoice, probe });
-// 見ているだけの出し方は、覗いて一覧を返してもらう(peek)
-const lookAt = () => (viewMode === audioChoice.mode ? sendAudio(true)
-  : send({ type: "audioSettings", mode: viewMode, device: "", input: audioChoice.input, rate: 0, frames: 0, probe: true, peek: true }));
 
 function changeAudio(changes) {
-  if (viewMode !== audioChoice.mode) Object.assign(audioChoice, { mode: viewMode, device: audioState?.device ?? "", rate: 0, frames: 0 });
   Object.assign(audioChoice, changes);
+  viewing = audioChoice.mode;
   store("audio", audioChoice);
   sendAudio(true);
   renderDriver();
@@ -23,15 +20,20 @@ function showDriver(open) {
   const opening = open && $("driver").hidden;
   $("driver").hidden = !open;
   if (!opening) return;
-  if (viewMode !== audioChoice.mode) audioState = null;
-  viewMode = audioChoice.mode;
+  viewing = audioChoice.mode;
   renderDriver();
-  lookAt();
+  sendAudio(true);
 }
 
 function receiveAudio(data) {
-  if (data.mode !== viewMode) return;  // 切り替える前の返事
+  if (data.mode !== audioChoice.mode) return;  // 切り替える前の返事
   audioState = data;
+  renderDriver();
+}
+
+function receiveDevices(data) {
+  if (data.mode !== viewing) return;
+  listed = data;
   renderDriver();
 }
 
@@ -51,26 +53,28 @@ const milliseconds = (value) => (value ? value.toFixed(1) : "—");
 
 function renderDriver() {
   for (const button of $("driver-modes").children) {
-    button.setAttribute("aria-pressed", String(button.dataset.mode === viewMode));
-    button.classList.toggle("using", button.dataset.mode === audioChoice.mode);
+    button.setAttribute("aria-pressed", String(button.dataset.mode === viewing));
+    button.classList.toggle("in-use", button.dataset.mode === audioChoice.mode);
   }
-  const state = audioState?.mode === viewMode ? audioState : null;
-  const using = viewMode === audioChoice.mode;
-  const asio = viewMode === "asio";
-  $("driver").classList.toggle("waiting", !state);
+  const looking = viewing !== audioChoice.mode;
+  const state = !looking && audioState?.mode === viewing ? audioState : null;
+  const list = looking && listed?.mode === viewing ? listed : state;
+  const asio = viewing === "asio";
+  $("driver").classList.toggle("waiting", !list);
   $("driver-failed").hidden = !state || state.ok;
-  $("driver-test").disabled = !using || !state?.ok;
-  $("driver-panel").disabled = !using || !state?.ok;
+  $("driver-test").disabled = !state?.ok;
+  $("driver-panel").disabled = !state?.ok;
 
-  const outputs = state?.outputs ?? [];
+  const outputs = list?.outputs ?? [];
   // 選んだ機器が無い時は、実際に開いた機器を示す
-  const used = !using ? null : state?.ok ? state.device : audioChoice.device;
-  $("driver-outputs").replaceChildren(...deviceRows(outputs, used, (id) => changeAudio({ device: id, rate: 0, frames: 0 })));
-  const inputs = state?.inputs ?? [];
-  const input = !using ? null : inputs.some((place) => place.id === audioChoice.input) ? audioChoice.input : inputs[0]?.id;
+  const used = looking ? null : state?.ok ? state.device : audioChoice.device;
+  const use = (id) => changeAudio({ mode: viewing, device: id, rate: 0, frames: 0 });  // 選んだ時に初めて切り替わる
+  $("driver-outputs").replaceChildren(...deviceRows(outputs, used, use));
+  const inputs = list?.inputs ?? [];
+  const input = looking ? null : inputs.some((place) => place.id === audioChoice.input) ? audioChoice.input : inputs[0]?.id;
   $("driver-inputs").replaceChildren(...deviceRows(inputs, input, (id) => {
-    if (viewMode !== audioChoice.mode) return changeAudio({ input: id });
     audioChoice.input = id;
+    if (looking) return changeAudio({ mode: viewing, device: "", rate: 0, frames: 0 });
     store("audio", audioChoice);
     sendAudio(false);
     renderDriver();
@@ -80,7 +84,7 @@ function renderDriver() {
 
   $("driver-rates").replaceChildren(...(state?.rates ?? []).map((rate) => {
     const chip = element("button", "", `${rate / 1000} kHz`);
-    chip.setAttribute("aria-pressed", String(using && rate === state.rate));
+    chip.setAttribute("aria-pressed", String(rate === state.rate));
     chip.addEventListener("click", () => changeAudio({ rate }));
     return chip;
   }));
@@ -91,7 +95,7 @@ function renderDriver() {
   const nearest = sizes.reduce((best, size) => (Math.abs(size - state.frames) < Math.abs(best - state.frames) ? size : best), sizes[0]);
   $("driver-sizes").replaceChildren(...sizes.map((size, index) => {
     const bar = element("button");
-    bar.setAttribute("aria-pressed", String(using && size === nearest));
+    bar.setAttribute("aria-pressed", String(size === nearest));
     bar.style.setProperty("--h", (index + 1) / sizes.length);
     bar.append(element("i"), element("span", "", size));
     bar.addEventListener("click", () => changeAudio({ frames: size }));
@@ -101,18 +105,22 @@ function renderDriver() {
 
 for (const button of $("driver-modes").children) {
   button.addEventListener("click", () => {
-    if (button.dataset.mode === viewMode) return;
-    viewMode = button.dataset.mode;
-    audioState = null;
+    if (button.dataset.mode === viewing) return;
+    viewing = button.dataset.mode;
+    listed = null;
+    if (viewing !== audioChoice.mode) send({ type: "audioDevices", mode: viewing });
     renderDriver();
-    lookAt();
   });
 }
 $("driver-test").addEventListener("click", () => send({ type: "audioTest" }));
-$("driver-panel").addEventListener("click", () => send({ type: "audioPanel" }));
-// 機器の設定画面から戻ったら、変わった値を読み直す
+// 機器の設定画面から戻ったら、変わった値を読み直す。読み直しは設定画面を開いた後の1回だけ
+// (開き直すたびに窓を出すドライバがあり、戻るたびに読み直すと、窓が出続ける)
+let panelOpened = false;
+$("driver-panel").addEventListener("click", () => { panelOpened = true; send({ type: "audioPanel" }); });
 window.addEventListener("focus", () => {
-  if (!$("driver").hidden && !document.body.classList.contains("playing")) lookAt();
+  if (!panelOpened || $("driver").hidden || document.body.classList.contains("playing")) return;
+  panelOpened = false;
+  sendAudio(true);
 });
 
 sendAudio(false);
