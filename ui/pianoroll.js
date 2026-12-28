@@ -102,6 +102,7 @@ function renderRoll() {
   const bars = element("span", "roll-bars");
   bars.append(element("small", "", t("roll.bar")), element("b", "", firstBar === lastBar ? `${firstBar}` : `${firstBar}–${lastBar}`));
   $("roll-name").replaceChildren(element("span", "roll-track", trackName(track)), bars);
+  showSwing(track);
   $("roll").dataset.color = (track.id - 1) % 6;  // ノートはトラックの色にする
   const grid = $("grid");
   const was = Number(grid.style.getPropertyValue("--beats")), wasWidth = grid.offsetWidth;
@@ -156,6 +157,18 @@ function flashScrollbar(scroller) {
 }
 
 // ピアノロールの目盛り。表示中の小節に番号と拍の線を並べる
+// SWING はドラムだけ。掛かっている間は色が付くので、画面を閉じていても気付ける
+function showSwing(track) {
+  const input = $("swing"), percent = Math.round((track.swing ?? 0) * 100);
+  $("swing-cell").hidden = !track.drum;
+  $("swing-cell").classList.toggle("on", percent > 0);
+  if (document.activeElement !== input) input.value = percent;
+}
+$("swing").addEventListener("change", () => {
+  const track = rollTrack();
+  if (track) send({ type: "setSwing", id: track.id, value: Math.max(0, Math.min(100, Number($("swing").value) || 0)) / 100 });
+});
+
 function renderRollRuler() {
   $("roll-ruler").replaceChildren(...Array.from({ length: rollLength() / 4 }, (_, i) => {
     const node = element("div", "bar");

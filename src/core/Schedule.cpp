@@ -1,13 +1,25 @@
 #include "Schedule.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "Drums.h"
+#include "PadShape.h"
 
 namespace dropa {
 
 // 曲の既定の強さと、音源側の「ふつう」は同じ大きさ
 static_assert(kDefaultVelocity / 127.0f == kNormalVelocity);
+
+namespace {
+
+// SWING: 8 分の中の裏の 16 分を後ろへずらす(最大で 75% の跳ね方)。間の音は伸び縮みして順番は変わらない
+double swung(double beat, double swing) {
+    const double base = std::floor(beat * 2.0) / 2.0, at = beat - base, late = swing * 0.125;
+    return base + (at < 0.25 ? at * (0.25 + late) / 0.25 : 0.25 + late + (at - 0.25) * (0.25 - late) / 0.25);
+}
+
+}  // namespace
 
 std::vector<PlayNote> schedule(const Project& project) {
     std::vector<PlayNote> result;
@@ -17,8 +29,9 @@ std::vector<PlayNote> schedule(const Project& project) {
             play.velocity = note.velocity / 127.0f;  // 曲は 1〜127、音源は 0〜1
             if (track.drum) {
                 if (!drums::isPad(note.pitch)) continue;  // 段の無い高さは鳴らさない
-                const auto loaded = track.pads.find(note.pitch);
-                play.sample = loaded != track.pads.end() ? loaded->second : drums::builtin(note.pitch);
+                play.start = swung(play.start, track.swing);
+                play.end = swung(play.end, track.swing);
+                play.sample = drums::padSound(track, note.pitch);
                 if (!play.sample) continue;  // 音を外した楽器は鳴らさない
                 play.stop = note.chord == 1 && drums::isCymbal(note.pitch);
             }

@@ -59,6 +59,7 @@ function renderRuler() {
   const now = transport.playing ? transport.beat - first * 4 : -1;
   ruler.querySelectorAll("i").forEach((tick, i) => tick.classList.toggle("now", i === now));
   window.drawWave?.();
+  window.drawTrackWaves?.();
 }
 new ResizeObserver(() => { renderRuler(); if (!frame) movePlayhead(); }).observe($("ruler"));
 
@@ -88,7 +89,7 @@ let beatStarted = 0;
 let frame = 0;
 
 function movePlayhead() {
-  const within = transport.playing ? Math.min(1, ((performance.now() - beatStarted) * (project?.bpm ?? 120)) / 60000) : 0;
+  const within = transport.playing && !(transport.loading >= 0) ? Math.min(1, ((performance.now() - beatStarted) * (project?.bpm ?? 120)) / 60000) : 0;
   const first = Number($("ruler").dataset.first ?? 0) * 4;
   const count = barsInView() * 4;
   if (count) {
@@ -101,7 +102,9 @@ function movePlayhead() {
 }
 
 function renderTransport(next) {
-  if (next.beat !== transport.beat || !transport.playing) beatStarted = performance.now();
+  const waiting = next.loading >= 0;  // 先読み待ちの間は、再生バーを進めない
+  document.body.classList.toggle("waiting", next.playing && waiting);
+  if (next.beat !== transport.beat || !transport.playing || waiting || transport.loading >= 0) beatStarted = performance.now();
   transport = next;
   const { playing, metronome, beat } = next;
   renderRuler();

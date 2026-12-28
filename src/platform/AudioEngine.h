@@ -1,0 +1,80 @@
+#pragma once
+#include <atomic>
+#include <future>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+#include "../audio/IAudioEngine.h"
+#include "../core/DiskCache.h"
+#include "../core/IErrorLog.h"
+#include "../core/Player.h"
+#include "AudioOutput.h"
+
+namespace dropa::platform {
+
+// 再生と試し聞きを混ぜて、選んだ出力(AudioOutput)へ流す。
+// しばらく何も鳴らさなければ出力を閉じるので、停止中は CPU を使わない。
+class AudioEngine : public IAudioEngine {
+public:
+    // cacheFolder は先読みした音を残す場所。version が違えば、残した音は使わない
+    AudioEngine(IErrorLog& log, std::filesystem::path cacheFolder, std::string version)
+        : log_(log), disk_(std::move(cacheFolder), std::move(version)) {
+        player_.enableLookahead();
+        player_.setDiskCache(&disk_);
+    }
+    ~AudioEngine() override { close(); }
+
+    bool play(double from) override;
+    void stop() override;
+    bool isPlaying() const override { return playing_; }
+    void setBpm(double bpm) override { player_.setBpm(bpm); }
+    std::vector<TrackWave> takeWaves() override { return player_.takeWaves(); }
+    void resetWaves() override { player_.resetWaves(); }
+    bool wavesPending() const override { return player_.wavesPending(); }
+    int loading() const override { return playing_ ? player_.loading() : -1; }
+    bool timedOut() const override { return playing_ && player_.timedOut(); }
+    void setCacheOptions(bool everyTrack, std::uint64_t capBytes, double waitSeconds) override {
+        disk_.configure(everyTrack, capBytes);
+        player_.setWaitSeconds(waitSeconds);
+    }
+    std::uint64_t cacheBytes() override { return disk_.usage(); }
+    void clearCache() override { disk_.clear(); }
+    void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
+    long long beat() const override { return player_.metronome().beat(); }
+    void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
+    void setMix(Mix mix) override { player_.setMix(std::move(mix)); }
+    Levels takeLevels() override { return player_.takeLevels(); }
+    void audition(const PlayNote& note, double seconds, Mix mix) override;
+    AudioStatus setAudio(const AudioConfig& config, bool probe) override;
+    void openAudioPanel() override;
+
+private:
+    bool ensureOutput();  // 開いていなければ開く
+    void close();
+    void run(std::promise<AudioStatus> started);  // 出力のスレッド
+    std::unique_ptr<AudioOutput> open(const AudioConfig& config, AudioStatus& status);
+    void render(float* stereo, int frames);  // 音声のスレッドから
+
+    IErrorLog& log_;
+    DiskCache disk_;  // player_ より先に作り、後に壊す
+    Player player_;
+    Player preview_;  // 試し聞き用(再生の動きを変えないため)
+
+    AudioConfig config_;  // 出力のスレッドが無い間だけ変える
+    AudioStatus status_;
+    std::thread thread_;
+    std::mutex lifeMutex_;                 // alive_ と keepUntil_
+    bool alive_ = false;                   // 出力が開いている
+    unsigned long long keepUntil_ = 0;     // 鳴らしていなくても、ここまでは開けておく
+    std::mutex mixMutex_;                  // player_ / preview_ を鳴らしてよいかの切り替え
+    std::atomic<bool> playing_{false};
+    std::atomic<bool> previewOn_{false};
+    std::atomic<bool> quit_{false};
+    std::atomic<bool> panel_{false};
+    std::vector<float> previewBuffer_;
+    unsigned long long pressed_ = 0;         // 再生を頼まれた時刻
+    std::atomic<long long> soundAfter_{-1};  // そこから音が出るまでのミリ秒(停止する時にログへ)
+};
+
+}  // namespace dropa::platform

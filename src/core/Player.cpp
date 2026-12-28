@@ -19,6 +19,17 @@ void raise(std::atomic<float>& peak, float value) {
 void Player::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
     metronome_.start(sampleRate, from);
+    // 出力の速さが変わったら、先読みした音は作り直す
+    std::map<int, std::vector<PlayNote>> stale;
+    for (const auto& [id, cache] : lookahead_.latest()) {
+        if (cache->rate() != sampleRate) stale[id] = {};
+    }
+    if (!stale.empty()) {
+        for (const auto& [id, cache] : lookahead_.latest()) stale[id] = cache->notes();
+        refresh(std::move(stale), metronome_.bpm());
+        std::lock_guard<std::mutex> lock(mutex_);
+        publishCaches();
+    }
     for (auto& peak : peaks_) peak = 0.0f;
     for (auto& peak : output_) peak = 0.0f;
     for (auto& peak : truePeaks_) peak = 0.0f;
@@ -54,7 +65,165 @@ void Player::start(double sampleRate, double from) {
             track->strip.left = track->strip.toLeft;
             track->strip.right = track->strip.toRight;
         }
+        lookahead_.resume(from);
+        for (auto& [id, track] : registry_) {
+            track->cache = track->next = track->pendingCache;
+            track->old.reset();
+            track->fade = kFade;
+        }
+        tracks_.clear();
+        for (auto& [id, track] : registry_) tracks_.push_back(track.get());
+        tracksChanged_ = false;
     }
+    holding_ = true;
+    fresh_ = true;
+    started_ = false;
+    stalled_ = 0;
+    timedOut_ = false;
+    stalls_ = 0;
+    longestStall_ = 0;
+    loading_ = cacheReady() ? -1 : 0;
+}
+
+// 今の先読みを各トラックへ渡す
+void Player::publishCaches() {
+    const Lookahead::Tracks& latest = lookahead_.latest();
+    for (auto& [id, t] : registry_) {
+        const auto found = latest.find(id);
+        t->pendingCache = found == latest.end() ? nullptr : found->second;
+        if (t->pendingCache) kept_.push_back(t->pendingCache);
+    }
+    // 誰も使わなくなった分は、こちら(画面側)で手放す
+    std::sort(kept_.begin(), kept_.end());
+    kept_.erase(std::unique(kept_.begin(), kept_.end()), kept_.end());
+    kept_.erase(std::remove_if(kept_.begin(), kept_.end(), [](const auto& c) { return c.use_count() == 1; }), kept_.end());
+}
+
+// 上限を超えるトラックと差し込み音源は外して、先読みを作り直す
+void Player::refresh(std::map<int, std::vector<PlayNote>> notes, double bpm) {
+    double bytes = 0.0;
+    for (auto it = notes.begin(); it != notes.end();) {
+        double end = 0.0;
+        for (const PlayNote& n : it->second) end = std::max(end, n.end);
+        const double size = (end + Metronome::kBeatsPerBar) * 60.0 / bpm * sampleRate_ * 2 * sizeof(float);
+        if (instrumentTracks_.count(it->first) || bytes + size > kCacheBytes) {
+            it = notes.erase(it);
+            continue;
+        }
+        bytes += size;
+        ++it;
+    }
+    lookahead_.update(std::move(notes), bpm, sampleRate_, static_cast<double>(metronome_.beat()));
+    pending_ = true;
+}
+
+void Player::setBpm(double bpm) {
+    metronome_.setBpm(bpm);
+    std::map<int, std::vector<PlayNote>> notes;
+    for (const auto& [id, cache] : lookahead_.latest()) {
+        if (cache->bpm() == bpm) return;
+        notes[id] = cache->notes();
+    }
+    if (notes.empty()) return;
+    refresh(std::move(notes), bpm);
+    std::lock_guard<std::mutex> lock(mutex_);
+    publishCaches();
+}
+
+std::vector<TrackWave> Player::takeWaves() {
+    // 作り終えたかは、集める前に見る(見た後に出来た分は、次の回で渡る)
+    bool pending = false;
+    for (const auto& [id, cache] : lookahead_.latest()) pending = pending || !cache->complete();
+    std::vector<TrackWave> waves;
+    for (const auto& [id, cache] : lookahead_.latest()) {
+        const auto [entry, fresh] = sent_.try_emplace(id);
+        auto& sent = entry->second;
+        TrackWave wave{id, cache->bars(), {}};
+        const bool resized = fresh || static_cast<int>(sent.size()) != cache->bars();
+        sent.resize(cache->bars());
+        for (int bar = 0; bar < cache->bars(); ++bar) {
+            std::pair<bool, CachedTrack::Peaks> now{cache->has(bar), nullptr};
+            if (now.first) now.second = cache->peaks(bar);
+            if (now == sent[bar]) continue;
+            sent[bar] = now;
+            wave.set.emplace_back(bar, now.second);
+        }
+        if (resized || !wave.set.empty()) waves.push_back(std::move(wave));
+    }
+    for (auto it = sent_.begin(); it != sent_.end();) {  // 消えたトラック
+        if (lookahead_.latest().count(it->first)) {
+            ++it;
+            continue;
+        }
+        waves.push_back({it->first, 0, {}});
+        it = sent_.erase(it);
+    }
+    pending_ = pending;
+    return waves;
+}
+
+int Player::lookaheadMillis() const {
+    int total = 0;
+    for (const auto& [id, cache] : lookahead_.latest()) total += cache->buildMillis();
+    return total;
+}
+
+// どのトラックも、今の位置の分がそろっていれば true
+bool Player::cacheReady() {
+    const double bpm = metronome_.bpm(), position = metronome_.position();
+    const double end = position + kBlock * bpm / 60.0 / sampleRate_;  // このまとまりで進む先
+    const int need = holding_ ? kLeadBars : 1;
+    int ready = 0, wanted = 0;
+    bool stale = false;
+    lacking_ = nullptr;
+    lackingBars_ = 0;
+    for (Lane* t : tracks_) {
+        // 作り直した音は、今の位置の分が出来てから差し替える(それまでは前の音を鳴らし続ける)
+        if (t->next != t->cache) {
+            const bool alike = t->cache && t->next && t->cache->bpm() == t->next->bpm();
+            if (!alike || t->next->readyCount(t->next->barOf(t->next->frameAt(position)), kLeadBars) == kLeadBars) {
+                t->old = alike ? t->cache : nullptr;
+                t->fade = alike ? 0 : kFade;
+                t->cache = t->next;
+            }
+        }
+        if (!t->cache) continue;
+        stale = stale || t->cache->bpm() != bpm;
+        const int bar = t->cache->barOf(t->cache->frameAt(position));
+        const int span = std::max(need, t->cache->barOf(t->cache->frameAt(end)) - bar + 1);  // 小節の切れ目の手前で止まる
+        const int have = t->cache->readyCount(bar, span);
+        ready += have;
+        wanted += span;
+        if (have < span && (!lacking_ || t->cache->millisPerBar() > lacking_->millisPerBar())) lacking_ = t->cache.get();
+        lackingBars_ += span - have;
+    }
+    holding_ = stale || ready < wanted;
+    if (holding_) loading_ = wanted ? std::min(99, ready * 100 / wanted) : 0;
+    return !holding_;
+}
+
+// 鳴り始めた後に待っている。長すぎる(長くなると分かる)時は、画面側に止めてもらう
+void Player::waited(int frames) {
+    if (!started_ || !lacking_) return;
+    const double limit = waitSeconds_.load();
+    if (stalled_ == 0) {
+        ++stalls_;
+        const double bar = metronome_.position() / Metronome::kBeatsPerBar;
+        stallBar_ = static_cast<int>(bar) + 1;
+        stallTrack_ = lacking_->track();
+        if (lacking_->millisPerBar() * lackingBars_ > limit * 1000.0) timedOut_ = true;
+    }
+    stalled_ += frames;
+    const long long millis = static_cast<long long>(stalled_ * 1000 / sampleRate_);
+    if (millis > longestStall_) longestStall_ = millis;
+    if (stalled_ > limit * sampleRate_) timedOut_ = true;
+}
+
+std::string Player::stallReport() const {
+    if (stalls_ == 0) return {};
+    return "paused " + std::to_string(stalls_.load()) + " times, longest " + std::to_string(longestStall_.load()) +
+           " ms, last at bar " + std::to_string(stallBar_.load()) + " waiting for track " +
+           std::to_string(stallTrack_.load()) + (timedOut_ ? ", stopped" : "");
 }
 
 Player::Lane& Player::lane(int id) {
@@ -72,6 +241,8 @@ Player::Lane& Player::lane(int id) {
 void Player::setNotes(std::vector<PlayNote> notes) {
     std::map<int, std::vector<PlayNote>> byTrack;  // 並びは保たれる
     for (PlayNote& n : notes) byTrack[n.track].push_back(std::move(n));
+    // 先読みする音は裏で作る方へ渡し、再生側の並びは空にする(試し聞きは今まで通り)
+    if (lookaheadOn_) refresh(byTrack, metronome_.bpm());
     std::lock_guard<std::mutex> lock(mutex_);
     for (const auto& [id, list] : byTrack) {
         lane(id);
@@ -79,9 +250,10 @@ void Player::setNotes(std::vector<PlayNote> notes) {
             if (n.sample) retained_.insert(n.sample);
         }
     }
+    publishCaches();
     for (auto& [id, t] : registry_) {
         const auto found = byTrack.find(id);
-        if (found != byTrack.end()) t->notes = std::move(found->second);
+        if (found != byTrack.end() && !t->pendingCache) t->notes = std::move(found->second);
         else t->notes.clear();
         t->notesChanged = true;
     }
@@ -104,6 +276,10 @@ void Player::setMix(Mix mix) {
 void Player::setInstruments(const Instruments& instruments) {
     for (const auto& [id, instrument] : instruments) {
         if (instrument) instrument->prepare(sampleRate_, kBlock);
+    }
+    instrumentTracks_.clear();
+    for (const auto& [id, instrument] : instruments) {
+        if (instrument) instrumentTracks_.insert(id);
     }
     std::lock_guard<std::mutex> lock(mutex_);
     for (const auto& [id, instrument] : instruments) {
@@ -163,6 +339,7 @@ void Player::takePending() {
         mixChanged_ = false;
     }
     for (Lane* t : tracks_) {
+        t->next = t->pendingCache;  // 持ち主は kept_ なので、ここでは解放されない
         const bool newInstrument = t->instrumentChanged;
         if (newInstrument) {
             t->renderer.swapInstrument(t->instrument);
@@ -171,7 +348,9 @@ void Player::takePending() {
         if (newMix || newTracks || newInstrument) {
             aim(*t);
             // 鳴っていないトラックは、なじませずに合わせる(次の音の出だしが欠けないように)
-            if (newInstrument || !t->renderer.sounding()) {
+            // 先読みで鳴っているトラックは、声が無くても鳴っている
+            const bool cached = t->cache != nullptr;
+            if (newInstrument || fresh_ || (!cached && !t->renderer.sounding())) {
                 t->strip.left = t->strip.toLeft;
                 t->strip.right = t->strip.toRight;
             }
@@ -191,6 +370,21 @@ void Player::takePending() {
 void Player::mixTrack(Lane& t, const double* positions, int frames, float* left, float* right) {
     std::array<float, kBlock> dryLeft, dryRight;
     t.renderer.render(positions, frames, dryLeft.data(), dryRight.data());
+    if (t.cache) {
+        for (int i = 0; i < frames; ++i) {
+            float l = 0.0f, r = 0.0f;
+            t.cache->add(t.cache->frameAt(positions[i]), l, r);
+            if (t.old && t.fade < kFade) {
+                float beforeL = 0.0f, beforeR = 0.0f;
+                t.old->add(t.old->frameAt(positions[i]), beforeL, beforeR);
+                const float mix = static_cast<float>(++t.fade) / kFade;
+                l = beforeL + (l - beforeL) * mix;
+                r = beforeR + (r - beforeR) * mix;
+            }
+            dryLeft[i] += l;
+            dryRight[i] += r;
+        }
+    }
     Strip& s = t.strip;
     const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
     float* bus = s.channel >= 0 && s.channel < static_cast<int>(kMeters)
@@ -248,6 +442,15 @@ void Player::render(float* interleaved, int frames, int channels) {
     std::array<double, kBlock> positions;
     while (frames > 0) {
         const int count = std::min(frames, kBlock);
+        if (!cacheReady()) {  // 出来るまで位置を進めずに、無音で待つ
+            waited(frames);
+            std::fill(interleaved, interleaved + static_cast<std::size_t>(frames) * channels, 0.0f);
+            break;
+        }
+        loading_ = -1;
+        fresh_ = false;
+        started_ = true;
+        stalled_ = 0;
         for (int i = 0; i < count; ++i) {
             positions[i] = metronome_.position();
             mixLeft[i] = mixRight[i] = 0.0f;

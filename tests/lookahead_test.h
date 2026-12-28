@@ -1,0 +1,198 @@
+#pragma once
+// 先読み: キャッシュで鳴らした音が、その場で作った音と同じことを確かめる
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <thread>
+#include <vector>
+
+#include "../src/core/DiskCache.h"
+#include "../src/core/Drums.h"
+#include "../src/core/Player.h"
+
+namespace lookahead_test {
+
+inline std::vector<dropa::PlayNote> song(int track) {
+    std::vector<dropa::PlayNote> notes;
+    for (int beat = 0; beat < 32; ++beat) {
+        dropa::PlayNote drum{beat * 1.0, beat + 0.25, beat % 4 == 0 ? 49 : beat % 2 ? 38 : 36, track};
+        drum.sample = dropa::drums::builtin(drum.pitch);
+        notes.push_back(drum);
+        if (beat % 8 == 3) notes.push_back({beat + 0.5, beat + 2.5, 60, track});  // 小節をまたぐ仮の音
+    }
+    return notes;
+}
+
+// seconds 秒ぶん鳴らして返す。cached なら track 7 を先読みで鳴らす
+inline std::vector<float> play(const std::vector<dropa::PlayNote>& notes, bool cached, double bpm, double from,
+                               double seconds) {
+    dropa::Player player;
+    player.metronome().setClickEnabled(false);
+    player.setBpm(bpm);
+    if (cached) player.enableLookahead();
+    player.setNotes(notes);
+    player.setMix({{{7, 0.8f, 0.6f}}, 1.0f});
+    player.start(48000.0, from);
+    player.waitLookahead();
+    std::vector<float> out(static_cast<std::size_t>(seconds * 48000) * 2);
+    player.render(out.data(), static_cast<int>(out.size() / 2), 2);
+    return out;
+}
+
+inline double difference(const std::vector<float>& a, const std::vector<float>& b) {
+    double worst = 0.0;
+    for (std::size_t i = 0; i < a.size(); ++i) worst = (std::max)(worst, static_cast<double>(std::abs(a[i] - b[i])));
+    return worst;
+}
+
+// ディスクに残して読み直した音は同じ。壊れていたら作り直し、上限を超えたら消す
+template <class Check>
+void disk(Check check) {
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::temp_directory_path() / "dropa-cache-test";
+    fs::remove_all(folder);
+    dropa::DiskCache store(folder, "test");
+    store.configure(true, 1ull << 30);
+    const auto notes = song(7);
+    const auto build = [&](dropa::Lookahead& lookahead) {
+        lookahead.setStore(&store, 0);
+        auto cache = lookahead.update({{7, notes}}, 120.0, 48000.0, 0.0).at(7);
+        lookahead.wait();
+        return cache;
+    };
+    const auto sound = [](const dropa::CachedTrack& cache) {
+        std::vector<float> out(48000 * 8 * 2);
+        for (std::size_t i = 0; i < out.size(); i += 2) cache.add(static_cast<long long>(i / 2), out[i], out[i + 1]);
+        return out;
+    };
+    dropa::Lookahead first, second, third;
+    const auto made = build(first);
+    check(made->saved() && store.usage() > 0, "finished cache is written to disk");
+    const auto loaded = build(second);
+    check(loaded->complete() && loaded->buildMillis() == 0 && difference(sound(*made), sound(*loaded)) == 0.0,
+          "loaded cache sounds the same without rebuilding");
+    for (const auto& entry : fs::directory_iterator(folder)) fs::resize_file(entry.path(), 100);
+    const auto rebuilt = build(third);
+    check(rebuilt->complete() && difference(sound(*made), sound(*rebuilt)) == 0.0, "broken file is rebuilt");
+    check(store.key(*made) != store.key(dropa::CachedTrack(7, 121.0, 48000.0, notes)), "tempo changes the name");
+    store.configure(true, 0);
+    check(store.usage() == 0, "files over the limit are removed");
+    store.configure(false, 1ull << 30);
+    dropa::Lookahead fourth;
+    build(fourth);
+    check(store.usage() == 0, "light tracks stay off the disk");
+    fs::remove_all(folder);
+}
+
+// 鳴っている途中で音の準備が止まったら、待った後に知らせる
+template <class Check>
+void stall(Check check) {
+    std::vector<dropa::PlayNote> notes;
+    for (int beat = 0; beat < 4000; ++beat) {
+        dropa::PlayNote note{beat * 1.0, beat + 0.9, 36, 7};
+        note.bass808 = true;
+        notes.push_back(note);
+    }
+    dropa::Player player;
+    player.enableLookahead();
+    player.setWaitSeconds(1.0);
+    player.setNotes(notes);
+    player.start(48000.0, 0.0);
+    std::vector<float> block(256 * 2);
+    for (int i = 0; i < 10000 && player.metronome().position() == 0.0; ++i) {
+        player.render(block.data(), 256, 2);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    player.cancelLookahead();  // 作るのが止まった状態にする
+    bool early = player.timedOut();
+    double before = -1.0;
+    while (player.metronome().position() != before) {
+        before = player.metronome().position();
+        player.render(block.data(), 256, 2);
+    }
+    for (int i = 0; i < 48000 * 2 / 256; ++i) player.render(block.data(), 256, 2);
+    const double bars = before / 4.0;
+    check(!early && player.timedOut() && !player.stallReport().empty(), "a long wait asks to stop");
+    check(std::ceil(bars) - bars < 0.01, "pauses just before the bar line");
+}
+
+template <class Check>
+void run(Check check) {
+    const auto notes = song(7);
+    const auto live = play(notes, false, 120.0, 0.0, 8.0);
+    check(difference(live, play(notes, true, 120.0, 0.0, 8.0)) < 1e-6, "cached playback sounds the same");
+    // 途中の小節から: 前の小節から続く余韻も入っている
+    const auto middle = play(notes, true, 120.0, 8.0, 4.0);
+    const std::vector<float> expected(live.begin() + 4 * 48000 * 2, live.begin() + 8 * 48000 * 2);
+    check(difference(expected, middle) < 1e-6, "cache from the middle keeps earlier tails");
+
+    dropa::Lookahead lookahead;
+    const auto first = lookahead.update({{7, notes}, {8, song(8)}}, 120.0, 48000.0, 20.0).at(7);
+    lookahead.wait();
+    check(first->complete() && lookahead.update({{7, notes}}, 120.0, 48000.0, 0.0).at(7) == first,
+          "unchanged notes keep the cache");
+    auto edited = notes;
+    edited.back().velocity = 0.3f;
+    const auto second = lookahead.update({{7, edited}}, 120.0, 48000.0, 0.0).at(7);
+    check(second != first && second->has(0) && second->has(6), "bars before an edit are kept");
+    lookahead.wait();
+    check(second->complete() && second->peaks(0) && (*second->peaks(0))[0] > 0, "edited bars and their peaks are rebuilt");
+
+    // 波形は、変わった分だけ渡る
+    dropa::Player waves;
+    waves.enableLookahead();
+    waves.setNotes(notes);
+    waves.waitLookahead();
+    const auto all = waves.takeWaves();
+    check(all.size() == 1 && static_cast<int>(all[0].set.size()) == all[0].bars && waves.takeWaves().empty() &&
+              !waves.wavesPending(), "every built bar is sent once");
+    waves.setNotes(edited);
+    waves.waitLookahead();
+    const auto changes = waves.takeWaves();
+    check(changes.size() == 1 && static_cast<int>(changes[0].set.size()) < changes[0].bars, "only changed bars are sent");
+    waves.setNotes({});
+    const auto gone = waves.takeWaves();
+    check(gone.size() == 1 && gone[0].bars == 0, "a silent track clears its wave");
+
+    // 再生中の打ち替え: 作り直した音に替わっても、止まらず鳴り続ける
+    dropa::Player player;
+    player.metronome().setClickEnabled(false);
+    player.enableLookahead();
+    player.setNotes(notes);
+    player.setMix({{{7, 0.8f, 0.6f}}, 1.0f});
+    player.start(48000.0, 0.0);
+    player.waitLookahead();
+    std::vector<float> out(48000 * 2);
+    player.render(out.data(), 48000, 2);
+    player.setNotes(edited);
+    player.render(out.data(), 48000, 2);
+    player.waitLookahead();
+    player.render(out.data(), 48000, 2);
+    const std::vector<float> third(live.begin() + 2 * 48000 * 2, live.begin() + 3 * 48000 * 2);
+    check(player.loading() < 0 && difference(third, out) < 1e-6, "playback goes on across an edit");
+    disk(check);
+    stall(check);
+}
+
+}  // namespace lookahead_test
+
+namespace lookahead_test {
+// 出力の速さが変わったら、先読みした音を作り直す
+template <class Check>
+void rateChange(Check check) {
+    dropa::Player player;
+    player.enableLookahead();
+    player.setNotes(song(7));
+    player.waitLookahead();
+    player.start(44100);
+    player.waitLookahead();
+    std::vector<float> block(2 * 4410, 0.0f);
+    float peak = 0.0f;
+    for (int i = 0; i < 10; ++i) {
+        player.render(block.data(), 4410, 2);
+        for (const float v : block) peak = std::fmax(peak, std::fabs(v));
+    }
+    check(player.loading() < 0 && peak > 0.05f, "lookahead follows a new output rate");
+}
+}  // namespace lookahead_test

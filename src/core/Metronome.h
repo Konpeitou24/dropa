@@ -13,6 +13,7 @@ public:
     void render(float* interleaved, int frames, int channels);
 
     void setBpm(double bpm) { bpm_ = bpm; }                  // 再生中でも変えられる
+    double bpm() const { return bpm_; }
     void setClickEnabled(bool enabled) { click_ = enabled; }
     long long beat() const { return beat_; }                 // 今の拍(0始まり)
     double position() const { return position_; }            // 次に作る音の位置(拍)

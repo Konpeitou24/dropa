@@ -66,4 +66,9 @@ VST is a trademark of Steinberg Media Technologies GmbH.
 ## License
 Copyright (C) 2026 Konpeitou
 
-Dropa is licensed under the [GNU General Public License v3.0](LICENSE).
+Dropa is licensed under the [GNU General Public License v3.0](LICENSE), with an
+[additional permission](LICENSE-EXCEPTION) to combine it with the WebView2 SDK.
+Third-party notices are in [ui/licenses.txt](ui/licenses.txt).
+
+ASIO support uses the [ASIO SDK](https://github.com/audiosdk/asio) under GPL-3.0.
+ASIO is a trademark of Steinberg Media Technologies GmbH.

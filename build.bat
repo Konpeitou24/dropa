@@ -5,6 +5,8 @@ rem Folders named Dropa-xxx build Dropa-xxx.exe, so two working copies do not cl
 set "APP=Dropa"
 for %%i in ("%~dp0.") do set "FOLDER=%%~nxi"
 if /i "%FOLDER:~0,6%"=="Dropa-" set "APP=%FOLDER%"
+rem %1 inside "call :build" is the label's own argument, so keep the script argument here
+set "MODE=%~1"
 echo Building Dropa... (first time takes a few minutes)
 call :build > build.log 2>&1
 set "RESULT=%ERRORLEVEL%"
@@ -47,26 +49,39 @@ if not exist "%VST%\base\funknown.h" (
   if exist third_party\vst3.zip del third_party\vst3.zip
 )
 
+rem ASIO SDK (GPL-3.0), pinned to one commit
+set "ASIO=third_party\asio"
+if not exist "%ASIO%\common\iasiodrv.h" (
+  if not exist "%ASIO%" mkdir "%ASIO%"
+  curl -L --fail -o third_party\asio.zip https://github.com/audiosdk/asio/archive/496a0765b8bb9c26f764f22f9a9712a937177db2.zip || exit /b 1
+  tar -xf third_party\asio.zip -C "%ASIO%" --strip-components=1 || exit /b 1
+  del third_party\asio.zip
+)
+
 if not exist bin mkdir bin
 if not exist obj mkdir obj
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
 call :compile 25 src\core\Metronome.cpp || exit /b 1
 call :compile 26 src\core\Player.cpp || exit /b 1
+call :compile 27 src\core\Lookahead.cpp || exit /b 1
+call :compile 27 src\core\DiskCache.cpp || exit /b 1
 call :compile 27 src\core\TrackRenderer.cpp || exit /b 1
 call :compile 28 src\core\Schedule.cpp || exit /b 1
 call :compile 30 src\core\Project.cpp || exit /b 1
 call :compile 32 src\core\Drums.cpp || exit /b 1
+call :compile 32 src\core\PadShape.cpp || exit /b 1
 call :compile 33 src\core\PluginCatalog.cpp || exit /b 1
 call :compile 35 src\core\ProjectArchive.cpp || exit /b 1
 call :compile 40 src\core\ProjectStore.cpp || exit /b 1
 call :compile 50 src\core\FolderBrowser.cpp || exit /b 1
 call :compile 55 src\viewmodel\MainViewModel.cpp || exit /b 1
 call :compile 55 src\viewmodel\Commands.cpp || exit /b 1
+call :compile 55 src\viewmodel\PadCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\TrackCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\Publish.cpp || exit /b 1
 call :compile 55 src\viewmodel\Playback.cpp || exit /b 1
@@ -81,15 +96,30 @@ call :compile 80 src\platform\Places.cpp || exit /b 1
 call :compile 85 src\view\WebViewHost.cpp || exit /b 1
 call :compile 90 src\view\WindowFrame.cpp || exit /b 1
 call :compile 91 src\view\PanelWindow.cpp || exit /b 1
-call :compile 92 src\platform\WasapiEngine.cpp || exit /b 1
+call :compile 92 src\platform\AudioEngine.cpp || exit /b 1
+call :compile 92 src\platform\WasapiOutput.cpp || exit /b 1
+call :progress 92 "Compiling AsioOutput"
+cl %CPPFLAGS% /I"%ASIO%\common" src\platform\AsioOutput.cpp || exit /b 1
 
 call :progress 93 "Linking"
+rem Close the running Dropa (it saves first) so the exe can be replaced. taskkill could miss the main window
+if "%MODE%"=="watch" call :close_app
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
-link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\WasapiEngine.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
+link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\AsioOutput.obj obj\app.res %CORE% "%WV%\build\native\x64\WebView2LoaderStatic.lib" user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
+rem License texts go with the program (the screen also reads the GPL from ui)
+copy /y LICENSE bin\ui\gpl.txt >nul || exit /b 1
+copy /y LICENSE bin\LICENSE.txt >nul || exit /b 1
+copy /y LICENSE-EXCEPTION bin\LICENSE-EXCEPTION.txt >nul || exit /b 1
+copy /y ui\licenses.txt bin\THIRD-PARTY-LICENSES.txt >nul || exit /b 1
 call :progress 100 "Done"
 echo BUILD OK
+exit /b 0
+
+:close_app
+cl /nologo /utf-8 /O2 /MT /EHsc /DUNICODE /D_UNICODE /Fo"obj\\" /Fe"obj\closeapp.exe" src\tools\closeapp.cpp user32.lib || exit /b 0
+obj\closeapp.exe "bin\%APP%.exe"
 exit /b 0
 
 :compile

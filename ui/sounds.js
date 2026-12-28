@@ -1,18 +1,19 @@
 "use strict";
 
-// 音源の切り替え。トラックの行と鍵盤の上には、今の音源を出すボタンを1つだけ置く。
-// 押すと下のパネルが一覧になる(ポップアップにしない。鍵盤を開いていなくても選べる)。
-// 音源(音の出どころ)と、トラックの種類(楽器 / ドラムサンプラー)は分けて扱う
-//   pitch: 選んだ時に鳴らして聴かせる高さ
+// 音源とサンプラーの選択。トラックの行の右端と鍵盤の上に「音源」「サンプラー」の2つのボタンを置き、
+// 押すと画面の右端にツリーが出る(鍵盤は隠さない。ポップアップにしない)。
+//   category: 音源のツリーの分類。sampler: サンプラー側に出すもの。
+//   retired: 新しくは選べない(前に作ったプロジェクトは、そのまま鳴らして表示する)
+const kCategories = ["synth", "guitar", "keyboard", "bass", "drums", "other"];
 const kSounds = [
-  { key: "synth", icon: "sound", pitch: 60,
+  { key: "synth", icon: "sound", pitch: 60, category: "synth",
     is: (track) => !track.drum && !track.bass808, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
-  { key: "808", icon: "bass", pitch: 36,
-    is: (track) => !track.drum && !!track.bass808, use: (track) => send({ type: "setBass808", id: track.id, bass808: true }) },
-  { key: "drum", icon: "drum", pitch: 36, kind: true,
+  { key: "808", icon: "bass", retired: true,
+    is: (track) => !track.drum && !!track.bass808 },
+  { key: "drum", icon: "drum", art: "art-drum-sampler", pitch: 36, sampler: true,
     is: (track) => !!track.drum, use: (track) => setDrum(track, true) },
 ];
-const soundOf = (track) => kSounds.find((sound) => sound.is(track)).key;
+const soundOf = (track) => kSounds.find((sound) => sound.is(track));
 
 function chooseSound(trackId, key) {
   const track = trackOf(trackId), sound = kSounds.find((other) => other.key === key);
@@ -21,7 +22,7 @@ function chooseSound(trackId, key) {
   audition(sound.pitch, track);  // C++ は届いた順に処理するので、切り替えた後の音で鳴る
 }
 
-// 今の音源を出すボタン
+// 音源ボタンは1つ。今の音の絵を出し、何を選んでいるかはツールチップで分かる
 function soundSwitch(trackId) {
   const node = element("div", "sound-switch");
   const button = element("button");
@@ -34,32 +35,35 @@ function soundSwitch(trackId) {
 
 function showSound(node, track) {
   node.track = track.id;
-  const button = node.firstChild, key = soundOf(track);
+  const button = node.firstChild, sound = soundOf(track);
   button.setAttribute("aria-expanded", String(sourceTrack === track.id));
-  if (button.dataset.sound === key) return;
-  button.dataset.sound = key;
-  button.title = `${t("sound.tip")}: ${t(`sound.${key}`)}`;
+  if (button.dataset.sound === sound.key) return;
+  button.dataset.sound = sound.key;
+  button.title = `${t("sources.sound")}: ${t(`sound.${sound.key}`)}`;
   button.setAttribute("aria-label", button.title);
-  button.replaceChildren(icon(kSounds.find((sound) => sound.key === key).icon), element("span", "", t(`sound.${key}`)));
+  button.replaceChildren(icon(sound.icon), element("span", "", t("sources.sound")));
 }
 
-// ---- 音源の一覧 ----
-let sourceTrack = null;  // 一覧を出している相手のトラック。null は閉じている
+// ---- 右端のツリー ----
+let sourceTrack = null;  // ツリーを出している相手のトラック。null は閉じている
+let sourceMode = "sound";
 let sourceFilter = "all";
+const sourceFolded = new Set(load("sourceFolded", []));
 const sourcesOpen = () => sourceTrack !== null;
 
+// 開いた時は、そのトラックが今使っている側のタブを出す
 function toggleSources(id) {
   if (sourceTrack === id) return closeSources();
   const wasClosed = !sourcesOpen();
   sourceTrack = id;
+  sourceMode = trackOf(id)?.drum ? "sampler" : "sound";
   selectTrack(id);
   if (rollOpen() && focus && focus.track !== id) moveFocus(id);
-  $("editor").classList.add("choosing");
   $("sources").hidden = false;
   if (wasClosed) {
     $("sources-search").value = "";
     if (!pluginScan) send({ type: "scanPlugins", folders: pluginFolders });
-    animate($("sources"), [{ opacity: 0, translate: "0 1.5rem" }, { opacity: 1, translate: "0 0" }], 160);
+    animate($("sources"), [{ opacity: 0, translate: "1.5rem 0" }, { opacity: 1, translate: "0 0" }], 140);
   }
   renderSources();
 }
@@ -67,7 +71,6 @@ function toggleSources(id) {
 function closeSources() {
   if (!sourcesOpen()) return;
   sourceTrack = null;
-  $("editor").classList.remove("choosing");
   $("sources").hidden = true;
   showSoundButtons();
 }
@@ -79,24 +82,76 @@ function showSoundButtons() {
   }
 }
 
-// 一覧の1枚。お気に入りは環境のプラグインと同じ記録(内蔵は "builtin:…")
-function sourceCard({ id, name, note, iconName, picked, run }) {
-  const card = element("li", picked ? "picked" : "");
+// ツリーの1行。お気に入りは環境のプラグインと同じ記録(内蔵は "builtin:…")
+function sourceLeaf({ id, name, note, iconName, picked, run }) {
+  const leaf = element("li", picked ? "leaf picked" : "leaf");
   const pick = element("button", "pick");
   pick.type = "button";
   pick.disabled = !run;
+  pick.title = note ? `${name} / ${note}` : name;
   pick.setAttribute("aria-pressed", String(!!picked));
-  const text = element("span", "what");
-  text.append(element("b", "", name), element("small", "", note));
-  pick.append(icon(iconName), text);
+  pick.append(icon(iconName), element("b", "", name), element("small", "", note ?? ""));
   if (run) pick.addEventListener("click", run);
+  leaf.append(pick, sourceStar(id));
+  return leaf;
+}
+
+// サンプラー1台。空きが広いので、本体の絵をそのまま見出しにする
+function samplerCard({ id, name, art, picked, run }) {
+  const card = element("li", picked ? "sampler-card picked" : "sampler-card");
+  const pick = element("button", "card-pick");
+  pick.type = "button";
+  pick.setAttribute("aria-pressed", String(!!picked));
+  const picture = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  picture.setAttribute("viewBox", "0 0 240 150");
+  picture.setAttribute("class", "art");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#${art}`);
+  picture.append(use);
+  pick.append(picture, element("b", "", name));
+  pick.addEventListener("click", run);
+  card.append(pick, sourceStar(id));
+  if (picked) {
+    const open = element("button", "card-open");
+    open.type = "button";
+    open.append(icon("panel"), element("span", "", t("sources.openPanel")));
+    open.addEventListener("click", () => { const id = sourceTrack; closeSources(); openDrumPanel(id); });
+    card.append(open);
+  }
+  return card;
+}
+
+function sourceStar(id) {
   const star = iconButton("star", "star", "plugins.star", () => {
     toggleMark(pluginFavorites, "pluginFavorites", id);
     renderSources();
   });
   star.setAttribute("aria-pressed", String(pluginFavorites.has(id)));
-  card.append(pick, star);
-  return card;
+  return star;
+}
+
+// 分類1つ。開き閉じは覚える。探している間は、見つかったものを必ず開いて見せる
+function sourceBranch(category, leaves, searching) {
+  const branch = element("li", leaves.length ? "branch" : "branch empty");
+  const open = leaves.length > 0 && (searching || !sourceFolded.has(category));
+  const header = element("button", "fold");
+  header.type = "button";
+  header.dataset.category = category;
+  header.disabled = !leaves.length;
+  header.setAttribute("aria-expanded", String(open));
+  header.append(icon("chevron"), element("b", "", t(`category.${category}`)), element("small", "", leaves.length ? String(leaves.length) : ""));
+  header.addEventListener("click", () => {
+    if (!sourceFolded.delete(category)) sourceFolded.add(category);
+    store("sourceFolded", [...sourceFolded]);
+    renderSources();
+  });
+  branch.append(header);
+  if (open) {
+    const list = element("ul");
+    list.append(...leaves);
+    branch.append(list);
+  }
+  return branch;
 }
 
 function renderSources() {
@@ -104,38 +159,53 @@ function renderSources() {
   const track = trackOf(sourceTrack);
   if (!track) return closeSources();
   showSoundButtons();
+  const sampler = sourceMode === "sampler";
   $("sources-name").textContent = trackName(track);
+  for (const tab of $("sources-tabs").children) tab.setAttribute("aria-selected", String(tab.dataset.mode === sourceMode));
   $("sources").dataset.color = (track.id - 1) % 6;
-  for (const button of $("sources-kind").children) {
-    button.setAttribute("aria-pressed", String((button.dataset.kind === "drum") === !!track.drum));
-  }
+  $("sources-tools").hidden = sampler;
   for (const button of $("sources-filter").children) {
     button.setAttribute("aria-pressed", String(button.dataset.filter === sourceFilter));
   }
-  const query = $("sources-search").value.trim().toLowerCase();
-  const fits = (id, name) => name.toLowerCase().includes(query) && (sourceFilter === "all" || pluginFavorites.has(id));
-  const builtin = kSounds.filter((sound) => !sound.kind && fits(`builtin:${sound.key}`, t(`sound.${sound.key}`)))
-    .map((sound) => sourceCard({ id: `builtin:${sound.key}`, name: t(`sound.${sound.key}`), note: t("sources.builtin"),
-      iconName: sound.icon, picked: sound.is(track), run: () => chooseSound(track.id, sound.key) }));
-  // VST3 は一覧に並べるだけ。読み込みは音の処理の側ができてから
-  const plugins = (pluginScan?.plugins ?? []).filter((p) => !pluginHidden.has(p.path) && fits(p.path, p.name))
-    .map((p) => sourceCard({ id: p.path, name: p.name, note: t("sources.notYet"), iconName: "panel" }));
-  $("sources-list").replaceChildren(...builtin, ...plugins);
-  const empty = !builtin.length && !plugins.length;
-  $("sources-empty").hidden = !empty && !!pluginScan;
-  $("sources-empty").textContent = t(!pluginScan ? "plugins.scanning" : "plugins.noMatch");
+  const query = sampler ? "" : $("sources-search").value.trim().toLowerCase();
+  const favorites = !sampler && sourceFilter === "favorite";
+  const fits = (id, name) => name.toLowerCase().includes(query) && (!favorites || pluginFavorites.has(id));
+  const builtin = (sound) => sourceLeaf({ id: `builtin:${sound.key}`, name: t(`sound.${sound.key}`), note: t("sources.builtin"),
+    iconName: sound.icon, picked: sound.is(track), run: () => chooseSound(track.id, sound.key) });
+  const leavesOf = (category) => kSounds.filter((s) => s.category === category && fits(`builtin:${s.key}`, t(`sound.${s.key}`))).map(builtin);
+
+  let nodes;
+  if (sampler) {
+    nodes = kSounds.filter((s) => s.sampler).map((s) => samplerCard({ id: `builtin:${s.key}`, name: t(`sound.${s.key}`),
+      art: s.art, picked: s.is(track), run: () => chooseSound(track.id, s.key) }));
+  } else {
+    // VST3 は並べるだけ(読み込みは音の処理の側ができてから)。分類の情報がまだ無いので Other に入れる
+    const plugins = (pluginScan?.plugins ?? []).filter((p) => !pluginHidden.has(p.path) && fits(p.path, p.name))
+      .map((p) => sourceLeaf({ id: p.path, name: p.name, note: t("sources.notYet"), iconName: "panel" }));
+    nodes = kCategories.map((category) => sourceBranch(category,
+      category === "other" ? [...leavesOf(category), ...plugins] : leavesOf(category), query !== "" || favorites));
+  }
+  $("sources-list").replaceChildren(...nodes);
+  $("sources-empty").hidden = sampler || !!pluginScan;
+  $("sources-empty").textContent = t("plugins.scanning");
 }
 
-for (const button of $("sources-kind").children) {
-  button.addEventListener("click", () => {
-    const track = trackOf(sourceTrack);
-    if (!track) return;
-    if (button.dataset.kind === "drum") return chooseSound(track.id, "drum");
-    if (track.drum) chooseSound(track.id, track.bass808 ? "808" : "synth");
+for (const tab of $("sources-tabs").children) {
+  tab.addEventListener("click", () => {
+    sourceMode = tab.dataset.mode;
+    renderSources();
   });
 }
 for (const button of $("sources-filter").children) {
   button.addEventListener("click", () => { sourceFilter = button.dataset.filter; renderSources(); });
 }
+// 他の場所を押したら閉じる。中ボタン(画面の移動)では閉じない
+document.addEventListener("pointerdown", (event) => {
+  if (!sourcesOpen() || event.button === 1 || !(event.target instanceof Element)) return;
+  if (event.target.closest("#sources, .sound-switch")) return;
+  closeSources();
+  // 閉じるための左クリックで、ノートを置いてしまわない
+  if (event.button === 0 && event.target.closest("#grid")) event.stopPropagation();
+}, true);
 $("sources-search").addEventListener("input", renderSources);
 $("sources-close").addEventListener("click", closeSources);

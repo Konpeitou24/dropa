@@ -49,7 +49,7 @@
   .track[data-color="4"], #roll[data-color="4"], #sources[data-color="4"] { --tc: #7fc29b; }
   .track[data-color="5"], #roll[data-color="5"], #sources[data-color="5"] { --tc: #d68fae; }
   .track-head {
-    display: grid; grid-template-columns: 1.5rem auto auto 1fr auto auto; grid-template-rows: 1fr 1fr;
+    display: grid; grid-template-columns: 1.5rem auto auto minmax(max-content, 1fr) auto auto; grid-template-rows: 1fr 1fr;
     column-gap: 0.3rem; align-items: center; padding: 0.25rem 0.5rem 0.35rem 0;
     border-radius: 0; border-left: 3px solid var(--tc, var(--text));
   }
@@ -64,7 +64,7 @@
   .ms.mute { grid-column: 2; } .ms.solo { grid-column: 3; }
   .ms.mute[aria-pressed="true"] { background: #d98f6b; border-color: #d98f6b; color: #141518; }
   .ms.solo[aria-pressed="true"] { background: #ffd84d; border-color: #ffd84d; }
-  .track .vol { grid-area: 2 / 5 / 3 / 7; justify-self: end; font-family: var(--mono); opacity: 0.6; }
+  .track .vol { grid-area: 2 / 4; justify-self: end; font-family: var(--mono); opacity: 0.6; }
   .track .peek { grid-area: 1 / 5 / 2 / 6; }
   .track .remove { grid-area: 1 / 6 / 2 / 7; }
   .track:not(:hover):not(.selected):not(:focus-within) :is(.peek[aria-pressed="false"], .remove) { visibility: hidden; }
@@ -72,6 +72,7 @@
   .track.selected .track-head { background: #262a31; }
   .track.selected .lane { background: #1c1f25; }
   .lane .mini { background: var(--tc); }
+  .track-wave { color: #fff; }
   .focus { border-radius: 2px; }
 
   /* マスター */

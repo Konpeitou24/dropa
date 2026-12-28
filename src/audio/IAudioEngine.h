@@ -1,6 +1,8 @@
 #pragma once
+#include <cstdint>
 #include <vector>
 
+#include "../core/AudioConfig.h"
 #include "../core/Player.h"
 #include "../core/Schedule.h"
 
@@ -19,6 +21,18 @@ public:
     virtual void setNotes(std::vector<PlayNote> notes) = 0;  // 鳴らす音。再生中でも差し替えられる
     virtual void setMix(Mix mix) = 0;                      // 音量など。再生中でも差し替えられる
     virtual Levels takeLevels() = 0;                        // メーター用
+    virtual std::vector<TrackWave> takeWaves() { return {}; }  // 先読みできた波形の、変わった分
+    virtual void resetWaves() {}                              // 次は全部渡し直す
+    virtual bool wavesPending() const { return false; }       // まだ作っている途中
+    virtual int loading() const { return -1; }              // 先読み待ちなら 0〜99
+    virtual bool timedOut() const { return false; }           // 再生中に音の準備が間に合わなくなった
+    // 先読みの設定: everyTrack = 速さ優先、capBytes = ディスクの上限、waitSeconds = 再生中に待てる長さ
+    virtual void setCacheOptions(bool, std::uint64_t, double) {}
+    virtual std::uint64_t cacheBytes() { return 0; }  // ディスクで使っている大きさ
+    virtual void clearCache() {}
+    // 出力の方式や機器を変える。probe なら実際に開いて、選べるものと結果を返す。再生は止まる
+    virtual AudioStatus setAudio(const AudioConfig&, bool /*probe*/) { return {}; }
+    virtual void openAudioPanel() {}  // 機器の設定画面
     // 打ち込み中の試し聞き。再生の有無に関係なく、seconds 秒だけ押さえて鳴らす
     virtual void audition(const PlayNote& note, double seconds, Mix mix) = 0;
 };

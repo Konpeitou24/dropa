@@ -32,6 +32,8 @@ public:
     bool closeProject();  // 保存してから閉じる。保存できなければ閉じない
     void discardProject();
 
+    bool busy() const { return playing_ || audio_.wavesPending(); }  // tick を呼び続ける必要がある
+
     bool isPlaying() const { return playing_; }
     void tick();  // 再生中に定期的に呼んで、位置を画面へ送る
 
@@ -47,7 +49,7 @@ private:
     void addTrack();
     void removeTrack(int id);
     void moveTrack(int id, int to);
-    void setBpm(double bpm);
+    void setBpm(double bpm, bool commit = true);
     void renameTrack(int id, const std::string& name);
     void setNotes(const nlohmann::json& request);
     void setRanges(const nlohmann::json& request);
@@ -58,6 +60,11 @@ private:
     void setTranspose(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);
+    void setPadKnobs(const nlohmann::json& request);
+    void setResonator(const nlohmann::json& request);
+    void setSwing(const nlohmann::json& request);
+    void tuned(bool moved, bool commit);  // 回している途中は音だけ追い、離した時に確定する
+    void publishPadWave(const nlohmann::json& request);
     void renamePad(const nlohmann::json& request);
     void removePad(const nlohmann::json& request);
     void splitDrums(const nlohmann::json& request);
@@ -67,6 +74,13 @@ private:
     void placeStrips(const nlohmann::json& request);
     void mixChanged(bool commit);  // 引いている間は音だけ、離したら確定する
     void publishMeters();
+    void publishWaves();
+    void setCache(const nlohmann::json& request);
+    void publishCacheUsage();
+    void setAudio(const nlohmann::json& request);
+    void testSound();  // 出力の確認に、短い音を1つ鳴らす
+    void loadAudio();  // 開いた曲の音を先に作り始める
+    void resendWaves() { audio_.resetWaves(); }  // 画面を読み直した時
     void changed();  // 曲を変えた後: 履歴に残して反映する
     void apply();    // 保存の予約、音と画面の更新
     void restore(std::optional<Project> project);
@@ -90,6 +104,7 @@ private:
     double startBeat_ = 0.0;  // 停止中の再生位置
     bool metronome_ = true;
     long long sentBeat_ = -1;
+    int sentLoading_ = -1;
     std::vector<Place> places_;
     std::vector<std::filesystem::path> pluginFolders_;  // VST3 の標準の置き場所
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
@@ -97,6 +112,7 @@ private:
     std::optional<Project> project_;
     History history_;
     bool dirty_ = false;
+    bool live_ = false;  // つまみを回している途中の値が、まだ履歴に入っていない
     bool saveFailed_ = false;
     int sampleCount_ = 0;  // 読み込んだ音の名前が重ならないようにする
 };

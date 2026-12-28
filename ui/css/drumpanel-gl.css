@@ -1,0 +1,6 @@
+/* ---- GPU で面を描ける時: 部品の形と影は canvas に任せ、ここでは文字とアイコンだけを残す ---- */
+#drum-panel > .drum-face { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+#drum-panel.gl { background: #141210; }
+#drum-panel.gl .drum-tray, #drum-panel.gl .drum-jack, #drum-panel.gl .drum-pad, #drum-panel.gl .drum-pad.black, #drum-panel.gl .drum-empty { background: none; }
+#drum-panel.gl .drum-jack .drum-icon { visibility: hidden; }
+#drum-panel.gl .drum-pad.dropping { background: #ff7a2a; }

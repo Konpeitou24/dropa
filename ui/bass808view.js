@@ -2,7 +2,7 @@
 
 // DR-808 の筐体。立体は bass808shader.js が描き、ここは表面の印字と操作を受け持つ。
 // 中の表記は、実機と同じく英語。曲のことは知らず、操作は host に伝えるだけ
-//   host: change(index, value) / preview() / test() / close()
+//   host: change(index, value, commit) / preview() / test() / close()
 function createBassView(host) {
   const bassPanel = { node: null, values: bassKnobs.map((knob) => knob.initial),
     renderer: null, print: null, lcd: "", press: 0, led: 0, ledOff: 0, frame: 0, regions: [] };
@@ -43,11 +43,6 @@ function createBassView(host) {
     words("DR-808", -128, -112, "800 17px 'Segoe UI', sans-serif", "#e4e6ea", "left", 2);
     words("BASS SYNTHESIZER", -128, -95, "600 9px 'Segoe UI', sans-serif", "#a3a7b0", "left", 1.6);
     words(bassPanel.lcd, 150, -105, "700 17px Consolas, monospace", "#6dffac", "center", 1);
-    g.strokeStyle = "#c9ccd3";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(303, -112); g.lineTo(315, -100); g.moveTo(315, -112); g.lineTo(303, -100);
-    g.stroke();
     // 目盛りと名前
     bassKnobs.forEach((knob, index) => {
       for (let i = 0; i <= 10; i++) {
@@ -107,7 +102,13 @@ function createBassView(host) {
       const from = bassPanel.values[index], y = event.clientY;
       group.setPointerCapture(event.pointerId);
       showKnob(index, true);
-      const move = (e) => set(from + (y - e.clientY) / (e.shiftKey ? 900 : 180));
+      let sent = 0;
+      const move = (e) => {
+        set(from + (y - e.clientY) / (e.shiftKey ? 900 : 180));
+        if (performance.now() - sent < 50) return;  // 再生中の音も追いかける
+        sent = performance.now();
+        host.change(index, bassPanel.values[index], false);
+      };
       group.addEventListener("pointermove", move);
       group.addEventListener("lostpointercapture", () => {
         group.removeEventListener("pointermove", move);
@@ -174,7 +175,7 @@ function createBassView(host) {
       host.test();
     });
     const close = svg("g", { class: "bass-close", role: "button", tabindex: 0, "aria-label": "CLOSE" },
-      svg("rect", { x: 296, y: -119, width: 26, height: 26, rx: 4 }));
+      svg("rect", { x: 303, y: -139, width: 30, height: 30, rx: 15 }));  // 右上のねじ
     close.addEventListener("click", () => host.close());
     picture.append(pad, close);
     node.append(canvas, picture);

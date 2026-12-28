@@ -5,10 +5,12 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "Instrument.h"
+#include "Lookahead.h"
 #include "Metronome.h"
 #include "Schedule.h"
 #include "TrackRenderer.h"
@@ -29,6 +31,13 @@ struct Levels {
 
 constexpr int kWavePerBeat = 32;  // 画面側(wave.js)と合わせる
 
+// 画面に出す、先読みできた波形の変わった分
+struct TrackWave {
+    int track;
+    int bars;                                             // このトラックの小節の数(これより後ろは無音)
+    std::vector<std::pair<int, CachedTrack::Peaks>> set;  // {小節, 大きさ}。空なら消す
+};
+
 // トラックに差し込む音源。無いトラックは仮音源で鳴る
 using Instruments = std::map<int, std::shared_ptr<IInstrument>>;
 
@@ -39,6 +48,21 @@ public:
     const Metronome& metronome() const { return metronome_; }
 
     void start(double sampleRate, double from = 0.0);
+    void setBpm(double bpm);        // 画面側のスレッドから
+    void enableLookahead() { lookaheadOn_ = true; }  // 音を先に作って鳴らす。次の setNotes から効く
+    // 作った音をディスクにも残す。鳴らす前に呼ぶ
+    void setDiskCache(DiskCache* store, int delayMillis = 3000) { lookahead_.setStore(store, delayMillis); }
+    void setWaitSeconds(double seconds) { waitSeconds_ = seconds; }  // 再生中に待てる長さ
+    bool timedOut() const { return timedOut_.load(); }  // 待ちきれない。画面側が再生を止める
+    // 再生中に音の準備で止まった記録。無ければ空
+    std::string stallReport() const;
+    void cancelLookahead() { lookahead_.cancel(); }  // テスト用
+    void waitLookahead() { lookahead_.wait(); }  // テスト用
+    int loading() const { return loading_.load(); }  // 先読み待ちなら 0〜99、待っていなければ -1
+    std::vector<TrackWave> takeWaves();              // 前に呼んでから変わった波形(画面側のスレッドから)
+    void resetWaves() { sent_.clear(); }             // 次の takeWaves で全部渡し直す
+    bool wavesPending() const { return pending_; }   // まだ作っている途中の波形がある
+    int lookaheadMillis() const;                      // 作るのにかかった時間(画面側のスレッドから)
     void setNotes(std::vector<PlayNote> notes);  // 画面側のスレッドから。再生中でも差し替えられる
     void setMix(Mix mix);                        // 同上
     void setInstruments(const Instruments& instruments);  // 同上
@@ -47,6 +71,8 @@ public:
     void render(float* interleaved, int frames, int channels);
 
 private:
+    static constexpr int kFade = 256;  // 作り直した音に替える時の、つなぎの長さ
+
     // トラックの音量と左右
     struct Strip {
         float left = 1.0f, right = 1.0f;      // いまの音量
@@ -61,6 +87,9 @@ private:
         std::vector<PlayNote> notes;  // 差し替え待ち。入れ替えた後の古い中身は、次の差し替えで解放する
         std::shared_ptr<IInstrument> instrument;  // 同上
         bool notesChanged = false, instrumentChanged = false;
+        // 先読みした音。pendingCache は mutex_ で守り、残りは音声スレッドが使う
+        std::shared_ptr<CachedTrack> pendingCache, next, cache, old;
+        int fade = kFade;
     };
     static constexpr std::size_t kMeters = 64;
 
@@ -69,9 +98,35 @@ private:
     void aim(Lane& track) const;
     void mixTrack(Lane& track, const double* positions, int frames, float* left, float* right);
     void record(double position, float peak);
+    void publishCaches();                                   // mutex_ を取ってから
+    void refresh(std::map<int, std::vector<PlayNote>> notes, double bpm);  // 先読みを作り直して渡す
+    bool cacheReady();                                      // 音声スレッド。false なら、位置を進めずに待つ
+    void waited(int frames);                                // 同上。待った長さを数える
     void meterChannels(int frames);
 
     Metronome metronome_;
+
+    // 先読み。cache の持ち主は kept_ で、音声スレッドは解放しない
+    static constexpr int kLeadBars = 2;                    // 鳴らし始める前にそろえる小節
+    static constexpr double kCacheBytes = 1024.0 * 1024.0 * 1024.0;  // メモリに持つ上限。超える分はその場で作る
+    bool lookaheadOn_ = false;
+    Lookahead lookahead_;
+    std::vector<std::shared_ptr<CachedTrack>> kept_;       // 画面側が使う
+    std::set<int> instrumentTracks_;                       // 同上。差し込み音源は先読みしない
+    std::map<int, std::vector<std::pair<bool, CachedTrack::Peaks>>> sent_;  // 同上。画面へ渡した波形
+    bool pending_ = false;                                 // 同上
+    bool holding_ = false;                                 // 音声スレッドが使う
+    bool fresh_ = true;                                    // 同上。鳴らし始める前(音量はすぐに合わせてよい)
+    std::atomic<int> loading_{-1};
+    std::atomic<double> waitSeconds_{3.0};
+    std::atomic<bool> timedOut_{false};
+    bool started_ = false;               // 音声スレッドが使う。一度でも鳴ったか
+    long long stalled_ = 0;              // 同上。いま待っているサンプル数
+    const CachedTrack* lacking_ = nullptr;  // 同上。いちばん時間のかかる、まだのトラック
+    int lackingBars_ = 0;
+    std::atomic<int> stalls_{0}, stallBar_{0}, stallTrack_{0};
+    std::atomic<long long> longestStall_{0};
+
     double sampleRate_ = 48000.0;
 
     std::mutex mutex_;

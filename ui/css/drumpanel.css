@@ -1,0 +1,101 @@
+/* ---- ドラムサンプラーの画面(別ウィンドウ。panel.html だけが読む)。10:7 の実機の面。位置も大きさも窓の幅に比例する ---- */
+@font-face { font-family: "Panel"; src: local("Segoe UI"), local("Arial"); }
+#drum-panel { position: relative; width: 100%; aspect-ratio: 10 / 7; overflow: hidden; background: linear-gradient(98deg, #161413 63%, #cdb98d 63.2%); color: #e8d9b3; font: 1.2vw/1.2 Panel, "Meiryo", sans-serif; user-select: none; }
+#drum-panel[hidden] { display: none; }
+#drum-panel button { position: relative; min-width: 0; min-height: 0; margin: 0; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; background: none; }
+.drum-icon { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.drum-icon .fill { fill: currentColor; stroke: none; }
+#drum-panel > * { position: absolute; z-index: 1; box-sizing: border-box; }
+#drum-panel button:focus-visible, .drum-knob:focus-visible { outline: 0.2vw solid #ff7a2a; }
+
+#drum-panel .drum-power { position: absolute; left: 4vw; top: 4vw; width: 4.6vw; height: 4.6vw; border-radius: 50%; display: grid; place-items: center; }
+.drum-power .drum-icon { width: 2.2vw; height: 2.2vw; }
+.drum-screen { left: 12vw; top: 2.2vw; width: 36vw; height: 19.6vw; padding: 1vw; }
+/* 表示の手前にあるガラス: 枠の影、左上の照明の映り込み、斜めの薄い筋、下の縁の光 */
+.drum-screen::after { content: ""; position: absolute; inset: 1vw; border-radius: 0.5vw; pointer-events: none;
+  background:
+    radial-gradient(115% 78% at 16% -24%, #fff3e83d 0, #fff3e817 52%, #fff3e800 63%),
+    linear-gradient(113deg, #fff0 57%, #ffffff0c 60.5%, #ffffff04 70%, #fff0 71%, #fff0 74%, #ffffff09 75%, #fff0 78.5%),
+    linear-gradient(to top, #ffe2c812, #fff0 34%),
+    radial-gradient(130% 130% at 50% 45%, #0000 62%, #0008);
+  box-shadow: inset 0 0.55vw 0.9vw #000c, inset 0.2vw 0 0.5vw #0007, inset 0 -0.07vw 0 #ffd9b855, inset 0 0 0 0.09vw #000; }
+.drum-lcd { display: block; width: 100%; height: 100%; }
+#drum-panel .drum-close { position: absolute; right: 1vw; top: 1vw; width: 2.8vw; height: 2.8vw; border-radius: 50%; display: grid; place-items: center; }
+.drum-close .drum-icon { width: 1.2vw; height: 1.2vw; }
+
+/* 名札と部品 */
+.drum-slot { display: flex; flex-direction: column; align-items: center; gap: 0.5vw; }
+.drum-cap { font-size: 1.1vw; font-weight: 700; letter-spacing: 0.08vw; white-space: nowrap; }
+.drum-knob { width: 5.6vw; height: 6.8vw; cursor: ns-resize; touch-action: none; border-radius: 1vw; }
+/* パッドのつまみは実機のように、左上に名札・右下につまみ */
+.drum-dial { width: 10vw; }
+.drum-dial { align-items: flex-end; gap: 0.1vw; }
+.drum-dial .drum-cap { margin: 0 3.2vw 0 0; }  /* 名札はつまみの左上、すぐそば */
+#drum-panel .drum-dial .drum-knob { width: 5.2vw; height: 6.4vw; align-self: flex-end; }
+/* 左(黒)はパッドの音 */
+.drum-pk0, .drum-pk2 { left: 4vw; } .drum-pk1, .drum-pk3 { left: 16vw; } .drum-pk6, .drum-pk4 { left: 28vw; } .drum-pk7, .drum-pk5 { left: 40vw; }
+.drum-pk0, .drum-pk1, .drum-pk6, .drum-pk7 { top: 24.4vw; } .drum-pk2, .drum-pk3, .drum-pk4, .drum-pk5 { top: 36vw; }
+/* 右(金)は全体の操作と、SEND の先にある共鳴器 */
+.drum-volume, .drum-swing, .drum-tempo { top: 15vw; color: #17130f; }
+.drum-swing { left: 67vw; } .drum-tempo { left: 77vw; } .drum-volume { left: 86.5vw; }
+/* 金の線は、つながっている回路: ATTACK — EG — RELEASE と、SEND → DECAY — BODY — TUNE */
+#drum-panel > .drum-link { top: 40.75vw; height: 0.16vw; background: #e8d9b3; pointer-events: none; }
+.drum-l0 { left: 14vw; width: 6.8vw; } .drum-l1 { left: 26vw; width: 6.8vw; }
+#drum-panel > .drum-l2 { left: 50vw; width: 11.3vw; }  /* 金の面へ合流する */
+#drum-panel > .drum-l3 { left: 38vw; top: 29.15vw; width: 6.8vw; }  /* AMOUNT — MOD — RATE */
+.drum-mod { left: 39.6vw; top: 28.55vw; width: 3.6vw; text-align: center; font-size: 1.1vw; font-weight: 700; background: #e8d9b3; color: #161413; }
+.drum-eg { left: 27.8vw; top: 40.15vw; width: 3.2vw; text-align: center; font-size: 1.1vw; font-weight: 700; background: #e8d9b3; color: #161413; }
+.drum-res { top: 27.85vw; color: #17130f; }
+.drum-rk0 { left: 65.7vw; } .drum-rk1 { left: 79.5vw; } .drum-rk2 { left: 72.6vw; }  /* 逆三角: 中心から各つまみまで同じ長さ */
+#drum-panel .drum-rk2 { top: 39.85vw; }
+.drum-wave { left: 75.6vw; width: 8.8vw; top: 36vw; text-align: center; font-size: 0.95vw; font-weight: 700; letter-spacing: 0.14vw; color: #e8d9b3; background: #17130f; }
+/* 名札の中心(80vw, 36.6vw)から 3 つのつまみのふちへ、120 度ずつ */
+#drum-panel > .drum-l4, #drum-panel > .drum-l5, #drum-panel > .drum-l6 { left: 80vw; top: 36.51vw; width: 5.5vw; height: 0.18vw; background: #17130f; transform-origin: 0 50%; }
+#drum-panel > .drum-l4 { transform: rotate(210deg); }
+#drum-panel > .drum-l5 { transform: rotate(-30deg); }
+#drum-panel > .drum-l6 { width: 5.8vw; transform: rotate(90deg); }
+/* EDIT/STEP のような、下から光るボタン */
+#drum-panel .drum-btn { width: 4.8vw; height: 3.2vw; display: grid; place-items: center; color: #17130f; }
+.drum-btn .drum-icon { width: 1.7vw; height: 1.7vw; }
+.drum-load .drum-cap, .drum-init .drum-cap { background: #e8d9b3; color: #161413; padding: 0 0.7vw; }
+.drum-load, .drum-init, .drum-prev, .drum-next, .drum-play, .drum-rec { top: 47.8vw; width: 4.8vw; }
+.drum-load { left: 14.5vw; } .drum-init { left: 21.3vw; } .drum-prev { left: 30.5vw; } .drum-next { left: 36.5vw; } .drum-play { left: 45.7vw; } .drum-rec { left: 52.5vw; }
+.drum-prev .drum-cap, .drum-next .drum-cap { visibility: hidden; }
+#drum-panel > .drum-monitor { left: 53.3vw; top: 27.5vw; width: 4.8vw; }  /* RATE の右の空き */
+.drum-bank { left: 30.6vw; top: 53.3vw; width: 10.6vw; text-align: center; border-top: 0.14vw solid #e8d9b3; font-size: 1.1vw; font-weight: 700; letter-spacing: 0.2vw; }
+.drum-rec .drum-icon { color: #b81d10; }
+.drum-midi { left: 50.5vw; top: 12vw; width: 9vw; display: flex; flex-direction: column; align-items: center; gap: 0.6vw; color: #e8d9b3; }
+#drum-panel .drum-midi { z-index: 3; }
+.drum-brand { left: 2.4vw; top: 48.4vw; }
+.drum-brand b { font: 900 2.7vw/1 "Arial Black", Panel, sans-serif; letter-spacing: -0.12vw; }
+.drum-model { right: 3.6vw; top: 5.6vw; width: 20vw; color: #17130f; }
+.drum-wordmark { display: block; width: 100%; height: auto; fill: none; stroke: currentColor; stroke-width: 32; filter: drop-shadow(0 0.1vw 0 #fff9); }
+.drum-wordmark text { stroke: none; fill: currentColor; font: 700 52px Panel, sans-serif; }
+
+/* キー: 平らな板。16 個分の場所があり、増えたら右へ伸びる */
+.drum-tray { left: 1.6vw; top: 56.4vw; width: 96.8vw; height: 13vw; display: flex; padding: 0 0.7vw; border-radius: 0.9vw; background: #d9d2bd; }
+.drum-keys { flex: 1; display: flex; gap: 0.16vw; min-width: 0; min-height: 0; padding: 1.9vw 0 0.6vw; overflow: auto hidden; scrollbar-width: none; }
+.drum-keys::-webkit-scrollbar { display: none; }
+.drum-keys > * { flex: 0 0 5.8vw; border-radius: 0.25vw; }
+#drum-panel .drum-pad { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 3.1vw 0.2vw 0.5vw; color: #fff; background: #8b8c89; text-shadow: 0 0.08vw 0.2vw #0008; }
+#drum-panel .drum-pad.black { background: #131212; color: #f1ead8; }
+.drum-pad em { font: normal 600 2vw/1 Panel, sans-serif; }
+.drum-pad span { max-width: 100%; overflow: hidden; font-size: 1vw; font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+#drum-panel .drum-add { display: grid; place-items: center; color: #6d6553; }
+.drum-add .drum-icon { width: 2.4vw; height: 2.4vw; }
+.drum-empty { background: #0001; }
+#drum-panel.taking .drum-pad { outline: 0.2vw dashed #ff5a20; outline-offset: -0.4vw; }
+#drum-panel .drum-pad.dropping { background: #ff7a2a; color: #111; }
+
+/* MIDI IN の端子。押すと機器の一覧が出る */
+.drum-midi > span { font-size: 1.15vw; font-weight: 700; letter-spacing: 0.15vw; }
+#drum-panel .drum-jack { width: 5.6vw; height: 5.6vw; border-radius: 50%; color: #ddd; background: #222428; }
+.drum-jack .drum-icon { width: 100%; height: 100%; }
+.drum-devices { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 0.6vw); z-index: 3; box-sizing: border-box; width: 30vw; max-height: 9vw; overflow: auto; scrollbar-width: none; display: grid; gap: 0.4vw; padding: 0.7vw; border-radius: 0.9vw; background: #17181b; border: 0.15vw solid #6b6350; box-shadow: 0 0.8vw 2vw #000b; color: #f1f2f4; }
+.drum-devices[hidden] { display: none; }
+#drum-panel .drum-devices button { display: flex; align-items: center; gap: 0.8vw; padding: 0.7vw 0.8vw; border-radius: 0.5vw; background: #24262b; text-align: left; font-size: 1.3vw; }
+.drum-devices button i { flex: none; width: 0.9vw; height: 0.9vw; border-radius: 50%; background: #4a2a28; }
+.drum-devices button.on i { background: #ff7a2a; box-shadow: 0 0 0.8vw 0.2vw #ff7a2a; }
+.drum-devices button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.drum-devices p { display: flex; align-items: center; justify-content: center; gap: 0.8vw; margin: 0; padding: 0.8vw; color: #9aa1ad; font-size: 1.3vw; }
+.drum-devices p .drum-icon { width: 2.8vw; height: 2.8vw; }

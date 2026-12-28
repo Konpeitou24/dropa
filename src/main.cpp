@@ -6,7 +6,7 @@
 #include "platform/CrashLog.h"
 #include "platform/FileLog.h"
 #include "platform/Places.h"
-#include "platform/WasapiEngine.h"
+#include "platform/AudioEngine.h"
 #include "view/PanelWindow.h"
 #include "view/WebViewHost.h"
 #include "view/WindowFrame.h"
@@ -50,6 +50,9 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             app->panel->follow();
         }
         return 0;
+    case WM_SETFOCUS:  // 窓が前に戻った時、キー(Space の再生・停止など)を画面へ届ける
+        if (app) app->view->focus();
+        return 0;
     case WM_MOVE:
         if (app) app->panel->follow();
         return 0;
@@ -63,7 +66,7 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         if (app && wParam == dropa::platform::AutoSaveTimer::kId) app->viewModel->save();
         if (app && wParam == kTransportTimer) {
             app->viewModel->tick();
-            if (!app->viewModel->isPlaying()) KillTimer(window, kTransportTimer);
+            if (!app->viewModel->busy()) KillTimer(window, kTransportTimer);
         }
         return 0;
     case kPickFolder:
@@ -125,7 +128,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     dropa::ProjectStore store(dropa::platform::appDataFolder() / L"work");
     dropa::platform::AutoSaveTimer autoSaver(window);
     dropa::WebViewHost view(log);
-    dropa::platform::WasapiEngine audio(log);
+    dropa::platform::AudioEngine audio(log, dropa::platform::appDataFolder() / L"cache", __DATE__ " " __TIME__);
     dropa::MainViewModel viewModel(store, view, autoSaver, audio,
                                    dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder(), log);
@@ -147,7 +150,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         if (dropa::frame::runCommand(window, command)) return;
         if (panel.command(command)) return;
         viewModel.handle(command);
-        if (viewModel.isPlaying()) SetTimer(window, kTransportTimer, 30, nullptr);
+        if (viewModel.busy()) SetTimer(window, kTransportTimer, 30, nullptr);
     };
     if (!view.create(window, onCommand)) {
         MessageBoxW(window, dropa::lang::kWebViewMissing, dropa::lang::kAppName, MB_ICONERROR);

@@ -2,6 +2,7 @@
 #include <algorithm>
 
 #include "../core/Drums.h"
+#include "../core/PadShape.h"
 #include "MainViewModel.h"
 
 #include <algorithm>
@@ -21,6 +22,66 @@ void MainViewModel::publishMeters() {
     const Levels levels = audio_.takeLevels();
     view_.send(json{{"type", "meters"}, {"tracks", levels.channels}, {"master", {levels.left, levels.right}}, {"wave", levels.wave},
                     {"truePeak", {{"tracks", levels.channelsTrue}, {"master", {levels.leftTrue, levels.rightTrue}}}}}.dump());
+}
+
+void MainViewModel::publishWaves() {
+    const std::vector<TrackWave> waves = audio_.takeWaves();
+    if (waves.empty()) return;
+    json tracks = json::array();
+    for (const TrackWave& wave : waves) {
+        json set = json::array();
+        for (const auto& [bar, peaks] : wave.set) {
+            set.push_back(json::array({bar, peaks ? json(*peaks) : json(nullptr)}));
+        }
+        tracks.push_back({{"id", wave.track}, {"bars", wave.bars}, {"set", std::move(set)}});
+    }
+    view_.send(json{{"type", "waves"}, {"tracks", std::move(tracks)}}.dump());
+}
+
+void MainViewModel::setCache(const nlohmann::json& r) {
+    const double gigabytes = std::clamp(r.value("capGb", 5.0), 1.0, 500.0);
+    audio_.setCacheOptions(r.value("everyTrack", false), static_cast<std::uint64_t>(gigabytes * 1024 * 1024 * 1024),
+                           std::clamp(r.value("waitSeconds", 3.0), 1.0, 60.0));
+}
+
+void MainViewModel::publishCacheUsage() {
+    view_.send(json{{"type", "cacheUsage"}, {"bytes", audio_.cacheBytes()}}.dump());
+}
+
+void MainViewModel::setAudio(const nlohmann::json& r) {
+    AudioConfig config;
+    config.mode = r.value("mode", "shared");
+    config.device = r.value("device", "");
+    config.input = r.value("input", "");
+    config.rate = std::clamp(r.value("rate", 0), 0, 384000);
+    config.frames = std::clamp(r.value("frames", 0), 0, 16384);
+    const bool probe = r.value("probe", false);
+    if (playing_) stopPlayback();
+    const AudioStatus status = audio_.setAudio(config, probe);
+    if (!probe) return;
+    const auto places = [](const std::vector<AudioPlace>& list) {
+        json out = json::array();
+        for (const AudioPlace& place : list) out.push_back({{"id", place.id}, {"name", place.name}});
+        return out;
+    };
+    view_.send(json{{"type", "audio"}, {"ok", status.ok}, {"mode", config.mode}, {"device", status.device}, {"rate", status.rate},
+                    {"frames", status.frames}, {"latency", status.latencyMs}, {"inputLatency", status.inputLatencyMs},
+                    {"rates", status.rates}, {"sizes", status.sizes}, {"outputs", places(status.outputs)},
+                    {"inputs", places(status.inputs)}}
+                   .dump(-1, ' ', false, json::error_handler_t::replace));  // ドライバ名が UTF-8 でなくても送る
+}
+
+void MainViewModel::testSound() {
+    Mix mix;
+    mix.channels.push_back({0, 1.0f, 1.0f});
+    audio_.audition({0.0, 0.0, 72, 0}, 0.5, std::move(mix));
+}
+
+void MainViewModel::loadAudio() {
+    audio_.resetWaves();
+    if (!project_) return audio_.setNotes({});
+    audio_.setBpm(project_->bpm);
+    audio_.setNotes(schedule(*project_));
 }
 
 void MainViewModel::togglePlay() {
@@ -51,18 +112,24 @@ void MainViewModel::stopPlayback() {
 }
 
 void MainViewModel::tick() {
+    publishWaves();
     if (!playing_) return;
     if (!audio_.isPlaying()) {  // 出力先が抜けたなど
         stopPlayback();
         return publishError("audio");
     }
+    if (audio_.timedOut()) {  // 音の準備が間に合わない。裏で作るのは続く
+        stopPlayback();
+        return publishError("slow");
+    }
     publishMeters();
-    if (audio_.beat() != sentBeat_) publishTransport();  // 拍が変わった時だけ送る
+    if (audio_.beat() != sentBeat_ || audio_.loading() != sentLoading_) publishTransport();  // 変わった時だけ送る
 }
 
 void MainViewModel::publishTransport() {
     sentBeat_ = playing_ ? audio_.beat() : static_cast<long long>(startBeat_);
-    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
+    sentLoading_ = playing_ ? audio_.loading() : -1;
+    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"loading", sentLoading_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
 }
 
 // 打ち込み中の試し聞き。再生と同じ音源・同じ音量で鳴らす(ミュートとソロは効かせない)
@@ -76,8 +143,7 @@ void MainViewModel::audition(const nlohmann::json& r) {
         if (track.id != id) continue;
         if (track.drum) {
             if (!drums::isPad(note.pitch)) return;
-            const auto loaded = track.pads.find(note.pitch);
-            note.sample = loaded != track.pads.end() ? loaded->second : drums::builtin(note.pitch);
+            note.sample = drums::padSound(track, note.pitch);
             if (!note.sample) return;
         } else if (track.bass808) {
             note.bass808 = true;

@@ -6,12 +6,14 @@
 #include <string>
 
 #include "../src/core/Drums.h"
+#include "../src/core/PadShape.h"
 #include "../src/core/PathText.h"
 #include "../src/core/PluginCatalog.h"
 #include "../src/core/ProjectArchive.h"
 #include "../src/core/ProjectStore.h"
 #include "../src/core/Metronome.h"
 #include "../src/core/Player.h"
+#include "lookahead_test.h"
 #include "../src/viewmodel/MainViewModel.h"
 
 namespace fs = std::filesystem;
@@ -435,6 +437,28 @@ int main() {
             check(kit.renamePad(id, 84, "hit") && kit.tracks()[0].padNames.at(84) == "hit", "a drum row can be named");
             check(kit.removePad(id, 84, {36}) && kit.tracks()[0].padNames.empty() && kit.tracks()[0].rows == std::vector<int>({36}), "removing a row forgets its name");
         }
+        {
+            dropa::Project kit;
+            const int id = kit.addInstrumentTrack().id;
+            kit.setDrum(id, true);
+            const auto plain = dropa::drums::padSound(kit.tracks()[0], 36);
+            check(!kit.setPadKnobs(id, 36, dropa::kFlatKnobs) && kit.setPadKnobs(id, 36, {0.25, 1.0, 0.0, 1.0, 1.0, 0.0}), "pad knobs are kept only when turned");
+            const auto turned = dropa::drums::padSound(kit.tracks()[0], 36);
+            check(turned->data.size() < plain->data.size() && turned->data.size() * 2 + 2 >= plain->data.size(), "an octave up is half as long");
+            check(dropa::drums::padSound(kit.tracks()[0], 36) == turned, "the shaped sound is made once");
+            kit.setPadKnobs(id, 36, {0.5, 0.5, 0.0, 1.0, 0.2, 0.0});
+            check(dropa::drums::padSound(kit.tracks()[0], 36)->data.size() < plain->data.size() / 4, "release cuts the tail");
+            kit.setPadKnobs(id, 36, {0.5, 0.5, 0.0, 1.0, 1.0, 0.8});
+            const auto sent = dropa::drums::padSound(kit.tracks()[0], 36);
+            check(sent->data.size() > plain->data.size(), "send adds the resonator tail");
+            check(kit.setResonator(id, {0.9, 0.5, 0.5}) && !kit.setResonator(id, {0.9, 0.5, 0.5}) && dropa::drums::padSound(kit.tracks()[0], 36)->data.size() > sent->data.size(), "resonator decay lengthens the tail");
+            check(dropa::drums::peaks(*plain, 8).size() == 16, "waveform columns");
+            kit.setPadKnobs(id, 36, {0.5, 0.5, 0.0, 1.0, 1.0, 0.0, 0.7, 0.4});
+            check(dropa::drums::padSound(kit.tracks()[0], 36)->data != plain->data, "mod bends the pitch");
+            kit.setNotes(id, 0, 1, {{36, 0.25, 0.25}});
+            check(kit.setSwing(id, 1.0) && dropa::schedule(kit)[0].start == 0.375, "swing delays the off beat");
+            check(kit.setPadKnobs(id, 36, dropa::kFlatKnobs) && kit.tracks()[0].padKnobs.empty(), "back to flat forgets the knobs");
+        }
         for (const int pitch : {52, 54, 55, 81, 82}) {
             const auto sound = dropa::drums::builtin(pitch);
             check(sound && dropa::drums::seconds(*sound) > 0.05, "percussion has a built-in sound");
@@ -562,6 +586,9 @@ int main() {
         check(got.size() == 4 && got[0].pedal && got[0].on && got[1].velocity == 0.25f && got[3].pedal && !got[3].on,
               "velocity and pedal reach the instrument");
     }
+
+    lookahead_test::run([](bool ok, const char* what) { check(ok, what); });
+    lookahead_test::rateChange([](bool ok, const char* what) { check(ok, what); });
 
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");
     return failures == 0 ? 0 : 1;

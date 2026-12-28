@@ -20,6 +20,7 @@ void MainViewModel::createProject(const json& message) {
     project_ = store_.create(folder_ / fromUtf8(name + ".dropa"), project);
     if (project_) history_.reset(*project_);
     publishState();
+    loadAudio();
     if (!project_) publishError("create");
 }
 
@@ -28,6 +29,7 @@ void MainViewModel::openProject(const fs::path& file) {
     project_ = store_.open(file);
     if (project_) history_.reset(*project_);
     publishState();
+    loadAudio();
     if (!project_) publishError("open");
 }
 
@@ -52,7 +54,17 @@ void MainViewModel::goHome() {
     publishState();
 }
 
+void MainViewModel::tuned(bool moved, bool commit) {
+    if (commit) {
+        if (moved || live_) changed();
+    } else if (moved) {
+        live_ = true;
+        audio_.setNotes(schedule(*project_));  // 再生中でも、次に鳴る音から変わる
+    }
+}
+
 void MainViewModel::changed() {
+    live_ = false;
     history_.record(*project_);
     apply();
 }

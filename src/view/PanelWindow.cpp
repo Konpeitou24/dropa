@@ -1,5 +1,6 @@
 #include "PanelWindow.h"
 
+#include <algorithm>
 #include <dwmapi.h>
 
 #include "WebViewText.h"
@@ -10,11 +11,12 @@ namespace dropa {
 namespace {
 
 constexpr wchar_t kClass[] = L"DropaPanelWindow";
+constexpr int kDrumWidth = 1080;
 constexpr int kWidth = 736;  // 96dpi の時の幅。高さは筐体の比(12:5)
 constexpr DWORD kCornerAttribute = 33;  // DWMWA_WINDOW_CORNER_PREFERENCE (古い SDK には無い)
 constexpr DWORD kRoundCorner = 2;       // DWMWCP_ROUND
 constexpr UINT_PTR kRevealTimer = 1;    // 描けた知らせが来ない時も、この後には見せる
-constexpr UINT kRevealWait = 600;
+constexpr UINT kRevealWait = 4000;    // 初回は GPU の準備に数秒かかることがあるので、長めに待つ
 
 // 隠したまま(cloak)にすると、窓は出ていても画面には映らない
 void cloak(HWND window, BOOL on) { DwmSetWindowAttribute(window, DWMWA_CLOAK, &on, sizeof on); }
@@ -27,8 +29,16 @@ bool PanelWindow::command(const std::string& command) {
     if (action.rfind("show ", 0) == 0) {
         state_ = action.substr(5);
         wanted_ = true;
+        const bool drum = state_.find("\"kind\":\"drum\"") != std::string::npos;
+        const bool resize = drum != drum_;  // 窓は使い回すので、映す筐体が替わったら大きさも替える
+        drum_ = drum;
         if (!window_) create();
         else if (ready_) {
+            if (resize && IsWindowVisible(window_)) {  // 大きさを替える間も、描けるまで隠す
+                cloak(window_, TRUE);
+                SetTimer(window_, kRevealTimer, kRevealWait, nullptr);
+            }
+            if (resize) placeDefault();
             if (!IsWindowVisible(window_)) show();
             send(state_);
         }
@@ -131,9 +141,6 @@ void PanelWindow::onMessage(const std::string& message) {
         POINT cursor{};
         GetCursorPos(&cursor);
         place(dragFrom_.x + cursor.x - dragCursor_.x, dragFrom_.y + cursor.y - dragCursor_.y);
-    } else if (message == "release") {
-        if (GetForegroundWindow() == window_) SetForegroundWindow(owner_);
-        main_.focus();
     }
 }
 
@@ -157,7 +164,14 @@ void PanelWindow::place(int x, int y) {
 
 // 本体の下の中央に置く
 void PanelWindow::placeDefault() {
-    const int width = MulDiv(kWidth, GetDpiForWindow(owner_), 96), height = width * 5 / 12;
+    // ドラムは実機のような 10:7、808 は 12:5
+    int width = MulDiv(drum_ ? kDrumWidth : kWidth, GetDpiForWindow(owner_), 96);
+    MONITORINFO monitor{sizeof(monitor)};
+    if (GetMonitorInfoW(MonitorFromWindow(owner_, MONITOR_DEFAULTTONEAREST), &monitor)) {  // 小さい画面でははみ出さない大きさに
+        const RECT& work = monitor.rcWork;
+        width = std::min<int>({width, (work.right - work.left) * 94 / 100, (work.bottom - work.top) * 94 / 100 * 10 / 7});
+    }
+    const int height = drum_ ? width * 7 / 10 : width * 5 / 12;
     RECT owner{};
     GetWindowRect(owner_, &owner);
     SetWindowPos(window_, nullptr, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -209,8 +223,12 @@ LRESULT CALLBACK PanelWindow::procedure(HWND window, UINT message, WPARAM wParam
                      SWP_NOZORDER | SWP_NOACTIVATE);
         return 0;
     }
-    case WM_CLOSE:  // Alt+F4。閉じたことを本体に伝えて、隠すだけにする
+    case WM_SYSCOMMAND:  // Alt+F4。閉じたことを本体に伝えて、隠すだけにする
+        if ((wParam & 0xFFF0) != SC_CLOSE) return DefWindowProcW(window, message, wParam, lParam);
         if (self) self->main_.send("{\"type\":\"panel\",\"action\":\"close\"}");
+        return 0;
+    case WM_CLOSE:  // 外からの終了の合図(ビルド前の taskkill)は、このパネルに届くことがある。本体へ回す
+        if (self) PostMessageW(self->owner_, WM_CLOSE, 0, 0);
         return 0;
     default:
         return DefWindowProcW(window, message, wParam, lParam);

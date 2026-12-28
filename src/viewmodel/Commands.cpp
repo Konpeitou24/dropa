@@ -14,7 +14,7 @@ void MainViewModel::handle(const std::string& message) {
 
     // いつでも使える命令
     static const std::unordered_map<std::string, Handler> appCommands{
-        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); }},
+        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); self.resendWaves(); }},
         {"browse", [](MainViewModel& self, const json& r) { self.browse(fromUtf8(r.at("path").get<std::string>())); }},
         {"newFolder", [](MainViewModel& self, const json& r) { self.createFolder(r.at("name").get<std::string>()); }},
         {"create", [](MainViewModel& self, const json& r) { self.createProject(r); }},
@@ -23,6 +23,12 @@ void MainViewModel::handle(const std::string& message) {
         {"home", [](MainViewModel& self, const json&) { self.goHome(); }},
         {"logError", [](MainViewModel& self, const json& r) { self.log_.write("ui", r.at("detail").get<std::string>()); }},
         {"setMetronome", [](MainViewModel& self, const json& r) { self.setMetronome(r.at("on").get<bool>()); }},
+        {"cacheSettings", [](MainViewModel& self, const json& r) { self.setCache(r); }},
+        {"cacheUsage", [](MainViewModel& self, const json&) { self.publishCacheUsage(); }},
+        {"cacheClear", [](MainViewModel& self, const json&) { self.audio_.clearCache(); self.publishCacheUsage(); }},
+        {"audioSettings", [](MainViewModel& self, const json& r) { self.setAudio(r); }},
+        {"audioPanel", [](MainViewModel& self, const json&) { self.audio_.openAudioPanel(); }},
+        {"audioTest", [](MainViewModel& self, const json&) { self.testSound(); }},
         {"scanPlugins", [](MainViewModel& self, const json& r) { self.publishPlugins(r); }},
     };
 
@@ -45,13 +51,17 @@ void MainViewModel::handle(const std::string& message) {
         {"renamePad", [](MainViewModel& self, const json& r) { self.renamePad(r); }},
         {"removePad", [](MainViewModel& self, const json& r) { self.removePad(r); }},
         {"setSample", [](MainViewModel& self, const json& r) { self.setSample(r); }},
+        {"setPadKnobs", [](MainViewModel& self, const json& r) { self.setPadKnobs(r); }},
+        {"setResonator", [](MainViewModel& self, const json& r) { self.setResonator(r); }},
+        {"setSwing", [](MainViewModel& self, const json& r) { self.setSwing(r); }},
+        {"padWave", [](MainViewModel& self, const json& r) { self.publishPadWave(r); }},
         {"splitDrums", [](MainViewModel& self, const json& r) { self.splitDrums(r); }},
         {"audition", [](MainViewModel& self, const json& r) { self.audition(r); }},
         {"renameTrack", [](MainViewModel& self, const json& r) { self.renameTrack(r.at("id").get<int>(), r.at("name").get<std::string>()); }},
         {"setChannel", [](MainViewModel& self, const json& r) { self.setChannel(r); }},
         {"setMaster", [](MainViewModel& self, const json& r) { self.setMaster(r); }},
         {"placeStrips", [](MainViewModel& self, const json& r) { self.placeStrips(r); }},
-        {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>()); }},
+        {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>(), r.value("commit", true)); }},
         {"setTranspose", [](MainViewModel& self, const json& r) { self.setTranspose(r); }},
     };
 
