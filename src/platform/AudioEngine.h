@@ -41,6 +41,8 @@ public:
     std::uint64_t cacheBytes() override { return disk_.usage(); }
     void clearCache() override { disk_.clear(); }
     void setLoop(double from, double to) override { player_.setLoop(from, to); }
+    void setInstruments(const Instruments& instruments) override;
+    void setMonitoring(bool on) override;
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
@@ -57,11 +59,15 @@ private:
     void run(std::promise<AudioStatus> started);  // 出力のスレッド
     std::unique_ptr<AudioOutput> open(const AudioConfig& config, AudioStatus& status);
     void render(float* stereo, int frames);  // 音声のスレッドから
+    void startPreview();
+    void lendInstruments(bool toPlayer);  // 差し込み音源は、鳴らしている方の Player だけが持つ
 
     IErrorLog& log_;
     DiskCache disk_;  // player_ より先に作り、後に壊す
     Player player_;
     Player preview_;  // 試し聞き用(再生の動きを変えないため)
+    Instruments instruments_;
+    std::atomic<bool> monitor_{false};
 
     AudioConfig config_;  // 出力のスレッドが無い間だけ変える
     AudioStatus status_;

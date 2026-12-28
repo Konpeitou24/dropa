@@ -7,7 +7,6 @@
 
 #include "../core/Drums.h"
 #include "../core/PathText.h"
-#include "../core/PluginCatalog.h"
 
 namespace fs = std::filesystem;
 
@@ -36,20 +35,6 @@ json breadcrumbs(const fs::path& folder) {
 }
 
 }  // namespace
-
-// 標準の場所と、画面で足した場所を調べる
-void MainViewModel::publishPlugins(const json& r) {
-    std::vector<std::filesystem::path> folders = pluginFolders_;
-    for (const json& folder : r.at("folders")) folders.push_back(fromUtf8(folder.get<std::string>()));
-    const PluginScan scan = scanPlugins(folders);
-    json plugins = json::array(), standard = json::array(), missing = json::array();
-    for (const PluginFile& plugin : scan.plugins) {
-        plugins.push_back({{"name", toUtf8(plugin.path.stem())}, {"path", toUtf8(plugin.path)}});
-    }
-    for (const auto& folder : pluginFolders_) standard.push_back(toUtf8(folder));
-    for (const auto& folder : scan.missing) missing.push_back(toUtf8(folder));
-    view_.send(json{{"type", "plugins"}, {"plugins", plugins}, {"standard", standard}, {"missing", missing}}.dump());
-}
 
 void MainViewModel::publishPickedFolder(const std::filesystem::path& folder) {
     view_.send(json{{"type", "pluginFolder"}, {"path", toUtf8(folder)}}.dump());
@@ -85,7 +70,13 @@ void MainViewModel::publishState() {
                 const SamplePtr sample = loaded != track.pads.end() ? loaded->second : drums::builtin(pitch);
                 if (sample) ring[std::to_string(pitch)] = drums::seconds(*sample);
             }
-            tracks.push_back({{"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"padMix", mixes}, {"resonator", track.resonator}, {"swing", track.swing}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
+            json plugin = nullptr;
+            if (track.plugin) {
+                const auto loaded = loaded_.find(track.id);
+                plugin = {{"path", track.plugin->path}, {"classId", track.plugin->classId}, {"name", track.plugin->name},
+                          {"missing", loaded == loaded_.end() || !loaded->second.ok}};
+            }
+            tracks.push_back({{"plugin", plugin}, {"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"padMix", mixes}, {"resonator", track.resonator}, {"swing", track.swing}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
         json transposes = json::array();

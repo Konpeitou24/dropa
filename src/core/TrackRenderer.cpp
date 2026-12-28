@@ -26,6 +26,7 @@ void TrackRenderer::start(double sampleRate) {
     voices_.fill(Voice{});
     voicing_ = false;
     eventCount_ = heldCount_ = 0;
+    auditions_.fill(Audition{});
     pedalUntil_ = 0.0;
     pedalDown_ = false;
     if (instrument_) {
@@ -37,6 +38,7 @@ void TrackRenderer::start(double sampleRate) {
 void TrackRenderer::swapInstrument(std::shared_ptr<IInstrument>& instrument) {
     if (instrument != instrument_) {
         eventCount_ = heldCount_ = 0;
+        auditions_.fill(Audition{});
         pedalDown_ = false;
     }
     instrument_.swap(instrument);
@@ -62,7 +64,23 @@ void TrackRenderer::wrap(double length, double from) {
 }
 
 void TrackRenderer::audition(const PlayNote& note, double seconds) {
+    if (instrument_ && !note.sample) {
+        Audition* slot = &auditions_[0];
+        for (Audition& a : auditions_) {
+            if (a.left < slot->left) slot = &a;
+        }
+        if (slot->left > 0) push({0, slot->pitch, false});
+        push({0, note.pitch, true, note.velocity});
+        *slot = {static_cast<long>(seconds * sampleRate_) + 1, note.pitch};
+        return;
+    }
     if (Voice* voice = startVoice(note, 0)) voice->hold = seconds;
+}
+
+void TrackRenderer::releaseAuditions(int offset) {
+    for (Audition& a : auditions_) {
+        if (a.left > 0 && --a.left == 0) push({offset, a.pitch, false});
+    }
 }
 
 bool TrackRenderer::sounding() const {
@@ -210,6 +228,7 @@ void TrackRenderer::render(const double* positions, int frames, float* left, flo
     for (int i = 0; i < frames; ++i) {
         const double position = positions[i];
         releaseDue(position, i);
+        if (instrument_) releaseAuditions(i);
         for (; next_ < notes_.size() && notes_[next_].start <= position + 1e-9; ++next_) {
             const PlayNote& note = notes_[next_];
             if (note.pedal) pedalUntil_ = (std::max)(pedalUntil_, note.end);

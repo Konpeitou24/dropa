@@ -37,7 +37,7 @@ const defaultName = (track) => {
   const after = (track.number || track.id) - 1;
   return t(track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", after || "").trim();
 };
-const trackName = (track) => track.name || defaultName(track);
+const trackName = (track) => track.name || track.plugin?.name || defaultName(track);
 
 function nameEditor(track) {
   const input = element("input", "name-input");
