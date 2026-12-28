@@ -12,7 +12,7 @@ namespace dropa {
 namespace {
 
 constexpr wchar_t kClass[] = L"DropaPanelWindow";
-constexpr int kDrumWidth = 1000;
+constexpr int kDrumWidth = 840;
 constexpr int kWidth = 736;  // 96dpi の時の幅。高さは筐体の比(12:5)
 constexpr DWORD kCornerAttribute = 33;  // DWMWA_WINDOW_CORNER_PREFERENCE (古い SDK には無い)
 constexpr DWORD kRoundCorner = 2;       // DWMWCP_ROUND
@@ -131,6 +131,8 @@ void PanelWindow::onMessage(const std::string& message) {
         ready_ = true;
         if (wanted_) show();
         send(state_);
+    } else if (message.rfind("took ", 0) == 0) {
+        log_.write("panel", "drawn in " + message.substr(5) + " ms");
     } else if (message == "drawn") {
         cloak(window_, FALSE);
         KillTimer(window_, kRevealTimer);
