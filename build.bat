@@ -34,18 +34,19 @@ call :progress 10 "Checking libraries"
 set "WV=third_party\webview2"
 set "MZ=third_party\miniz"
 set "JS=third_party\json"
-if not exist "%WV%\build\native\include\WebView2.h" call :fetch_zip https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2 "%WV%" || exit /b 1
-if not exist "%MZ%\miniz.c" call :fetch_zip https://github.com/richgel999/miniz/releases/download/3.0.2/miniz-3.0.2.zip "%MZ%" || exit /b 1
+if not exist "%WV%\build\native\include\WebView2.h" call :fetch_zip https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.4443.33 "%WV%" a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b || exit /b 1
+if not exist "%MZ%\miniz.c" call :fetch_zip https://github.com/richgel999/miniz/releases/download/3.0.2/miniz-3.0.2.zip "%MZ%" ada38db0b703a56d3dd6d57bf84a9c5d664921d870d8fea4db153979fb5332c5 || exit /b 1
 if not exist "%JS%\nlohmann\json.hpp" (
   if not exist "%JS%\nlohmann" mkdir "%JS%\nlohmann"
   curl -L --fail -o "%JS%\nlohmann\json.hpp" https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp || exit /b 1
+  call :verify "%JS%\nlohmann\json.hpp" 9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6 || exit /b 1
 )
 
 rem VST3 interfaces (MIT). Not compiled yet, so a failed download does not stop the build.
 set "VST=third_party\vst3\pluginterfaces"
 if not exist "%VST%\base\funknown.h" (
   if not exist "%VST%" mkdir "%VST%"
-  curl -L --fail -o third_party\vst3.zip https://github.com/steinbergmedia/vst3_pluginterfaces/archive/refs/tags/v3.8.1_build_84.zip && tar -xf third_party\vst3.zip -C "%VST%" --strip-components=1 || echo WARNING: VST3 interfaces were not downloaded
+  curl -L --fail -o third_party\vst3.zip https://github.com/steinbergmedia/vst3_pluginterfaces/archive/refs/tags/v3.8.1_build_84.zip && call :verify third_party\vst3.zip 1822ab6940b9b3be9a95b58b758710c7ac564c74ec0ec820fd8140639413fe8b && tar -xf third_party\vst3.zip -C "%VST%" --strip-components=1 || echo WARNING: VST3 interfaces were not downloaded
   if exist third_party\vst3.zip del third_party\vst3.zip
 )
 
@@ -54,6 +55,7 @@ set "ASIO=third_party\asio"
 if not exist "%ASIO%\common\iasiodrv.h" (
   if not exist "%ASIO%" mkdir "%ASIO%"
   curl -L --fail -o third_party\asio.zip https://github.com/audiosdk/asio/archive/496a0765b8bb9c26f764f22f9a9712a937177db2.zip || exit /b 1
+  call :verify third_party\asio.zip 56357934cba7dc81836841fdeaeb5d4565fe1d6adc7f5f03ceb369c492d95d2e || exit /b 1
   tar -xf third_party\asio.zip -C "%ASIO%" --strip-components=1 || exit /b 1
   del third_party\asio.zip
 )
@@ -143,9 +145,17 @@ exit /b %ERRORLEVEL%
 echo Downloading %1
 if not exist %2 mkdir %2
 curl -L --fail -o third_party\download.zip %1 || exit /b 1
+call :verify third_party\download.zip %3 || exit /b 1
 tar -xf third_party\download.zip -C %2 || exit /b 1
 del third_party\download.zip
 exit /b 0
+
+:verify
+rem stop if a downloaded file is not the one we expect (delete it so the next build downloads again)
+certutil -hashfile %1 SHA256 | findstr /i /x %2 >nul && exit /b 0
+echo ERROR: checksum mismatch %1
+del %1
+exit /b 1
 
 :progress
 rem show progress on screen and in build.log

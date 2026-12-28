@@ -5,6 +5,7 @@
 #include <filesystem>
 
 #include "../platform/LangJa.h"
+#include "WebViewGuard.h"
 #include "WebViewRuntime.h"
 #include "WebViewText.h"
 
@@ -109,6 +110,7 @@ void WebViewHost::onControllerCreated(ICoreWebView2Controller* controller) {
             .Get(),
         &token);
 
+    keepInsideUi(webview_.Get());
     resize();
     webview_->Navigate(L"https://dropa.ui/index.html");
 }

@@ -78,6 +78,10 @@ bool pack(const fs::path& folder, const fs::path& file) {
 }
 
 bool unpack(const fs::path& file, const fs::path& folder) {
+    // 小さく見えて、開くと桁違いに膨らむファイルは開かない
+    constexpr mz_uint kMaxFiles = 20000;
+    constexpr mz_uint64 kMaxBytes = 8ull * 1024 * 1024 * 1024;
+    mz_uint64 total = 0;
     std::error_code error;
     const auto size = fs::file_size(file, error);
     File in = openFile(file, false);
@@ -88,10 +92,14 @@ bool unpack(const fs::path& file, const fs::path& folder) {
 
     bool ok = true;
     const mz_uint count = mz_zip_reader_get_num_files(&zip);
+    ok = count <= kMaxFiles;
     for (mz_uint i = 0; ok && i < count; ++i) {
         mz_zip_archive_file_stat stat;
         ok = mz_zip_reader_file_stat(&zip, i, &stat) && isSafeName(stat.m_filename);
         if (!ok || stat.m_is_directory) continue;
+        ok = stat.m_uncomp_size <= kMaxBytes - total;
+        if (!ok) break;
+        total += stat.m_uncomp_size;
         const fs::path target = folder / fromUtf8(stat.m_filename);
         fs::create_directories(target.parent_path(), error);
         File out = openFile(target, true);
