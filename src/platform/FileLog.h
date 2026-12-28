@@ -7,16 +7,18 @@
 #include <mutex>
 
 #include "../core/IErrorLog.h"
+#include "Packaged.h"
+#include "Places.h"
 
 namespace dropa::platform {
 
-// exe の隣の logs\error.log に追記する。大きくなったら1世代だけ残して作り直す
+// exe の隣の logs\error.log に追記する(Store 版は %LOCALAPPDATA%\Dropa\logs)。大きくなったら1世代だけ残して作り直す
 class FileLog : public IErrorLog {
 public:
     FileLog() {
         wchar_t exe[MAX_PATH] = {};
         GetModuleFileNameW(nullptr, exe, MAX_PATH);
-        const auto folder = std::filesystem::path(exe).parent_path() / L"logs";
+        const auto folder = (isPackaged() ? appDataFolder() : std::filesystem::path(exe).parent_path()) / L"logs";
         path_ = folder / L"error.log";
         std::error_code ignored;
         std::filesystem::create_directories(folder, ignored);

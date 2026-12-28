@@ -17,7 +17,8 @@
 #update-bar::before { content: ""; display: block; height: 100%; border-radius: inherit; background: var(--accent);
   width: calc(var(--v, 0) * 100%); transition: width 0.15s; }
 #update-bar[hidden] { display: none; }
-#settings #update-check[hidden], #settings #update-apply[hidden] { display: none; }
+#settings #update-check[hidden], #settings #update-apply[hidden],
+#settings #update-auto[hidden], #settings #update-channel[hidden] { display: none; }
 #settings #update-auto[aria-pressed="true"] .switch { background: var(--accent); }
 #settings #update-auto[aria-pressed="true"] .switch::after { transform: translateX(0.75rem); }
 #settings #update-apply { justify-content: center; background: var(--accent); color: #fff; font-weight: 700; }

@@ -7,6 +7,7 @@ namespace dropa {
 
 enum class UpdateState {
     Unsupported,  // 手元でビルドした版。公開版で上書きしない
+    Store,        // Microsoft Store 版。更新は Store が行う
     Idle,
     Checking,
     Latest,

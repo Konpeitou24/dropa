@@ -9,6 +9,7 @@ namespace {
 const char* name(UpdateState state) {
     switch (state) {
     case UpdateState::Unsupported: return "unsupported";
+    case UpdateState::Store: return "store";
     case UpdateState::Idle: return "idle";
     case UpdateState::Checking: return "checking";
     case UpdateState::Latest: return "latest";

@@ -60,3 +60,15 @@ test("choosing a release channel checks again with it and is remembered", async 
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("the Store version shows only its version number", async () => {
+  const page = await app.open();
+  await update(page, "store");
+  await page.evaluate(() => { openPage("look"); });
+  await page.locator('#settings-tabs [data-section="update"]').click();
+  assert.equal(await page.locator("#update-version").textContent(), "0.1.3");
+  for (const id of ["#update-channel", "#update-check", "#update-auto", "#update-apply", "#update"]) {
+    assert.ok(await page.locator(id).isHidden(), id);
+  }
+  assert.deepEqual(page.errors, []);
+});

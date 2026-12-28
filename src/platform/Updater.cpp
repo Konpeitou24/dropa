@@ -28,9 +28,9 @@ fs::path exePath() {
 
 }  // namespace
 
-Updater::Updater(IErrorLog& log, fs::path workFolder, std::string version) : log_(log), work_(std::move(workFolder)) {
+Updater::Updater(IErrorLog& log, fs::path workFolder, std::string version, bool store) : log_(log), work_(std::move(workFolder)) {
     status_.current = std::move(version);
-    status_.state = status_.current.empty() ? UpdateState::Unsupported : UpdateState::Idle;
+    status_.state = store ? UpdateState::Store : status_.current.empty() ? UpdateState::Unsupported : UpdateState::Idle;
 }
 
 Updater::~Updater() {
@@ -55,7 +55,7 @@ void Updater::check(Channel channel) {
         const bool changed = channel_ != channel;
         channel_ = channel;
         // 作業中なら、終わった時に裏の側が種類の違いに気づいてやり直す
-        if (now == UpdateState::Unsupported || now == UpdateState::Checking || now == UpdateState::Downloading ||
+        if (now == UpdateState::Unsupported || now == UpdateState::Store || now == UpdateState::Checking || now == UpdateState::Downloading ||
             (now == UpdateState::Ready && !changed)) {
             return;
         }

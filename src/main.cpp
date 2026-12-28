@@ -7,6 +7,7 @@
 #include "platform/FileLog.h"
 #include "platform/Places.h"
 #include "platform/AudioEngine.h"
+#include "platform/Packaged.h"
 #include "platform/Updater.h"
 #include "version.h"  // build.bat が obj に作る
 #include "view/PanelWindow.h"
@@ -136,7 +137,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
                                    dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder(), log);
     viewModel.setStandardPluginFolders(dropa::platform::standardPluginFolders());
-    dropa::platform::Updater updater(log, dropa::platform::appDataFolder() / L"update", DROPA_RELEASE_VERSION);
+    dropa::platform::Updater updater(log, dropa::platform::appDataFolder() / L"update", DROPA_RELEASE_VERSION,
+                                     dropa::platform::isPackaged());
     viewModel.setUpdater(updater);
     dropa::PanelWindow panel(window, view, log);
     AppContext app{&view, &viewModel, &panel};
