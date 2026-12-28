@@ -1,4 +1,5 @@
 #include "Piano.h"
+#include "PianoDeep.h"
 
 #include <algorithm>
 #include <cmath>
@@ -411,7 +412,7 @@ void Piano::strike(int pitch, float velocity) {
     v.knock = static_cast<float>(0.03 * loud / peak);  // 叩いた力そのものが響板を鳴らす(打音)
     // 低音は、ここで作った弦の音を引っ込めて(打音だけ残す)、測定値の声に入れ替える
     const float mix = static_cast<float>(std::clamp((45 - pitch) / 4.0, 0.0, 1.0));
-    if (mix <= 0.0f) return;
+    if (mix <= 0.0f || !kDeepReady) return;  // 測定値が無ければ、計算の音のまま
     for (int k = 0; k < v.count; ++k) v.gain[k] *= 1.0f - mix;
     if (mix >= 1.0f) v.count = 0, v.knockOnly = true;
     strikeDeep(pitch, velocity, mix, curve(kDamp, pitch));
