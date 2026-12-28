@@ -71,6 +71,13 @@ button { transition: background-color 0.08s, color 0.08s, opacity 0.08s; }
 #grid-sizes { display: flex; align-items: center; flex-shrink: 0; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.25rem; }
 #grid-sizes button { display: flex; align-items: center; gap: 0.2rem; height: 1.35rem; padding: 0 0.3rem; background: none; border: 0; color: inherit; font: inherit; font-size: var(--fs-s); cursor: pointer; }
 #grid-sizes svg { width: 0.9rem; height: 0.9rem; }
+#grid-sizes button:is(#snap-size, #grid-size) { position: relative; padding-right: 1rem; }
+#grid-sizes button i { position: absolute; right: 0; width: 0.95rem; height: 50%; opacity: 0.55; }
+#grid-sizes button i:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+#grid-sizes button i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 0.25rem; height: 0.25rem; translate: -50% -25%; rotate: 45deg; border: solid currentColor; border-width: 1.5px 0 0 1.5px; }
+#grid-sizes button i.up { top: 0; }
+#grid-sizes button i.down { bottom: 0; }
+#grid-sizes button i.down::before { translate: -50% -75%; border-width: 0 1.5px 1.5px 0; }
 #grid-sizes b { min-width: 2.1em; font-weight: 600; font-variant-numeric: tabular-nums; }
 #grid-link { opacity: 0.4; }
 #grid-link[aria-pressed="true"] { opacity: 1; color: var(--accent); }

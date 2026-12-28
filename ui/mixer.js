@@ -30,6 +30,7 @@ function slider(className, label, { vertical, reset, onInput, onCommit }) {
   const show = (v) => {
     value = Math.min(1, Math.max(0, v));
     node.style.setProperty("--v", value);
+    node.classList.toggle("changed", Math.abs(value - reset) > 0.001);
   };
   const set = (v) => { show(v); onInput(value); };
   node.addEventListener("pointerdown", (event) => {
@@ -44,7 +45,9 @@ function slider(className, label, { vertical, reset, onInput, onCommit }) {
       if (moved) onCommit(value);
     });
   });
-  node.addEventListener("dblclick", () => { set(reset); onCommit(value); });
+  const restore = () => { set(reset); onCommit(value); };
+  node.addEventListener("dblclick", restore);
+  node.append(resetButton(restore));
   // ホイールは止まってから確定する(元に戻すが1回で済むように)
   node.addEventListener("wheel", (event) => {
     event.preventDefault();

@@ -92,6 +92,7 @@ function sourceLeaf({ id, name, note, iconName, picked, run }) {
   pick.setAttribute("aria-pressed", String(!!picked));
   pick.append(icon(iconName), element("b", "", name), element("small", "", note ?? ""));
   if (run) pick.addEventListener("click", run);
+  else pick.querySelector("small").append(icon("lock"));
   leaf.append(pick, sourceStar(id));
   return leaf;
 }

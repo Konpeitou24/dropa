@@ -40,8 +40,15 @@ function placeAround() {
   placeChords();
 }
 
-// 横の薄い所を押しても、音は置かない
+// 横の薄い所を押すと、音は置かずに、そこが入るようにフォーカスを移す
 for (const id of ["aside-before", "aside-after"]) {
-  $(id).addEventListener("pointerdown", (event) => { if (event.button !== 1) event.stopPropagation(); });
+  $(id).addEventListener("pointerdown", (event) => {
+    if (event.button === 1) return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.button !== 0) return;
+    const box = $("grid").getBoundingClientRect();
+    reachFocus(barStart(focus.from + ((event.clientX - box.x) / box.width) * rollLength()));
+  });
 }
 new ResizeObserver(() => placeAround()).observe($("roll-scroll"));

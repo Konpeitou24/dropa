@@ -42,3 +42,17 @@ body.panning #playhead, body.panning .focus { transition: none; }
 /* トラックリストの音量 */
 .vol { flex-shrink: 0; width: 2.5rem; font-size: var(--fs-s); font-variant-numeric: tabular-nums; text-align: right; opacity: 0.75; border-radius: 0.3rem; cursor: ns-resize; touch-action: none; }
 .vol.wide { cursor: ew-resize; }
+/* 引いて変える数値には上下の印(横に引くものは左右) */
+.vol { position: relative; }
+.vol::before, .vol::after { content: ""; position: absolute; left: 0; top: 50%; border: 0.2rem solid transparent; opacity: 0.6; pointer-events: none; }
+.vol::before { border-top-width: 0; border-bottom: 0.28rem solid currentColor; translate: 0 -0.36rem; }
+.vol::after { border-bottom-width: 0; border-top: 0.28rem solid currentColor; translate: 0 0.08rem; }
+.vol.wide::before { border: 0.2rem solid transparent; border-left-width: 0; border-right: 0.28rem solid currentColor; translate: 0 -50%; }
+.vol.wide::after { border: 0.2rem solid transparent; border-right-width: 0; border-left: 0.28rem solid currentColor; translate: 0.36rem -50%; }
+/* 元に戻すボタン。値を変えた時だけ出る */
+.undo { display: none; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--accent) 30%, var(--panel)); color: inherit; cursor: pointer; }
+.undo svg { width: 0.75rem; height: 0.75rem; }
+.undo:hover { background: var(--accent); color: var(--bg); }
+.changed > .undo { display: flex; }
+.fader > .undo { position: absolute; top: 0; right: -0.2rem; z-index: 2; }
+.pan > .undo { position: absolute; top: -0.1rem; right: -0.95rem; z-index: 2; }

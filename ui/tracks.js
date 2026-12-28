@@ -115,21 +115,18 @@ function createTrackElement(track) {
   const sounds = soundSwitch(track.id);
   item.showSound = (now) => showSound(sounds, now);
   item.showSound(track);
-  // SWING が掛かっているトラックは、画面を開いていなくても分かるように札を出す
-  const swing = element("span", "swing-badge");
-  item.showSwing = (now) => {
-    const percent = now.drum ? Math.round((now.swing ?? 0) * 100) : 0;
-    swing.hidden = !percent;
-    swing.textContent = t("swing.badge", percent);
-  };
-  item.showSwing(track);
-  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), swing, ...toggles, sounds, volume.node, peek, remove);
+  const more = element("button", "more");
+  more.type = "button";
+  more.title = t("track.more");
+  more.append(icon("more"));
+  more.addEventListener("click", () => (inspected === track.id ? closeInspector() : openInspector(track.id)));
+  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, sounds, volume.node, more, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = trackName(track);
   item.classList.toggle("selected", pickedTracks.has(track.id));
   item.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".ms, .sound-switch") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target)) {
+    if (!event.target.closest(".ms, .sound-switch") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target) && !more.contains(event.target)) {
       if ((event.ctrlKey || event.shiftKey) && !event.target.closest(".lane, input")) {
         if (event.button === 0) pickTrack(track.id, event.shiftKey);
         return;
@@ -164,7 +161,6 @@ function renderTracks() {
       item.showVolume(track.volume);
       item.showMix(track);
       item.showSound(track);
-      item.showSwing(track);
       if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
         item.dataset.name = trackName(track);
         const label = nameLabel(track);
@@ -186,6 +182,7 @@ function renderTracks() {
   rebuildingTracks = false;
   pickedTracks = new Set([...pickedTracks].filter((id) => project.tracks.some((track) => track.id === id)));  // 消えた行は外す
   window.renderSources?.();
+  window.syncInspector?.();
   showFocus();
   window.drawTrackWaves?.();
   window.pruneRegion?.();

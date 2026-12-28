@@ -1,0 +1,17 @@
+/* トラックの「…」と、そこから開くインスペクタ */
+.track-head .more { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1.6rem; height: 1rem; padding: 0; background: none; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); border-radius: 0.25rem; color: inherit; opacity: 0.55; cursor: pointer; }
+.track-head .more svg { width: 1.05rem; height: 0.6rem; }
+.track-head .more.changed { opacity: 1; color: var(--text); border-color: color-mix(in srgb, var(--text) 55%, transparent); }
+.track-head .more:hover, .track-head .more[aria-expanded="true"] { opacity: 1; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+:root[data-style="kawaii"] .track-head .more { grid-area: 1 / 6; }
+:root[data-style="kawaii"] .track-head:has(.name-input) .more { display: none; }
+#inspector { position: fixed; z-index: 40; width: min(20rem, calc(100vw - 8px)); max-height: calc(100vh - 8px); overflow: hidden auto; box-sizing: border-box; padding: 0.6rem 0.8rem 0.8rem; background: var(--panel); border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); border-top: 0.2rem solid var(--accent); border-radius: 0.6rem; box-shadow: 0 0.6rem 1.6rem #0008; }
+#inspector h3 { margin: 0 0 0.5rem; font-size: var(--fs-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inspect-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 3.4rem 1.2rem; align-items: center; gap: 0.5rem; height: 2rem; font-size: var(--fs-s); }
+.inspect-row[hidden] { display: none; }
+.inspect-row output { text-align: right; font-variant-numeric: tabular-nums; opacity: 0.6; }
+.inspect-row.changed output { opacity: 1; color: var(--accent); font-weight: 700; }
+/* 元の値の位置から、いまの値までを塗る */
+.inspect-row input { appearance: none; width: 100%; height: 1.2rem; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; cursor: ew-resize; --from: min(var(--at, 0), var(--rest, 0)); --to: max(var(--at, 0), var(--rest, 0)); }
+.inspect-row input::-webkit-slider-runnable-track { height: 0.3rem; border-radius: 0.15rem; background: linear-gradient(90deg, color-mix(in srgb, var(--text) 14%, transparent) calc(var(--from) * 100%), var(--accent) calc(var(--from) * 100%) calc(var(--to) * 100%), color-mix(in srgb, var(--text) 14%, transparent) calc(var(--to) * 100%)); }
+.inspect-row input::-webkit-slider-thumb { appearance: none; width: 0.55rem; height: 1rem; margin-top: -0.35rem; border-radius: 0.2rem; background: var(--text); box-shadow: 0 0.1rem 0.3rem #0009; }

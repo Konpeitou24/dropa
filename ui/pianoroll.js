@@ -207,6 +207,7 @@ const popOut = (node) => {
 };
 
 function renderNotes() {
+  queueMicrotask(() => window.renderVelLane?.());  // 下の欄は、描き終えてから合わせる
   const layer = $("notes");
   // 範囲より前から続いている音は、薄く出して知らせる(編集はその小節をフォーカスする)
   for (const node of layer.querySelectorAll(".carried")) node.remove();

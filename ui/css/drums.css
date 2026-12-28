@@ -35,13 +35,10 @@
 .pad .pad-load.wanted { align-items: center; gap: 0.25rem; padding: 0.1rem 0.4rem; opacity: 1; font: inherit; font-size: var(--fs-s); color: var(--accent2); border: 1px dashed var(--accent2); }
 .pad .name-input { font-size: inherit; }
 
-/* SWING: ピアノロールの上の帯の欄と、掛かっているトラックの札 */
+/* SWING: ピアノロールの上の帯の欄 */
 #swing-cell { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.6rem; padding: 0.1rem 0.5rem; border-radius: 0.4rem; font-size: var(--fs-s); font-weight: 700; letter-spacing: 0.06em; opacity: 0.6; white-space: nowrap; }
 #swing-cell[hidden] { display: none; }
 #swing-cell.on { opacity: 1; color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
 #swing { width: 2.4rem; border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: ns-resize; appearance: textfield; }
 #swing::-webkit-inner-spin-button { display: none; }
-.track-head > .swing-badge { position: absolute; top: 0.4rem; right: 3.2rem; line-height: 1.2; pointer-events: none; padding: 0 0.35rem; border-radius: 0.3rem; font-size: var(--fs-s); font-weight: 700; white-space: nowrap; color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
-.track-head > .swing-badge[hidden] { display: none; }
 #swing-cell small { font-size: inherit; }
-.track-head:has(> .swing-badge:not([hidden])) > .name { margin-right: 5.2rem; }
