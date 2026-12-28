@@ -121,7 +121,7 @@ vec3 knobAt(vec3 c, vec2 q, float r, float value, bool dark, vec2 lean) {
     vec3 under = c;
     c = seat(c, at);
     c += lamp * WARM * 0.16 * exp(-max(length(at) - 0.95, 0.0) * 3.2);  // 根元から座へこぼれる光
-    c *= 1.0 - 0.55 * exp(-max(length((at - vec2(0.28, 0.22)) / vec2(1.05, 0.8)) - 0.95, 0.0) * 5.0);
+    c *= 1.0 - 0.3 * exp(-max(length((at - vec2(0.12, 0.12)) / vec2(1.02, 0.94)) - 0.95, 0.0) * 8.0);
     vec2 reach = lean * TALL;   // 天面が外へずれる分
     if (length(at - reach * clamp(dot(at, reach) / max(dot(reach, reach), 0.001), 0.0, 1.0)) > 1.15) return c;
     vec3 sum = vec3(0.0);
