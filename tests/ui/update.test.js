@@ -39,3 +39,24 @@ test("the chosen settings section survives switching pages", async () => {
   assert.equal(await page.locator('#settings [data-section="look"][role="group"]').first().getAttribute("hidden"), "");
   assert.deepEqual(page.errors, []);
 });
+
+test("choosing a release channel checks again with it and is remembered", async () => {
+  for (const size of [{ width: 1280, height: 720 }, { width: 480, height: 720 }]) {
+    const page = await app.open(size);
+    await page.evaluate(() => { openPage("look"); });
+    await page.locator('#settings-tabs [data-section="update"]').click();
+    const pressed = () => page.locator('#update-channel [aria-pressed="true"]').getAttribute("data-channel");
+    assert.equal(await pressed(), "stable");
+    await page.locator('#update-channel [data-channel="dev"]').click();
+    assert.equal(await pressed(), "dev");
+    assert.ok(await page.evaluate(() => window.sent.some((m) => m.includes('"channel":"dev"'))));
+    const overflow = await page.evaluate(() => [document.documentElement, document.querySelector(".settings-body"),
+      ...document.querySelectorAll("#update-channel, #update-channel button")]
+      .map((node) => Math.max(node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight)));
+    assert.deepEqual(overflow.filter((v) => v > 0), [], `${size.width}`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/channel-${size.width}.png` });
+    await page.reload();
+    assert.equal(await page.evaluate(() => load("updateChannel", "stable")), "dev");
+    assert.deepEqual(page.errors, []);
+  }
+});

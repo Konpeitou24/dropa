@@ -19,12 +19,13 @@ public:
     ~Updater() override;
 
     UpdateStatus status() const override;
-    void check() override;
+    void check(Channel channel) override;
     bool apply() override;
     bool restarting() const { return restarting_; }  // 新しい版を起動したので、窓を閉じる
 
 private:
-    void run();
+    UpdateState run(Channel channel);  // 確認と取得。終わった時の状態を返す
+    bool finish(UpdateState state, Channel used);  // 途中で種類が変わっていたら false(やり直す)
     bool fetch(const Release& release);
     void set(UpdateState state);
 
@@ -32,6 +33,7 @@ private:
     std::filesystem::path work_;
     mutable std::mutex mutex_;
     UpdateStatus status_;
+    Channel channel_ = Channel::Stable;  // 選ばれている種類
     std::thread worker_;
     std::atomic<bool> cancel_{false};
     bool restarting_ = false;

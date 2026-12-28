@@ -1,18 +1,38 @@
-# main に上がった版を公開版にする。本体はここの latest を見て更新する
+# 公開版を作る。本体はここを見て更新する。版の番号は VERSION(x.y.z)
+#   develop への push → 開発者版(x.y.z-alpha.N)
+#   main への push    → アーリーアクセス版(x.y.z-beta.N)
+#   main で手動実行    → 安定版(x.y.z)
 name: release
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   windows:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - name: Set version
         shell: bash
-        run: echo "DROPA_VERSION=$(tr -d '\r\n' < VERSION).$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(tr -d '\r\n' < VERSION)
+          # その番号の安定版がもう出ていたら、次の修正番号にする
+          while gh release view "v$base" >/dev/null 2>&1; do base="${base%.*}.$((${base##*.} + 1))"; done
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "DROPA_VERSION=$base" >> "$GITHUB_ENV"
+            echo "PRERELEASE=false" >> "$GITHUB_ENV"
+          else
+            label=alpha
+            if [ "$GITHUB_REF_NAME" = main ]; then label=beta; fi
+            echo "DROPA_VERSION=$base-$label.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+            echo "PRERELEASE=true" >> "$GITHUB_ENV"
+          fi
       - run: .\build.bat release
         shell: cmd
       - name: Package
@@ -23,4 +43,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$DROPA_VERSION" Dropa-win64.zip --target "$GITHUB_SHA" --title "Dropa $DROPA_VERSION" --generate-notes
+        run: gh release create "v$DROPA_VERSION" Dropa-win64.zip --target "$GITHUB_SHA" --title "Dropa $DROPA_VERSION" --generate-notes --prerelease=$PRERELEASE

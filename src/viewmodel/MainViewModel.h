@@ -40,7 +40,7 @@ public:
     void tick();  // 再生中に定期的に呼んで、位置を画面へ送る
 
 private:
-    void checkUpdate();
+    void checkUpdate(const std::string& channel);
     void applyUpdate();
     void publishUpdate(bool always = false);
     bool updating() const;

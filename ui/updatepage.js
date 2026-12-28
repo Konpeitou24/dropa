@@ -2,11 +2,27 @@
 
 // 自動アップデート: 起動時に確認し、取得まで済んだらタイトルバーにボタンを出す
 let updateAuto = load("updateAuto", true);
+let updateChannel = load("updateChannel", "stable");  // stable / early / dev
 
-const sendUpdateCheck = () => send({ type: "updateCheck" });
+const sendUpdateCheck = () => send({ type: "updateCheck", channel: updateChannel });
+const channelButtons = [...document.querySelectorAll("#update-channel button")];
 
 function renderUpdateAuto() {
   $("update-auto").setAttribute("aria-pressed", String(updateAuto));
+}
+
+function renderUpdateChannel() {
+  for (const button of channelButtons) button.setAttribute("aria-pressed", String(button.dataset.channel === updateChannel));
+}
+
+// 種類を選んだら、その場で確認し直す
+for (const button of channelButtons) {
+  button.addEventListener("click", () => {
+    updateChannel = button.dataset.channel;
+    store("updateChannel", updateChannel);
+    renderUpdateChannel();
+    sendUpdateCheck();
+  });
 }
 
 function receiveUpdate({ state, current, next, percent }) {
@@ -34,3 +50,4 @@ $("update-check").addEventListener("click", sendUpdateCheck);
 for (const id of ["update", "update-apply"]) $(id).addEventListener("click", () => send({ type: "updateApply" }));
 
 renderUpdateAuto();
+renderUpdateChannel();

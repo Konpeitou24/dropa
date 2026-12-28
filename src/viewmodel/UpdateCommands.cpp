@@ -21,9 +21,9 @@ const char* name(UpdateState state) {
 
 }  // namespace
 
-void MainViewModel::checkUpdate() {
+void MainViewModel::checkUpdate(const std::string& channel) {
     if (!updater_) return;
-    updater_->check();
+    updater_->check(channelFrom(channel));
     publishUpdate(true);
 }
 

@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+#include "Release.h"
+
 namespace dropa {
 
 enum class UpdateState {
@@ -28,7 +30,7 @@ class IUpdater {
 public:
     virtual ~IUpdater() = default;
     virtual UpdateStatus status() const = 0;
-    virtual void check() = 0;  // 裏で確認し、新しい版があれば取得まで進める
+    virtual void check(Channel channel) = 0;  // 裏で確認し、新しい版があれば取得まで進める
     virtual bool apply() = 0;  // 入れ替えて新しい版を起動する。成功したら、呼んだ側は終了する
 };
 

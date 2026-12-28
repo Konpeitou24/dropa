@@ -22,3 +22,9 @@
 #settings #update-auto[aria-pressed="true"] .switch::after { transform: translateX(0.75rem); }
 #settings #update-apply { justify-content: center; background: var(--accent); color: #fff; font-weight: 700; }
 #settings #update-apply:hover { filter: brightness(1.08); }
+
+/* 版の種類: アイコンと名前を縦に積んだ3つの並び */
+#update-channel button { display: grid; justify-items: center; align-content: start; gap: 0.3rem; padding: 0.55rem 0.3rem; white-space: normal; word-break: keep-all; line-height: 1.25; }
+#update-channel button + button { border-left: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+#update-channel svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#update-channel button:hover { opacity: 1; }

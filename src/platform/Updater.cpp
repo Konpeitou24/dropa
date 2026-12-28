@@ -15,7 +15,10 @@ namespace fs = std::filesystem;
 namespace dropa::platform {
 namespace {
 
+// 安定版は latest(印付きを含まない)。ほかは一覧から選ぶ
 constexpr const char* kLatest = "https://api.github.com/repos/Konpeitou24/dropa/releases/latest";
+constexpr const char* kList = "https://api.github.com/repos/Konpeitou24/dropa/releases?per_page=100";
+constexpr std::size_t kMaxAnswer = 4 * 1024 * 1024;
 
 fs::path exePath() {
     wchar_t path[MAX_PATH]{};
@@ -45,44 +48,71 @@ void Updater::set(UpdateState state) {
     status_.state = state;
 }
 
-void Updater::check() {
-    const UpdateState now = status().state;
-    if (now == UpdateState::Unsupported || now == UpdateState::Checking || now == UpdateState::Downloading ||
-        now == UpdateState::Ready) {
-        return;
+void Updater::check(Channel channel) {
+    {
+        std::lock_guard lock(mutex_);
+        const UpdateState now = status_.state;
+        const bool changed = channel_ != channel;
+        channel_ = channel;
+        // 作業中なら、終わった時に裏の側が種類の違いに気づいてやり直す
+        if (now == UpdateState::Unsupported || now == UpdateState::Checking || now == UpdateState::Downloading ||
+            (now == UpdateState::Ready && !changed)) {
+            return;
+        }
+        status_.state = UpdateState::Checking;
+        status_.next.clear();
     }
     if (worker_.joinable()) worker_.join();
-    set(UpdateState::Checking);
     worker_ = std::thread([this] {
-        try {
-            run();
-        } catch (const std::exception& error) {
-            log_.write("update", error.what());
-            set(UpdateState::Failed);
+        for (;;) {
+            Channel used;
+            {
+                std::lock_guard lock(mutex_);
+                used = channel_;
+                status_.state = UpdateState::Checking;
+                status_.next.clear();
+            }
+            UpdateState result = UpdateState::Failed;
+            try {
+                result = run(used);
+            } catch (const std::exception& error) {
+                log_.write("update", error.what());
+            }
+            if (cancel_ || finish(result, used)) return;
         }
     });
 }
 
-void Updater::run() {
+bool Updater::finish(UpdateState state, Channel used) {
+    std::lock_guard lock(mutex_);
+    if (channel_ != used) return false;
+    status_.state = state;
+    return true;
+}
+
+UpdateState Updater::run(Channel channel) {
     std::string body;
-    const int code = httpsGet(kLatest, [&](const char* data, std::size_t size, unsigned long long) {
-        body.append(data, size);
-        return !cancel_ && body.size() < 1024 * 1024;
-    });
-    if (code == 404) return set(UpdateState::Latest);  // まだ公開版がない
-    const auto release = code == 200 ? parseRelease(body) : std::nullopt;
+    const int code = httpsGet(channel == Channel::Stable ? kLatest : kList,
+                              [&](const char* data, std::size_t size, unsigned long long) {
+                                  body.append(data, size);
+                                  return !cancel_ && body.size() < kMaxAnswer;
+                              });
+    if (code == 404) return UpdateState::Latest;  // まだ公開版がない
+    std::optional<Release> release;
+    if (code == 200) release = channel == Channel::Stable ? parseRelease(body) : pickRelease(body, channel);
     if (!release) {
-        log_.write("update", "cannot read the latest release, status " + std::to_string(code));
-        return set(UpdateState::Failed);
+        if (code == 200 && body.find("\"tag_name\"") == std::string::npos) return UpdateState::Latest;  // 一覧が空
+        log_.write("update", "cannot read the releases, status " + std::to_string(code));
+        return UpdateState::Failed;
     }
-    if (!isNewerVersion(release->version, status().current)) return set(UpdateState::Latest);
+    if (!isNewerVersion(release->version, status().current)) return UpdateState::Latest;
     {
         std::lock_guard lock(mutex_);
         status_.next = release->version;
         status_.percent = 0;
         status_.state = UpdateState::Downloading;
     }
-    set(fetch(*release) ? UpdateState::Ready : UpdateState::Failed);
+    return fetch(*release) ? UpdateState::Ready : UpdateState::Failed;
 }
 
 bool Updater::fetch(const Release& release) {

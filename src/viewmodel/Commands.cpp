@@ -29,7 +29,7 @@ void MainViewModel::handle(const std::string& message) {
         {"audioSettings", [](MainViewModel& self, const json& r) { self.setAudio(r); }},
         {"audioPanel", [](MainViewModel& self, const json&) { self.audio_.openAudioPanel(); }},
         {"audioTest", [](MainViewModel& self, const json&) { self.testSound(); }},
-        {"updateCheck", [](MainViewModel& self, const json&) { self.checkUpdate(); }},
+        {"updateCheck", [](MainViewModel& self, const json& r) { self.checkUpdate(r.value("channel", "")); }},
         {"updateApply", [](MainViewModel& self, const json&) { self.applyUpdate(); }},
         {"scanPlugins", [](MainViewModel& self, const json& r) { self.publishPlugins(r); }},
     };
