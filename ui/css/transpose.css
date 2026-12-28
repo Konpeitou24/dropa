@@ -1,5 +1,9 @@
 /* 移調の行: 目盛りのすぐ下 */
 #key-row { display: flex; flex-shrink: 0; height: 1.5rem; margin-bottom: 0.2rem; padding-right: 0.6rem; }
+#key-row[hidden] { display: none; }
+#key-toggle { position: relative; flex-shrink: 0; }
+#key-toggle[aria-pressed="false"] { opacity: 0.5; }
+#key-toggle.has-shift::after { content: ""; position: absolute; top: 0.2rem; right: 0.2rem; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--accent); }
 #key-head { width: var(--head); flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; padding-right: 0.6rem; box-sizing: border-box; font-size: var(--fs-s); opacity: 0.65; white-space: nowrap; overflow: hidden; }
 #key-head svg { width: 0.85rem; height: 0.85rem; flex-shrink: 0; }
 #key-lane { position: relative; flex: 1; min-width: 0; overflow: hidden; cursor: ns-resize; touch-action: none; user-select: none; }

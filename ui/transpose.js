@@ -33,6 +33,21 @@ function commitShift(list) {
   showShift();
 }
 
+// 移調の段は、目盛りのすぐ下にあって触り間違えやすいので、たためる
+let keyRowOpen = load("keyRow", true);
+function showKeyRow() {
+  $("key-row").hidden = !keyRowOpen;
+  $("key-toggle").setAttribute("aria-pressed", String(keyRowOpen));
+  $("key-toggle").classList.toggle("has-shift", shiftList().length > 0);  // たたんでいても、移調があると分かる
+  if (!keyRowOpen) $("key-pop")?.setAttribute("hidden", "");
+}
+$("key-toggle").addEventListener("click", () => {
+  keyRowOpen = !keyRowOpen;
+  store("keyRow", keyRowOpen);
+  showKeyRow();
+  if (keyRowOpen) renderKeyLane();
+});
+
 // 移調の行と、開いている鍵盤をいっしょに描き直す
 function showShift() {
   renderKeyLane();
