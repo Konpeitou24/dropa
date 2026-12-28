@@ -24,7 +24,7 @@ test("a VST3 instrument can be chosen, shown and opened", async () => {
 
     project.tracks[1].plugin.missing = true;
     await page.evaluate((project) => window.deliver({ type: "state", project }), project);
-    assert.equal(await page.locator("#sources .leaf.missing").count(), 1);
+    await page.locator("#sources .leaf.missing").waitFor();  // state は少し遅れて届く
     assert.equal(await page.locator("#sources .open-plugin").count(), 0);
     assert.deepEqual(page.errors, []);
   } finally {
