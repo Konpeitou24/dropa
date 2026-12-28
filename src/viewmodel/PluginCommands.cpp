@@ -139,7 +139,8 @@ void MainViewModel::openPlugin(const json& r) {
     const auto found = loaded_.find(r.at("id").get<int>());
     if (found == loaded_.end() || !found->second.ok || !plugins_) return;
     for (const Track& track : project_->tracks()) {
-        if (track.id == found->first && track.plugin) plugins_->openEditor(found->second.instrument, track.plugin->name);
+        if (track.id != found->first || !track.plugin) continue;
+        if (!plugins_->openEditor(found->second.instrument, track.plugin->name)) publishError("pluginScreen");
     }
     audio_.setMix(mixdown(*project_));
     audio_.setMonitoring(true);  // 音源の画面の鍵盤でも音が出るように

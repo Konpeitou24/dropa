@@ -164,17 +164,24 @@ std::pair<std::string, std::string> PluginHost::state(IInstrument& instrument) {
     return {state.component, state.controller};
 }
 
-void PluginHost::openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) {
+bool PluginHost::openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) {
     editors_.erase(std::remove_if(editors_.begin(), editors_.end(), [](const auto& e) { return !e->isOpen(); }),
                    editors_.end());
     for (const auto& editor : editors_) {
-        if (editor->shows(*instrument)) return editor->raise();
+        if (editor->shows(*instrument)) {
+            editor->raise();
+            return true;
+        }
     }
     auto plugin = std::dynamic_pointer_cast<vst3::Instrument>(instrument);
-    if (!plugin) return;
+    if (!plugin) return false;
     auto editor = PluginEditor::open(owner_, std::move(plugin), title, [this] { if (edited_) edited_(); });
-    if (editor) editors_.push_back(std::move(editor));
-    else log_.write("plugin", "no editor: " + title);
+    if (!editor) {
+        log_.write("plugin", "no editor: " + title);
+        return false;
+    }
+    editors_.push_back(std::move(editor));
+    return true;
 }
 
 void PluginHost::closeEditor(IInstrument& instrument) {

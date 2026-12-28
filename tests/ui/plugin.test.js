@@ -13,6 +13,7 @@ test("a VST3 instrument can be chosen, shown and opened", async () => {
     await page.evaluate((synth) => window.deliver({ type: "plugins", plugins: [], standard: [], missing: [], scanning: false, instruments: [synth] }), synth);
     await page.locator("#sources .leaf", { hasText: "Vital" }).locator(".pick").click();
     assert.deepEqual(await last(page, "setPlugin"), { type: "setPlugin", id: 2, path: synth.path, classId: "AA", name: "Vital" });
+    assert.deepEqual(await last(page, "openPlugin"), { type: "openPlugin", id: 2 });  // 選んだら画面も出る
 
     const project = demoProject();
     project.tracks[1].plugin = { path: synth.path, classId: "AA", name: "Vital", missing: false };
@@ -21,6 +22,10 @@ test("a VST3 instrument can be chosen, shown and opened", async () => {
     await page.locator("#sources .leaf.picked .open-plugin").click();
     assert.deepEqual(await last(page, "openPlugin"), { type: "openPlugin", id: 2 });
     assert.match(await page.locator(".track .sound-switch button").nth(1).getAttribute("title"), /Vital/);
+    await page.evaluate(() => { window.sent.length = 0; });
+    await page.locator(".track .sound-open").click();
+    assert.deepEqual(await last(page, "openPlugin"), { type: "openPlugin", id: 2 });
+    assert.equal(await page.locator(".track .sound-open").count(), 1);
 
     project.tracks[1].plugin.missing = true;
     await page.evaluate((project) => window.deliver({ type: "state", project }), project);
