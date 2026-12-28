@@ -5,7 +5,7 @@
 #include "Piano.h"
 
 namespace dropa {
-constexpr float kRoomLevel = 0.34f;
+constexpr float kRoomLevel = 0.12f;
 
 // 最初の反射の後ろに、8本の遅延を混ぜ合わせた長い響きが続く
 void Piano::room(float* left, float* right, int frames) noexcept {
@@ -34,8 +34,8 @@ void Piano::room(float* left, float* right, int frames) noexcept {
             lines_[k][cursor_] = std::abs(x) < 1e-18f ? 0.0f : x;
         }
         cursor_ = (cursor_ + 1) % kLineSize;
-        left[i] = left[i] * 0.8f + nearLeft * 0.7f + kRoomLevel * (out[0] - out[2] + out[4] - out[6]);
-        right[i] = right[i] * 0.8f + nearRight * 0.7f + kRoomLevel * (out[1] - out[3] + out[5] - out[7]);
+        left[i] = left[i] * 1.0f + nearLeft * 0.3f + kRoomLevel * (out[0] - out[2] + out[4] - out[6]);
+        right[i] = right[i] * 1.0f + nearRight * 0.3f + kRoomLevel * (out[1] - out[3] + out[5] - out[7]);
     }
 }
 
@@ -52,11 +52,14 @@ void Piano::measureBoard() {
     }
 }
 
-void Piano::evenOut(Voice& v, double from) const {
+void Piano::evenOut(Voice& v, double from, int pitch) const {
     constexpr double kPi = 3.14159265358979323846;
+    const double low = std::clamp((60 - pitch) / 12.0, 0.0, 1.0);
     for (int k = 0; k < v.count; ++k) {
         if (v.gain[k] == 0.0f) continue;
         const double hz = std::atan2(v.sin[k], v.cos[k]) * rate_ / (2.0 * kPi);
+        // 低い鍵は柔らかいハンマーにする。700Hz より上が残りすぎると、チェンバロのように聞こえる
+        v.gain[k] *= static_cast<float>(std::pow(1.0 + std::pow(hz / 700.0, 2.0), -0.5 * low));
         if (hz < from) continue;
         const double at = std::log((std::max)(hz, 20.0) / 20.0) / std::log(1000.0) * (kEven - 1);
         v.gain[k] *= even_[static_cast<int>(std::clamp(at, 0.0, kEven - 1.0) + 0.5)];
