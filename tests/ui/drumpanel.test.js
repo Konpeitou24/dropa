@@ -40,12 +40,7 @@ test("the drum sampler has its own window: the card and the roll button open it,
     const sent = () => panel.evaluate(() => window.sent.join("\n"));
     await deliver(state);
     await panel.waitForTimeout(800); if (panel.errors.length) throw new Error(panel.errors.join("\n"));
-    const started = Date.now();
-    await panel.waitForFunction(() => window.sent.includes("drawn"), null, { timeout: 120000, polling: 200 }).catch(async (error) => {
-      console.log("DEBUG sent", await sent(), panel.errors);
-      throw error;
-    });
-    console.log("DEBUG drawn after", Date.now() - started, "ms", await panel.evaluate(() => [!!document.querySelector("#drum-panel.gl > canvas"), document.visibilityState]));
+    await panel.waitForFunction(() => window.sent.includes("drawn"));
     assert.equal(await panel.locator(".drum-pad").count(), 8);
     assert.equal(await panel.locator("#drum-panel.gl > canvas").count(), 1, "the face is drawn on the GPU");
     await panel.waitForTimeout(300);
