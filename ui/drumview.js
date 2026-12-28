@@ -8,7 +8,7 @@ const kPadKnobs = ["LEVEL", "PITCH", "ATTACK", "DECAY", "RELEASE", "SEND", "AMOU
 const kFlatPad = [0.5, 0.5, 0, 1, 1, 0, 0, 0.5];
 // 右側: SEND で送った音を響かせる共鳴器(src/core/Project.h の Resonator)
 const kResonator = ["DECAY", "BODY", "TUNE"];
-const kKeySlots = 16;
+const kKeySlots = 13;
 
 function createDrumView(host) {
   const make = (tag, className, text) => {
@@ -322,6 +322,10 @@ function createDrumView(host) {
   }
 
   // 窓を見せる前に、面と液晶を描き終える
-  const flush = () => { showScreen(); face?.finish(); };
+  const flush = (then) => {
+    showScreen();
+    if (face) face.finish(then);
+    else then?.();
+  };
   return { node, show, flush };
 }

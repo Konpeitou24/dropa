@@ -60,6 +60,7 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type !== "state") return;
   const fresh = data.id !== shownId;
   shownId = data.id;
+  const asked = performance.now();
   const isDrum = data.kind === "drum";
   drum.node.hidden = !isDrum;
   view.node.style.display = isDrum ? "none" : "";
@@ -70,9 +71,16 @@ host?.addEventListener("message", ({ data }) => {
   }
   // 窓の大きさが替わるのを少し待ってから描き直し、描き終えてから知らせる(黒いままの窓を見せない)
   setTimeout(() => {
-    if (isDrum) drum.flush();
-    else view.flush();
-    post("drawn");
+    // かかった時間は記録に残す(重さを調べるため)
+    const done = () => {
+      post("drawn");
+      if (fresh) post(`took ${Math.round(performance.now() - asked)}`);
+    };
+    if (isDrum) drum.flush(done);
+    else {
+      view.flush();
+      done();
+    }
   }, 120);
 });
 post("ready");

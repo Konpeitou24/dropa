@@ -138,3 +138,16 @@ test("each pad has its own volume bar and pan knob, without opening anything", a
   await panel.screenshot({ path: "/tmp/padmix.png" });
   assert.deepEqual(panel.errors, []);
 });
+
+test("redrawing only what changed gives the same picture as drawing it all", async () => {
+  const state = (pan) => ({ type: "state", kind: "drum", id: 2, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" }, pads: [{ pitch: 36, key: "kick", name: "Kick", mix: [1, pan] }], midi: { list: [], selected: "" }, text: { add: "add", none: "-", close: "x" } });
+  const shot = async (pans) => {
+    const panel = await app.open({ width: 1000, height: 780 }, "panel.html");
+    for (const pan of pans) {
+      await panel.evaluate((d) => window.deliver(d), state(pan));
+      await panel.waitForTimeout(900);
+    }
+    return panel.evaluate(() => document.querySelector("canvas.drum-face").toDataURL());
+  };
+  assert.ok((await shot([0, -0.8])) === (await shot([-0.8])), "partial redraw left something stale");
+});

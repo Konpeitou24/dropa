@@ -2,7 +2,7 @@
 
 // ドラムの画面の面を GPU(WebGL2)で描く。部品の場所は DOM から受け取り、厚み・影・金属の筋・
 // ランプの光をシェーダーで作る。文字とアイコンと操作は、上に重ねた DOM が受け持つ。
-// 描くのは変わった時と、ランプが消えていく間だけ
+// 描くのは変わった所だけ。シェーダーの準備は裏で進めて、画面を固まらせない
 const kDrumParts = { screen: 1, button: 2, key: 3, tray: 4, jack: 5, round: 6, slot: 7, knob: 8, black: 9, power: 10, darkKey: 11 };
 const kDrumMaxParts = 96;  // キーが16個並ぶと、下の段のつまみも16個
 
@@ -60,6 +60,10 @@ void main() {
     c *= 1.0 - 0.5 * cover(abs(p.x - split) - 0.12 * unit);
     if (p.x < split) c *= 1.0 - 0.6 * exp(-(split - p.x) / (0.8 * unit));
     c += vec3(0.3, 0.26, 0.17) * exp(-abs(p.x - split - 0.18 * unit) / (0.12 * unit));
+    // 鍵盤の段から下は、左右も含めて黒い本体。金の面はその手前で終わる
+    float deck = clip.y - clip.w - 1.3 * unit;
+    c = mix(c, black, cover(deck - p.y));
+    c += vec3(0.16, 0.14, 0.11) * cover(abs(p.y - deck) - 0.1 * unit) * step(split, p.x);
     c += 0.18 * cover(abs(p.y - 1.0) - 1.0);
     for (int i = 0; i < 4; i++) {   // 四隅のねじ
         vec2 at = vec2((i & 1) == 0 ? 1.4 * unit : size.x - 1.4 * unit, i < 2 ? 1.4 * unit : size.y - 1.4 * unit);
@@ -96,7 +100,7 @@ void main() {
             // 掘り込み: 外へは影を落とさない。底へ下る斜めの壁を描く。光は左上からなので、上と左の壁は陰り、下と右の壁が光る
             vec2 side = q / b;
             float facing = abs(q.y) - b.y > abs(q.x) - b.x ? sign(side.y) : sign(side.x) * 0.6;
-            vec3 slope_ = mix(vec3(0.05, 0.045, 0.035), vec3(0.62, 0.55, 0.40), smoothstep(-0.6, 1.0, facing));
+            vec3 slope_ = mix(vec3(0.01), vec3(0.19, 0.18, 0.17), smoothstep(-0.6, 1.0, facing));   // 黒い本体を掘った壁
             float rim_ = rbox(q, b + 0.55 * unit, 1.1 * unit);
             c = mix(c, slope_, cover(rim_));
             c += 0.14 * cover(abs(rim_ - 0.06 * unit) - 0.08 * unit) * smoothstep(0.0, 1.0, facing);   // 下の角に当たる光
@@ -210,33 +214,46 @@ function createDrumFace(host, parts, tray) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(shader));
     return shader;
   };
-  let program, uniform;
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  let program, uniform, waiting = [], last = null;
+  // 準備ができるまで待つ間は CSS の見た目のまま。結果を急いで聞くと、そこで止まってしまう
+  const ready = () => {
+    if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return void setTimeout(ready, 16);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return console.error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    uniform = Object.fromEntries(["size", "unit", "tint", "count", "box", "look", "clip"].map((name) => [name, gl.getUniformLocation(program, name)]));
+    last = null;
+    host.classList.add("gl");
+    paint();
+    waiting.splice(0).forEach((then) => then());
+  };
   const setup = () => {
+    uniform = null;
     program = gl.createProgram();
     gl.attachShader(program, compile(gl.VERTEX_SHADER, `#version 300 es
 void main() { gl_Position = vec4((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 2 - 1, 0, 1); }`));
     gl.attachShader(program, compile(gl.FRAGMENT_SHADER, drumFragment));
     gl.linkProgram(program);
-    gl.useProgram(program);
-    uniform = Object.fromEntries(["size", "unit", "tint", "count", "box", "look", "clip"].map((name) => [name, gl.getUniformLocation(program, name)]));
+    ready();
   };
-  setup();
   host.prepend(canvas);
-  host.classList.add("gl");
   canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); host.classList.remove("gl"); });
-  canvas.addEventListener("webglcontextrestored", () => { setup(); host.classList.add("gl"); draw(); });
+  canvas.addEventListener("webglcontextrestored", () => setup());
 
   let frame = 0;
   function paint() {
     frame = 0;
+    if (!uniform) return;
     const outer = host.getBoundingClientRect();
     if (!outer.width) return;
     const scale = devicePixelRatio || 1;
     const width = Math.round(outer.width * scale), height = Math.round(outer.height * scale);
-    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+    if (canvas.width !== width || canvas.height !== height) {
+      Object.assign(canvas, { width, height });
+      last = null;
+    }
     gl.viewport(0, 0, width, height);
     const place = (node) => {
       const r = node.getBoundingClientRect();
@@ -260,11 +277,42 @@ void main() { gl_Position = vec4((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 
     gl.uniform4fv(uniform.box, box);
     gl.uniform4fv(uniform.look, look);
     gl.uniform4f(uniform.clip, ...room);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    for (const [x, y, w, h] of changed(box, look, list.length, width, height)) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x, height - y - h, w, h);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    last = { box, look, count: list.length };
+  }
+  // 前に描いた時から変わった部品のまわり(影と光がこぼれる分も)だけを返す
+  function changed(box, look, count, width, height) {
+    if (!last) return [[0, 0, width, height]];
+    const areas = [];
+    for (let i = 0; i < Math.max(count, last.count); i++) {
+      const same = [0, 1, 2, 3].every((n) => box[i * 4 + n] === last.box[i * 4 + n] && look[i * 4 + n] === last.look[i * 4 + n]);
+      if (same) continue;
+      for (const from of [box, last.box]) {
+        const [x, y, w, h] = from.subarray(i * 4, i * 4 + 4);
+        if (!w) continue;
+        const spill = Math.max(w, h) * 0.6 + 0.03 * width;
+        areas.push([x - w - spill, y - h - spill, x + w + spill, y + h + spill]);
+      }
+    }
+    // 多い時(横に送った時など)は、まとめて1つにする
+    const whole = areas.length > 8 ? [areas.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])])] : areas;
+    return whole.map(([left, top, right, bottom]) => {
+      const x = Math.max(0, Math.floor(left)), y = Math.max(0, Math.floor(top));
+      return [x, y, Math.max(0, Math.ceil(right) - x), Math.max(0, Math.ceil(bottom) - y)];
+    });
   }
   const draw = () => { frame ||= requestAnimationFrame(paint); };
   new ResizeObserver(draw).observe(host);
   // 今すぐ描いて、GPU が描き終えるまで待つ(窓を見せる前に使う。初回はシェーダーの準備で時間がかかる)
-  const finish = () => { paint(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); };
+  const finish = (then) => {
+    const flush = () => { paint(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); then?.(); };
+    if (uniform) flush();
+    else waiting.push(flush);
+  };
+  setup();
   return { draw, paint, finish };
 }
