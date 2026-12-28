@@ -3,7 +3,18 @@
 // パッドごとの音量(横のつまみ棒)と左右の位置(小さなつまみ)。キーの中に置き、詳細を開かずに直せる
 function createPadMix(key, tell, show, redraw) {
   const value = { volume: 1, pan: 0 };
-  let held = false, sent = 0;
+  let held = false, sent = 0, reading = null;  // かざしている方。その間、キーの名前の場所に数値を出す
+  const read = document.createElement("b");
+  read.className = "pad-read";
+  const text = {
+    volume: () => `VOL ${Math.round(value.volume * 100)}%`,
+    pan: () => { const at = Math.round(value.pan * 100); return `PAN ${at ? (at < 0 ? `L${-at}` : `R${at}`) : "C"}`; },
+  };
+  const look = (name) => {
+    reading = name;
+    key.classList.toggle("reading", !!name);
+    read.textContent = name ? text[name]() : "";
+  };
   const part = (className, label, name, low, high, flat) => {
     const node = document.createElement("span");
     node.className = className;
@@ -13,6 +24,11 @@ function createPadMix(key, tell, show, redraw) {
     node.setAttribute("aria-valuemin", low);
     node.setAttribute("aria-valuemax", high);
     node.append(document.createElement("i"));
+    const leave = () => { if (!held && reading === name && !node.matches(":hover")) look(null); };
+    node.addEventListener("pointerenter", () => { if (!held) look(name); });
+    node.addEventListener("pointerleave", leave);
+    node.addEventListener("focus", () => look(name));
+    node.addEventListener("blur", () => look(null));
     const set = (next, done) => {
       value[name] = Math.max(low, Math.min(high, next));
       paint();
@@ -24,6 +40,7 @@ function createPadMix(key, tell, show, redraw) {
       event.preventDefault();
       show();
       held = true;
+      look(name);
       node.setPointerCapture(event.pointerId);
       const box = node.getBoundingClientRect(), from = value[name], at = { x: event.clientX, y: event.clientY };
       // 棒は押した位置がそのまま値。つまみは上下に引く
@@ -34,6 +51,7 @@ function createPadMix(key, tell, show, redraw) {
       node.addEventListener("lostpointercapture", () => {
         node.removeEventListener("pointermove", follow);
         held = false;
+        leave();
         tell({ ...value }, true);
       }, { once: true });
     });
@@ -53,9 +71,11 @@ function createPadMix(key, tell, show, redraw) {
     volume.style.setProperty("--fill", value.volume / 2);
     pan.setAttribute("aria-valuenow", value.pan.toFixed(2));
     volume.setAttribute("aria-valuenow", value.volume.toFixed(2));
+    if (reading) look(reading);
     redraw?.();
   }
   paint();
+  key.append(read);
   key.insertBefore(pan, key.querySelector("span:not([role])"));
   key.insertBefore(volume, key.querySelector("span:not([role])"));
   return (mix) => {
