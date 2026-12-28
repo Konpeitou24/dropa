@@ -84,6 +84,7 @@ private:
     void setCache(const nlohmann::json& request);
     void publishCacheUsage();
     void setAudio(const nlohmann::json& request);
+    void listAudio(const nlohmann::json& request);  // 機器の一覧だけ。今の出し方は変えない
     void testSound();  // 出力の確認に、短い音を1つ鳴らす
     void loadAudio();  // 開いた曲の音を先に作り始める
     void resendWaves() { audio_.resetWaves(); }  // 画面を読み直した時

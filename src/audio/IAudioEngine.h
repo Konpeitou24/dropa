@@ -32,6 +32,7 @@ public:
     virtual void clearCache() {}
     // 出力の方式や機器を変える。probe なら実際に開いて、選べるものと結果を返す。再生は止まる
     virtual AudioStatus setAudio(const AudioConfig&, bool /*probe*/) { return {}; }
+    virtual AudioStatus audioDevices(const std::string& /*mode*/) { return {}; }  // 開かずに機器の名前だけ
     virtual void openAudioPanel() {}  // 機器の設定画面
     // 打ち込み中の試し聞き。再生の有無に関係なく、seconds 秒だけ押さえて鳴らす
     virtual void audition(const PlayNote& note, double seconds, Mix mix) = 0;

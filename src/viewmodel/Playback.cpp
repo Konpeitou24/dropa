@@ -48,6 +48,22 @@ void MainViewModel::publishCacheUsage() {
     view_.send(json{{"type", "cacheUsage"}, {"bytes", audio_.cacheBytes()}}.dump());
 }
 
+namespace {
+nlohmann::json places(const std::vector<AudioPlace>& list) {
+    nlohmann::json out = nlohmann::json::array();
+    for (const AudioPlace& place : list) out.push_back({{"id", place.id}, {"name", place.name}});
+    return out;
+}
+}  // namespace
+
+void MainViewModel::listAudio(const nlohmann::json& r) {
+    const std::string mode = r.value("mode", "shared");
+    const AudioStatus found = audio_.audioDevices(mode);
+    view_.send(nlohmann::json{{"type", "audioDevices"}, {"mode", mode}, {"outputs", places(found.outputs)},
+                              {"inputs", places(found.inputs)}}
+                   .dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+}
+
 void MainViewModel::setAudio(const nlohmann::json& r) {
     AudioConfig config;
     config.mode = r.value("mode", "shared");
@@ -59,11 +75,6 @@ void MainViewModel::setAudio(const nlohmann::json& r) {
     if (playing_) stopPlayback();
     const AudioStatus status = audio_.setAudio(config, probe);
     if (!probe) return;
-    const auto places = [](const std::vector<AudioPlace>& list) {
-        json out = json::array();
-        for (const AudioPlace& place : list) out.push_back({{"id", place.id}, {"name", place.name}});
-        return out;
-    };
     view_.send(json{{"type", "audio"}, {"ok", status.ok}, {"mode", config.mode}, {"device", status.device}, {"rate", status.rate},
                     {"frames", status.frames}, {"latency", status.latencyMs}, {"inputLatency", status.inputLatencyMs},
                     {"rates", status.rates}, {"sizes", status.sizes}, {"outputs", places(status.outputs)},

@@ -2,11 +2,12 @@
 #driver { position: fixed; inset: var(--header) 0 0 0; z-index: 9; background: var(--bg); display: flex; flex-direction: column; gap: 0.7rem; padding: 0.7rem 0.9rem; overflow-y: auto; }
 #driver[hidden] { display: none; }
 #driver-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; width: 100%; max-width: 64rem; margin: 0 auto; }
-#driver-modes button { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.6rem 0.4rem; border-radius: 0.4rem; background: var(--panel); border: 1px solid transparent; font-size: var(--fs-m); transition: border-color 0.1s var(--ease), background 0.1s var(--ease); }
+#driver-modes button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.6rem 0.4rem; border-radius: 0.4rem; background: var(--panel); border: 1px solid transparent; font-size: var(--fs-m); transition: border-color 0.1s var(--ease), background 0.1s var(--ease); }
 #driver-modes svg { width: 3.6rem; max-width: 100%; height: 1.8rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
 #driver-modes button:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 #driver-modes [aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
 #driver-modes [aria-pressed="true"] svg { stroke: var(--accent); opacity: 1; }
+#driver-modes .in-use::after { content: ""; position: absolute; top: 0.45rem; right: 0.45rem; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0.5rem var(--accent); }
 .driver-sides { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.6rem; width: 100%; max-width: 64rem; margin: 0 auto; align-items: start; }
 .driver-sides article { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; padding: 0.7rem; border-radius: 0.4rem; background: var(--panel); }
 .driver-sides header { display: flex; align-items: center; gap: 0.45rem; min-height: 1.8rem; }

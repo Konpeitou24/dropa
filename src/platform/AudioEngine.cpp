@@ -63,6 +63,16 @@ AudioStatus AudioEngine::setAudio(const AudioConfig& config, bool probe) {
     return status_;
 }
 
+// 開かずに、機器の名前だけ集める(ドライバは読み込まない)
+AudioStatus AudioEngine::audioDevices(const std::string& mode) {
+    const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+    AudioStatus status;
+    status.outputs = mode == "asio" ? asioDrivers() : wasapiDevices(false);
+    if (mode != "asio") status.inputs = wasapiDevices(true);
+    if (com) CoUninitialize();
+    return status;
+}
+
 void AudioEngine::openAudioPanel() {
     ensureOutput();
     panel_ = true;

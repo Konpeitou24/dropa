@@ -112,6 +112,7 @@ function rightPress(event) {
   const start = grid.getBoundingClientRect();
   const anchor = { x: event.clientX - start.x, y: event.clientY - start.y };  // スクロールしてもずれないように、盤の中の位置で覚える
   let box = null, moved = false, at = event;
+  const kept = new Set(event.ctrlKey || event.shiftKey ? selection : []);  // Ctrl / Shift は、今の選択に足す
   const draw = () => {
     const rect = grid.getBoundingClientRect();
     const x = at.clientX - rect.x, y = at.clientY - rect.y;
@@ -121,12 +122,12 @@ function rightPress(event) {
       top: `${(top / rect.height) * 100}%`, height: `${((bottom - top) / rect.height) * 100}%`,
     });
     if (!moved) return;
-    selection = new Set();
+    selection = new Set(kept);
     for (const node of noteNodes()) {
       const r = node.getBoundingClientRect();
       const hit = r.right > rect.x + left && r.x < rect.x + right && r.bottom > rect.y + top && r.y < rect.y + bottom;
       if (hit) selection.add(keyOf(node.value));
-      node.classList.toggle("selected", hit);
+      node.classList.toggle("selected", hit || kept.has(keyOf(node.value)));
     }
   };
   const begin = () => {
