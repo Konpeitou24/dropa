@@ -14,7 +14,7 @@ void MainViewModel::handle(const std::string& message) {
 
     // いつでも使える命令
     static const std::unordered_map<std::string, Handler> appCommands{
-        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); self.resendWaves(); }},
+        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); self.resendWaves(); self.publishUpdate(true); }},
         {"browse", [](MainViewModel& self, const json& r) { self.browse(fromUtf8(r.at("path").get<std::string>())); }},
         {"newFolder", [](MainViewModel& self, const json& r) { self.createFolder(r.at("name").get<std::string>()); }},
         {"create", [](MainViewModel& self, const json& r) { self.createProject(r); }},
@@ -29,6 +29,8 @@ void MainViewModel::handle(const std::string& message) {
         {"audioSettings", [](MainViewModel& self, const json& r) { self.setAudio(r); }},
         {"audioPanel", [](MainViewModel& self, const json&) { self.audio_.openAudioPanel(); }},
         {"audioTest", [](MainViewModel& self, const json&) { self.testSound(); }},
+        {"updateCheck", [](MainViewModel& self, const json& r) { self.checkUpdate(r.value("channel", "")); }},
+        {"updateApply", [](MainViewModel& self, const json&) { self.applyUpdate(); }},
         {"scanPlugins", [](MainViewModel& self, const json& r) { self.publishPlugins(r); }},
     };
 

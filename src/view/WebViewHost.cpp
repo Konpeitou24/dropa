@@ -5,6 +5,7 @@
 #include <filesystem>
 
 #include "../platform/LangJa.h"
+#include "WebViewRuntime.h"
 #include "WebViewText.h"
 
 using Microsoft::WRL::Callback;
@@ -30,8 +31,8 @@ bool WebViewHost::create(HWND window, CommandHandler onCommand) {
     window_ = window;
     onCommand_ = std::move(onCommand);
 
-    const HRESULT started = CreateCoreWebView2EnvironmentWithOptions(
-        nullptr, userDataFolder().c_str(), nullptr,
+    const HRESULT started = createWebViewEnvironment(
+        userDataFolder().c_str(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
             [this](HRESULT result, ICoreWebView2Environment* environment) -> HRESULT {
                 if (FAILED(result) || !environment) {

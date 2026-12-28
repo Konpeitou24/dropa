@@ -62,6 +62,11 @@ async function start() {
       page.errors = [];
       page.on("pageerror", (error) => page.errors.push(error.message));
       await page.addInitScript(stub, { project: demoProject(), plugins });
+      // GitHub の確認機には GPU が無く、ドラムの画面を1コマ塗るのに1分近くかかる。そこでは塗る命令だけを空にする
+      if (process.env.CI) await page.addInitScript(() => {
+        const draw = WebGL2RenderingContext.prototype.drawArrays;
+        WebGL2RenderingContext.prototype.drawArrays = function (...args) { if (this.canvas.className !== "drum-face") draw.apply(this, args); };
+      });
       await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
       if (file === "index.html") await page.locator(".lane").first().waitFor();
       return page;

@@ -14,6 +14,7 @@
 #include "../src/core/Metronome.h"
 #include "../src/core/Player.h"
 #include "lookahead_test.h"
+#include "update_test.h"
 #include "../src/viewmodel/MainViewModel.h"
 
 namespace fs = std::filesystem;
@@ -119,6 +120,7 @@ void test808() {
 
 int main() {
     test808();
+    testUpdate();
     const fs::path root = fs::temp_directory_path() / "dropa_test";
     fs::remove_all(root);
     fs::create_directories(root / "songs");

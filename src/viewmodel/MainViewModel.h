@@ -10,6 +10,7 @@
 #include "../core/History.h"
 #include "../core/IErrorLog.h"
 #include "../core/IProjectStore.h"
+#include "../core/IUpdater.h"
 #include "IAutoSaver.h"
 #include "IViewChannel.h"
 
@@ -25,6 +26,7 @@ public:
           places_(std::move(places)), folder_(std::move(startFolder)), log_(log) {}
 
     void setStandardPluginFolders(std::vector<std::filesystem::path> folders) { pluginFolders_ = std::move(folders); }
+    void setUpdater(IUpdater& updater) { updater_ = &updater; }
     void publishPickedFolder(const std::filesystem::path& folder);  // フォルダ選択の窓で選ばれた
 
     void handle(const std::string& message);
@@ -32,12 +34,16 @@ public:
     bool closeProject();  // 保存してから閉じる。保存できなければ閉じない
     void discardProject();
 
-    bool busy() const { return playing_ || audio_.wavesPending(); }  // tick を呼び続ける必要がある
+    bool busy() const { return playing_ || audio_.wavesPending() || updating(); }  // tick を呼び続ける必要がある
 
     bool isPlaying() const { return playing_; }
     void tick();  // 再生中に定期的に呼んで、位置を画面へ送る
 
 private:
+    void checkUpdate(const std::string& channel);
+    void applyUpdate();
+    void publishUpdate(bool always = false);
+    bool updating() const;
     void createProject(const nlohmann::json& message);
     void openProject(const std::filesystem::path& file);
     void createFolder(const std::string& name);
@@ -109,6 +115,8 @@ private:
     std::vector<std::filesystem::path> pluginFolders_;  // VST3 の標準の置き場所
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
     IErrorLog& log_;
+    IUpdater* updater_ = nullptr;
+    UpdateStatus sentUpdate_;
     std::optional<Project> project_;
     History history_;
     bool dirty_ = false;

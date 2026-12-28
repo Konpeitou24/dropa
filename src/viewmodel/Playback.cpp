@@ -113,6 +113,7 @@ void MainViewModel::stopPlayback() {
 
 void MainViewModel::tick() {
     publishWaves();
+    publishUpdate();
     if (!playing_) return;
     if (!audio_.isPlaying()) {  // 出力先が抜けたなど
         stopPlayback();
