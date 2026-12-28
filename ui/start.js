@@ -10,6 +10,7 @@ function projectRow(name, path) {
     selectProject(path, button);
   }, "song");
   button.addEventListener("dblclick", () => send({ type: "open", path }));
+  button.dataset.path = path;
   return button;
 }
 
@@ -72,7 +73,12 @@ function renderFolder() {
   }));
   $("entries").replaceChildren(
     ...folder.projects.map((p) => listItem(projectRow(p.name, p.path))),
-    ...folder.folders.map((f) => listItem(row("folder", f.name, () => send({ type: "browse", path: f.path })))));
+    ...folder.folders.map((f) => {
+      const button = row("folder", f.name, () => send({ type: "browse", path: f.path }));
+      button.dataset.path = f.path;
+      return listItem(button);
+    }));
+  window.markCut?.();
   $("folder-name").value = "";
   selectProject(null);
   renderPlaces();

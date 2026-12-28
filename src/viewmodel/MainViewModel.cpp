@@ -42,6 +42,16 @@ void MainViewModel::createFolder(const std::string& name) {
     publishFolder();
 }
 
+void MainViewModel::pasteProject(const fs::path& file, bool move) {
+    if (!transferProject(file, folder_, move)) publishError("paste");
+    publishFolder();
+}
+
+void MainViewModel::trashProject(const fs::path& file) {
+    if (!isProjectFile(file) || !trash_ || !trash_->recycle(file)) publishError("delete");
+    publishFolder();
+}
+
 void MainViewModel::browse(const fs::path& target) {
     std::error_code error;
     if (!fs::is_directory(target, error)) return publishError("folder");

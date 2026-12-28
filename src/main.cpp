@@ -6,6 +6,7 @@
 #include "platform/CrashLog.h"
 #include "platform/FileLog.h"
 #include "platform/Places.h"
+#include "platform/Trash.h"
 #include "platform/AudioEngine.h"
 #include "platform/Packaged.h"
 #include "platform/Updater.h"
@@ -140,6 +141,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
     dropa::platform::Updater updater(log, dropa::platform::appDataFolder() / L"update", DROPA_RELEASE_VERSION,
                                      dropa::platform::isPackaged());
     viewModel.setUpdater(updater);
+    dropa::platform::Trash trash;
+    viewModel.setTrash(trash);
     dropa::PanelWindow panel(window, view, log);
     AppContext app{&view, &viewModel, &panel};
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));

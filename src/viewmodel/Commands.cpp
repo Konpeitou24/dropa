@@ -17,6 +17,8 @@ void MainViewModel::handle(const std::string& message) {
         {"ready", [](MainViewModel& self, const json&) { self.publishAll(); self.resendWaves(); self.publishUpdate(true); }},
         {"browse", [](MainViewModel& self, const json& r) { self.browse(fromUtf8(r.at("path").get<std::string>())); }},
         {"newFolder", [](MainViewModel& self, const json& r) { self.createFolder(r.at("name").get<std::string>()); }},
+        {"pasteProject", [](MainViewModel& self, const json& r) { if (!self.project_) self.pasteProject(fromUtf8(r.at("path").get<std::string>()), r.value("move", false)); }},
+        {"trashProject", [](MainViewModel& self, const json& r) { if (!self.project_) self.trashProject(fromUtf8(r.at("path").get<std::string>())); }},
         {"create", [](MainViewModel& self, const json& r) { self.createProject(r); }},
         {"open", [](MainViewModel& self, const json& r) { self.openProject(fromUtf8(r.at("path").get<std::string>())); }},
         {"inspect", [](MainViewModel& self, const json& r) { self.publishInfo(fromUtf8(r.at("path").get<std::string>())); }},

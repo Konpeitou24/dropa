@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include "../audio/IAudioEngine.h"
+#include "../core/FileOps.h"
 #include "../core/FolderBrowser.h"
 #include "../core/History.h"
 #include "../core/IErrorLog.h"
@@ -27,6 +28,7 @@ public:
 
     void setStandardPluginFolders(std::vector<std::filesystem::path> folders) { pluginFolders_ = std::move(folders); }
     void setUpdater(IUpdater& updater) { updater_ = &updater; }
+    void setTrash(IFileTrash& trash) { trash_ = &trash; }
     void publishPickedFolder(const std::filesystem::path& folder);  // フォルダ選択の窓で選ばれた
 
     void handle(const std::string& message);
@@ -47,6 +49,8 @@ private:
     void createProject(const nlohmann::json& message);
     void openProject(const std::filesystem::path& file);
     void createFolder(const std::string& name);
+    void pasteProject(const std::filesystem::path& file, bool move);  // 表示中のフォルダへ
+    void trashProject(const std::filesystem::path& file);
     void publishAll();
     void saveByUser();  // 自分で保存した時だけ、結果を通知する
     void browse(const std::filesystem::path& target);
@@ -117,6 +121,7 @@ private:
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
     IErrorLog& log_;
     IUpdater* updater_ = nullptr;
+    IFileTrash* trash_ = nullptr;
     UpdateStatus sentUpdate_;
     std::optional<Project> project_;
     History history_;
