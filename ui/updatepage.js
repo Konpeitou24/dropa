@@ -26,15 +26,18 @@ for (const button of channelButtons) {
 }
 
 function receiveUpdate({ state, current, next, percent }) {
+  const store = state === "store";  // 更新は Microsoft Store が行うので、版の番号だけ見せる
   const local = state === "unsupported";
-  $("update-version").textContent = local ? t("update.local") : current;
+  $("update-version").textContent = local || !current ? t("update.local") : current;
+  $("update-channel").hidden = store;
+  $("update-auto").hidden = store;
   $("update-next").textContent = next && state !== "latest" ? next : "";
   $("update-arrow").toggleAttribute("hidden", !$("update-next").textContent);
-  $("update-state").textContent = local || state === "idle" ? "" : t(`update.${state}`);
+  $("update-state").textContent = local || store || state === "idle" ? "" : t(`update.${state}`);
   $("update-state").dataset.state = state;
   $("update-bar").hidden = state !== "downloading";
   $("update-bar").style.setProperty("--v", percent / 100);
-  $("update-check").hidden = local || state === "ready";
+  $("update-check").hidden = local || store || state === "ready";
   $("update-check").disabled = state === "checking" || state === "downloading";
   $("update-apply").hidden = state !== "ready";
   $("update").hidden = state !== "ready";

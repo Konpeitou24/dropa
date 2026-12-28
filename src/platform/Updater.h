@@ -14,8 +14,8 @@ namespace dropa::platform {
 // GitHub の Releases から公開版を取得する(自前のサーバーは持たない)
 class Updater : public IUpdater {
 public:
-    // version が空なら手元のビルドなので、何もしない。workFolder は取得した物の置き場
-    Updater(IErrorLog& log, std::filesystem::path workFolder, std::string version);
+    // version が空なら手元のビルド、store なら Store 版なので、何もしない。workFolder は取得した物の置き場
+    Updater(IErrorLog& log, std::filesystem::path workFolder, std::string version, bool store);
     ~Updater() override;
 
     UpdateStatus status() const override;

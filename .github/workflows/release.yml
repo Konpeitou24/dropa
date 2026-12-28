@@ -41,8 +41,12 @@ jobs:
         shell: cmd
         working-directory: bin
         run: tar -a -c -f ..\Dropa-%DROPA_VERSION%-win64.zip Dropa.exe ui LICENSE.txt LICENSE-EXCEPTION.txt THIRD-PARTY-LICENSES.txt
+      - name: Package for the Store
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: bash packaging/msix.sh "$DROPA_VERSION"
       - name: Publish
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$DROPA_VERSION" "Dropa-$DROPA_VERSION-win64.zip" --target "$GITHUB_SHA" --title "$DROPA_TITLE" --generate-notes --prerelease=$PRERELEASE
+        run: gh release create "v$DROPA_VERSION" "Dropa-$DROPA_VERSION-win64.zip" $(ls DropaStudio-*.msix 2>/dev/null) --target "$GITHUB_SHA" --title "$DROPA_TITLE" --generate-notes --prerelease=$PRERELEASE

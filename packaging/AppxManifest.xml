@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microsoft Store 版の定義。Identity と Publisher は Partner Center の「Product identity」の値。{VERSION} は msix.sh が入れる -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="Konpeitou24.DropaStudio" Publisher="CN=53BFCE69-DD1C-4147-B14F-D29B4B788E8E"
+            Version="{VERSION}" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>Dropa Studio</DisplayName>
+    <PublisherDisplayName>Konpeitou24</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources>
+    <Resource Language="ja-jp"/>
+  </Resources>
+  <Applications>
+    <Application Id="Dropa" Executable="Dropa.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Dropa Studio" Description="Dropa Studio" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>

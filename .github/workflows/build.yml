@@ -13,6 +13,12 @@ jobs:
         with:
           name: Dropa
           path: bin/
+      - run: bash packaging/msix.sh
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DropaStudio-msix
+          path: '*.msix'
   ui:
     runs-on: ubuntu-latest
     steps:
