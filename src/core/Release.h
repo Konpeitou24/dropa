@@ -12,7 +12,7 @@ struct Release {
     std::string sha256;  // zip の内容の照合値(16進の小文字)
 };
 
-// 利用者が選ぶ版の種類。版番号の印で分ける(0.1.0 = 安定版、-beta.N = アーリーアクセス版、-alpha.N = 開発者版)
+// 利用者が選ぶ版の種類。版番号の印で分ける(0.1.0 = 安定版、-early.N = アーリーアクセス版、-develop.N = 開発者版)
 enum class Channel { Stable, Early, Dev };
 
 Channel channelFrom(std::string_view name);  // "early" "dev" 以外は安定版

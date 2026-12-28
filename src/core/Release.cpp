@@ -11,7 +11,8 @@
 namespace dropa {
 namespace {
 
-constexpr const char* kAsset = "Dropa-win64.zip";
+// 配る zip の名前は版の番号入り(Dropa-0.1.0-early.3-win64.zip)
+std::string assetName(const std::string& version) { return "Dropa-" + version + "-win64.zip"; }
 constexpr const char* kDownloads = "https://github.com/Konpeitou24/dropa/releases/download/";
 
 std::vector<long> numbers(const std::string& version) {
@@ -34,7 +35,7 @@ bool isSha256(const std::string& text) {
 // 版番号を分けたもの。並びは「番号 → 印なしが上 → 通し番号」
 struct Version {
     std::vector<long> core;
-    std::string label;  // "" "beta" "alpha"
+    std::string label;  // "" "early" "develop"
     long build = 0;
 
     auto key() const { return std::make_tuple(core, label.empty(), build); }
@@ -50,7 +51,7 @@ std::optional<Version> readVersion(const std::string& text) {
     if (dot == std::string::npos) return std::nullopt;
     version.label = text.substr(dash + 1, dot - dash - 1);
     const auto build = numbers(text.substr(dot + 1));
-    if ((version.label != "beta" && version.label != "alpha") || build.size() != 1) return std::nullopt;
+    if ((version.label != "early" && version.label != "develop") || build.size() != 1) return std::nullopt;
     version.build = build.front();
     return version;
 }
@@ -60,7 +61,7 @@ std::optional<Release> readRelease(const nlohmann::json& document) {
     if (!version.empty() && version.front() == 'v') version.erase(0, 1);
     if (!readVersion(version) || document.value("draft", false)) return std::nullopt;
     for (const auto& asset : document.at("assets")) {
-        if (asset.at("name") != kAsset) continue;
+        if (asset.at("name") != assetName(version)) continue;
         const std::string url = asset.at("browser_download_url").get<std::string>();
         const std::string digest = asset.value("digest", "");
         if (url.rfind(kDownloads, 0) != 0 || digest.rfind("sha256:", 0) != 0) return std::nullopt;
@@ -92,8 +93,8 @@ std::optional<Release> pickRelease(const std::string& text, Channel channel) {
             const auto release = readRelease(document);
             if (!release) continue;
             const std::string label = readVersion(release->version)->label;
-            if (label == "alpha" && channel != Channel::Dev) continue;
-            if (label == "beta" && channel == Channel::Stable) continue;
+            if (label == "develop" && channel != Channel::Dev) continue;
+            if (label == "early" && channel == Channel::Stable) continue;
             if (!best || isNewerVersion(release->version, best->version)) best = release;
         }
     } catch (const nlohmann::json::exception&) {
