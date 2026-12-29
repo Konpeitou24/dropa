@@ -16,6 +16,20 @@ test("a downloaded update shows a title bar button that applies it", async () =>
     assert.ok(await page.locator("#update").isHidden());
     await update(page, "ready", { next: "0.1.4", notes: "- one <b>thing</b>\r\n- two\r\n**Full Changelog**: https://example.test" });
     await page.locator("#update").waitFor();
+    // ボタンから吹き出しが出る。版の名前を添えて、画面からはみ出さない
+    await page.locator("#update-tip").waitFor();
+    await page.waitForTimeout(400);
+    assert.deepEqual(await page.locator("#update-tip > *").allTextContents(), ["更新データがあります", "0.1.4"]);
+    const tip = await page.locator("#update-tip").boundingBox();
+    assert.ok(tip.x >= 0 && tip.x + tip.width <= size.width, `${size.width}`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tip-${size.width}.png` });
+    await page.locator("#update-tip").click();
+    assert.equal(await page.locator("#update-pane").count(), 1);
+    assert.equal(await page.locator("#update-tip").count(), 0);
+    await page.locator(".pane-later").click();
+    await update(page, "ready", { next: "0.1.4" });  // 同じ版では、もう出さない
+    assert.equal(await page.locator("#update-tip").count(), 0);
+    await update(page, "ready", { next: "0.1.4", notes: "- one <b>thing</b>\r\n- two\r\n**Full Changelog**: https://example.test" });
     await page.evaluate(() => { openPage("look"); document.querySelector('[data-section="update"][role="tab"]').click(); });
     await page.locator("#update-apply").waitFor();
     await page.waitForTimeout(600);
