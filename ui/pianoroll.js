@@ -182,7 +182,8 @@ function placeNote(node, [pitch, start, length, mark, velocity], shift = 0) {
   if (velocity !== undefined) node.style.setProperty("--vel", velocity / 127);
   const shown = drumRoll && !mark ? kStep : length;
   node.style.left = `${(start / rollLength()) * 100}%`;
-  node.style.width = `${(Math.min(shown, rollLength() - start) / rollLength()) * 100}%`;
+  // となりの音とは、見た目だけ 2px 空ける(鳴る長さは変えない)
+  node.style.width = `calc(${(Math.min(shown, rollLength() - start) / rollLength()) * 100}% - 2px)`;
   node.style.setProperty("--row", rowOf(pitch) + shift);
   if (drumRoll) {  // 余韻の帯。幅は1マスの何倍かで持つ
     const steps = mark ? 0 : Math.min(ringBeats(pitch, start), rollLength() - start) / kStep - 1;
