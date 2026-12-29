@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <vector>
 
 // ピアノの弦1本。横の振動は硬い弦のモード展開、縦の振動は横の傾きの2乗が起こす
@@ -32,9 +33,13 @@ struct PianoMode {
     double bridgeLoss;// 同じ向きに揺れた時だけ駒へ逃げる速さ (1/s)
 };
 
+// 周波数ごとの駒の動きやすさ Re Y (s/kg)。響板から渡す。
+using PianoMobility = std::function<double(double hz)>;
+
 class PianoString {
 public:
-    PianoString(const PianoStringSpec& spec, double sampleRate, int oversample, double cents);
+    PianoString(const PianoStringSpec& spec, double sampleRate, int oversample, double cents,
+                const PianoMobility& mobility);
     double displacement() const;  // 打つ位置の弦の変位
     double step(double force);    // 細かい1刻み。駒を押す横の力(N)
     double advance();             // 力が無い時の1サンプル

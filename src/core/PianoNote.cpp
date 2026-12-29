@@ -10,12 +10,12 @@ constexpr double kCents[3][3] = {{0, 0, 0}, {-0.45, 0.45, 0}, {-0.6, 0.1, 0.5}};
 constexpr double kFelt[3][3] = {{1, 1, 1}, {0.94, 1.06, 1}, {0.93, 1.07, 1.0}};
 }
 
-PianoNote::PianoNote(const PianoStringSpec& spec, double sampleRate)
+PianoNote::PianoNote(const PianoStringSpec& spec, double sampleRate, const PianoMobility& mobility)
     : spec_(spec), sample_(1.0 / sampleRate) {
     const int count = std::clamp(spec.strings, 1, 3);
     spec_.strings = count;
     for (int s = 0; s < count; ++s) {
-        strings_.emplace_back(spec, sampleRate, kOversample, kCents[count - 1][s]);
+        strings_.emplace_back(spec, sampleRate, kOversample, kCents[count - 1][s], mobility);
         felt_.push_back(spec.feltStiffness * kFelt[count - 1][s]);
     }
 }

@@ -6,12 +6,13 @@ namespace dropa {
 namespace {
 constexpr double kPi = 3.141592653589793;
 constexpr double kYoung = 2.0e11;        // 鋼のヤング率 Pa
-constexpr double kBridgeShare = 0.75;    // 弦1本の減衰のうち駒へ逃げる割合(仮の値)
+constexpr double kMostBridge = 0.9;      // 弦1本の減衰のうち駒へ逃げる割合の上限(仮の値)
 constexpr double kLongDecay = 10.0;      // 縦振動の減衰 1/s(時定数 0.1 秒)
 constexpr int kLongModes = 10;           // 縦振動のモード数(論文では約10)
 }
 
-PianoString::PianoString(const PianoStringSpec& spec, double sampleRate, int oversample, double cents) {
+PianoString::PianoString(const PianoStringSpec& spec, double sampleRate, int oversample, double cents,
+                         const PianoMobility& mobility) {
     const double dt = 1.0 / (sampleRate * oversample), sample = 1.0 / sampleRate;
     const double wave = 2.0 * spec.length * spec.f0 * std::pow(2.0, cents / 1200.0);
     const double density = spec.mass / spec.length;
@@ -25,7 +26,9 @@ PianoString::PianoString(const PianoStringSpec& spec, double sampleRate, int ove
         const double omega = std::sqrt(wave * wave * beta * beta + std::pow(spec.stiffness * beta * beta, 2));
         if (omega >= 2 * kPi * limit_) break;
         const double loss = spec.lossConstant + spec.lossSquare * beta * beta;
-        const double inside = loss * (1.0 - kBridgeShare);
+        // 駒へ逃げる速さは Re Y × 張力 / 長さ。論文の減衰 b1, b2 はそれを含む値なので中に収める。
+        const double out = std::fmin(mobility(omega / (2 * kPi)) * tension / spec.length, loss * kMostBridge);
+        const double inside = loss - out;
         PianoMode m{};
         const double fine = std::exp(-inside * dt), whole = std::exp(-inside * sample);
         m.a = fine * std::cos(omega * dt);
@@ -37,7 +40,7 @@ PianoString::PianoString(const PianoStringSpec& spec, double sampleRate, int ove
         m.bridge = tension * beta * (1.0 + inharmonicity_ * k * k) * (k % 2 ? 1.0 : -1.0);
         m.slope = beta;
         m.frequency = omega / (2 * kPi);
-        m.bridgeLoss = loss * kBridgeShare;
+        m.bridgeLoss = out;
         modes_.push_back(m);
     }
     slopes_.resize(modes_.size());

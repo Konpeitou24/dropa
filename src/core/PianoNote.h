@@ -7,7 +7,7 @@ namespace dropa {
 
 class PianoNote {
 public:
-    PianoNote(const PianoStringSpec& spec, double sampleRate);
+    PianoNote(const PianoStringSpec& spec, double sampleRate, const PianoMobility& mobility);
     void strike(double speed);  // ハンマーの速さ m/s
     // 駒を押す横の力と、縦の力が引く分(N)。合わせ方は響板の段階で決めるので分けて出す。
     void render(float* bridge, float* longitudinal, int frames);
