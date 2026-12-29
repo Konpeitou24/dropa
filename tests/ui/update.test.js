@@ -66,6 +66,7 @@ test("the project screen shows the news by itself, once per version", async () =
   assert.deepEqual(page.errors, []);
 });
 
+// 更新の通し確認は公開版で行う(手元のビルドは更新しない)
 // 知らせは少し遅れて画面に届くので、届くまで待つ
 const tell = async (page, state, extra) => {
   await update(page, state, extra);
