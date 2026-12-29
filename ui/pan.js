@@ -32,6 +32,7 @@ document.addEventListener("pointerdown", (event) => {
   };
   const end = () => {
     document.body.classList.remove("panning");
+    if (roll) dropPull(true);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", end);
@@ -44,18 +45,56 @@ document.addEventListener("pointerdown", (event) => {
   window.addEventListener("blur", end);
 }, true);
 
-// ピアノロールの横送り。端より先へ引くと、1小節ずつフォーカスが移る
+// ピアノロールの横送り。端より先は、ゴムのように引っぱる手応えを出し、引き切ると1小節ずつフォーカスが移る
+const kPullBar = 96;    // 引き切るまでの長さ(px)
+const kPullGive = 56;   // 中身がついてくる幅の上限(px)
+
 function panRoll(from, at, scroller) {
   const max = scroller.scrollWidth - scroller.clientWidth;
   const wanted = from.left - (at - from.x), left = Math.max(0, Math.min(max, wanted));
   scroller.scrollLeft = left;
-  const bars = Math.trunc((wanted - left) / ($("grid").offsetWidth / rollLength() * 4));
-  const next = Math.max(0, focus.from + bars * 4);
-  if (!bars || next === focus.from) return;
+  const over = wanted - left;  // 正: 右の端を引いている
+  const next = Math.max(0, focus.from + Math.sign(over) * 4);
+  if (Math.abs(over) < kPullBar || next === focus.from) return showPull(over, scroller);
+  dropPull(false);
   setFocus(focus.track, next, next + focus.to - focus.from);
   openRoll();
   from.x = at;
-  from.left = bars > 0 ? 0 : scroller.scrollWidth - scroller.clientWidth;
+  from.left = over > 0 ? 0 : scroller.scrollWidth - scroller.clientWidth;
+}
+
+function showPull(over, scroller) {
+  if (!over) return dropPull(false);
+  const amount = Math.abs(over), right = over > 0;
+  const shift = kPullGive * (1 - Math.exp(-amount / kPullBar));
+  const roll = $("roll");
+  roll.classList.remove("springing");
+  roll.classList.add("pulling");
+  roll.style.setProperty("--pull", `${right ? -shift : shift}px`);
+  let glow = $("pull-glow");
+  if (!glow) {
+    glow = element("div");
+    glow.id = "pull-glow";
+    $("roll").append(glow);
+  }
+  const view = scroller.getBoundingClientRect(), box = $("roll").getBoundingClientRect();
+  glow.className = right ? "right" : "left";
+  glow.style.top = `${view.top - box.top}px`;
+  glow.style.height = `${scroller.clientHeight}px`;
+  glow.style.left = `${view.left - box.left + (right ? scroller.clientWidth : $("keys").offsetWidth)}px`;
+  glow.style.setProperty("--reach", Math.min(1, amount / kPullBar));
+}
+
+// 手を離した(spring)時は跳ね返り、引き切った時はその場で戻す
+function dropPull(spring) {
+  const roll = $("roll"), glow = $("pull-glow");
+  if (glow) glow.style.setProperty("--reach", 0);
+  if (!roll.classList.contains("pulling")) return;
+  const done = () => { roll.classList.remove("pulling", "springing"); roll.style.removeProperty("--pull"); };
+  if (!spring) return done();
+  roll.classList.add("springing");
+  roll.style.setProperty("--pull", "0px");
+  setTimeout(() => { if (roll.classList.contains("springing")) done(); }, 320);
 }
 
 // 上の一覧の横送り。Shift+ホイール(割り当ては変えられる)か、タッチパッドの横の動き。右へはいくらでも行ける
