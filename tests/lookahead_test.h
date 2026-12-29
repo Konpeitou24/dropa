@@ -119,6 +119,18 @@ void stall(Check check) {
 
 template <class Check>
 void run(Check check) {
+    {  // 停止中に差し込み音源へ替えたトラックは、前に内蔵の音で作った先読みを捨てる
+        dropa::Player player;
+        player.setBpm(120);
+        player.enableLookahead();
+        player.setNotes(song(7));
+        player.waitLookahead();
+        const bool had = !player.takeWaves().empty();
+        player.setExternalTracks({7});
+        player.setNotes(song(7));
+        const auto gone = player.takeWaves();
+        check(had && gone.size() == 1 && gone[0].bars == 0, "a track switched to a plugin while stopped is not read ahead");
+    }
     const auto notes = song(7);
     const auto live = play(notes, false, 120.0, 0.0, 8.0);
     check(difference(live, play(notes, true, 120.0, 0.0, 8.0)) < 1e-6, "cached playback sounds the same");

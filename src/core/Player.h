@@ -72,6 +72,8 @@ public:
     void setNotes(std::vector<PlayNote> notes);  // 画面側のスレッドから。再生中でも差し替えられる
     void setMix(Mix mix);                        // 同上
     void setInstruments(const Instruments& instruments);  // 同上
+    // 差し込み音源のトラック。音源を貸していない間(停止中)でも、内蔵の音で先読みしないように教える
+    void setExternalTracks(std::set<int> tracks) { externalTracks_ = std::move(tracks); }
     Levels takeLevels();                          // 画面側のスレッドから
     void audition(const PlayNote& note, double seconds);  // 試し聞き。曲の位置と関係なく、すぐに鳴らす
     void render(float* interleaved, int frames, int channels);
@@ -118,6 +120,7 @@ private:
     bool lookaheadOn_ = false;
     Lookahead lookahead_;
     std::vector<std::shared_ptr<CachedTrack>> kept_;       // 画面側が使う
+    std::set<int> externalTracks_;                         // 画面側のスレッドだけが使う
     std::set<int> instrumentTracks_;                       // 同上。差し込み音源は先読みしない
     std::map<int, std::vector<std::pair<bool, CachedTrack::Peaks>>> sent_;  // 同上。画面へ渡した波形
     bool pending_ = false;                                 // 同上

@@ -106,7 +106,7 @@ void Player::refresh(std::map<int, std::vector<PlayNote>> notes, double bpm) {
         double end = 0.0;
         for (const PlayNote& n : it->second) end = std::max(end, n.end);
         const double size = (end + Metronome::kBeatsPerBar) * 60.0 / bpm * sampleRate_ * 2 * sizeof(float);
-        if (instrumentTracks_.count(it->first) || bytes + size > kCacheBytes) {
+        if (instrumentTracks_.count(it->first) || externalTracks_.count(it->first) || bytes + size > kCacheBytes) {
             it = notes.erase(it);
             continue;
         }

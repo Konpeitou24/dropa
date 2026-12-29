@@ -63,6 +63,9 @@ void AudioEngine::startPreview() {
 
 void AudioEngine::setInstruments(const Instruments& instruments) {
     instruments_ = instruments;
+    std::set<int> external;
+    for (const auto& [id, instrument] : instruments_) external.insert(id);
+    player_.setExternalTracks(std::move(external));  // 停止中の次の setNotes で、先読みから外れる
     lendInstruments(playing_);
 }
 
