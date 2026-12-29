@@ -205,7 +205,7 @@ bool Project::removePad(int id, int pitch, std::vector<int> rows) {
     const auto kept = std::remove_if(track->notes.begin(), track->notes.end(), [pitch](const Note& note) { return note.pitch == pitch; });
     const bool silenced = kept != track->notes.end();
     track->notes.erase(kept, track->notes.end());
-    const bool cleared = silenced || track->pads.erase(pitch) + track->padNames.erase(pitch) + track->padKnobs.erase(pitch) + track->padMix.erase(pitch) > 0;
+    const bool cleared = track->pads.erase(pitch) + track->padNames.erase(pitch) + track->padKnobs.erase(pitch) + track->padMix.erase(pitch) > 0 || silenced;
     return setRows(id, std::move(rows)) || cleared;
 }
 
