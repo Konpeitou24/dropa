@@ -123,6 +123,18 @@ test("later stops the automatic restart, and a failed download can be retried", 
   assert.deepEqual(page.errors, []);
 });
 
+test("the pane lists only what this version does not have yet", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await page.route("**/notes.md", (route) => route.fulfill({ body: "- two\r\n- one\r\n", contentType: "text/markdown" }));
+  await page.reload();
+  await page.locator(".lane").first().waitFor();
+  await page.waitForFunction(() => ownNotes.size === 2);
+  await page.evaluate(() => window.deliver({ type: "state", project: null }));
+  await tell(page, "available", { next: "0.1.4", notes: "- three\n- two\n- one" });
+  assert.deepEqual(await page.locator("#update-pane li").allTextContents(), ["three"]);
+  assert.deepEqual(page.errors, []);
+});
+
 test("the chosen settings section survives switching pages", async () => {
   const page = await app.open();
   await page.evaluate(() => { openPage("look"); });

@@ -140,6 +140,8 @@ call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
 rem License texts go with the program (the screen also reads the GPL from ui)
 copy /y LICENSE bin\ui\gpl.txt >nul || exit /b 1
+rem What this build already has, so the update pane lists only newer lines
+copy /y NOTES.md bin\ui\notes.md >nul || exit /b 1
 copy /y LICENSE bin\LICENSE.txt >nul || exit /b 1
 copy /y LICENSE-EXCEPTION bin\LICENSE-EXCEPTION.txt >nul || exit /b 1
 copy /y ui\licenses.txt bin\THIRD-PARTY-LICENSES.txt >nul || exit /b 1

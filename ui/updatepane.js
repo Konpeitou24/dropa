@@ -9,6 +9,12 @@ const noteLines = (text) => text.split("\n").map((line) => line.trim())
   .filter((line) => /^[-*] /.test(line) && !line.includes("http"))
   .map((line) => line.slice(2));
 
+// 動いている版に入っている変更点(build.bat が ui に置く)。更新の内容からは、これを除いて見せる
+let ownNotes = new Set();
+fetch("notes.md").then((answer) => (answer.ok ? answer.text() : ""))
+  .then((text) => { ownNotes = new Set(noteLines(text)); })
+  .catch(() => {});  // 読めなければ、全部見せる
+
 function closeUpdatePane() {
   updatePane?.remove();
   updatePane = null;
@@ -72,7 +78,7 @@ function openUpdatePane() {
   const version = element("div", "pane-version");
   version.append(element("span", "", updateFound.current), icon("to"), element("b", "", updateFound.next));
   const list = element("ul");
-  noteLines(updateFound.notes).forEach((line, i) => {
+  noteLines(updateFound.notes).filter((line) => !ownNotes.has(line)).forEach((line, i) => {
     const item = element("li", "", line);
     item.style.setProperty("--i", Math.min(i, 8));
     list.append(item);
