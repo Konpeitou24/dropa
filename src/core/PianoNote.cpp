@@ -15,7 +15,7 @@ PianoNote::PianoNote(const PianoStringSpec& spec, double sampleRate, const Piano
     const int count = std::clamp(spec.strings, 1, 3);
     spec_.strings = count;
     for (int s = 0; s < count; ++s) {
-        strings_.emplace_back(spec, sampleRate, kOversample, kCents[count - 1][s], mobility);
+        strings_.emplace_back(spec_, sampleRate, kOversample, kCents[count - 1][s], mobility);
         felt_.push_back(spec.feltStiffness * kFelt[count - 1][s]);
     }
 }
