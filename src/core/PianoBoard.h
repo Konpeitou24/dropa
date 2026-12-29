@@ -13,7 +13,9 @@ public:
     explicit PianoBoard(double sampleRate);
     Point point(double x, double y) const;
     double mobility(const Point& at, double hz) const;  // 駒の点の動きやすさ Re Y (s/kg)
-    void listen(const Point& left, const Point& right);
+    // 聞く向き(ラジアン)。theta は板の正面からの傾き、phi は板の面内の向き。
+    struct Direction { double theta, phi; };
+    void listen(const Direction& left, const Direction& right);
     void drive(const Point& bridge, double force);  // この1サンプルに駒へかかる力(N)
     void tick(float& left, float& right);           // 1サンプル進めて、左右の音を出す
     int modes() const { return static_cast<int>(modes_.size()); }
@@ -23,7 +25,8 @@ private:
         int m, n;
         double omega, sigma, a, b;
         double q = 0, v = 0, force = 0;  // q は変位×角周波数、v は速度
-        double left = 0, right = 0;      // 音への重み
+        double left = 0, right = 0;      // 音への重み(加速度の分)
+        double leftTurn = 0, rightTurn = 0;  // 位相が 90 度進んだ分
     };
     std::vector<Mode> modes_;
     double dt_;

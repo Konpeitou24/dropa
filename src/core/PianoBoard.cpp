@@ -1,6 +1,7 @@
 #include "PianoBoard.h"
 
 #include <cmath>
+#include <complex>
 
 namespace dropa {
 namespace {
@@ -10,7 +11,15 @@ constexpr double kLoss = 0.02;           // 損失係数
 constexpr double kSpacing = 19.5;        // 共振の間隔 Hz(約 1.1 kHz より上の変化は省いた近似)
 constexpr double kWidth = 1.39, kHeight = 0.91;  // m
 constexpr double kHighest = 10000.0;     // Hz
-constexpr double kRadiationCorner = 200.0;  // これより下は空気へ出にくい(仮の値)
+constexpr double kSound = 343.0;         // 音速 m/s
+
+// ∫0..1 sin(mπu) e^{iκu} du
+std::complex<double> edge(int m, double kappa) {
+    const double root = m * kPi, bottom = root * root - kappa * kappa;
+    if (std::fabs(bottom) < 1e-6) return {0.0, kappa > 0 ? 0.5 : -0.5};
+    const double sign = m % 2 ? -1.0 : 1.0;
+    return root * (1.0 - sign * std::polar(1.0, kappa)) / bottom;
+}
 }
 
 PianoBoard::PianoBoard(double sampleRate) : dt_(1.0 / sampleRate) {
@@ -49,11 +58,19 @@ double PianoBoard::mobility(const Point& at, double hz) const {
     return sum;
 }
 
-void PianoBoard::listen(const Point& left, const Point& right) {
-    for (size_t i = 0; i < modes_.size(); ++i) {
-        const double r = std::pow(modes_[i].omega / (2 * kPi * kRadiationCorner), 2);
-        modes_[i].left = left.shape[i] * r / (1 + r);
-        modes_[i].right = right.shape[i] * r / (1 + r);
+// 広い壁にはめた板の遠くの音(レイリー積分)。モードごとの打ち消し合いがここから出る。
+// 重みはそのモードの共振の高さで計算する。壁の無いピアノでの回り込みは入っていない。
+void PianoBoard::listen(const Direction& left, const Direction& right) {
+    const auto weight = [](const Mode& mode, const Direction& d) {
+        const double k = mode.omega / kSound * std::sin(d.theta);
+        return edge(mode.m, k * std::cos(d.phi) * kWidth) * edge(mode.n, k * std::sin(d.phi) * kHeight);
+    };
+    for (Mode& m : modes_) {
+        const auto l = weight(m, left), r = weight(m, right);
+        m.left = l.real();
+        m.leftTurn = l.imag();
+        m.right = r.real();
+        m.rightTurn = r.imag();
     }
 }
 
@@ -70,8 +87,9 @@ void PianoBoard::tick(float& left, float& right) {
         m.v = m.a * v - m.b * m.q;
         m.q = q;
         const double acceleration = m.force - m.omega * m.q - 2 * m.sigma * m.v;
-        l += m.left * acceleration;
-        r += m.right * acceleration;
+        const double turned = -m.omega * m.v;
+        l += m.left * acceleration + m.leftTurn * turned;
+        r += m.right * acceleration + m.rightTurn * turned;
         m.force = 0;
     }
     left = static_cast<float>(l);
