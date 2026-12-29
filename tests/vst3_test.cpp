@@ -122,6 +122,9 @@ struct Host : IPluginHost {
         auto* synth = dynamic_cast<vst3::Instrument*>(&instrument);
         return synth ? std::make_pair(synth->state().component, std::string()) : std::make_pair(std::string(), std::string());
     }
+    void restore(IInstrument& instrument, const std::string& component, const std::string&) override {
+        if (auto* synth = dynamic_cast<vst3::Instrument*>(&instrument)) synth->setState({component, ""});
+    }
     bool openEditor(const std::shared_ptr<IInstrument>&, const std::string&) override { return true; }
     void closeEditor(IInstrument&) override {}
     void setOnEdit(std::function<void()>) override {}
