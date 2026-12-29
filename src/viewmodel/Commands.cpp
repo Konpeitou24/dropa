@@ -33,6 +33,7 @@ void MainViewModel::handle(const std::string& message) {
         {"audioPanel", [](MainViewModel& self, const json&) { self.audio_.openAudioPanel(); }},
         {"audioTest", [](MainViewModel& self, const json&) { self.testSound(); }},
         {"updateCheck", [](MainViewModel& self, const json& r) { self.checkUpdate(r.value("channel", "")); }},
+        {"updateDownload", [](MainViewModel& self, const json&) { self.downloadUpdate(); }},
         {"updateApply", [](MainViewModel& self, const json&) { self.applyUpdate(); }},
         {"scanPlugins", [](MainViewModel& self, const json& r) { self.publishPlugins(r); }},
     };

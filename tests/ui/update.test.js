@@ -66,28 +66,60 @@ test("the project screen shows the news by itself, once per version", async () =
   assert.deepEqual(page.errors, []);
 });
 
-test("while downloading, the pane shows the time left and a bar only for long ones", async () => {
+// 知らせは少し遅れて画面に届くので、届くまで待つ
+const tell = async (page, state, extra) => {
+  await update(page, state, extra);
+  await page.waitForTimeout(50);
+};
+const sent = (page, type) => page.evaluate((t) => window.sent.filter((m) => m.includes(t)).length, `"${type}"`);
+
+test("pressing update downloads, shows the time left and applies by itself", async () => {
   for (const [percent, long] of [[50, false], [10, true]]) {
     const page = await app.open({ width: 1280, height: 720 });
     await page.evaluate(() => window.deliver({ type: "state", project: null }));
-    await update(page, "downloading", { next: "0.1.4", notes: "- one", percent: 0 });
+    const send = (state, value = 0) => tell(page, state, { next: "0.1.4", notes: "- one", percent: value });
+    await send("available");
     const now = page.locator(".pane-now"), text = page.locator(".pane-progress small"), bar = page.locator(".pane-progress i");
     await now.waitFor();
+    assert.equal(await sent(page, "updateDownload"), 0);
+    await now.click();
+    assert.equal(await sent(page, "updateDownload"), 1);
+    await send("downloading");
     assert.ok(await now.isDisabled());
     assert.equal(await text.textContent(), "残り時間を計算中…");
     await page.waitForTimeout(1100);
-    await update(page, "downloading", { next: "0.1.4", notes: "- one", percent });
+    await send("downloading", percent);
     assert.match(await text.textContent(), /^残り約\d+秒$/);
     assert.equal(await bar.isVisible(), long, `${percent}`);
     assert.equal(await page.locator(".pane-now.spinning").count(), long ? 0 : 1);
-    if (!long && process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/spinning.png` });
-    if (long && process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/downloading.png` });
-    await update(page, "ready", { next: "0.1.4", notes: "- one" });
-    assert.ok(await now.isEnabled());
-    assert.ok(await page.locator(".pane-progress").isHidden());
-    assert.equal(await page.locator(".pane-now.spinning").count(), 0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${long ? "downloading" : "spinning"}.png` });
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#update-pane").count(), 1);
+    assert.equal(await sent(page, "updateApply"), 0);
+    await send("ready", 100);
+    await send("ready", 100);
+    assert.equal(await sent(page, "updateApply"), 1);
     assert.deepEqual(page.errors, []);
   }
+});
+
+test("later stops the automatic restart, and a failed download can be retried", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  await page.evaluate(() => window.deliver({ type: "state", project: null }));
+  const send = (state) => tell(page, state, { next: "0.1.4", notes: "- one" });
+  await send("available");
+  await page.locator(".pane-now").click();
+  await send("downloading");
+  await send("failed");
+  assert.equal(await page.locator(".pane-progress small").textContent(), "更新できませんでした");
+  await page.locator(".pane-now").click();
+  assert.equal(await sent(page, "updateDownload"), 2);
+  await send("downloading");
+  await page.locator(".pane-later").click();
+  await send("ready");
+  assert.equal(await sent(page, "updateApply"), 0);
+  assert.ok(await page.locator("#update").isVisible());
+  assert.deepEqual(page.errors, []);
 });
 
 test("the chosen settings section survives switching pages", async () => {

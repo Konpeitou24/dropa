@@ -56,30 +56,58 @@ void Updater::check(Channel channel) {
         channel_ = channel;
         // 作業中なら、終わった時に裏の側が種類の違いに気づいてやり直す
         if (now == UpdateState::Unsupported || now == UpdateState::Store || now == UpdateState::Checking || now == UpdateState::Downloading ||
-            (now == UpdateState::Ready && !changed)) {
+            ((now == UpdateState::Available || now == UpdateState::Ready) && !changed)) {
             return;
         }
         status_.state = UpdateState::Checking;
         status_.next.clear();
     }
     if (worker_.joinable()) worker_.join();
-    worker_ = std::thread([this] {
-        for (;;) {
-            Channel used;
-            {
-                std::lock_guard lock(mutex_);
-                used = channel_;
-                status_.state = UpdateState::Checking;
-                status_.next.clear();
-            }
-            UpdateState result = UpdateState::Failed;
-            try {
-                result = run(used);
-            } catch (const std::exception& error) {
-                log_.write("update", error.what());
-            }
-            if (cancel_ || finish(result, used)) return;
+    worker_ = std::thread([this] { refresh(); });
+}
+
+void Updater::refresh() {
+    for (;;) {
+        Channel used;
+        {
+            std::lock_guard lock(mutex_);
+            used = channel_;
+            status_.state = UpdateState::Checking;
+            status_.next.clear();
+            release_.reset();
         }
+        UpdateState result = UpdateState::Failed;
+        try {
+            result = run(used);
+        } catch (const std::exception& error) {
+            log_.write("update", error.what());
+        }
+        if (cancel_ || finish(result, used)) return;
+    }
+}
+
+void Updater::download() {
+    Release release;
+    Channel used;
+    {
+        std::lock_guard lock(mutex_);
+        // 失敗した後は、同じ版をもう一度取りに行ける
+        if (!release_ || (status_.state != UpdateState::Available && status_.state != UpdateState::Failed)) return;
+        release = *release_;
+        used = channel_;
+        status_.state = UpdateState::Downloading;
+        status_.percent = 0;
+    }
+    if (worker_.joinable()) worker_.join();
+    worker_ = std::thread([this, release, used] {
+        bool done = false;
+        try {
+            done = fetch(release);
+        } catch (const std::exception& error) {
+            log_.write("update", error.what());
+        }
+        // 取得中に版の種類が変えられていたら、確認し直す
+        if (!cancel_ && !finish(done ? UpdateState::Ready : UpdateState::Failed, used)) refresh();
     });
 }
 
@@ -111,9 +139,9 @@ UpdateState Updater::run(Channel channel) {
         status_.next = release->version;
         status_.notes = release->notes;
         status_.percent = 0;
-        status_.state = UpdateState::Downloading;
+        release_ = *release;
     }
-    return fetch(*release) ? UpdateState::Ready : UpdateState::Failed;
+    return UpdateState::Available;
 }
 
 bool Updater::fetch(const Release& release) {

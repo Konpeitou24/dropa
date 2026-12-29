@@ -16,6 +16,15 @@ function closeUpdatePane() {
 
 // プロジェクトの一覧の画面では、押さなくても開いて知らせる。版ごとに一度だけ
 let updatePhase = "", updateOffered = "";
+// 「今すぐ更新」を押したら、取得して、済み次第そのまま入れ替える
+let updateWanted = false, updateApplying = false;
+
+function installUpdate() {
+  updateWanted = true;
+  updateApplying = updatePhase === "ready";
+  if (!updatePane) openUpdatePane();
+  send({ type: updateApplying ? "updateApply" : "updateDownload" });
+}
 
 // 取得の残り時間は、始まってからの進み方で見積もる。全部で kLongUpdate 秒以上かかりそうならバーも出す
 const kLongUpdate = 5;
@@ -37,14 +46,16 @@ function paintUpdatePane() {
   now.disabled = busy;
   now.classList.toggle("spinning", busy && !download.long);  // すぐ終わる時は、ボタンの所でくるくる回す
   const progress = updatePane.querySelector(".pane-progress");
-  progress.hidden = !busy;
+  const failed = updatePhase === "failed";
+  progress.hidden = !busy && !failed;
+  const bar = progress.querySelector("i");
+  bar.hidden = !busy || !download.long;
+  if (failed) progress.querySelector("small").textContent = t("update.failed");
   if (!busy) return;
   const left = download.left;
   progress.querySelector("small").textContent = left === null ? t("update.estimating")
     : left < 60 ? t("update.seconds").replace("{n}", Math.max(1, Math.ceil(left)))
       : t("update.minutes").replace("{n}", Math.ceil(left / 60));
-  const bar = progress.querySelector("i");
-  bar.hidden = !download.long;
   bar.style.setProperty("--v", download.percent / 100);
 }
 
@@ -69,8 +80,11 @@ function openUpdatePane() {
   const later = element("button", "pane-later", t("update.later"));
   const now = element("button", "pane-now", t("update.now"));
   later.type = now.type = "button";
-  later.addEventListener("click", closeUpdatePane);
-  now.addEventListener("click", () => send({ type: "updateApply" }));
+  later.addEventListener("click", () => {
+    updateWanted = false;  // 取得は続けるが、勝手に入れ替えない
+    closeUpdatePane();
+  });
+  now.addEventListener("click", installUpdate);
   const foot = element("footer");
   foot.append(later, now);
   const progress = element("div", "pane-progress");
@@ -80,21 +94,31 @@ function openUpdatePane() {
   paintUpdatePane();
 }
 
-// 更新の知らせを受けるたびに呼ぶ。取得中でも準備済みでもなくなったら閉じる
+// 更新の知らせを受けるたびに呼ぶ。見せる版がなくなったら閉じる
 function renderUpdatePane({ state, current, next, notes, percent }) {
   updateFound = { current, next, notes: notes ?? "" };
-  updatePhase = state === "ready" || state === "downloading" ? state : "";
+  const shown = ["available", "downloading", "ready"].includes(state) || (state === "failed" && updateWanted);
+  updatePhase = shown ? state : "";
   if (state === "downloading") measureDownload(next, percent);
+  else download = null;
+  if (state === "failed") updateApplying = false;
   if (!updatePhase) {
-    download = null;
+    updateWanted = updateApplying = false;
     return closeUpdatePane();
   }
   offerUpdate();
   paintUpdatePane();
+  if (state === "ready" && updateWanted && !updateApplying) {
+    updateApplying = true;
+    send({ type: "updateApply" });
+  }
 }
 
-$("update").addEventListener("click", () => (updatePane ? closeUpdatePane() : openUpdatePane()));
+// 更新を進めている間は、外を押しても閉じない(知らないうちに再起動しないように)
+const dismissUpdatePane = () => { if (!updateWanted || updatePhase === "failed") closeUpdatePane(); };
+
+$("update").addEventListener("click", () => (updatePane ? dismissUpdatePane() : openUpdatePane()));
 document.addEventListener("pointerdown", (event) => {
-  if (updatePane && !event.target.closest("#update-pane, #update")) closeUpdatePane();
+  if (updatePane && !event.target.closest("#update-pane, #update, #update-apply")) dismissUpdatePane();
 }, true);
-document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeUpdatePane(); });
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") dismissUpdatePane(); });

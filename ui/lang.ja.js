@@ -73,6 +73,7 @@ window.LANG = {
   "update.auto": "起動時に確認",
   "update.checking": "確認中…",
   "update.latest": "最新です",
+  "update.available": "更新があります",
   "update.downloading": "ダウンロード中…",
   "update.ready": "準備できました",
   "update.failed": "更新できませんでした",

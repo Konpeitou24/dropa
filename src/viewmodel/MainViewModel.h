@@ -49,6 +49,7 @@ public:
 
 private:
     void checkUpdate(const std::string& channel);
+    void downloadUpdate();
     void applyUpdate();
     void publishUpdate(bool always = false);
     bool updating() const;
