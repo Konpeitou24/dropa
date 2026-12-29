@@ -25,7 +25,9 @@ for (const button of channelButtons) {
   });
 }
 
-function receiveUpdate({ state, current, next, percent }) {
+function receiveUpdate(data) {
+  const { state, current, next, percent } = data;
+  renderUpdatePane(data);
   const store = state === "store";  // 更新は Microsoft Store が行うので、版の番号だけ見せる
   const local = state === "unsupported";
   $("update-version").textContent = local || !current ? t("update.local") : current;
@@ -50,7 +52,7 @@ $("update-auto").addEventListener("click", () => {
   if (updateAuto) sendUpdateCheck();
 });
 $("update-check").addEventListener("click", sendUpdateCheck);
-for (const id of ["update", "update-apply"]) $(id).addEventListener("click", () => send({ type: "updateApply" }));
+$("update-apply").addEventListener("click", () => send({ type: "updateApply" }));
 
 renderUpdateAuto();
 renderUpdateChannel();

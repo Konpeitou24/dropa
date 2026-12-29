@@ -14,7 +14,7 @@ test("a downloaded update shows a title bar button that applies it", async () =>
     const page = await app.open(size);
     assert.ok(await page.evaluate(() => window.sent.some((m) => m.includes("updateCheck"))));
     assert.ok(await page.locator("#update").isHidden());
-    await update(page, "ready", { next: "0.1.4" });
+    await update(page, "ready", { next: "0.1.4", notes: "- one <b>thing</b>\r\n- two\r\n**Full Changelog**: https://example.test" });
     await page.locator("#update").waitFor();
     await page.evaluate(() => { openPage("look"); document.querySelector('[data-section="update"][role="tab"]').click(); });
     await page.locator("#update-apply").waitFor();
@@ -24,7 +24,18 @@ test("a downloaded update shows a title bar button that applies it", async () =>
       .map((node) => [node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight]));
     assert.deepEqual(overflow, [[0, 0], [0, 0], [0, 0], [0, 0]], `${size.width}`);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/update-${size.width}.png` });
+    // ボタンを押すと右のペインに変更点が出る。文字はそのまま出して、後でと今すぐを選べる
     await page.locator("#update").click();
+    assert.deepEqual(await page.locator("#update-pane li").allTextContents(), ["one <b>thing</b>", "two"]);
+    await page.waitForTimeout(600);
+    const pane = await page.locator("#update-pane").boundingBox();
+    assert.ok(pane.x >= 0 && pane.x + pane.width <= size.width + 0.5 && pane.y + pane.height <= size.height + 0.5);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pane-${size.width}.png` });
+    assert.ok(!(await page.evaluate(() => window.sent.some((m) => m.includes("updateApply")))));
+    await page.locator(".pane-later").click();
+    assert.equal(await page.locator("#update-pane").count(), 0);
+    await page.locator("#update").click();
+    await page.locator(".pane-now").click();
     assert.ok(await page.evaluate(() => window.sent.some((m) => m.includes("updateApply"))));
     assert.deepEqual(page.errors, []);
   }

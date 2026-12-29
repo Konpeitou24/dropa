@@ -20,10 +20,11 @@ struct UpdateStatus {
     UpdateState state = UpdateState::Unsupported;
     std::string current;  // 動いている版
     std::string next;     // 見つかった新しい版
+    std::string notes;    // その版の変更点
     int percent = 0;      // 取得の進み
 
     bool operator==(const UpdateStatus& other) const {
-        return state == other.state && current == other.current && next == other.next && percent == other.percent;
+        return state == other.state && current == other.current && next == other.next && notes == other.notes && percent == other.percent;
     }
 };
 

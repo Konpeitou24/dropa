@@ -109,6 +109,7 @@ UpdateState Updater::run(Channel channel) {
     {
         std::lock_guard lock(mutex_);
         status_.next = release->version;
+        status_.notes = release->notes;
         status_.percent = 0;
         status_.state = UpdateState::Downloading;
     }

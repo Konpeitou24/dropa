@@ -41,7 +41,7 @@ void MainViewModel::publishUpdate(bool always) {
     if (!always && status == sentUpdate_) return;
     sentUpdate_ = status;
     view_.send(json{{"type", "update"}, {"state", name(status.state)}, {"current", status.current},
-                    {"next", status.next}, {"percent", status.percent}}.dump());
+                    {"next", status.next}, {"notes", status.notes}, {"percent", status.percent}}.dump());
 }
 
 // 裏の作業中と、まだ知らせていない変化がある間は tick を続ける
