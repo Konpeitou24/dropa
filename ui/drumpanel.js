@@ -33,7 +33,7 @@ function drumState(track) {
     notes: track.notes.map((n) => [n[0], swung(n[1], track.swing ?? 0)]), beat: drumRec.playing ? drumRec.beat : 0, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
     playing: drumRec.playing, rec: drumRec.on, monitor: drumMonitor, preset: presetOf(track),
     wave: drumWave?.id === track.id ? drumWave : null,
-    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch], mix: track.padMix?.[pad.pitch] })),
+    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], notes: track.notes.filter((n) => n[0] === pad.pitch).length, knobs: track.padKnobs?.[pad.pitch], mix: track.padMix?.[pad.pitch] })),
     text: { add: t("drum.add"), none: t("midi.none"), denied: t("midi.denied"), close: t("roll.close") },
   };
 }
@@ -92,6 +92,11 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
   }
   else if (action === "midi") openMidi();
   else if (action === "midiPick") pickMidi(device);
+  else if (action === "rename") send({ type: "renamePad", id: track.id, pitch, name });
+  else if (action === "remove") {  // 段ごと消す。置いた音と読み込んだ音も一緒に(元に戻すは1回)
+    const shown = shownPads(track).map((pad) => pad.pitch);
+    if (shown.length > 1) send({ type: "removePad", id: track.id, pitch, rows: shown.filter((p) => p !== pitch) });
+  }
   else if (action === "sample") send({ type: "setSample", id: track.id, pitch, name, rate, channels, pcm });
   else if (action === "reset") send({ type: "setSample", id: track.id, pitch });
   else return false;

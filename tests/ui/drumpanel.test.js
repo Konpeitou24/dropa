@@ -146,6 +146,31 @@ test("each pad has its own volume bar and pan knob, without opening anything", a
   assert.deepEqual(panel.errors, []);
 });
 
+test("the drum window deletes and renames a pad", async () => {
+  const panel = await app.open({ width: 840, height: 655 }, "panel.html");
+  const pads = [{ pitch: 36, key: "kick", name: "Kick", notes: 3 }, { pitch: 38, key: "snare", name: "Snare", notes: 0 }];
+  await panel.evaluate((d) => window.deliver(d), { type: "state", kind: "drum", id: 2, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" }, pads, midi: { list: [], selected: "" }, text: { add: "add", none: "-", close: "x" } });
+  await panel.evaluate(() => { window.sent.length = 0; });
+  const sent = () => panel.evaluate(() => window.sent.join("\n"));
+  const del = panel.locator(".drum-del button");
+  await panel.locator('.drum-pad[data-pitch="38"]').click();
+  await del.click();
+  assert.match(await sent(), /"action":"remove","id":2,"pitch":38/);
+  await panel.locator('.drum-pad[data-pitch="36"]').click();
+  await del.click();
+  assert.doesNotMatch(await sent(), /"action":"remove","id":2,"pitch":36/);
+  await panel.screenshot({ path: "/tmp/i39/del.png" });
+  await del.click();
+  assert.match(await sent(), /"action":"remove","id":2,"pitch":36/);
+  await panel.locator('.drum-pad[data-pitch="38"] > span:not([role])').dblclick();
+  await panel.keyboard.type("Rim");
+  await panel.screenshot({ path: "/tmp/i39/ren.png" });
+  await panel.keyboard.press("Enter");
+  assert.match(await sent(), /"action":"rename","id":2,"pitch":38,"name":"Rim"/);
+  assert.doesNotMatch(await sent(), /"type":"panel","action":"key"/);
+  assert.deepEqual(panel.errors, []);
+});
+
 test("redrawing only what changed gives the same picture as drawing it all", async () => {
   const state = (pan) => ({ type: "state", kind: "drum", id: 2, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" }, pads: [{ pitch: 36, key: "kick", name: "Kick", mix: [1, pan] }], midi: { list: [], selected: "" }, text: { add: "add", none: "-", close: "x" } });
   const shot = async (pans) => {

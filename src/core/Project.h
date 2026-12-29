@@ -125,7 +125,7 @@ public:
     bool setSwing(int id, double value);
     bool setRows(int id, std::vector<int> rows);  // 段の無い高さと重複は捨てる
     bool renamePad(int id, int pitch, std::string name);  // 空は元の名前に戻す
-    bool removePad(int id, int pitch, std::vector<int> rows);  // 音と名前も一緒に消して、残る並びにする
+    bool removePad(int id, int pitch, std::vector<int> rows);  // ノート・音・名前も一緒に消して、残る並びにする
     // ドラムを、まとまり(名前と音の高さ)ごとのトラックに分ける
     bool splitDrums(int id, const std::vector<std::pair<std::string, std::vector<int>>>& groups);
     bool renameTrack(int id, std::string name);  // 変わらなければ false。空は既定の名前に戻す

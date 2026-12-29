@@ -127,7 +127,30 @@ function createDrumView(host) {
   const play = button("drum-btn", () => host.tell("play"), "play");
   const rec = button("drum-btn", () => host.tell("rec"), "rec");
   const monitor = button("drum-btn", () => host.tell("monitor"), "speaker");
-  const controls = [[monitor, "PREVIEW", "drum-monitor"], [load, "LOAD", "drum-load"], [reset, "INIT", "drum-init"], [prev, "◀", "drum-prev"], [next, "▶", "drum-next"], [play, "PLAY", "drum-play"], [rec, "REC", "drum-rec"]];
+  // 消す。ノートがある段は、ランプが点いて液晶に数が出る。もう一度押すと消える
+  let armed = null, disarming = 0;
+  const disarm = () => {
+    clearTimeout(disarming);
+    if (armed === null) return;
+    armed = null;
+    showScreen();
+    face?.draw();
+  };
+  const remove = button("drum-btn", () => {
+    const pad = padOf(picked);
+    if (!pad || state.pads.length < 2) return;
+    if (pad.notes && armed !== picked) {
+      armed = picked;
+      clearTimeout(disarming);
+      disarming = setTimeout(disarm, 4000);
+      showScreen();
+      face?.draw();
+      return;
+    }
+    disarm();
+    host.tell("remove", { pitch: picked });
+  }, "trash");
+  const controls = [[monitor, "PREVIEW", "drum-monitor"], [load, "LOAD", "drum-load"], [reset, "INIT", "drum-init"], [remove, "DEL", "drum-del"], [prev, "◀", "drum-prev"], [next, "▶", "drum-next"], [play, "PLAY", "drum-play"], [rec, "REC", "drum-rec"]];
   for (const [control, caption, name] of controls) control.setAttribute("aria-label", name === "drum-prev" ? "PRESET-" : name === "drum-next" ? "PRESET+" : caption);
   const bank = make("div", "drum-bank", "PRESET");  // ◀▶ の2つをまとめる名札
   const header = make("div", "drum-wave", "RESONATOR");  // 逆三角の線が集まる名札
@@ -152,7 +175,7 @@ function createDrumView(host) {
     { kind: "screen", node: screen },
     { kind: "power", node: power, state: state?.mute ? 0 : 1 },
     ...controls.map(([control]) => ({ kind: "button", node: control, press: fade(control, 160),
-      state: (control === play && state?.playing) || (control === rec && state?.rec) || (control === monitor && state?.monitor) ? 1 : 0,
+      state: (control === play && state?.playing) || (control === rec && state?.rec) || (control === monitor && state?.monitor) || (control === remove && armed !== null) ? 1 : 0,
       glow: control === load || control === prev || control === next ? 1 : 0 })),
     // 値が 0 でないつまみは、中のランプが点く
     ...[volume, swing, tempo, ...padKnobs, ...resonator].map((part) => ({ kind: part.dark ? "black" : "knob", node: part.node, state: part.value,
@@ -192,7 +215,7 @@ function createDrumView(host) {
     lcd.draw({
       preset: `PRESET ${state.preset?.number ?? 0}:${state.preset?.name ?? "USER"}`,
       status: state.mute ? "MUTE" : state.rec ? "REC" : state.playing ? "PLAY" : `BPM ${Math.round(40 + tempo.value * 200)}`,
-      title: `${String(index + 1).padStart(2, "0")} ${pad.name}`,
+      title: armed === picked ? `DELETE ${pad.notes} NOTES?` : `${String(index + 1).padStart(2, "0")} ${pad.name}`,
       source: pad.file ? pad.file : "PRESET SOUND",
       peaks: state.wave?.pitch === picked ? state.wave.peaks : [],
       values: [["LV", Math.round(level * 99)], ["PT", signed(Math.round((pitch - 0.5) * 24))], ["MA", Math.round(amount * 99)], ["MR", Math.round(speed * 99)],
@@ -202,6 +225,7 @@ function createDrumView(host) {
 
   // 選んだパッドのつまみを合わせ、波形を頼む(音が変わった時だけ)
   function select(pitch) {
+    if (armed !== pitch) disarm();
     picked = pitch;
     const pad = padOf(picked);
     const values = pad?.knobs ?? kFlatPad;
@@ -235,6 +259,7 @@ function createDrumView(host) {
     key.setAttribute("aria-label", pad.name);
     key.append(make("em", "", String(index + 1)), make("span", "", pad.name));
     key.addEventListener("pointerdown", (event) => { if (event.button === 0) hit(pad.pitch); });
+    key.querySelector(":scope > span").addEventListener("dblclick", () => rename(key, pad));
     key.addEventListener("dragover", (event) => { event.preventDefault(); key.classList.add("dropping"); });
     key.addEventListener("dragleave", () => key.classList.remove("dropping"));
     key.addEventListener("drop", (event) => {
@@ -245,6 +270,34 @@ function createDrumView(host) {
     mixes.set(pad.pitch, createPadMix(key, (mix, done) => host.tell("padMix", { pitch: pad.pitch, ...mix, commit: done }), () => select(pad.pitch), () => face?.draw()));
     return key;
   }
+  // キーの名前をダブルクリックすると、その場で書き換えられる(空にすると元の名前)
+  function rename(key, pad) {
+    const box = key.getBoundingClientRect(), name = key.querySelector(":scope > span:not([role])").getBoundingClientRect(), base = node.getBoundingClientRect();
+    const field = make("input", "drum-name");
+    field.value = pad.name;
+    field.maxLength = 30;
+    field.setAttribute("aria-label", "NAME");
+    Object.assign(field.style, { left: `${box.x - base.x}px`, top: `${name.y - base.y - 5}px`, width: `${box.width}px`, height: `${name.height + 10}px` });
+    let done = false;
+    const finish = (commit) => {
+      if (done) return;
+      done = true;
+      field.remove();
+      const next = field.value.trim();
+      if (commit && next !== pad.name) host.tell("rename", { pitch: pad.pitch, name: next });
+    };
+    field.addEventListener("pointerdown", (event) => event.stopPropagation());
+    field.addEventListener("keydown", (event) => {
+      event.stopPropagation();  // 打っている文字を、本体の操作にしない
+      if (event.isComposing) return;
+      if (event.key === "Enter" || event.key === "Escape") finish(event.key === "Enter");
+    });
+    field.addEventListener("blur", () => finish(true));
+    node.append(field);
+    field.focus();
+    field.select();
+  }
+
   // ファイルを窓へ持ってきた時と、離れた・落とした時
   const taking = (on) => node.classList.toggle("taking", on);
   node.addEventListener("dragover", (event) => { event.preventDefault(); taking(true); });

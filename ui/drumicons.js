@@ -34,6 +34,7 @@ const kDrumIcons = (() => {
     play: `<path class="fill" d="M7 4.5v15L20 12Z"/>`,
     add: `<path d="M12 5v14M5 12h14"/>`,
     load: `<path d="M3 19V5h6l2 2.500h10V19Z"/><path d="M12 16.500v-6M9 13.500l3-3 3 3"/>`,
+    trash: `<path d="M4 7h16M9.500 7V4.500h5V7M6 7l1 13h10l1-13M10 11v5M14 11v5"/>`,
     reset: `<path d="M8 5L3.500 9.500 8 14"/><path d="M4 9.500h10a6 6 0 0 1 0 12H9"/>`,
     close: `<path d="M5 5l14 14M19 5L5 19"/>`,
   };

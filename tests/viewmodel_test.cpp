@@ -439,7 +439,8 @@ int main() {
             kit.setDrum(id, true);
             kit.setRows(id, {36, 84});
             check(kit.renamePad(id, 84, "hit") && kit.tracks()[0].padNames.at(84) == "hit", "a drum row can be named");
-            check(kit.removePad(id, 84, {36}) && kit.tracks()[0].padNames.empty() && kit.tracks()[0].rows == std::vector<int>({36}), "removing a row forgets its name");
+            kit.setNotes(id, 0, 4, {{84, 1, 0.25}});
+            check(kit.removePad(id, 84, {36}) && kit.tracks()[0].notes.empty() && kit.tracks()[0].padNames.empty() && kit.tracks()[0].rows == std::vector<int>({36}), "removing a row forgets its name and notes");
         }
         {
             dropa::Project kit;
