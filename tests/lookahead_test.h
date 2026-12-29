@@ -192,13 +192,15 @@ void run(Check check) {
 struct Tone : dropa::IInstrument {
     float value;
     bool on = false;
+    int deaf = 0, asleep = 0;  // 始め直してから deaf サンプルは、頼まれても鳴らさない(そういう音源がある)
     explicit Tone(float v) : value(v) {}
     void prepare(double, int) override {}
-    void reset() override { on = false; }
+    void reset() override { on = false, asleep = deaf; }
     void process(const dropa::NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override {
         std::size_t next = 0;
         for (int i = 0; i < frames; ++i) {
-            for (; next < count && events[next].offset == i; ++next) on = events[next].on;
+            for (; next < count && events[next].offset == i; ++next) on = events[next].on && asleep == 0;
+            if (asleep > 0) --asleep;
             if (on) left[i] += value, right[i] += value;
         }
     }
@@ -225,6 +227,9 @@ void plugin(Check check) {
     };
     const float first = sound(1);
     check(first > 0.1f && !player.takeWaves().empty(), "a plugin track is read ahead and shows its waveform");
+    player.cancelLookahead();
+    reader->deaf = 24000;
+    check(sound(3) > 0.1f, "the first note survives a plugin that is deaf just after a reset");
     player.cancelLookahead();
     reader->value = 0.5f;
     check(sound(2) > first * 1.5f, "a changed plugin setting is read ahead again");

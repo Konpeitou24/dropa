@@ -16,6 +16,7 @@ namespace {
 constexpr double kTail = 30.0;      // 秒。離した後の余韻が残りうる長さの上限
 constexpr double kShortTail = 0.1;  // 秒。仮の音と、手で止めたシンバル
 constexpr double kPluginTail = 8.0;  // 秒。差し込み音源の余韻(残響まで)
+constexpr double kPreRoll = 1.0;     // 秒。差し込み音源を始め直した後、音を頼む前に空回しする長さ
 constexpr float kSilent = 1.0e-7f;
 constexpr int kFirstBars = 2;              // どのトラックも、先にこれだけ作る
 
@@ -181,9 +182,9 @@ void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& 
             renderer.start(cache.rate());
             if (cache.reader().instrument) {
                 settle(cache.reader(), quit);
-                // 始め直した直後の音を取りこぼす音源があるので、少し空回ししてから
+                // 始め直した直後は、出だしを消したり取りこぼしたりする音源があるので、空回ししてから
                 std::array<float, kBlock> idleLeft{}, idleRight{};
-                for (int i = 0; i < 8; ++i) {
+                for (int i = static_cast<int>(kPreRoll * cache.rate() / kBlock); i > 0 && !quit; --i) {
                     cache.reader().instrument->process(nullptr, 0, idleLeft.data(), idleRight.data(), kBlock);
                 }
             }
