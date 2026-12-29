@@ -16,13 +16,3 @@
 .pane-now:hover { filter: brightness(1.1); }
 @keyframes pane-in { from { transform: translateX(100%); } }
 @keyframes pane-line { from { opacity: 0; transform: translateX(0.6rem); } }
-/* 更新ボタンから出る角ばった吹き出し */
-#update-tip { position: fixed; z-index: 21; display: grid; gap: 0.15rem; justify-items: start; padding: 0.55rem 0.85rem; border: 0; border-radius: 2px;
-  background: var(--accent); color: #fff; font: inherit; text-align: left; white-space: nowrap; cursor: pointer;
-  box-shadow: 0 0.5rem 1.4rem #0007; transform-origin: var(--tail, 50%) -6px; animation: tip-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-#update-tip::before { content: ""; position: absolute; bottom: 100%; left: var(--tail, 50%); translate: -50% 0;
-  width: 12px; height: 6px; background: inherit; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-#update-tip:hover { filter: brightness(1.08); }
-#update-tip b { font-size: var(--fs-m); }
-#update-tip small { font-size: 0.75rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
-@keyframes tip-pop { from { opacity: 0; transform: scale(0.6) translateY(-6px); } }

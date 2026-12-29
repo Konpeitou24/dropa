@@ -65,7 +65,6 @@ window.LANG = {
   "update.check": "更新を確認",
   "update.apply": "再起動して更新",
   "update.news": "新しいバージョンがあります",
-  "update.tip": "更新データがあります",
   "update.now": "今すぐ更新",
   "update.later": "あとで",
   "update.auto": "起動時に確認",

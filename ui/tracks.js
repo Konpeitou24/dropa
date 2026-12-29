@@ -214,7 +214,7 @@ function renderState(next) {
   $("start").hidden = !!project;
   $("editor").hidden = !project;
   document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
-  if (!project) { window.drawWave?.(); window.closeSources?.(); return closeRoll(true); }
+  if (!project) { window.offerUpdate?.(); window.drawWave?.(); window.closeSources?.(); return closeRoll(true); }
 
   $("title").textContent = project.name;
   $("title").title = project.path;

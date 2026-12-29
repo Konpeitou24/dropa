@@ -16,20 +16,8 @@ test("a downloaded update shows a title bar button that applies it", async () =>
     assert.ok(await page.locator("#update").isHidden());
     await update(page, "ready", { next: "0.1.4", notes: "- one <b>thing</b>\r\n- two\r\n**Full Changelog**: https://example.test" });
     await page.locator("#update").waitFor();
-    // ボタンから吹き出しが出る。版の名前を添えて、画面からはみ出さない
-    await page.locator("#update-tip").waitFor();
-    await page.waitForTimeout(400);
-    assert.deepEqual(await page.locator("#update-tip > *").allTextContents(), ["更新データがあります", "0.1.4"]);
-    const tip = await page.locator("#update-tip").boundingBox();
-    assert.ok(tip.x >= 0 && tip.x + tip.width <= size.width, `${size.width}`);
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tip-${size.width}.png` });
-    await page.locator("#update-tip").click();
-    assert.equal(await page.locator("#update-pane").count(), 1);
-    assert.equal(await page.locator("#update-tip").count(), 0);
-    await page.locator(".pane-later").click();
-    await update(page, "ready", { next: "0.1.4" });  // 同じ版では、もう出さない
-    assert.equal(await page.locator("#update-tip").count(), 0);
-    await update(page, "ready", { next: "0.1.4", notes: "- one <b>thing</b>\r\n- two\r\n**Full Changelog**: https://example.test" });
+    // 編集中は勝手に開かない。ボタンだけ
+    assert.equal(await page.locator("#update-pane").count(), 0);
     await page.evaluate(() => { openPage("look"); document.querySelector('[data-section="update"][role="tab"]').click(); });
     await page.locator("#update-apply").waitFor();
     await page.waitForTimeout(600);
@@ -53,6 +41,29 @@ test("a downloaded update shows a title bar button that applies it", async () =>
     assert.ok(await page.evaluate(() => window.sent.some((m) => m.includes("updateApply"))));
     assert.deepEqual(page.errors, []);
   }
+});
+
+test("the project screen shows the news by itself, once per version", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  const pane = page.locator("#update-pane");
+  const home = () => page.evaluate(() => window.deliver({ type: "state", project: null }));
+  const song = await page.evaluate(() => JSON.parse(JSON.stringify(project)));
+  await home();
+  await update(page, "ready", { next: "0.1.4", notes: "- one" });
+  await pane.waitFor();
+  await page.waitForTimeout(400);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/home-pane.png` });
+  await page.locator(".pane-later").click();
+  await update(page, "ready", { next: "0.1.4", notes: "- one" });
+  await home();
+  assert.equal(await pane.count(), 0);
+  // 編集中に届いた版は、一覧へ戻った時に開く
+  await page.evaluate((p) => window.deliver({ type: "state", project: p }), song);
+  await update(page, "ready", { next: "0.1.5", notes: "- two" });
+  assert.equal(await pane.count(), 0);
+  await home();
+  await pane.waitFor();
+  assert.deepEqual(page.errors, []);
 });
 
 test("the chosen settings section survives switching pages", async () => {
