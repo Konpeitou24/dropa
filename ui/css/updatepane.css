@@ -16,3 +16,14 @@
 .pane-now:hover { filter: brightness(1.1); }
 @keyframes pane-in { from { transform: translateX(100%); } }
 @keyframes pane-line { from { opacity: 0; transform: translateX(0.6rem); } }
+/* 取得中: 残り時間と、長くかかる時のバー */
+.pane-progress { display: grid; gap: 0.4rem; font-variant-numeric: tabular-nums; }
+.pane-progress[hidden], .pane-progress i[hidden] { display: none; }
+.pane-progress small { opacity: 0.75; font-size: var(--fs-m); }
+.pane-progress i { display: block; height: 0.35rem; border-radius: 1rem; overflow: hidden; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.pane-progress i::before { content: ""; display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(var(--v, 0)); transition: transform 0.3s var(--ease); }
+#update-pane .pane-now:disabled { opacity: 0.4; cursor: default; filter: none; }
+#update-pane .pane-now.spinning { position: relative; opacity: 1; background: none; color: transparent; }
+.pane-now.spinning::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); animation: pane-spin 0.7s linear infinite; }
+@keyframes pane-spin { to { transform: rotate(1turn); } }

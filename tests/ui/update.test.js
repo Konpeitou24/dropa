@@ -66,6 +66,30 @@ test("the project screen shows the news by itself, once per version", async () =
   assert.deepEqual(page.errors, []);
 });
 
+test("while downloading, the pane shows the time left and a bar only for long ones", async () => {
+  for (const [percent, long] of [[50, false], [10, true]]) {
+    const page = await app.open({ width: 1280, height: 720 });
+    await page.evaluate(() => window.deliver({ type: "state", project: null }));
+    await update(page, "downloading", { next: "0.1.4", notes: "- one", percent: 0 });
+    const now = page.locator(".pane-now"), text = page.locator(".pane-progress small"), bar = page.locator(".pane-progress i");
+    await now.waitFor();
+    assert.ok(await now.isDisabled());
+    assert.equal(await text.textContent(), "残り時間を計算中…");
+    await page.waitForTimeout(1100);
+    await update(page, "downloading", { next: "0.1.4", notes: "- one", percent });
+    assert.match(await text.textContent(), /^残り約\d+秒$/);
+    assert.equal(await bar.isVisible(), long, `${percent}`);
+    assert.equal(await page.locator(".pane-now.spinning").count(), long ? 0 : 1);
+    if (!long && process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/spinning.png` });
+    if (long && process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/downloading.png` });
+    await update(page, "ready", { next: "0.1.4", notes: "- one" });
+    assert.ok(await now.isEnabled());
+    assert.ok(await page.locator(".pane-progress").isHidden());
+    assert.equal(await page.locator(".pane-now.spinning").count(), 0);
+    assert.deepEqual(page.errors, []);
+  }
+});
+
 test("the chosen settings section survives switching pages", async () => {
   const page = await app.open();
   await page.evaluate(() => { openPage("look"); });
