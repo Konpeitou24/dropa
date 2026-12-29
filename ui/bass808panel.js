@@ -6,14 +6,11 @@ const knobsOf = (track) => track.knobs808 ?? bassKnobs.map((knob) => knob.initia
 const bassKey = (track, pitch) => `808-${pitch}-${knobsOf(track).map((v) => v.toFixed(3)).join("-")}`;
 
 // 鍵盤画面に出ているトラックに合わせる。track が null なら隠す
+// 出ている・隠れているは、音源の隣のボタンにも映す
 function syncBassPanel(track) {
+  queueMicrotask(showSoundButtons);
   const drum = !!track?.drum, has = drum || !!track?.bass808;
   const open = drum ? drumPanelOpen : bassPanel.open;
-  const button = $("instrument-ui");
-  button.hidden = !has;
-  button.setAttribute("aria-pressed", String(open));
-  button.title = t(drum ? "drum.show" : "bass.show");
-  button.setAttribute("aria-label", button.title);
   if (!has || !open) {
     if (bassPanel.shown) send("panel hide");
     bassPanel.shown = "";
@@ -48,4 +45,3 @@ function receivePanel(message) {
   if (action === "preview") audition(36, track);
 }
 
-$("instrument-ui").addEventListener("click", () => (rollTrack()?.drum ? setDrumPanel(!drumPanelOpen) : toggleBassPanel()));

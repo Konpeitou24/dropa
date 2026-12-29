@@ -1,7 +1,4 @@
 /* ---- スクロールバー ---- 細い丸棒だけ。矢印と下地は出さない。触れている場所だけ少し濃くする */
-#instrument-ui[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 28%, transparent); }
-#instrument-ui[hidden] { display: none; }
-#instrument-ui { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; width: auto; padding-inline: 0.6rem; white-space: nowrap; }
 ::-webkit-scrollbar { width: 0.6rem; height: 0.6rem; }
 ::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; }
 ::-webkit-scrollbar-track { background: transparent; }

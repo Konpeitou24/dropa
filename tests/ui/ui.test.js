@@ -544,9 +544,9 @@ test("the 808 track asks for its panel window and applies what is done there", a
   assert.match(await sent(), /panel show \{"type":"state","id":/);
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "knob", id: project.tracks[1].id, index: 3, value: 0.5 }); });
   await page.waitForFunction(() => window.sent.some((m) => m.includes('"set808"')));
-  await page.click("#instrument-ui");
+  await page.click("#roll-bar .sound-open");
   assert.match(await sent(), /panel hide/);
-  await page.click("#instrument-ui");
+  await page.click("#roll-bar .sound-open");
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "close" }); });
   await page.waitForFunction(() => window.sent.includes("panel hide"));
   assert.deepEqual(page.errors, []);

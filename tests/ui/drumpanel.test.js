@@ -11,12 +11,13 @@ test.after(async () => { await app.stop(); });
 test("the drum sampler has its own window: the card and the roll button open it, pads play", async () => {
   const page = await app.open({ width: 1280, height: 720 });
   await page.evaluate(() => { project.tracks[1].drum = true; renderTracks(); });
-  await page.locator(".track").nth(1).locator(".sound-switch button").click();
+  await page.locator(".track").nth(1).locator(".sound-switch button[data-sound]").click();
   await page.evaluate(() => { window.sent.length = 0; });
   await page.locator("#sources .card-open").click();
   const sent = () => page.evaluate(() => window.sent.join("\n"));
   assert.match(await sent(), /panel show \{"type":"state","kind":"drum"/);
-  assert.equal(await page.locator("#instrument-ui").isVisible(), true);
+  assert.equal(await page.locator('#roll-bar .sound-open[aria-pressed="true"]').count(), 1);
+  assert.equal(await page.locator('.track .sound-open[aria-pressed="true"]').count(), 1);
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "hit", id: project.tracks[1].id, pitch: 36 }); });
   await page.waitForFunction(() => window.sent.some((m) => m.includes('"audition"')));
   // つまみを回した後の試し鳴らしは、PREVIEW を押すまでは鳴らない

@@ -41,7 +41,7 @@ function showSound(node, track) {
   button.setAttribute("aria-expanded", String(sourceTrack === track.id));
   const name = sound.name ?? t(`sound.${sound.key}`);
   button.classList.toggle("missing", !!track.plugin?.missing);
-  showOpenButton(node, !!track.plugin && !track.plugin.missing);
+  showOpenButton(node, track);
   if (button.dataset.sound === sound.key && button.dataset.name === name) return;
   button.dataset.sound = sound.key;
   button.dataset.name = name;
@@ -50,14 +50,34 @@ function showSound(node, track) {
   button.replaceChildren(icon(sound.icon), element("span", "", t("sources.sound")));
 }
 
-// VST3 の音源が入っている間は、隣に画面を開くボタンを出す
-function showOpenButton(node, wanted) {
-  const old = node.querySelector(".sound-open");
-  if (!wanted) return old?.remove();
-  if (old) return;
-  const open = iconButton("sound-open", "window", "sources.openPanel", () => send({ type: "openPlugin", id: node.track }));
-  open.type = "button";
-  node.append(open);
+// 画面を持つ音源(VST3 と内蔵のサンプラー・808)は、隣に画面を開くボタンを出す
+const hasPanel = (track) => (track.plugin ? !track.plugin.missing : !!track.drum || !!track.bass808);
+const panelShown = (track) => !track.plugin && !!bassPanel.shown && bassPanel.id === track.id;
+
+function showOpenButton(node, track) {
+  let open = node.querySelector(".sound-open");
+  if (!hasPanel(track)) return open?.remove();
+  if (!open) {
+    open = iconButton("sound-open", "window", "sources.openPanel", () => openSoundPanel(node.track));
+    open.type = "button";
+    node.append(open);
+  }
+  open.setAttribute("aria-pressed", String(panelShown(track)));
+}
+
+// 内蔵の画面は、出ている時にもう一度押すと閉じる(VST3 の画面は自分の枠で閉じる)
+function openSoundPanel(id) {
+  const track = trackOf(id);
+  if (!track) return;
+  if (track.plugin) return send({ type: "openPlugin", id });
+  if (panelShown(track)) return track.drum ? setDrumPanel(false) : toggleBassPanel(false);
+  if (track.drum) return openDrumPanel(id);
+  if (focus?.track !== id) {
+    if (focus) moveFocus(id);
+    else setFocus(id, 0, 8);
+  }
+  if (!rollOpen()) openRoll();
+  toggleBassPanel(true);
 }
 
 // ---- 右端のツリー ----
@@ -135,7 +155,7 @@ function samplerCard({ id, name, art, picked, run }) {
   if (picked) {
     const open = element("button", "card-open");
     open.type = "button";
-    open.append(icon("panel"), element("span", "", t("sources.openPanel")));
+    open.append(icon("window"), element("span", "", t("sources.openPanel")));
     open.addEventListener("click", () => { const id = sourceTrack; closeSources(); openDrumPanel(id); });
     card.append(open);
   }
@@ -222,7 +242,8 @@ function renderSources() {
   const favorites = !sampler && sourceFilter === "favorite";
   const fits = (id, name) => name.toLowerCase().includes(query) && (!favorites || pluginFavorites.has(id));
   const builtin = (sound) => sourceLeaf({ id: `builtin:${sound.key}`, name: t(`sound.${sound.key}`), note: t("sources.builtin"),
-    iconName: sound.icon, picked: sound.is(track), run: () => chooseSound(track.id, sound.key) });
+    iconName: sound.icon, picked: sound.is(track), run: () => chooseSound(track.id, sound.key),
+    open: sound.is(track) && hasPanel(track) ? () => { const id = track.id; closeSources(); openSoundPanel(id); } : null });
   const leavesOf = (category) => kSounds.filter((s) => s.category === category && fits(`builtin:${s.key}`, t(`sound.${s.key}`))).map(builtin);
 
   let nodes;
