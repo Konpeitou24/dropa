@@ -70,7 +70,8 @@ void AudioEngine::setInstruments(const Instruments& instruments) {
 }
 
 void AudioEngine::setReaders(const Readers& readers) {
-    // 支度は画面側のスレッドで済ませる(裏のスレッドでは作り直さない)
+    // 支度は画面側のスレッドで済ませる。作っている最中に重なると、その分が無音になるので手を止める
+    player_.cancelLookahead();
     for (const auto& [id, reader] : readers) reader.instrument->prepare(status_.rate > 0 ? status_.rate : 48000, kBlock);
     player_.setReaders(readers);
 }

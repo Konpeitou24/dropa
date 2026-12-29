@@ -134,6 +134,18 @@ void CachedTrack::put(int bar, Bar data) {
 
 namespace {
 
+// 差し込み音源は、設定を入れた後も裏で音色を読み込んでいる。無音を実時間で処理させながら待ってから作る
+void settle(const Reader& reader, const std::atomic<bool>& quit) {
+    std::array<float, kBlock> left{}, right{};
+    const auto now = [] {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+    while (!quit && now() < reader.readyAt) {
+        reader.instrument->process(nullptr, 0, left.data(), right.data(), kBlock);
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
 // 出来ていない小節を、fromBar から後ろ、次に先頭から、の順に作る。見るのは limit 小節まで
 void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& quit) {
     const double step = cache.bpm() / 60.0 / cache.rate();
@@ -167,6 +179,14 @@ void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& 
             std::shared_ptr<IInstrument> instrument = cache.reader().instrument;
             renderer.swapInstrument(instrument);
             renderer.start(cache.rate());
+            if (cache.reader().instrument) {
+                settle(cache.reader(), quit);
+                // 始め直した直後の音を取りこぼす音源があるので、少し空回ししてから
+                std::array<float, kBlock> idleLeft{}, idleRight{};
+                for (int i = 0; i < 8; ++i) {
+                    cache.reader().instrument->process(nullptr, 0, idleLeft.data(), idleRight.data(), kBlock);
+                }
+            }
             renderer.swapNotes(notes);
             renderer.seek(warm);
             frame = static_cast<long long>(warm / step);

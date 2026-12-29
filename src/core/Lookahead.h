@@ -20,6 +20,7 @@ class DiskCache;
 struct Reader {
     std::shared_ptr<IInstrument> instrument;
     std::uint64_t stamp = 0;  // 音源の設定とテンポから決まる値。違えば作り直す
+    long long readyAt = 0;    // 音色の読み込みを待つ期限(steady_clock のミリ秒)。それまでは作り始めない
 };
 using Readers = std::map<int, Reader>;  // トラックごと
 

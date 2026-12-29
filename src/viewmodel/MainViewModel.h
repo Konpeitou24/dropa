@@ -121,6 +121,8 @@ private:
         bool ok = false;  // false は、読めなくて無音の代わりを入れた
         std::shared_ptr<IInstrument> reader;  // 先読み専用にもう1つ読み込んだ同じ音源
         std::uint64_t stamp = 0;              // reader に入れてある状態
+        long long readyAt = 0;                // reader が音色を読み終える見込みの時刻
+        bool touched = false;                 // 画面を開いた・つまみを回した。そうでなければ写し直さない
     };
     std::uint64_t stampOf(IInstrument& instrument) const;
     Readers readers() const;
