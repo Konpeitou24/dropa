@@ -69,6 +69,12 @@ void AudioEngine::setInstruments(const Instruments& instruments) {
     lendInstruments(playing_);
 }
 
+void AudioEngine::setReaders(const Readers& readers) {
+    // 支度は画面側のスレッドで済ませる(裏のスレッドでは作り直さない)
+    for (const auto& [id, reader] : readers) reader.instrument->prepare(status_.rate > 0 ? status_.rate : 48000, kBlock);
+    player_.setReaders(readers);
+}
+
 void AudioEngine::lendInstruments(bool toPlayer) {
     (toPlayer ? preview_ : player_).setInstruments({});
     (toPlayer ? player_ : preview_).setInstruments(instruments_);

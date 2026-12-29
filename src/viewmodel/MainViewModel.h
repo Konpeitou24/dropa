@@ -119,7 +119,12 @@ private:
         std::string key;  // 場所と ID
         std::shared_ptr<IInstrument> instrument;
         bool ok = false;  // false は、読めなくて無音の代わりを入れた
+        std::shared_ptr<IInstrument> reader;  // 先読み専用にもう1つ読み込んだ同じ音源
+        std::uint64_t stamp = 0;              // reader に入れてある状態
     };
+    std::uint64_t stampOf(IInstrument& instrument) const;
+    Readers readers() const;
+    bool refreshReaders();  // 音源の設定が変わっていれば写し直す。作り直しが要れば true
     void syncPlugins();
     void forgetPlugin(int id, const Loaded& loaded);
     void capturePlugins();

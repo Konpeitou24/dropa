@@ -77,7 +77,10 @@ void MainViewModel::syncPlugins() {
                 publishError("plugin");
                 instrument = std::make_shared<SilentInstrument>();
             }
-            next[track.id] = {key, instrument, ok};
+            std::shared_ptr<IInstrument> reader = ok ? plugins_->load(wanted) : nullptr;
+            if (reader) reader->setOffline(true);
+            else if (ok) log_.write("plugin", "no read-ahead for " + ref.path);
+            next[track.id] = {key, instrument, ok, reader, reader ? stampOf(*instrument) : 0};
         }
     }
     for (const auto& [id, loaded] : loaded_) {
@@ -94,9 +97,42 @@ void MainViewModel::syncPlugins() {
     Instruments instruments;
     for (const auto& [id, loaded] : loaded_) {
         loaded.instrument->setTempo(project_->bpm);
+        if (loaded.reader) loaded.reader->setTempo(project_->bpm);
         instruments[id] = loaded.instrument;
     }
-    if (differs) audio_.setInstruments(instruments);
+    if (!differs) return;
+    audio_.setInstruments(instruments);
+    audio_.setReaders(readers());
+}
+
+std::uint64_t MainViewModel::stampOf(IInstrument& instrument) const {
+    const auto state = plugins_->state(instrument);
+    const std::hash<std::string> hash;
+    return static_cast<std::uint64_t>(hash(state.first)) * 1099511628211ull ^ hash(state.second);
+}
+
+Readers MainViewModel::readers() const {
+    Readers out;
+    for (const auto& [id, loaded] : loaded_) {
+        if (loaded.reader) out[id] = {loaded.reader, loaded.stamp};
+    }
+    return out;
+}
+
+bool MainViewModel::refreshReaders() {
+    bool changed = false;
+    for (auto& [id, loaded] : loaded_) {
+        if (!loaded.reader) continue;
+        const std::uint64_t stamp = stampOf(*loaded.instrument);
+        if (stamp == loaded.stamp) continue;
+        if (!changed) audio_.pauseReading();  // 裏で使っている音源は、手を止めてから触る
+        const auto state = plugins_->state(*loaded.instrument);
+        plugins_->restore(*loaded.reader, state.first, state.second);
+        loaded.stamp = stamp;
+        changed = true;
+    }
+    if (changed) audio_.setReaders(readers());
+    return changed;
 }
 
 // 外す前に、画面を閉じて状態を覚えておく

@@ -99,6 +99,7 @@ void MainViewModel::apply() {
 bool MainViewModel::save() {
     autoSaver_.cancel();
     capturePlugins();
+    if (project_ && refreshReaders()) audio_.setNotes(schedule(*project_));  // 音色を変えた分は作り直す
     if (!project_ || !dirty_) return true;
     try {
         saveFailed_ = !store_.save(*project_);

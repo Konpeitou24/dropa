@@ -68,7 +68,10 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         }
         return DefWindowProcW(window, message, wParam, lParam);
     case WM_TIMER:
-        if (app && wParam == dropa::platform::AutoSaveTimer::kId) app->viewModel->save();
+        if (app && wParam == dropa::platform::AutoSaveTimer::kId) {
+            app->viewModel->save();
+            if (app->viewModel->busy()) SetTimer(window, kTransportTimer, 30, nullptr);  // 作り直しの波形を送る
+        }
         if (app && wParam == kTransportTimer) {
             app->viewModel->tick();
             if (!app->viewModel->busy()) KillTimer(window, kTransportTimer);

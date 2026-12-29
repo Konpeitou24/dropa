@@ -164,6 +164,10 @@ std::pair<std::string, std::string> PluginHost::state(IInstrument& instrument) {
     return {state.component, state.controller};
 }
 
+void PluginHost::restore(IInstrument& instrument, const std::string& component, const std::string& controller) {
+    if (auto* plugin = dynamic_cast<vst3::Instrument*>(&instrument)) plugin->setState({component, controller});
+}
+
 bool PluginHost::openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) {
     editors_.erase(std::remove_if(editors_.begin(), editors_.end(), [](const auto& e) { return !e->isOpen(); }),
                    editors_.end());

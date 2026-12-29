@@ -100,6 +100,7 @@ void MainViewModel::togglePlay() {
     if (playing_) return stopPlayback();
     audio_.setBpm(project_->bpm);
     audio_.setClickEnabled(metronome_);
+    refreshReaders();
     audio_.setNotes(schedule(*project_));
     audio_.setMix(mixdown(*project_));
     playing_ = audio_.play(startBeat_);

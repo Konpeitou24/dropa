@@ -62,7 +62,9 @@ public:
     bool timedOut() const { return timedOut_.load(); }  // 待ちきれない。画面側が再生を止める
     // 再生中に音の準備で止まった記録。無ければ空
     std::string stallReport() const;
-    void cancelLookahead() { lookahead_.cancel(); }  // テスト用
+    void cancelLookahead() { lookahead_.cancel(); }  // 先読みの手を止める(次の setNotes で続く)
+    // 差し込み音源のトラックを先読みする相手。次の setNotes から効く
+    void setReaders(Readers readers) { readers_ = std::move(readers); }
     void waitLookahead() { lookahead_.wait(); }  // テスト用
     int loading() const { return loading_.load(); }  // 先読み待ちなら 0〜99、待っていなければ -1
     std::vector<TrackWave> takeWaves();              // 前に呼んでから変わった波形(画面側のスレッドから)
@@ -120,6 +122,7 @@ private:
     bool lookaheadOn_ = false;
     Lookahead lookahead_;
     std::vector<std::shared_ptr<CachedTrack>> kept_;       // 画面側が使う
+    Readers readers_;                                      // 画面側のスレッドだけが使う
     std::set<int> externalTracks_;                         // 画面側のスレッドだけが使う
     std::set<int> instrumentTracks_;                       // 同上。差し込み音源は先読みしない
     std::map<int, std::vector<std::pair<bool, CachedTrack::Peaks>>> sent_;  // 同上。画面へ渡した波形

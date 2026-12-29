@@ -42,6 +42,8 @@ public:
     void clearCache() override { disk_.clear(); }
     void setLoop(double from, double to) override { player_.setLoop(from, to); }
     void setInstruments(const Instruments& instruments) override;
+    void setReaders(const Readers& readers) override;
+    void pauseReading() override { player_.cancelLookahead(); }
     void setMonitoring(bool on) override;
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }

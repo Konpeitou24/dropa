@@ -25,6 +25,8 @@ void Player::start(double sampleRate, double from) {
         if (cache->rate() != sampleRate) stale[id] = {};
     }
     if (!stale.empty()) {
+        lookahead_.cancel();
+        for (const auto& [id, reader] : readers_) reader.instrument->prepare(sampleRate, kBlock);
         for (const auto& [id, cache] : lookahead_.latest()) stale[id] = cache->notes();
         refresh(std::move(stale), metronome_.bpm());
         std::lock_guard<std::mutex> lock(mutex_);
@@ -106,14 +108,15 @@ void Player::refresh(std::map<int, std::vector<PlayNote>> notes, double bpm) {
         double end = 0.0;
         for (const PlayNote& n : it->second) end = std::max(end, n.end);
         const double size = (end + Metronome::kBeatsPerBar) * 60.0 / bpm * sampleRate_ * 2 * sizeof(float);
-        if (instrumentTracks_.count(it->first) || externalTracks_.count(it->first) || bytes + size > kCacheBytes) {
+        const bool plugin = instrumentTracks_.count(it->first) || externalTracks_.count(it->first);
+        if ((plugin && !readers_.count(it->first)) || bytes + size > kCacheBytes) {
             it = notes.erase(it);
             continue;
         }
         bytes += size;
         ++it;
     }
-    lookahead_.update(std::move(notes), bpm, sampleRate_, static_cast<double>(metronome_.beat()));
+    lookahead_.update(std::move(notes), bpm, sampleRate_, static_cast<double>(metronome_.beat()), readers_);
     pending_ = true;
 }
 
