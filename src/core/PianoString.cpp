@@ -62,6 +62,8 @@ PianoString::PianoString(const PianoStringSpec& spec, double sampleRate, int ove
         l.compliance = 1.0 / (modalMass * omega * omega);
         l.force = -axial_ * beta * spec.length / 8.0;
         l.bridge = axial_ * beta * (n % 2 ? -1.0 : 1.0);
+        const int count = static_cast<int>(modes_.size());
+        while (l.pairs + n < count && modes_[l.pairs].frequency + modes_[l.pairs + n].frequency < limit_) ++l.pairs;
         long_.push_back(l);
     }
 }
@@ -104,15 +106,23 @@ double PianoString::longitudinal() {
     }
     double tension = axial_ / 4.0 * stretch;  // 弦全体が一様に張る分
     for (int n = 1; n <= static_cast<int>(long_.size()); ++n) {
-        double pairs = 0;  // 番号の差が n、和が n になる組
-        for (int k = 0; k + n < count; ++k) {
-            if (modes_[k].frequency + modes_[k + n].frequency >= limit_) break;
-            pairs += 2 * slopes_[k] * slopes_[k + n];
+        Long& l = long_[n - 1];
+        // 一番重い所。4つずつ足すと、足し算の順番待ちが減って速い。
+        const double* x = slopes_.data();
+        const double* y = x + n;
+        double s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+        int k = 0;
+        for (; k + 4 <= l.pairs; k += 4) {
+            s0 += x[k] * y[k];
+            s1 += x[k + 1] * y[k + 1];
+            s2 += x[k + 2] * y[k + 2];
+            s3 += x[k + 3] * y[k + 3];
         }
+        for (; k < l.pairs; ++k) s0 += x[k] * y[k];
+        double pairs = 2 * ((s0 + s1) + (s2 + s3));  // 番号の差が n の組。下で和が n の組を足す
         for (int k = 1; k < n && n - k <= count && k <= count; ++k)
             if (modes_[k - 1].frequency + modes_[n - k - 1].frequency < limit_)
                 pairs += slopes_[k - 1] * slopes_[n - k - 1];
-        Long& l = long_[n - 1];
         const double rest = l.force * pairs * l.compliance;
         l.u -= rest - l.rest;
         l.rest = rest;

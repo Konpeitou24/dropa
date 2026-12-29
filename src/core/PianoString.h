@@ -57,6 +57,7 @@ private:
         double compliance;    // 力を釣り合いの位置に直す
         double force;         // 傾きの積の和を力に直す
         double bridge;
+        int pairs;            // 番号の差が n の組のうち、出力の帯域に入る数
     };
     std::vector<PianoMode> modes_;
     std::vector<Long> long_;
