@@ -24,6 +24,7 @@ const commands = {
   "mixer.close": { enabled: () => currentPage === "mixer", run: () => openPage("edit") },
   "env.close": { enabled: () => inEnv(), run: () => openArea("work") },
   "sources.close": { enabled: () => sourcesOpen() && !mixerOpen(), run: () => closeSources() },
+  "selection.clear": { enabled: () => !mixerOpen() && rollOpen() && hasSelection(), run: () => clearSelection() },
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
   // タイムラインに範囲を選んでいる時は範囲に、そうでなければピアノロールのノートに効かせる
   "region.clear": { enabled: () => !mixerOpen() && !!region, run: () => clearRegion() },

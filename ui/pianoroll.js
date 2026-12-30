@@ -8,6 +8,7 @@ const kLowPitch = 0, kHighPitch = 127, kStep = 0.25;
 const kFine = 1 / 32;  // 区切りに合わせない時の、いちばん短い長さ(拍)  // MIDI の全音域(C-1〜G9)
 let notes = [];     // 表示中の範囲で始まるノート [pitch, start(範囲の先頭から), length]
 let selection = new Set();  // 選んだノート(edit.js の keyOf)
+let drawnKey = "";  // 今描いたばかりの音。これだけが選ばれている時は、続けて描ける
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
 let drawnShifts = "";
 let holding = false;  // ノートを引いている間。ノートの一覧は差し替えない
@@ -267,6 +268,8 @@ function onGridPointer(event) {
   const adding = event.ctrlKey || event.shiftKey;  // 押している間は、選んだ音を外さない
   if (!node && adding) return;
   const created = !node;
+  // 選んである時に何も無い所を押して離したら、選ぶのをやめるだけ(引いた時は描く)
+  const clearing = created && selection.size > 0 && !(selection.size === 1 && selection.has(drawnKey));
   let index, toggled = null;  // toggled: Ctrl で押した時の、押す前の選択
   if (created) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
@@ -367,6 +370,13 @@ function onGridPointer(event) {
       placeNote(nodes[k], notes[i]);
       nodes[k].value = [...notes[i]];
     });
+    if (!moved && clearing) {
+      notes.splice(index, 1);
+      selection.clear();
+      renderRoll();
+      return;
+    }
+    if (created) drawnKey = keyOf(notes[index]);
     if (!moved && toggled) {
       const key = keyOf(notes[index]);
       if (!toggled.delete(key)) toggled.add(key);

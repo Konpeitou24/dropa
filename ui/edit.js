@@ -162,3 +162,8 @@ function rightPress(event) {
   grid.addEventListener("pointerup", end);
   grid.addEventListener("pointercancel", end);
 }
+
+function clearSelection() {
+  selection.clear();
+  renderNotes();
+}

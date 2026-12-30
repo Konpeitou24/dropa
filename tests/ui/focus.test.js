@@ -87,7 +87,8 @@ test("playback that leaves the focus scrolls the song under a ghosted view, and 
     assert.equal(await page.evaluate(() => $("roll-scroll").scrollWidth - $("roll-scroll").clientWidth), 0);
     if (size.width === 1280) await page.screenshot({ path: "/tmp/follow.png" });
     await play(false, 20);
-    await page.waitForTimeout(400);
+    // 戻る動きは描画の回数に左右されるので、消えるまで待つ
+    await page.locator("#follow-ruler").waitFor({ state: "detached", timeout: 5000 });
     assert.equal(await page.locator("#follow-notes, #follow-ruler").count(), 0);
     assert.ok(!(await page.evaluate(() => $("roll").classList.contains("following"))));
     assert.deepEqual(page.errors, []);

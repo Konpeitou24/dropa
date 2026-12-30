@@ -248,7 +248,8 @@ function createDrumView(host) {
     try {
       const sample = await decodeSample(chosen);
       if (sample) host.sample(pitch, sample);
-    } catch { /* 読めないファイルは、音が変わらないことで分かる */ }
+      else host.tell("badSample", { long: true });
+    } catch { host.tell("badSample", { long: false }); }
   }
   input.addEventListener("change", () => { if (input.files[0]) read(target ?? picked, input.files[0]); });
 
@@ -352,7 +353,8 @@ function createDrumView(host) {
         try {
           const sample = await decodeSample(chosen);
           if (sample) host.add(sample);
-        } catch { /* 読めないファイルは、段が増えないことで分かる */ }
+          else host.tell("badSample", { long: true });
+        } catch { host.tell("badSample", { long: false }); }
       });
       const empty = Array.from({ length: Math.max(0, kKeySlots - pads.length - 1) }, () => make("span", "drum-empty"));
       const left = keys.scrollLeft;

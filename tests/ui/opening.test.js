@@ -19,3 +19,30 @@ test("曲を開いている間の連打は、開いた先のボタンに届か�
   assert.deepEqual(page.errors, []);
   await app.stop();
 });
+
+test("選んである時に何も無い所を押すと、描かずに選択だけ外れる。Esc でも外れる", async () => {
+  const app = await start();
+  const page = await app.open({ width: 1280, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 0, 4); openRoll(); });
+  await page.waitForTimeout(350);
+  const count = () => page.evaluate(() => [notes.length, selection.size]);
+  const [before] = await count();
+  await page.evaluate(() => selectAll());
+  const box = await page.locator("#roll-scroll").boundingBox();
+  await page.mouse.click(box.x + box.width - 60, box.y + 40);
+  assert.deepEqual(await count(), [before, 0]);
+  await page.evaluate(() => selectAll());
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await count(), [before, 0]);
+  assert.ok(await page.evaluate(() => rollOpen()));
+  assert.deepEqual(page.errors, []);
+  await app.stop();
+});
+
+test("どの画面の文字も、4段の大きさから選ぶ", async () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const folder = path.join(__dirname, "../../ui/css");
+  for (const name of ["driver.css", "update.css"]) {
+    assert.doesNotMatch(fs.readFileSync(path.join(folder, name), "utf8"), /font-size:\s*[\d.]+rem/, name);
+  }
+});

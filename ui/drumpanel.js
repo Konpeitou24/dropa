@@ -38,7 +38,7 @@ function drumState(track) {
 }
 
 // ドラムの画面だけの操作。それ以外は false
-function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, resonator, volume, pan, commit = true, step }) {
+function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, device, value, values, resonator, volume, pan, long, commit = true, step }) {
   const channel = (change, done = true) => {
     const { volume, pan, mute, solo } = track;
     send({ type: "setChannel", id: track.id, volume, pan, mute, solo, ...change, commit: done });
@@ -74,6 +74,7 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
     if (at && pcm) send({ type: "setSample", id: track.id, pitch: at, name, rate, channels, pcm });
   }
   else if (action === "midi") openMidi();
+  else if (action === "badSample") notify(long ? "error.sampleLong" : "error.sample", true);
   else if (action === "midiPick") pickMidi(device);
   else if (action === "rename") send({ type: "renamePad", id: track.id, pitch, name });
   else if (action === "remove") {  // 段ごと消す。置いた音と読み込んだ音も一緒に(元に戻すは1回)

@@ -15,3 +15,4 @@
 #follow-ruler .bar b { text-align: left; padding-left: 0.15rem; }
 #follow-ruler .bar.outside { opacity: 0.4; }
 #roll.following #rows { background: var(--bg); }  /* 盤の内と外で下地の色をそろえる */
+#follow-ruler i { font-style: normal; }  /* 小節の枠は <i> なので、番号が斜体にならないように */

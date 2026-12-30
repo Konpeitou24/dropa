@@ -72,10 +72,14 @@ function createMeter(className) {
 }
 
 // すぐ上がって、ゆっくり下がる
-function fallMeters() {
+let fallAt = 0;  // 前に描いた時刻。下がる速さは、画面の描き直しの速さに左右されない
+
+function fallMeters(now) {
+  const fall = 0.86 ** (fallAt ? Math.min(100, now - fallAt) / (1000 / 60) : 1);
+  fallAt = now;
   let busy = false;
   for (const meter of meters) {
-    meter.level = Math.max(meter.target, meter.level * 0.86);
+    meter.level = Math.max(meter.target, meter.level * fall);
     meter.target = 0;
     if (meter.level < 0.002) meter.level = 0;
     else busy = true;
@@ -83,6 +87,7 @@ function fallMeters() {
     meter.bar.style.setProperty("--level", Math.min(1, Math.max(0, 1 + db / -kFloorDb)));  // 縦横どちらのメーターも使う
   }
   meterFrame = busy ? requestAnimationFrame(fallMeters) : 0;
+  if (!busy) fallAt = 0;
 }
 
 // メーターとランプは、左右で1組
