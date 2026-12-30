@@ -18,7 +18,6 @@ build.bat
 ```
 
 The first run downloads the libraries into `third_party/`, runs the C++ tests, builds `bin\Dropa.exe` and starts it.
-`watch.bat` rebuilds whenever a file named `build.request` appears.
 
 ## Tests
 | What | How |
@@ -38,7 +37,6 @@ The last two need Node.js 22 or later. The UI tests replace the C++ side with a 
 | `src/view` | Window and WebView2 |
 | `src/platform` | Windows integrations (WASAPI and ASIO audio, folders, logging, plugin hosting and updates) |
 | `src/plugin` | VST3 instrument implementation |
-| `src/tools` | Small helper executables |
 | `packaging` | MSIX manifest, assets and packaging script |
 | `ui` | The interface (plain HTML, CSS and JavaScript, no framework) |
 | `tests` | Tests for core, viewmodel and chord estimation |

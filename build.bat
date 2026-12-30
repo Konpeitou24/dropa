@@ -138,8 +138,6 @@ call :progress 92 "Compiling AsioOutput"
 cl %CPPFLAGS% /I"%ASIO%\common" src\platform\AsioOutput.cpp || exit /b 1
 
 call :progress 93 "Linking"
-rem Close the running Dropa (it saves first) so the exe can be replaced. taskkill could miss the main window
-if "%MODE%"=="watch" call :close_app
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
 link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\WasapiInput.obj obj\AsioOutput.obj obj\PluginHost.obj obj\PluginEditor.obj %VSTOBJ% obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
 call :progress 97 "Copying UI"
@@ -153,11 +151,6 @@ copy /y LICENSE-EXCEPTION bin\LICENSE-EXCEPTION.txt >nul || exit /b 1
 copy /y ui\licenses.txt bin\THIRD-PARTY-LICENSES.txt >nul || exit /b 1
 call :progress 100 "Done"
 echo BUILD OK
-exit /b 0
-
-:close_app
-cl /nologo /utf-8 /O2 /MT /EHsc /DUNICODE /D_UNICODE /Fo"obj\\" /Fe"obj\closeapp.exe" src\tools\closeapp.cpp user32.lib || exit /b 0
-obj\closeapp.exe "bin\%APP%.exe"
 exit /b 0
 
 :compile
