@@ -24,6 +24,52 @@ void MainViewModel::removeClip(const json& r) {
     if (project_->removeClip(r.at("id").get<int>(), r.at("index").get<int>())) changed();
 }
 
+// 録音1つ分の音程を、画面へ渡す。寄せ先のキーは、その塊の頭の移調に合わせる
+void MainViewModel::publishPitch(const json& r) {
+    const int id = r.at("id").get<int>(), index = r.at("index").get<int>();
+    for (const Track& track : project_->tracks()) {
+        if (track.id != id || index < 0 || index >= static_cast<int>(track.clips.size())) continue;
+        const Clip& clip = track.clips[index];
+        const PitchTrack found = analyzePitch(clip.source ? *clip.source : *clip.sample);
+        json notes = json::array();
+        for (std::size_t i = 0; i < found.notes.size(); ++i) {
+            const PitchNote& n = found.notes[i];
+            Tune tune{static_cast<int>(i), 0.0f, 0.0f, 0.0f, keyAt(clip, n)};
+            for (const Tune& t : clip.tunes) {
+                if (t.note == tune.note) tune = t;
+            }
+            notes.push_back({{"from", n.from}, {"to", n.to}, {"center", n.center}, {"shift", tune.shift},
+                             {"correct", tune.correct}, {"flat", tune.flat}, {"key", tune.key}});
+        }
+        view_.send(json{{"type", "pitch"}, {"id", id}, {"index", index}, {"sample", clip.sample->id}, {"hop", PitchTrack::kHop},
+                        {"pitch", found.pitch}, {"notes", notes}}.dump());
+    }
+}
+
+void MainViewModel::setTune(const json& r) {
+    if (recordTrack_) return;
+    const int id = r.at("id").get<int>(), index = r.at("index").get<int>();
+    for (const Track& track : project_->tracks()) {
+        if (track.id != id || index < 0 || index >= static_cast<int>(track.clips.size())) continue;
+        const Clip& clip = track.clips[index];
+        const PitchTrack found = analyzePitch(clip.source ? *clip.source : *clip.sample);
+        std::vector<Tune> tunes;
+        for (const json& t : r.at("tunes")) {
+            const int note = t.at("note").get<int>();
+            if (note < 0 || note >= static_cast<int>(found.notes.size())) continue;
+            tunes.push_back({note, std::clamp(t.value("shift", 0.0f), -24.0f, 24.0f), std::clamp(t.value("correct", 0.0f), 0.0f, 1.0f),
+                             std::clamp(t.value("flat", 0.0f), 0.0f, 1.0f), keyAt(clip, found.notes[note])});
+        }
+        if (project_->tuneClip(id, index, std::move(tunes))) changed();
+        return publishPitch(r);
+    }
+}
+
+int MainViewModel::keyAt(const Clip& clip, const PitchNote& note) const {
+    const double beat = clip.start + note.from * PitchTrack::kHop * project_->bpm / 60.0;
+    return ((project_->transposeAt(beat) % 12) + 12) % 12;
+}
+
 // もう一度呼べば止まる。選んでいるトラックに録る(勝手には増やさない)。
 // 録音のトラックなら音を、ほかのトラックなら鍵盤の演奏を録る
 void MainViewModel::toggleRecord(const json& r) {
@@ -123,7 +169,7 @@ void MainViewModel::finishRecording() {
     const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
     Sample sample{"r" + std::to_string(stamp) + "-" + std::to_string(++sampleCount_), "", take.rate, take.channels,
                   std::move(take.data)};
-    Clip clip{take.start, std::make_shared<const Sample>(std::move(sample))};
+    Clip clip{take.start, std::make_shared<const Sample>(std::move(sample)), nullptr, {}};
     if (!project_->addClip(id, clip)) project_->addClip(project_->addAudioTrack().id, clip);  // トラックが消えていた
     changed();
 }

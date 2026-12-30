@@ -78,6 +78,7 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "transport" || data.type === "padWave") drumMessage(data);
   if (data.type === "waves") receiveWaves(data.tracks);
   if (data.type === "recording") receiveRecording(data);
+  if (data.type === "pitch") receivePitch(data);
   if (data.type === "cacheUsage") receiveCacheUsage(data.bytes);
   if (data.type === "audio") receiveAudio(data);
   if (data.type === "audioDevices") receiveDevices(data);

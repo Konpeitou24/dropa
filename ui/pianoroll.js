@@ -88,6 +88,8 @@ function renderRoll() {
   if (!rollOpen() || holding) return;
   const track = rollTrack();
   if (!track) return closeRoll();
+  $("roll").classList.toggle("tuning", !!track.audio);
+  if (track.audio) return renderTune(track);  // 録った音は、音程を直す欄を出す
   const length = rollLength();
   buildRows(track);
   const shifts = JSON.stringify(shiftList());

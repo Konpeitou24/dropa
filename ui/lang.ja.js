@@ -250,6 +250,8 @@ window.LANG = {
   "track.audio": "オーディオ {0}",
   "sound.record": "録音",
   "clip.delete": "録音を消す",
+  "tune.correct": "音程補正",
+  "tune.flat": "平坦",
   "sound.synth": "仮音源",
   "sound.808": "808ベース",
   "sound.drum": "ドラムサンプラー",

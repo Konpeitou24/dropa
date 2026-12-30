@@ -233,7 +233,6 @@ function renderState(next) {
   window.renderKeyLane?.();
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
-  if (rollOpen() && rollTrack()?.audio) closeRoll();  // 録音に切り替えたトラックには、鍵盤が無い
   renderRoll();
   syncBassPanel();
   renderMixer();

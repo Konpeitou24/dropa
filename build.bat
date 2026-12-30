@@ -69,13 +69,14 @@ if "%MODE%"=="release" set "RELEASE=%DROPA_VERSION%"
 >obj\version.h echo #define DROPA_RELEASE_VERSION "%RELEASE%"
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"obj" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4 /D_CRT_SECURE_NO_WARNINGS"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
 call :compile 25 src\core\Metronome.cpp || exit /b 1
 call :compile 26 src\core\Player.cpp || exit /b 1
 call :compile 26 src\core\Recorder.cpp || exit /b 1
+call :compile 26 src\core\Pitch.cpp || exit /b 1
 call :compile 27 src\core\Lookahead.cpp || exit /b 1
 call :compile 27 src\core\DiskCache.cpp || exit /b 1
 call :compile 27 src\core\TrackRenderer.cpp || exit /b 1

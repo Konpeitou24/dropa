@@ -57,8 +57,35 @@ void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check&
     viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", keys}}.dump());
 }
 
+// 音程: 少し低めの声を測って、寄せて、ならす。元の音は残る
+template <class Check>
+void testPitch(const Check& check) {
+    using namespace dropa;
+    Sample voice{"v1", "", 48000, 1, {}};
+    double phase = 0.0;
+    for (int i = 0; i < 48000; ++i) {
+        const double midi = 57.4 + 0.4 * std::sin(6.2831853 * 5.5 * i / 48000.0);
+        phase += 6.2831853 * 440.0 * std::pow(2.0, (midi - 69.0) / 12.0) / 48000.0;
+        voice.data.push_back(static_cast<float>(0.3 * std::sin(phase) + 0.2 * std::sin(2 * phase + 1)));
+    }
+    const PitchTrack before = analyzePitch(voice);
+    check(before.notes.size() == 1 && std::abs(before.notes[0].center - 57.4f) < 0.15f, "pitch is measured, off-grid");
+    check(targetPitch(57.4f, 0) == 57.0f && targetPitch(63.05f, 0) == 63.0f && targetPitch(61.05f, 0) == 61.0f &&
+              targetPitch(61.45f, 0) == 62.0f, "targets follow the key, keeping blue and clearly sung notes");
+    Clip clip{0.0, std::make_shared<const Sample>(voice), nullptr, {}};
+    applyTunes(clip, {{0, 0.0f, 1.0f, 1.0f, 0}});
+    const PitchTrack after = analyzePitch(*clip.sample);
+    float low = 200.0f, high = 0.0f;
+    for (int f = 10; f < 90; ++f) { low = (std::min)(low, after.pitch[f]); high = (std::max)(high, after.pitch[f]); }
+    check(clip.source && clip.sample->data.size() == voice.data.size() && std::abs(after.notes.at(0).center - 57.0f) < 0.1f &&
+              high - low < 0.15f, "corrected and flattened");
+    applyTunes(clip, {});
+    check(!clip.source && clip.sample->data == voice.data, "the original comes back");
+}
+
 template <class Check>
 void testRecording(const Check& check) {
+    testPitch(check);
     using namespace dropa;
     Recorder recorder;
     recorder.begin(100, 1, 3);

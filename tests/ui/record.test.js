@@ -57,9 +57,10 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     await clip.click({ position: { x: 10, y: 8 } });
     await page.screenshot({ path: `/tmp/i39/clip-${width}.png` });
 
-    // 録音のトラックを押しても、打ち込みの欄は開かない
+    // 録音のトラックを押すと、鍵盤ではなく音程の欄が出る
     await rows.nth(0).locator(".lane").click({ position: { x: 20, y: 5 } });
-    assert.ok(await page.locator("#roll").isHidden());
+    await page.waitForTimeout(400);
+    assert.ok(await page.locator("#tune").isVisible() && (await page.locator("#grid").isHidden()));
 
     const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
     assert.deepEqual(over.map((v) => Math.max(0, v)), [0, 0]);

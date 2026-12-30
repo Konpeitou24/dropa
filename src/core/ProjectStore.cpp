@@ -36,7 +36,7 @@ bool writeSamples(const fs::path& folder, const Project& project) {
     for (const Track& track : project.tracks()) {
         std::vector<SamplePtr> held;
         for (const auto& [pitch, sample] : track.pads) held.push_back(sample);
-        for (const Clip& clip : track.clips) held.push_back(clip.sample);
+        for (const Clip& clip : track.clips) held.push_back(clip.source ? clip.source : clip.sample);
         for (const SamplePtr& sample : held) {
             const fs::path path = samplePath(folder, sample->id);
             used.push_back(path);
@@ -128,8 +128,11 @@ void writeInto(json& document, const Project& project) {
         item["swing"] = track.swing;
         item.erase("audio");
         for (const Clip& clip : track.clips) {
-            item["audio"].push_back({{"start", clip.start}, {"id", clip.sample->id},
-                                     {"rate", clip.sample->rate}, {"channels", clip.sample->channels}});
+            const Sample& kept = clip.source ? *clip.source : *clip.sample;  // 直す前の音を残す
+            json tunes = json::array();
+            for (const Tune& t : clip.tunes) tunes.push_back({t.note, t.shift, t.correct, t.flat, t.key});
+            item["audio"].push_back({{"start", clip.start}, {"id", kept.id}, {"rate", kept.rate}, {"channels", kept.channels},
+                                     {"tune", tunes}});
         }
         json notes = json::array();
         for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity});
@@ -178,7 +181,13 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             for (const json& saved : item.value("audio", json::array())) {  // 以前の曲には無い
                 if (folder.empty()) break;
                 if (auto sample = readSample(folder, saved, kMaxClipBytes)) {
-                    track.clips.push_back({std::max(0.0, saved.value("start", 0.0)), std::move(sample)});
+                    Clip clip{std::max(0.0, saved.value("start", 0.0)), std::move(sample), nullptr, {}};
+                    std::vector<Tune> tunes;
+                    for (const json& t : saved.value("tune", json::array())) {
+                        tunes.push_back({t.at(0).get<int>(), t.at(1).get<float>(), t.at(2).get<float>(), t.at(3).get<float>(), t.at(4).get<int>()});
+                    }
+                    applyTunes(clip, std::move(tunes));
+                    track.clips.push_back(std::move(clip));
                 }
             }
             track.drum = item.value("type", "") == "drum";

@@ -30,9 +30,8 @@ function clipBox() {
   box.append(remove);
   box.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
-    event.stopPropagation();
-    if (region) clearRegion();
-    selectTrack(clipOf(box).track);
+    // ゴミ箱は下のレーンに渡さない(渡すと範囲選びになって、押したことにならない)。箱はフォーカスにも使う
+    if (event.target.closest(".clip-remove")) return event.stopPropagation();
     pickClip(clipOf(box));
   });
   return box;

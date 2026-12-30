@@ -8,6 +8,9 @@
 #include <utility>
 #include <vector>
 
+#include "Pitch.h"
+#include "Sample.h"
+
 namespace dropa {
 
 constexpr int kDefaultVelocity = 100;
@@ -36,15 +39,6 @@ struct ChannelStrip {
     int row = -1;
 };
 
-// サンプラーに読み込んだ音。中身は変えないので、元に戻す用の写しとも共有できる
-struct Sample {
-    std::string id;    // .dropa の中のファイル名にもなる(英数字と - だけ)
-    std::string name;  // 読み込んだ元のファイル名(UTF-8)
-    int rate = 48000;
-    int channels = 1;
-    std::vector<float> data;  // 左右は交互
-};
-using SamplePtr = std::shared_ptr<const Sample>;
 
 // パッドのつまみ: LEVEL, PITCH, ATTACK, DECAY, RELEASE, SEND(0〜1)
 using PadKnobs = std::array<double, 8>;
@@ -70,8 +64,12 @@ struct PluginRef {
 // 録音した音を置いた場所。長さは音そのもの(拍にすると、テンポで変わる)
 struct Clip {
     double start;  // 拍
-    SamplePtr sample;
+    SamplePtr sample;           // 鳴らす音
+    SamplePtr source;           // 音程を直す前の音。直していなければ空
+    std::vector<Tune> tunes;    // 直し方
 };
+// 元の録音から、直した音を作り直す。直す所が無ければ元に戻る
+void applyTunes(Clip& clip, std::vector<Tune> tunes);
 inline double clipBeats(const Clip& clip, double bpm) {
     const double channels = clip.sample->channels == 2 ? 2.0 : 1.0;
     return clip.sample->data.size() / channels / clip.sample->rate * bpm / 60.0;
@@ -128,6 +126,7 @@ public:
     // 録音した音を置く。重なる前の音は、重なる分だけ削る(左右に残れば2つに分かれる)
     bool addClip(int id, Clip clip);
     bool removeClip(int id, int index);
+    bool tuneClip(int id, int index, std::vector<Tune> tunes);
     bool removeTrack(int id);
     bool moveTrack(int id, int to);  // 一覧の to 番目(0始まり)へ。範囲外は端に丸める
     bool setDrum(int id, bool drum);

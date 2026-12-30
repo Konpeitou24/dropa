@@ -2,6 +2,8 @@
 #include "Drums.h"
 
 #include <algorithm>
+#include <string>
+#include <cstdint>
 #include <cmath>
 #include <set>
 #include <utility>
@@ -71,6 +73,35 @@ bool Project::addNotes(int trackId, const std::vector<Note>& notes) {
     }
     std::stable_sort(all.begin(), all.end(), [](const Note& a, const Note& b) { return a.start < b.start; });
     return true;
+}
+
+bool Project::tuneClip(int id, int index, std::vector<Tune> tunes) {
+    Track* track = findTrack(id);
+    if (!track || index < 0 || index >= static_cast<int>(track->clips.size())) return false;
+    applyTunes(track->clips[index], std::move(tunes));
+    return true;
+}
+
+void applyTunes(Clip& clip, std::vector<Tune> tunes) {
+    const SamplePtr source = clip.source ? clip.source : clip.sample;
+    tunes.erase(std::remove_if(tunes.begin(), tunes.end(), [](const Tune& t) {
+        return t.shift == 0.0f && t.correct == 0.0f && t.flat == 0.0f;
+    }), tunes.end());
+    clip.source = nullptr;
+    clip.tunes.clear();
+    clip.sample = source;
+    if (tunes.empty()) return;
+    std::uint32_t hash = 2166136261u;  // 直し方が違えば別の音(先読みや波形を作り直させる)
+    for (const Tune& t : tunes) {
+        const std::string text = std::to_string(t.note) + "," + std::to_string(t.shift) + "," + std::to_string(t.correct) + "," +
+                                 std::to_string(t.flat) + "," + std::to_string(t.key);
+        for (char c : text) hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
+    }
+    Sample tuned{source->id.substr(0, 48) + "-t" + std::to_string(hash), source->name, source->rate, source->channels,
+                 retune(*source, analyzePitch(*source), tunes)};
+    clip.source = source;
+    clip.tunes = std::move(tunes);
+    clip.sample = std::make_shared<const Sample>(std::move(tuned));
 }
 
 bool Project::removeClip(int id, int index) {
@@ -335,7 +366,7 @@ Clip part(const Clip& clip, double from, double to, double bpm, const char* suff
     };
     Sample cut{source.id.substr(0, 60) + suffix, source.name, source.rate, source.channels, {}};
     cut.data.assign(source.data.begin() + frame(from) * channels, source.data.begin() + frame(to) * channels);
-    return {from, std::make_shared<const Sample>(std::move(cut))};
+    return {from, std::make_shared<const Sample>(std::move(cut)), nullptr, {}};
 }
 
 }  // namespace

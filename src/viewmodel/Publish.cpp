@@ -71,7 +71,7 @@ void MainViewModel::publishState() {
                 if (sample) ring[std::to_string(pitch)] = drums::seconds(*sample);
             }
             json clips = json::array();
-            if (track.audio) for (const Clip& clip : track.clips) clips.push_back({clip.start, clipBeats(clip, project_->bpm)});
+            if (track.audio) for (const Clip& clip : track.clips) clips.push_back({clip.start, clipBeats(clip, project_->bpm), clip.sample->id});
             json plugin = nullptr;
             if (track.plugin) {
                 const auto loaded = loaded_.find(track.id);
