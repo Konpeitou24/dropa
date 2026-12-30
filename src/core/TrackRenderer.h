@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Bass808.h"
+#include "GuitarString.h"
 #include "Instrument.h"
 #include "Schedule.h"
 
@@ -51,6 +52,9 @@ private:
         double fade = 0.0;  // 止めている途中なら、1サンプルで下げる量
         bool is808 = false;
         Bass808 bass{};
+        bool isGuitar = false;
+        int string = 0;
+        GuitarString guitar{};
         double hold = 0.0;  // 0 より大きければ、拍ではなくこの秒数だけ押さえる(試し聞き)
     };
     static constexpr std::size_t kHeld = 64;  // 差し込み音源で同時に押さえられる音

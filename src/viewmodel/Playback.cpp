@@ -179,6 +179,13 @@ void MainViewModel::audition(const nlohmann::json& r) {
             if (!note.sample) return;
         } else if (track.plugin) {
             seconds = 0.4;
+        } else if (track.guitar) {
+            note.guitar = true;
+            constexpr int open[6] = {40, 45, 50, 55, 59, 64};
+            while (note.pitch < open[0]) note.pitch += 12;
+            while (note.pitch > open[5] + 22) note.pitch -= 12;
+            for (int s = 0; s < 6; ++s) if (note.pitch >= open[s]) note.string = s;
+            seconds = 0.6;
         } else if (track.bass808) {
             note.bass808 = true;
             note.knobs808 = track.knobs808;

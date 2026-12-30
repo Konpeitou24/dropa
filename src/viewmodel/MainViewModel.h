@@ -100,6 +100,8 @@ private:
     void splitDrums(const nlohmann::json& request);
     void audition(const nlohmann::json& request);
     void setKnob808(const nlohmann::json& request);
+    void setGuitar(const nlohmann::json& request);
+    void setGuitarKnob(const nlohmann::json& request);
     void setMaster(const nlohmann::json& request);
     void placeStrips(const nlohmann::json& request);
     void mixChanged(bool commit);  // 引いている間は音だけ、離したら確定する

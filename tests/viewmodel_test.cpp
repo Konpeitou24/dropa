@@ -12,6 +12,7 @@
 #include "../src/core/ProjectStore.h"
 #include "../src/core/Metronome.h"
 #include "../src/core/Player.h"
+#include "guitar_test.h"
 #include "lookahead_test.h"
 #include "update_test.h"
 #include "../src/viewmodel/MainViewModel.h"
@@ -103,6 +104,7 @@ void test808() {
     assert(dropa::schedule(project).front().bass808);
     assert(project.setKnob808(id, 3, 2.0) && project.tracks().front().knobs808[3] == 1.0 && !project.setKnob808(id, 9, 0.5));
     assert(dropa::schedule(project).front().knobs808[3] == 1.0);
+    testGuitar();
     // つまみをどこへ回しても、音は壊れず割れない
     for (int bits = 0; bits < 32; ++bits) {
         dropa::Bass808Knobs knobs{};

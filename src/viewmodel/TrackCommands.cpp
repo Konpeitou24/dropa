@@ -24,6 +24,14 @@ void MainViewModel::setKnob808(const json& r) {
     tuned(project_->setKnob808(r.at("id").get<int>(), r.at("knob").get<int>(), r.at("value").get<double>()), r.value("commit", true));
 }
 
+void MainViewModel::setGuitar(const json& r) {
+    if (project_->setGuitar(r.at("id").get<int>())) changed();
+}
+
+void MainViewModel::setGuitarKnob(const json& r) {
+    tuned(project_->setGuitarKnob(r.at("id").get<int>(), r.at("knob").get<int>(), r.at("value").get<double>()), r.value("commit", true));
+}
+
 void MainViewModel::setBass808(const json& r) {
     if (project_->setBass808(r.at("id").get<int>(), r.at("bass808").get<bool>())) changed();
 }

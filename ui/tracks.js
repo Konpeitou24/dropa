@@ -35,7 +35,7 @@ let rebuildingTracks = false;
 // 既定の名前は、種類ごとに1つ目が「トラック」、2つ目から「トラック 1」「トラック 2」…
 const defaultName = (track) => {
   const after = (track.number || track.id) - 1;
-  return t(track.audio ? "track.audio" : track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", after || "").trim();
+  return t(track.audio ? "track.audio" : track.drum ? "track.drum" : track.bass808 ? "track.808" : track.guitar ? "track.guitar" : "track.placeholder", after || "").trim();
 };
 const trackName = (track) => track.name || track.plugin?.name || defaultName(track);
 
