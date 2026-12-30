@@ -7,52 +7,30 @@ const kPeaksPerSecond = 20;  // C++ と同じ
 const kCountIn = 4;  // 録音の前に数える拍
 let take = null;  // { track, start, peaks } か、鍵盤なら { track, start, midi, now, notes }
 
-// 録った音の箱: 押すと選んで Delete で消せる。乗せると × も出る
-let pickedClip = null;  // { track, index }
-const clipOf = (box) => ({ track: Number(box.closest(".track").dataset.id), index: Number(box.dataset.index) });
-
-function pickClip(clip) {
-  pickedClip = clip;
-  for (const box of document.querySelectorAll(".clip")) {
-    const own = clipOf(box);
-    box.classList.toggle("picked", clip?.track === own.track && clip.index === own.index);
-  }
+// ---- フォーカスした範囲の録音の編集。ノートと同じ操作が使える ----
+let audioCopied = false;
+const audioFocus = () => (focus && trackOf(focus.track)?.audio ? focus : null);
+const editClips = (op, { track, from, to }) => send({ type: "editClips", op, id: track, from, to });
+const copyAudio = () => { editClips("copy", audioFocus()); audioCopied = true; };
+const eraseAudio = () => editClips("erase", audioFocus());
+const cutAudio = () => { copyAudio(); eraseAudio(); };
+const pasteAudio = () => editClips("paste", audioFocus());
+function duplicateAudio() {
+  const { track, from, to } = audioFocus();
+  editClips("duplicate", { track, from, to });
+  setFocus(track, to, 2 * to - from);  // 続けて押すと、後ろへ並ぶ
+  openRoll();
 }
 
-function removeClip({ track, index }) {
-  pickClip(null);
-  send({ type: "removeClip", id: track, index });
-}
-
-function clipBox() {
-  const box = element("i", "clip");
-  const remove = iconButton("clip-remove", "cross", "clip.delete", () => removeClip(clipOf(box)));
-  remove.type = "button";
-  box.append(remove);
-  box.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
-    // ゴミ箱は下のレーンに渡さない(渡すと範囲選びになって、押したことにならない)。箱はフォーカスにも使う
-    if (event.target.closest(".clip-remove")) return event.stopPropagation();
-    pickClip(clipOf(box));
-  });
-  return box;
-}
-
-document.addEventListener("pointerdown", (event) => {
-  if (pickedClip && event.button === 0 && !event.target.closest?.(".clip")) pickClip(null);
-}, true);
-
-function showClips(area, track) {
-  const old = [...area.querySelectorAll(".clip")];
-  const clips = track.clips ?? [];
-  clips.forEach(([start, beats], i) => {
-    const box = old[i] ?? area.appendChild(clipBox());
-    box.dataset.index = i;
-    box.classList.toggle("picked", pickedClip?.track === track.id && pickedClip.index === i);
-    box.style.setProperty("--s", start);
-    box.style.setProperty("--l", beats);
-  });
-  for (const box of old.slice(clips.length)) box.remove();
+function audioMenu(event) {
+  event.preventDefault();
+  openMenu(event.clientX, event.clientY, [
+    { label: t("menu.copy"), icon: "copy", hint: shortcutText("edit.copy"), run: copyAudio },
+    { label: t("menu.cut"), icon: "cut", hint: shortcutText("edit.cut"), run: cutAudio },
+    { label: t("menu.paste"), icon: "paste", hint: shortcutText("edit.paste"), disabled: !audioCopied, run: pasteAudio },
+    { label: t("menu.dupAfter"), icon: "dup-after", hint: shortcutText("edit.duplicate"), run: duplicateAudio },
+    { label: t("menu.delete"), icon: "trash", hint: shortcutText("edit.delete"), run: eraseAudio },
+  ]);
 }
 
 // 選んでいるトラックに録る。何も選んでいなければ、一番上のトラックを選んで、どこに録るかを見せる

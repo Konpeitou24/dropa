@@ -85,7 +85,7 @@ bool Project::tuneClip(int id, int index, std::vector<Tune> tunes) {
 void applyTunes(Clip& clip, std::vector<Tune> tunes) {
     const SamplePtr source = clip.source ? clip.source : clip.sample;
     tunes.erase(std::remove_if(tunes.begin(), tunes.end(), [](const Tune& t) {
-        return t.shift == 0.0f && t.correct == 0.0f && t.flat == 0.0f;
+        return t.shift == 0.0f && t.correct == 0.0f && t.flat == 0.0f && t.smooth == 0.0f;
     }), tunes.end());
     clip.source = nullptr;
     clip.tunes.clear();
@@ -94,7 +94,7 @@ void applyTunes(Clip& clip, std::vector<Tune> tunes) {
     std::uint32_t hash = 2166136261u;  // 直し方が違えば別の音(先読みや波形を作り直させる)
     for (const Tune& t : tunes) {
         const std::string text = std::to_string(t.note) + "," + std::to_string(t.shift) + "," + std::to_string(t.correct) + "," +
-                                 std::to_string(t.flat) + "," + std::to_string(t.key);
+                                 std::to_string(t.flat) + "," + std::to_string(t.key) + "," + std::to_string(t.smooth);
         for (char c : text) hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
     }
     Sample tuned{source->id.substr(0, 48) + "-t" + std::to_string(hash), source->name, source->rate, source->channels,
@@ -102,13 +102,6 @@ void applyTunes(Clip& clip, std::vector<Tune> tunes) {
     clip.source = source;
     clip.tunes = std::move(tunes);
     clip.sample = std::make_shared<const Sample>(std::move(tuned));
-}
-
-bool Project::removeClip(int id, int index) {
-    Track* track = findTrack(id);
-    if (!track || index < 0 || index >= static_cast<int>(track->clips.size())) return false;
-    track->clips.erase(track->clips.begin() + index);
-    return true;
 }
 
 bool Project::setChannel(int id, double volume, double pan, bool mute, bool solo) {
@@ -356,17 +349,56 @@ const Track& Project::addAudioTrack() {
 
 namespace {
 
-// clip の from〜to 拍の部分だけを写す
-Clip part(const Clip& clip, double from, double to, double bpm, const char* suffix) {
-    const Sample& source = *clip.sample;
+constexpr double kSliver = 0.001;  // 拍。これより短い切れ端は捨てる
+
+// clip の from〜to 拍の部分だけを写す。直し方は、同じ所の塊へ引き継ぐ
+Clip part(const Clip& clip, double from, double to, double bpm) {
+    const Sample& source = clip.source ? *clip.source : *clip.sample;
     const std::size_t channels = source.channels == 2 ? 2 : 1;
     const std::size_t frames = source.data.size() / channels;
     const auto frame = [&](double beat) {
         return std::min(frames, static_cast<std::size_t>(std::llround((beat - clip.start) * 60.0 / bpm * source.rate)));
     };
-    Sample cut{source.id.substr(0, 60) + suffix, source.name, source.rate, source.channels, {}};
+    std::uint32_t hash = 2166136261u;  // 切り出した所が違えば別の名前
+    for (char c : source.id + ":" + std::to_string(frame(from)) + ":" + std::to_string(frame(to))) {
+        hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
+    }
+    Sample cut{source.id.substr(0, 24) + "-p" + std::to_string(hash), source.name, source.rate, source.channels, {}};
     cut.data.assign(source.data.begin() + frame(from) * channels, source.data.begin() + frame(to) * channels);
-    return {from, std::make_shared<const Sample>(std::move(cut)), nullptr, {}};
+    Clip out{from, std::make_shared<const Sample>(std::move(cut)), nullptr, {}};
+    if (clip.tunes.empty()) return out;
+    const PitchTrack whole = analyzePitch(source), piece = analyzePitch(*out.sample);
+    const int offset = static_cast<int>(std::llround(frame(from) / (source.rate * PitchTrack::kHop)));
+    std::vector<Tune> tunes;
+    for (std::size_t i = 0; i < piece.notes.size(); ++i) {
+        int most = 0;
+        Tune found{};
+        for (const Tune& t : clip.tunes) {
+            if (t.note < 0 || t.note >= static_cast<int>(whole.notes.size())) continue;
+            const int overlap = std::min(piece.notes[i].to + offset, whole.notes[t.note].to) -
+                                std::max(piece.notes[i].from + offset, whole.notes[t.note].from);
+            if (overlap > most) most = overlap, found = t;
+        }
+        found.note = static_cast<int>(i);
+        if (most > 0) tunes.push_back(found);
+    }
+    applyTunes(out, std::move(tunes));
+    return out;
+}
+
+// from〜to 拍を空ける。掛かった録音は、残る部分に分ける
+std::vector<Clip> cleared(const std::vector<Clip>& clips, double from, double to, double bpm) {
+    std::vector<Clip> next;
+    for (const Clip& old : clips) {
+        const double end = old.start + clipBeats(old, bpm);
+        if (end <= from || old.start >= to) {
+            next.push_back(old);
+            continue;
+        }
+        if (from - old.start > kSliver) next.push_back(part(old, old.start, from, bpm));
+        if (end - to > kSliver) next.push_back(part(old, to, end, bpm));
+    }
+    return next;
 }
 
 }  // namespace
@@ -385,19 +417,46 @@ bool Project::setAudioTrack(int id) {
 bool Project::addClip(int id, Clip clip) {
     Track* track = findTrack(id);
     if (!track || !track->audio || !clip.sample || clip.sample->data.empty() || !(clip.start >= 0.0)) return false;
-    constexpr double kSliver = 0.001;  // 拍。これより短い切れ端は捨てる
-    const double from = clip.start, to = from + clipBeats(clip, bpm);
-    std::vector<Clip> next;
-    for (const Clip& old : track->clips) {
-        const double end = old.start + clipBeats(old, bpm);
-        if (end <= from || old.start >= to) {
-            next.push_back(old);
-            continue;
-        }
-        if (from - old.start > kSliver) next.push_back(part(old, old.start, from, bpm, "-a"));
-        if (end - to > kSliver) next.push_back(part(old, to, end, bpm, "-b"));
-    }
+    std::vector<Clip> next = cleared(track->clips, clip.start, clip.start + clipBeats(clip, bpm), bpm);
     next.push_back(std::move(clip));
+    std::sort(next.begin(), next.end(), [](const Clip& a, const Clip& b) { return a.start < b.start; });
+    track->clips = std::move(next);
+    return true;
+}
+
+bool Project::eraseRange(int id, double from, double to) {
+    Track* track = findTrack(id);
+    if (!track || !track->audio || !(to > from)) return false;
+    const bool touched = std::any_of(track->clips.begin(), track->clips.end(), [&](const Clip& c) {
+        return c.start < to && c.start + clipBeats(c, bpm) > from;
+    });
+    if (touched) track->clips = cleared(track->clips, from, to, bpm);
+    return touched;
+}
+
+std::vector<Clip> Project::copyRange(int id, double from, double to) const {
+    std::vector<Clip> out;
+    for (const Track& track : tracks_) {
+        if (track.id != id || !track.audio) continue;
+        for (const Clip& clip : track.clips) {
+            const double begin = std::max(from, clip.start), end = std::min(to, clip.start + clipBeats(clip, bpm));
+            if (end - begin <= kSliver) continue;
+            const bool whole = begin == clip.start && end == clip.start + clipBeats(clip, bpm);
+            out.push_back(whole ? clip : part(clip, begin, end, bpm));
+            out.back().start = begin - from;
+        }
+    }
+    return out;
+}
+
+bool Project::pasteClips(int id, double at, double span, const std::vector<Clip>& clips) {
+    Track* track = findTrack(id);
+    if (!track || !track->audio || !(at >= 0.0) || clips.empty()) return false;
+    std::vector<Clip> next = cleared(track->clips, at, at + span, bpm);
+    for (Clip clip : clips) {
+        clip.start += at;
+        next.push_back(std::move(clip));
+    }
     std::sort(next.begin(), next.end(), [](const Clip& a, const Clip& b) { return a.start < b.start; });
     track->clips = std::move(next);
     return true;

@@ -34,7 +34,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     // 選ばなければ、フォーカスしている小節の全部に効く(2小節目の音は変えない)
     await clear(page);
     await page.locator("#tune-correct").fill("100");
-    assert.match(await sent(page), /"tunes":\[\{"note":0,"shift":0,"correct":1,"flat":0\}\]/);
+    assert.match(await sent(page), /"tunes":\[\{"note":0,"shift":0,"correct":1,"flat":0,"smooth":0\}\]/);
 
     // 塊を上へ引くと、吸着せずにその分だけ上がる
     const box = await page.locator("#tune-view").boundingBox();
@@ -47,11 +47,16 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     const moved = JSON.parse((await sent(page)).split("\n")[0]).tunes.find((n) => n.note === 0);
     assert.ok(moved.shift > 1 && moved.shift !== Math.round(moved.shift), `shift ${moved.shift}`);
     await page.locator("#tune-flat").fill("60");
+    await clear(page);
+    await page.locator("#tune-smooth").fill("80");
+    assert.match(await sent(page), /"smooth":0\.8/);
 
     const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
     assert.deepEqual(over.map((v) => Math.max(0, v)), [0, 0]);
     const bar = await page.locator("#roll-bar").evaluate((n) => n.scrollWidth - n.clientWidth);
     assert.ok(bar <= 0, `bar overflows ${bar}`);
+    const tops = await page.locator("#tune-tools label").evaluateAll((list) => new Set(list.map((n) => Math.round(n.getBoundingClientRect().top))).size);
+    assert.ok(width < 1280 ? tops <= 3 : tops === 1, `sliders in ${tops} rows`);
     await page.screenshot({ path: `/tmp/i39/tune-${width}.png` });
 
     // 初めは4小節ぶん。中ボタンとホイールで動かせて、拡大もできる

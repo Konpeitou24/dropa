@@ -20,8 +20,25 @@ void MainViewModel::setAudioTrack(const json& r) {
     if (project_->setAudioTrack(r.at("id").get<int>())) changed();
 }
 
-void MainViewModel::removeClip(const json& r) {
-    if (project_->removeClip(r.at("id").get<int>(), r.at("index").get<int>())) changed();
+// フォーカスした範囲の録音を、消す・写す・置く・複製する
+void MainViewModel::editClips(const json& r) {
+    if (recordTrack_) return;
+    const std::string op = r.at("op").get<std::string>();
+    const int id = r.at("id").get<int>();
+    const double from = std::clamp(r.at("from").get<double>(), 0.0, 100000.0);
+    const double to = std::clamp(r.value("to", from), 0.0, 100000.0);
+    bool done = false;
+    if (op == "erase") {
+        done = project_->eraseRange(id, from, to);
+    } else if (op == "copy") {
+        clipboard_ = project_->copyRange(id, from, to);
+        clipboardSpan_ = to - from;
+    } else if (op == "paste") {
+        done = project_->pasteClips(id, from, clipboardSpan_, clipboard_);
+    } else if (op == "duplicate") {
+        done = project_->pasteClips(id, to, to - from, project_->copyRange(id, from, to));
+    }
+    if (done) changed();
 }
 
 // 録音1つ分の音程を、画面へ渡す。寄せ先のキーは、その塊の頭の移調に合わせる
@@ -39,7 +56,8 @@ void MainViewModel::publishPitch(const json& r) {
                 if (t.note == tune.note) tune = t;
             }
             notes.push_back({{"from", n.from}, {"to", n.to}, {"center", n.center}, {"shift", tune.shift},
-                             {"correct", tune.correct}, {"flat", tune.flat}, {"key", tune.key}});
+                             {"correct", tune.correct}, {"flat", tune.flat}, {"smooth", tune.smooth},
+                             {"key", tune.key}});
         }
         view_.send(json{{"type", "pitch"}, {"id", id}, {"index", index}, {"sample", clip.sample->id}, {"hop", PitchTrack::kHop},
                         {"pitch", found.pitch}, {"notes", notes}}.dump());
@@ -58,7 +76,8 @@ void MainViewModel::setTune(const json& r) {
             const int note = t.at("note").get<int>();
             if (note < 0 || note >= static_cast<int>(found.notes.size())) continue;
             tunes.push_back({note, std::clamp(t.value("shift", 0.0f), -24.0f, 24.0f), std::clamp(t.value("correct", 0.0f), 0.0f, 1.0f),
-                             std::clamp(t.value("flat", 0.0f), 0.0f, 1.0f), keyAt(clip, found.notes[note])});
+                             std::clamp(t.value("flat", 0.0f), 0.0f, 1.0f), keyAt(clip, found.notes[note]),
+                             std::clamp(t.value("smooth", 0.0f), 0.0f, 1.0f)});
         }
         if (project_->tuneClip(id, index, std::move(tunes))) changed();
         return publishPitch(r);

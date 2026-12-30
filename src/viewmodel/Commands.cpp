@@ -59,7 +59,7 @@ void MainViewModel::handle(const std::string& message) {
         {"openPlugin", [](MainViewModel& self, const json& r) { self.openPlugin(r); }},
         {"setAudioTrack", [](MainViewModel& self, const json& r) { self.setAudioTrack(r); }},
         {"midiNote", [](MainViewModel& self, const json& r) { self.midiNote(r); }},
-        {"removeClip", [](MainViewModel& self, const json& r) { self.removeClip(r); }},
+        {"editClips", [](MainViewModel& self, const json& r) { self.editClips(r); }},
         {"pitch", [](MainViewModel& self, const json& r) { self.publishPitch(r); }},
         {"setTune", [](MainViewModel& self, const json& r) { self.setTune(r); }},
         {"setDrum", [](MainViewModel& self, const json& r) { self.setDrum(r); }},

@@ -125,7 +125,10 @@ public:
     bool setAudioTrack(int id);
     // 録音した音を置く。重なる前の音は、重なる分だけ削る(左右に残れば2つに分かれる)
     bool addClip(int id, Clip clip);
-    bool removeClip(int id, int index);
+    // 録音の範囲の編集(拍)。空ける / 写す(始まりは範囲の頭から) / 写したものを置く
+    bool eraseRange(int id, double from, double to);
+    std::vector<Clip> copyRange(int id, double from, double to) const;
+    bool pasteClips(int id, double at, double span, const std::vector<Clip>& clips);
     bool tuneClip(int id, int index, std::vector<Tune> tunes);
     bool removeTrack(int id);
     bool moveTrack(int id, int to);  // 一覧の to 番目(0始まり)へ。範囲外は端に丸める

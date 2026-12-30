@@ -123,6 +123,25 @@ float tunedCenter(const PitchNote& note, const Tune& tune) {
 
 namespace {
 
+// 塊の中の、中心からのずれ。smooth で、細かい震えと出入りの跳ねを取る(ui/tune.js と同じ式)
+std::vector<float> shapeOf(const PitchTrack& track, const PitchNote& note, float smooth) {
+    std::vector<float> raw(note.to - note.from, 0.0f);
+    for (int f = note.from; f < note.to; ++f) {
+        const float p = track.pitch[f];
+        if (p > 0.0f && std::abs(p - note.center) < 3.0f) raw[f - note.from] = p - note.center;
+    }
+    std::vector<float> out = raw;
+    const int size = static_cast<int>(raw.size());
+    for (int i = 0; i < size && smooth > 0.0f; ++i) {
+        float sum = 0.0f;
+        int count = 0;
+        for (int k = std::max(0, i - 3); k <= std::min(size - 1, i + 3); ++k, ++count) sum += raw[k];
+        const float inside = std::min(1.0f, std::min(i, size - 1 - i) / 15.0f);
+        out[i] = raw[i] + (sum / count * inside - raw[i]) * smooth;
+    }
+    return out;
+}
+
 // 波の山に沿った印を、1周期ごとに置く
 std::vector<long long> marksIn(const std::vector<float>& x, long long from, long long to, const std::vector<double>& periods, double hop) {
     const auto periodAt = [&](long long at) {
@@ -157,7 +176,7 @@ std::vector<float> retune(const Sample& sample, const PitchTrack& track, const s
     for (const Tune& tune : tunes) {
         if (tune.note < 0 || tune.note >= static_cast<int>(track.notes.size())) continue;
         const PitchNote& note = track.notes[tune.note];
-        if (tune.shift == 0.0f && tune.correct == 0.0f && tune.flat == 0.0f) continue;
+        if (tune.shift == 0.0f && tune.correct == 0.0f && tune.flat == 0.0f && tune.smooth == 0.0f) continue;
         const long long from = static_cast<long long>(note.from * hop);
         const long long to = std::min(length, static_cast<long long>(note.to * hop));
         if (to - from < 4 * edge) continue;
@@ -172,6 +191,7 @@ std::vector<float> retune(const Sample& sample, const PitchTrack& track, const s
         }
         const std::vector<long long> marks = marksIn(x, from, to, periods, hop);
         const float center = tunedCenter(note, tune);
+        const std::vector<float> shape = shapeOf(track, note, tune.smooth);
         std::vector<float> sum((to - from) * channels, 0.0f), weight(to - from, 0.0f);
         std::size_t nearest = 0;
         for (double ts = static_cast<double>(marks.front()); ts < to;) {
@@ -179,7 +199,8 @@ std::vector<float> retune(const Sample& sample, const PitchTrack& track, const s
             const long long at = static_cast<long long>(ts);
             const double period = periods[std::min<std::size_t>(periods.size() - 1, static_cast<std::size_t>(at / hop))];
             const float now = pitchAt(at);
-            const float wanted = center + (now - note.center) * (1.0f - tune.flat);
+            const int frame = std::clamp(static_cast<int>(at / hop), note.from, note.to - 1);
+            const float wanted = center + shape[frame - note.from] * (1.0f - tune.flat);
             const double ratio = std::clamp(std::pow(2.0, (wanted - now) / 12.0), 0.5, 2.0);
             const long long half = static_cast<long long>(period);
             for (long long k = -half; k <= half; ++k) {

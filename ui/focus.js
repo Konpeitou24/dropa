@@ -44,7 +44,6 @@ function showFocus() {
 // ノートの小さな表示。高さはそのトラックで使っている音域に合わせる
 function updateLane(lane, track) {
   const area = lane.firstElementChild;
-  showClips(area, track);
   const pitches = track.notes.map((n) => n[0]);
   const high = Math.max(...pitches) + 2, range = Math.max(12, high - Math.min(...pitches) + 2);
   const old = [...area.querySelectorAll(".mini:not(.leaving)")];
@@ -112,13 +111,17 @@ function createLane(track) {
   const area = element("div", "area");
   const box = element("div", "focus");
   area.append(element("canvas", "track-wave"), box, element("div", "region"));
-  showClips(area, track);
   lane.append(area);
   placeFocus(box, track.id);
   updateLane(lane, track);
 
   lane.addEventListener("pointerdown", (event) => {
-    if (event.button === 2 && trackOf(track.id)?.audio) return;
+    if (event.button === 2 && trackOf(track.id)?.audio) {  // 録音は、フォーカスした所に操作を出す
+      const bar = barStart(beatOn(area, event.clientX));
+      if (focus?.track !== track.id || bar < focus.from || bar >= focus.to) setFocus(track.id, bar, bar + 4);
+      openRoll();
+      return audioMenu(event);
+    }
     if (event.button === 2) return lanePress(event, lane, track.id);
     if (event.button !== 0) return;
     const edge = focusEdge(area, track.id, event.clientX);

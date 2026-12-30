@@ -130,7 +130,7 @@ void writeInto(json& document, const Project& project) {
         for (const Clip& clip : track.clips) {
             const Sample& kept = clip.source ? *clip.source : *clip.sample;  // 直す前の音を残す
             json tunes = json::array();
-            for (const Tune& t : clip.tunes) tunes.push_back({t.note, t.shift, t.correct, t.flat, t.key});
+            for (const Tune& t : clip.tunes) tunes.push_back({t.note, t.shift, t.correct, t.flat, t.key, t.smooth});
             item["audio"].push_back({{"start", clip.start}, {"id", kept.id}, {"rate", kept.rate}, {"channels", kept.channels},
                                      {"tune", tunes}});
         }
@@ -184,7 +184,8 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                     Clip clip{std::max(0.0, saved.value("start", 0.0)), std::move(sample), nullptr, {}};
                     std::vector<Tune> tunes;
                     for (const json& t : saved.value("tune", json::array())) {
-                        tunes.push_back({t.at(0).get<int>(), t.at(1).get<float>(), t.at(2).get<float>(), t.at(3).get<float>(), t.at(4).get<int>()});
+                        tunes.push_back({t.at(0).get<int>(), t.at(1).get<float>(), t.at(2).get<float>(), t.at(3).get<float>(), t.at(4).get<int>(),
+                                         t.size() > 5 ? t.at(5).get<float>() : 0.0f});  // 以前の曲には無い
                     }
                     applyTunes(clip, std::move(tunes));
                     track.clips.push_back(std::move(clip));

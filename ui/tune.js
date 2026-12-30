@@ -30,6 +30,17 @@ const tunedCenter = (note) => {
   return moved + (targetPitch(moved, note.key) - moved) * note.correct;
 };
 
+// C++ の shapeOf と同じ: 塊の中の中心からのずれ。smooth で、細かい震えと出入りの跳ねを取る
+function shapeOf(take, note) {
+  const raw = take.pitch.slice(note.from, note.to).map((p) => (p > 0 && Math.abs(p - note.center) < 3 ? p - note.center : 0));
+  if (!note.smooth) return raw;
+  return raw.map((v, i) => {
+    const near = raw.slice(Math.max(0, i - 3), i + 4);
+    const inside = Math.min(1, Math.min(i, raw.length - 1 - i) / 15);
+    return v + ((near.reduce((a, b) => a + b, 0) / near.length) * inside - v) * note.smooth;
+  });
+}
+
 const clipsOf = (track) => (track.clips ?? []).map(([start, beats, sample], index) => ({ start, beats, sample, index, key: `${track.id}:${index}` }));
 // 見えている範囲に掛かっている録音
 const clipsInView = (track) => clipsOf(track).filter((c) => c.start < tuneFrom + tuneSpan() && c.start + c.beats > tuneFrom);
@@ -54,15 +65,15 @@ function renderTune(track) {
 
 function askPitch(track) {
   for (const clip of clipsInView(track)) {
-    if (takes.get(clip.key)?.sample === clip.sample || asked.has(clip.sample)) continue;
-    asked.add(clip.sample);
+    if (takes.get(clip.key)?.sample === clip.sample || asked.has(`${clip.key}:${clip.sample}`)) continue;
+    asked.add(`${clip.key}:${clip.sample}`);
     send({ type: "pitch", id: track.id, index: clip.index });
   }
 }
 
 function receivePitch(data) {
   takes.set(`${data.id}:${data.index}`, data);
-  asked.delete(data.sample);
+  asked.delete(`${data.id}:${data.index}:${data.sample}`);
   if (tuning()) drawTune();
 }
 
@@ -164,7 +175,7 @@ function drawTune() {
       for (let f = note.from; f < note.to; f++) {
         const p = take.pitch[f];
         if (!(p > 0) || Math.abs(p - note.center) >= 3) { down = false; continue; }
-        pen[down ? "lineTo" : "moveTo"](x(beatOf(f + 0.5)), y(pitchAt(p)));
+        pen[down ? "lineTo" : "moveTo"](x(beatOf(f + 0.5)), y(pitchAt(p, f - note.from)));
         down = true;
       }
       pen.globalAlpha = alpha;
@@ -172,9 +183,9 @@ function drawTune() {
       pen.strokeStyle = text;
       pen.stroke();
     };
-    const changed = note.shift || note.correct || note.flat;
+    const changed = note.shift || note.correct || note.flat || note.smooth, shape = shapeOf(take, note);
     if (changed) line((p) => p, 0.28, 1);
-    line((p) => center + (p - note.center) * (1 - note.flat), 0.95, 1.6);
+    line((p, i) => center + shape[i] * (1 - note.flat), 0.95, 1.6);
   }
   // フォーカスの外は薄く。再生中は、再生の線
   pen.fillStyle = style.backgroundColor;
@@ -199,7 +210,7 @@ function drawTune() {
 
 function showTuneKnobs() {
   const first = targets()[0]?.note;
-  for (const name of ["correct", "flat"]) {
+  for (const name of ["correct", "flat", "smooth"]) {
     const input = $(`tune-${name}`), value = Math.round((first?.[name] ?? 0) * 100);
     input.disabled = !first;
     if (document.activeElement !== input || !tuneDrag) input.value = value;
@@ -213,8 +224,8 @@ function commitTunes(changed) {
   const track = rollTrack();
   for (const clip of new Set(changed.map((s) => s.clip))) {
     const take = takes.get(clip.key);
-    const tunes = take.notes.map((n, note) => ({ note, shift: n.shift, correct: n.correct, flat: n.flat }))
-      .filter((n) => n.shift || n.correct || n.flat);
+    const tunes = take.notes.map((n, note) => ({ note, shift: n.shift, correct: n.correct, flat: n.flat, smooth: n.smooth ?? 0 }))
+      .filter((n) => n.shift || n.correct || n.flat || n.smooth);
     send({ type: "setTune", id: track.id, index: clip.index, tunes });
   }
 }
@@ -323,7 +334,7 @@ function releaseTune() {
   drawTune();
 }
 
-for (const name of ["correct", "flat"]) {
+for (const name of ["correct", "flat", "smooth"]) {
   const input = $(`tune-${name}`);
   input.addEventListener("input", () => {
     for (const s of targets()) s.note[name] = Number(input.value) / 100;
@@ -332,6 +343,7 @@ for (const name of ["correct", "flat"]) {
   input.addEventListener("change", () => commitTunes(targets()));
 }
 $("tune-view").addEventListener("pointerdown", pressTune);
+$("tune-view").addEventListener("contextmenu", audioMenu);
 $("tune").addEventListener("wheel", wheelTune, { passive: false });
 // 拍に吸い付いた結果が、見えている範囲の外へ出ないようにする
 seekOnPress($("tune-ruler"), (x) => {
@@ -351,7 +363,7 @@ $("tune-view").addEventListener("dblclick", (event) => {
   const hit = noteAt(event.clientX - bounds.left, event.clientY - bounds.top);
   const found = hit && shownNotes().find((s) => s.id === hit.id);
   if (!found) return;
-  Object.assign(found.note, { shift: 0, correct: 0, flat: 0 });
+  Object.assign(found.note, { shift: 0, correct: 0, flat: 0, smooth: 0 });
   commitTunes([found]);
   drawTune();
 });

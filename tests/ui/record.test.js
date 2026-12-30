@@ -35,7 +35,6 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     await tell(page, { type: "recording", on: true, track: 4, start: 4, seconds: 3, peaks: Array.from({ length: 60 }, (_, i) => (i * 53) % 230) });
     const rows = page.locator(".track.audio");
     assert.equal(await rows.count(), 2);
-    assert.equal(await rows.nth(0).locator(".clip").count(), 1);
     await rows.nth(0).locator(".sound-switch button[data-sound]").click();
     assert.equal(await page.locator("#sources .sampler-card.picked b").textContent(), "録音");
     await page.locator("#sources-close").click();
@@ -51,18 +50,22 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     assert.equal(await rows.nth(1).locator(".taking").count(), 1);
     assert.equal(await page.locator("#record").getAttribute("aria-pressed"), "true");
 
-    // 録った音は、押して Delete か、× で消せる
+    // 録音は箱を出さない。フォーカスした範囲を、キーと右ボタンで編集する
+    assert.equal(await page.locator(".clip").count(), 0);
+    await rows.nth(0).locator(".lane").click({ position: { x: 20, y: 5 } });
+    await page.waitForTimeout(400);
     await page.evaluate(() => { window.sent.length = 0; });
-    const clip = rows.nth(0).locator(".clip");
-    await clip.click({ position: { x: 10, y: 8 } });
     await page.keyboard.press("Delete");
-    assert.match(await sent(page), /"removeClip","id":3,"index":0/);
+    assert.match(await sent(page), /"editClips","op":"erase","id":3,"from":0,"to":4/);
     await page.evaluate(() => { window.sent.length = 0; });
-    await clip.hover();
-    await clip.locator(".clip-remove").click();
-    assert.match(await sent(page), /"removeClip"/);
-    await clip.click({ position: { x: 10, y: 8 } });
+    await page.keyboard.press("Control+d");
+    assert.match(await sent(page), /"op":"duplicate","id":3,"from":0,"to":4/);
+    assert.deepEqual(await page.evaluate(() => [focus.from, focus.to]), [4, 8]);
+    await page.evaluate(() => { window.sent.length = 0; });
+    await rows.nth(0).locator(".lane").click({ button: "right", position: { x: 20, y: 5 } });
     await page.screenshot({ path: `/tmp/i39/clip-${width}.png` });
+    await page.getByRole("menuitem", { name: "切り取り" }).click();
+    assert.match(await sent(page), /"op":"copy"[\s\S]*"op":"erase"/);
 
     // 録音のトラックを押すと、鍵盤ではなく音程の欄が出る
     await rows.nth(0).locator(".lane").click({ position: { x: 20, y: 5 } });

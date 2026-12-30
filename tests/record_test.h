@@ -43,8 +43,15 @@ void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check&
     record(id);
     const auto clips = view.state["tracks"].back()["clips"];
     check(!audio.playing && !audio.taping && clips.size() == 1 && clips[0][0] == 2.0, "R again places the take");
-    viewModel.handle(nlohmann::json{{"type", "removeClip"}, {"id", id}, {"index", 0}}.dump());
-    check(view.state["tracks"].back()["clips"].empty(), "a take can be deleted");
+    const auto range = [&](const char* op, double from, double to) {
+        viewModel.handle(nlohmann::json{{"type", "editClips"}, {"op", op}, {"id", id}, {"from", from}, {"to", to}}.dump());
+        return view.state["tracks"].back()["clips"].size();
+    };
+    range("copy", 0.0, 16.0);
+    check(range("erase", 0.0, 16.0) == 0, "a focused range of a take can be deleted");
+    check(range("paste", 16.0, 32.0) == 1 && view.state["tracks"].back()["clips"][0][0] == 18.0, "and pasted elsewhere, keeping its place in the bar");
+    check(range("duplicate", 16.0, 32.0) == 2, "and duplicated after itself");
+    range("erase", 0.0, 100.0);
     record(id);
     viewModel.handle(R"({"type":"togglePlay"})");
     check(view.state["tracks"].size() == count, "stopping with play keeps the take on the picked track");
@@ -124,6 +131,18 @@ void testPitch(const Check& check) {
               high - low < 0.15f, "corrected and flattened");
     applyTunes(clip, {});
     check(!clip.source && clip.sample->data == voice.data, "the original comes back");
+
+    // 滑らかは、音の出入りの跳ねを取る。切り分けた録音には、直し方が残る
+    Project project;
+    const int id = project.addAudioTrack().id;
+    project.bpm = 60;
+    applyTunes(clip, {{0, 0.0f, 0.0f, 0.0f, 0, 1.0f}});
+    check(clip.source && clip.sample->data != voice.data, "smoothing changes the sound");
+    project.addClip(id, clip);
+    check(project.eraseRange(id, 0.4, 0.5), "a hole in the middle");
+    const Track& track = project.tracks().back();
+    check(track.clips.size() == 2 && track.clips[0].tunes.size() == 1 && track.clips[1].tunes.size() == 1 &&
+              track.clips[1].tunes[0].smooth == 1.0f && track.clips[0].sample->id != track.clips[1].sample->id, "both halves keep the correction");
 }
 
 template <class Check>

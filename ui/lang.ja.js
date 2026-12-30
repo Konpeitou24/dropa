@@ -252,6 +252,7 @@ window.LANG = {
   "clip.delete": "録音を消す",
   "tune.correct": "音程補正",
   "tune.flat": "平坦",
+  "tune.smooth": "滑らか",
   "sound.synth": "仮音源",
   "sound.808": "808ベース",
   "sound.drum": "ドラムサンプラー",

@@ -70,7 +70,7 @@ private:
     void publishPitch(const nlohmann::json& request);
     void setTune(const nlohmann::json& request);
     int keyAt(const Clip& clip, const PitchNote& note) const;
-    void removeClip(const nlohmann::json& request);
+    void editClips(const nlohmann::json& request);
     void midiNote(const nlohmann::json& request);  // 録音中の鍵盤。押した時と離した時
     void toggleRecord(const nlohmann::json& request);
     void publishRecording();
@@ -163,6 +163,8 @@ private:
     long long sentBeat_ = -1;
     int sentLoading_ = -1;
     int sentCount_ = 0;  // 数えの残り
+    std::vector<Clip> clipboard_;  // 写した録音。始まりは範囲の頭から
+    double clipboardSpan_ = 0.0;
     std::vector<Place> places_;
     std::vector<std::filesystem::path> pluginFolders_;  // VST3 の標準の置き場所
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ
