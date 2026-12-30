@@ -14,7 +14,8 @@
 .key.black { background: linear-gradient(90deg, #262a3d 62%, transparent 62%), linear-gradient(180deg, #eceef6 calc(50% - 0.5px), #9ea4bd 0, #9ea4bd calc(50% + 0.5px), #eceef6 0); }
 #grid { position: relative; flex: 1; min-width: 0; background: var(--bg); cursor: crosshair; touch-action: none; user-select: none; }
 /* 端を引く手応え。中身がついてきて、引いている端に白い弧がふくらむ */
-#roll.pulling :is(#grid, #roll-ruler, #chords) { overflow: clip; }
+/* 横の薄い所(盤の外に置いてある)まで切り落とさないように、切る範囲はそこまで広げる */
+#roll.pulling :is(#grid, #roll-ruler, #chords) { clip-path: inset(0 calc(-1 * var(--after, 0px)) 0 calc(-1 * var(--before, 0px))); }
 #roll.pulling :is(#grid, #roll-ruler, #chords) > * { translate: var(--pull) 0; }
 #roll.springing :is(#grid, #roll-ruler, #chords) > * { transition: translate 0.3s cubic-bezier(0.3, 1.7, 0.5, 1); }
 #pull-glow { --reach: 0; position: absolute; width: 4.5rem; pointer-events: none; z-index: 5; overflow: hidden; }

@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "FolderBrowser.h"
 #include "PathText.h"
 
 namespace fs = std::filesystem;
@@ -10,7 +11,7 @@ namespace dropa {
 
 bool isProjectFile(const fs::path& file) {
     std::error_code error;
-    return file.extension() == ".dropa" && fs::is_regular_file(file, error);
+    return hasProjectExtension(file) && fs::is_regular_file(file, error);
 }
 
 bool transferProject(const fs::path& file, const fs::path& folder, bool move) {

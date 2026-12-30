@@ -19,13 +19,20 @@ FolderListing listFolder(const fs::path& folder) {
         std::error_code ignored;
         if (it->is_directory(ignored)) {
             listing.folders.push_back(it->path());
-        } else if (it->path().extension() == ".dropa") {
+        } else if (hasProjectExtension(it->path())) {
             listing.projects.push_back(it->path());
         }
     }
     std::sort(listing.folders.begin(), listing.folders.end());
     std::sort(listing.projects.begin(), listing.projects.end());
     return listing;
+}
+
+bool hasProjectExtension(const fs::path& file) {
+    std::string extension = toUtf8(file.extension());
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return extension == ".dropa";
 }
 
 bool isValidFileName(const std::string& name) {

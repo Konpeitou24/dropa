@@ -180,3 +180,34 @@ test("the roll zooms out past the focus width, showing the bars around as ghosts
   assert.equal(overflow, 0);
   assert.deepEqual(page.errors, []);
 });
+
+test("middle-dragging keeps the sides visible, and moving by hand while following stops following", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  const box = await page.locator("#roll-scroll").boundingBox();
+  const drag = async (dx, dy, during) => {
+    await page.mouse.move(box.x + box.width / 2, box.y + 100);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + 100 + dy, { steps: 4 });
+    await during?.();
+    await page.mouse.up({ button: "middle" });
+  };
+  await drag(-60, 0, async () => {
+    // 引いている間も、横の薄い所は切り落とされない
+    assert.match(await page.evaluate(() => getComputedStyle($("grid")).clipPath), /inset\(0px -\d/);
+  });
+  const follow = () => page.locator("#follow").getAttribute("aria-pressed");
+  const play = (beat) => page.evaluate((at) => renderTransport({ type: "transport", playing: true, metronome: false, beat: at }), beat);
+  await play(20);
+  await page.locator("#follow-notes").waitFor();
+  await drag(0, 40);
+  assert.equal(await follow(), "true");
+  await drag(-40, 0);
+  assert.equal(await follow(), "false");
+  assert.equal(await page.locator("#follow-notes").count(), 0);
+  await play(28);
+  assert.equal(await page.locator("#follow-notes").count(), 0);
+  assert.ok(await page.evaluate(() => focus.from > 8));
+  assert.deepEqual(page.errors, []);
+});

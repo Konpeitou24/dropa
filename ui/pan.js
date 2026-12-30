@@ -26,7 +26,12 @@ document.addEventListener("pointerdown", (event) => {
   const move = (next) => {
     if (!(next.buttons & 4)) return end();
     const dx = next.clientX - start.x, dy = next.clientY - start.y;
-    if (roll) panRoll(roll, next.clientX, x);
+    if (roll && following && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+      holdView();
+      Object.assign(roll, { x: next.clientX, left: x.scrollLeft });
+    }
+    if (roll && !following) panRoll(roll, next.clientX, x);
+    else if (roll) return;
     else if (x) x.scrollLeft = start.left - dx;
     if (y) y.scrollTop = start.top - dy;
     if (time) panTimeline(start.bar, dx);

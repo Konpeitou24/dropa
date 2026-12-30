@@ -46,3 +46,12 @@ test("どの画面の文字も、4段の大きさから選ぶ", async () => {
     assert.doesNotMatch(fs.readFileSync(path.join(folder, name), "utf8"), /font-size:\s*[\d.]+rem/, name);
   }
 });
+
+test("ファイル名にできない名前では、作るボタンが押せない", async () => {
+  const app = await start();
+  const page = await app.open({ width: 1280, height: 720 });
+  const bad = await page.evaluate(() => ["CON", "com1.x", "a/b", "a.", "あ".repeat(70)].map(badFileName));
+  assert.deepEqual(bad, [true, true, true, true, true]);
+  assert.deepEqual(await page.evaluate(() => ["CONcert", "曲 1", "com10"].map(badFileName)), [false, false, false]);
+  await app.stop();
+});

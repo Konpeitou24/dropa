@@ -123,10 +123,14 @@ function renderRecent() {
     listItem(projectRow(p.name, p.path))));
 }
 
+// ファイル名にできない名前(src/core/FolderBrowser.cpp の isValidFileName と同じ決まり)
+const badFileName = (name) => /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) ||
+  /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name) || new TextEncoder().encode(name).length > 200;
+
 // 作れない理由があればボタンを止め、保存先の表示を赤くする
 function checkName() {
   const name = $("name").value;
-  const badName = /[<>:"/\\|?*]/.test(name) || /[. ]$/.test(name);
+  const badName = !!name && badFileName(name);
   const file = `${name}.dropa`;
   const exists = folder?.projects.some((p) => p.name.toLowerCase() === file.toLowerCase()) ?? false;
   $("name").classList.toggle("bad", badName || exists);
