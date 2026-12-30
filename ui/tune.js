@@ -239,7 +239,7 @@ function tunePlayhead(beat) {
     return beat >= home && beat <= home + span ? panTune(home, tuneLift) : drawTune();
   }
   if (last !== undefined && beat !== last && !tuneDrag && !tuneSeeking) {
-    const seen = last >= tuneFrom && last <= tuneFrom + span, jumped = Math.abs(beat - last) > 1;
+    const seen = last >= tuneFrom && last <= tuneFrom + span, jumped = Math.abs(beat - last) > 2;  // 描画が遅れた分は、飛んだと数えない
     const out = beat < tuneFrom || beat > tuneFrom + span * (transport.playing ? 0.9 : 1);
     if (out && (!transport.playing || seen || jumped)) {
       tuneFollowed ||= transport.playing;
