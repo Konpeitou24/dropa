@@ -1,0 +1,30 @@
+/* 録音: ボタン、録った音の箱、録っている途中の波形 */
+:root #island #record svg { color: #ff5a67; }
+:root #island #record[aria-pressed="true"] { background: #ff5a67; }
+:root #island #record[aria-pressed="true"] svg { color: var(--bg); animation: tape 0.9s ease-in-out infinite alternate; }
+@keyframes tape { to { opacity: 0.35; } }
+.taking { position: absolute; top: 1px; bottom: 1px; left: calc((var(--s) - var(--first)) / var(--count) * 100%); width: calc(var(--l) / var(--count) * 100% - 1px); border-radius: 0.3rem; pointer-events: none; }
+.taking { background: color-mix(in srgb, #ff5a67 22%, transparent); border: 1px solid #ff5a67; color: #ff5a67; }
+.taking canvas { width: 100%; height: 100%; display: block; }
+#arrange.sliding .taking { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :root #island #record[aria-pressed="true"] svg { animation: none; } }
+/* 幅が狭い時は、録音ボタンの分だけ操作盤を詰める */
+@media (max-width: 34rem) {
+  :root[data-style="kawaii"] .toolbar .icon { width: 1.5rem; padding: 0; flex-shrink: 0; }
+  :root[data-style="kawaii"] .toolbar { gap: 0.1rem; }
+  :root[data-style="kawaii"] #bpm { width: 2.6rem; }
+  :root[data-style="kawaii"] .toolbar .cell, :root[data-style="kawaii"] .toolbar .bpm > span { gap: 0; }
+}
+.track.audio .track-wave { color: var(--tc, var(--accent)); }
+.track.audio .peek { display: none; }
+
+/* 録音の前の数え。録音の印と 1〜4 を画面の上に大きく出す。下の操作は邪魔しない */
+#count-in { position: fixed; z-index: 30; top: 3.6rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: min(1.6rem, 4vw); padding: 0.4rem min(1.8rem, 4vw); border-radius: 1rem; background: color-mix(in srgb, var(--bg) 92%, transparent); border: 2px solid #e5484d; box-shadow: 0 0.6rem 2rem rgb(0 0 0 / 0.5); pointer-events: none; }
+#count-in[hidden] { display: none; }
+#count-in > svg { width: 2.4rem; height: 2.4rem; color: #e5484d; fill: currentColor; }
+/* 数字は線の絵。文字の大きさの段を増やさず、大きく出す */
+#count-in b { display: flex; color: color-mix(in srgb, var(--text) 22%, transparent); }
+#count-in b svg { width: clamp(1.8rem, 6.8vmin, 3.8rem); height: clamp(2.4rem, 9vmin, 5rem); fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+#count-in b.done { color: color-mix(in srgb, var(--text) 60%, transparent); }
+#count-in b.on { color: #e5484d; animation: count-pop 0.18s ease-out; }
+@keyframes count-pop { from { scale: 1.5; } }

@@ -11,7 +11,7 @@ test("a VST3 instrument can be chosen, shown and opened", async () => {
     const page = await app.open();
     await page.locator(".track .sound-switch button").nth(1).click();
     await page.evaluate((synth) => window.deliver({ type: "plugins", plugins: [], standard: [], missing: [], scanning: false, instruments: [synth] }), synth);
-    await page.locator("#sources .leaf", { hasText: "Vital" }).locator(".pick").click();
+    await page.locator("#sources .leaf", { hasText: "Vital" }).locator(".pick").dblclick();
     assert.deepEqual(await last(page, "setPlugin"), { type: "setPlugin", id: 2, path: synth.path, classId: "AA", name: "Vital" });
     assert.deepEqual(await last(page, "openPlugin"), { type: "openPlugin", id: 2 });  // 選んだら画面も出る
 
@@ -49,7 +49,7 @@ test("instrument names are shown in full, sorted by kind, with the recent ones o
     assert.equal(await page.locator('#sources .branch:has([data-category="bass"]) .leaf').innerText(), "MODO BASS 2");
     const cut = await page.evaluate(() => [...document.querySelectorAll("#sources .pick b")].filter((n) => n.scrollWidth > n.clientWidth).length);
     assert.equal(cut, 0);
-    await page.locator("#sources .leaf", { hasText: "Kontakt" }).locator(".pick").click();
+    await page.locator("#sources .leaf", { hasText: "Kontakt" }).locator(".pick").dblclick();
     await button.click();
     await button.click();
     assert.equal(await page.locator('#sources .branch:has([data-category="often"]) .leaf b').innerText(), "Kontakt 8");

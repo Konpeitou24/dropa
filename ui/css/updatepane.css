@@ -1,0 +1,29 @@
+/* 新しい版のペイン: 右端に下まで。枠は付けず、影だけで手前に出す */
+#update-pane { position: fixed; z-index: 20; top: var(--header); right: 0; bottom: 0; width: min(22rem, 100%); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 0.8rem; padding: 1.1rem 1.2rem; background: var(--panel); box-shadow: -0.6rem 0 1.6rem #0006;
+  animation: pane-in 0.18s var(--ease); }
+#update-pane h2 { margin: 0; font-size: var(--fs-xl); }
+.pane-version { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-variant-numeric: tabular-nums; }
+.pane-version span { opacity: 0.6; }
+.pane-version b { color: var(--accent); font-size: var(--fs-l); }
+#update-pane ul { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.7rem; }
+#update-pane li { position: relative; padding-left: 1rem; font-size: var(--fs-m); line-height: 1.6; animation: pane-line 0.25s var(--ease) both; animation-delay: calc(var(--i) * 35ms + 80ms); }
+#update-pane li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--accent); }
+#update-pane footer { display: flex; gap: 0.6rem; }
+#update-pane footer button { padding: 0.55rem 1rem; border-radius: 0.4rem; white-space: nowrap; }
+.pane-later:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pane-now { flex: 1; background: var(--accent); color: #fff; font-weight: 700; }
+.pane-now:hover { filter: brightness(1.1); }
+@keyframes pane-in { from { transform: translateX(100%); } }
+@keyframes pane-line { from { opacity: 0; transform: translateX(0.6rem); } }
+/* 取得中: 残り時間と、長くかかる時のバー */
+.pane-progress { display: grid; gap: 0.4rem; font-variant-numeric: tabular-nums; }
+.pane-progress[hidden], .pane-progress i[hidden] { display: none; }
+.pane-progress small { opacity: 0.75; font-size: var(--fs-m); }
+.pane-progress i { display: block; height: 0.35rem; border-radius: 1rem; overflow: hidden; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.pane-progress i::before { content: ""; display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(var(--v, 0)); transition: transform 0.3s var(--ease); }
+#update-pane .pane-now:disabled { opacity: 0.4; cursor: default; filter: none; }
+#update-pane .pane-now.spinning { position: relative; opacity: 1; background: none; color: transparent; }
+.pane-now.spinning::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); animation: pane-spin 0.7s linear infinite; }
+@keyframes pane-spin { to { transform: rotate(1turn); } }

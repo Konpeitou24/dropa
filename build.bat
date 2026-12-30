@@ -69,12 +69,14 @@ if "%MODE%"=="release" set "RELEASE=%DROPA_VERSION%"
 >obj\version.h echo #define DROPA_RELEASE_VERSION "%RELEASE%"
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"obj" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4 /D_CRT_SECURE_NO_WARNINGS"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
 call :compile 25 src\core\Metronome.cpp || exit /b 1
 call :compile 26 src\core\Player.cpp || exit /b 1
+call :compile 26 src\core\Recorder.cpp || exit /b 1
+call :compile 26 src\core\Pitch.cpp || exit /b 1
 call :compile 27 src\core\Lookahead.cpp || exit /b 1
 call :compile 27 src\core\DiskCache.cpp || exit /b 1
 call :compile 27 src\core\TrackRenderer.cpp || exit /b 1
@@ -93,6 +95,7 @@ call :compile 55 src\viewmodel\PadCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\TrackCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\Publish.cpp || exit /b 1
 call :compile 55 src\viewmodel\Playback.cpp || exit /b 1
+call :compile 55 src\viewmodel\Recording.cpp || exit /b 1
 call :compile 56 src\viewmodel\UpdateCommands.cpp || exit /b 1
 call :compile 56 src\viewmodel\PluginCommands.cpp || exit /b 1
 call :compile 57 src\core\Release.cpp || exit /b 1
@@ -128,6 +131,7 @@ call :compile 90 src\view\WindowFrame.cpp || exit /b 1
 call :compile 91 src\view\PanelWindow.cpp || exit /b 1
 call :compile 92 src\platform\AudioEngine.cpp || exit /b 1
 call :compile 92 src\platform\WasapiOutput.cpp || exit /b 1
+call :compile 92 src\platform\WasapiInput.cpp || exit /b 1
 call :progress 92 "Compiling AsioOutput"
 cl %CPPFLAGS% /I"%ASIO%\common" src\platform\AsioOutput.cpp || exit /b 1
 
@@ -135,11 +139,13 @@ call :progress 93 "Linking"
 rem Close the running Dropa (it saves first) so the exe can be replaced. taskkill could miss the main window
 if "%MODE%"=="watch" call :close_app
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
-link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\AsioOutput.obj obj\PluginHost.obj obj\PluginEditor.obj %VSTOBJ% obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
+link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\WasapiInput.obj obj\AsioOutput.obj obj\PluginHost.obj obj\PluginEditor.obj %VSTOBJ% obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
 rem License texts go with the program (the screen also reads the GPL from ui)
 copy /y LICENSE bin\ui\gpl.txt >nul || exit /b 1
+rem What this build already has, so the update pane lists only newer lines
+copy /y NOTES.md bin\ui\notes.md >nul || exit /b 1
 copy /y LICENSE bin\LICENSE.txt >nul || exit /b 1
 copy /y LICENSE-EXCEPTION bin\LICENSE-EXCEPTION.txt >nul || exit /b 1
 copy /y ui\licenses.txt bin\THIRD-PARTY-LICENSES.txt >nul || exit /b 1

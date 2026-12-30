@@ -46,9 +46,11 @@ public:
 
     bool isPlaying() const { return playing_; }
     void tick();  // 再生中に定期的に呼んで、位置を画面へ送る
+    void finishRecording();  // 録音中なら、ここまでをトラックに置く
 
 private:
     void checkUpdate(const std::string& channel);
+    void downloadUpdate();
     void applyUpdate();
     void publishUpdate(bool always = false);
     bool updating() const;
@@ -63,6 +65,15 @@ private:
     void goHome();
     void setMetronome(bool on);
     void addTrack();
+    void addAudioTrack();
+    void setAudioTrack(const nlohmann::json& request);
+    void publishPitch(const nlohmann::json& request);
+    void setTune(const nlohmann::json& request);
+    int keyAt(const Clip& clip, const PitchNote& note) const;
+    void editClips(const nlohmann::json& request);
+    void midiNote(const nlohmann::json& request);  // 録音中の鍵盤。押した時と離した時
+    void toggleRecord(const nlohmann::json& request);
+    void publishRecording();
     void removeTrack(int id);
     void moveTracks(const std::vector<int>& ids, int to);  // 並びを保ったまま、残りの中の to 番目へ
     void removeTracks(const std::vector<int>& ids);
@@ -119,7 +130,14 @@ private:
         std::string key;  // 場所と ID
         std::shared_ptr<IInstrument> instrument;
         bool ok = false;  // false は、読めなくて無音の代わりを入れた
+        std::shared_ptr<IInstrument> reader;  // 先読み専用にもう1つ読み込んだ同じ音源
+        std::uint64_t stamp = 0;              // reader に入れてある状態
+        long long readyAt = 0;                // reader が音色を読み終える見込みの時刻
+        bool touched = false;                 // 画面を開いた・つまみを回した。そうでなければ写し直さない
     };
+    std::uint64_t stampOf(IInstrument& instrument) const;
+    Readers readers() const;
+    bool refreshReaders();  // 音源の設定が変わっていれば写し直す。作り直しが要れば true
     void syncPlugins();
     void forgetPlugin(int id, const Loaded& loaded);
     void capturePlugins();
@@ -135,8 +153,18 @@ private:
     bool playing_ = false;
     double startBeat_ = 0.0;  // 停止中の再生位置
     bool metronome_ = true;
+    int recordTrack_ = 0;  // 録音中のトラック。0 なら録音していない
+    bool midiTake_ = false;  // 録っているのが鍵盤の演奏か
+    double takeStart_ = 0.0;
+    std::vector<Note> played_, held_;  // 弾き終えた音と、押さえている音(長さは未定)
+    void finishNote(int pitch);
+    void finishPlaying(int id);
+    double loopFrom_ = 0.0, loopTo_ = 0.0;  // 録音中は繰り返しを止めるので、覚えておく
     long long sentBeat_ = -1;
     int sentLoading_ = -1;
+    int sentCount_ = 0;  // 数えの残り
+    std::vector<Clip> clipboard_;  // 写した録音。始まりは範囲の頭から
+    double clipboardSpan_ = 0.0;
     std::vector<Place> places_;
     std::vector<std::filesystem::path> pluginFolders_;  // VST3 の標準の置き場所
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ

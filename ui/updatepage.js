@@ -1,6 +1,6 @@
 "use strict";
 
-// 自動アップデート: 起動時に確認し、取得まで済んだらタイトルバーにボタンを出す
+// 自動アップデート: 起動時に確認し、新しい版があればタイトルバーにボタンを出す
 let updateAuto = load("updateAuto", true);
 let updateChannel = load("updateChannel", "stable");  // stable / early / dev
 
@@ -25,7 +25,9 @@ for (const button of channelButtons) {
   });
 }
 
-function receiveUpdate({ state, current, next, percent }) {
+function receiveUpdate(data) {
+  const { state, current, next, percent } = data;
+  renderUpdatePane(data);
   const store = state === "store";  // 更新は Microsoft Store が行うので、版の番号だけ見せる
   const local = state === "unsupported";
   $("update-version").textContent = local || !current ? t("update.local") : current;
@@ -37,10 +39,11 @@ function receiveUpdate({ state, current, next, percent }) {
   $("update-state").dataset.state = state;
   $("update-bar").hidden = state !== "downloading";
   $("update-bar").style.setProperty("--v", percent / 100);
-  $("update-check").hidden = local || store || state === "ready";
+  const found = state === "available" || state === "ready";
+  $("update-check").hidden = local || store || found;
   $("update-check").disabled = state === "checking" || state === "downloading";
-  $("update-apply").hidden = state !== "ready";
-  $("update").hidden = state !== "ready";
+  $("update-apply").hidden = !found;
+  $("update").hidden = !found && state !== "downloading";
 }
 
 $("update-auto").addEventListener("click", () => {
@@ -50,7 +53,7 @@ $("update-auto").addEventListener("click", () => {
   if (updateAuto) sendUpdateCheck();
 });
 $("update-check").addEventListener("click", sendUpdateCheck);
-for (const id of ["update", "update-apply"]) $(id).addEventListener("click", () => send({ type: "updateApply" }));
+$("update-apply").addEventListener("click", () => installUpdate());
 
 renderUpdateAuto();
 renderUpdateChannel();

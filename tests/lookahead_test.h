@@ -119,6 +119,18 @@ void stall(Check check) {
 
 template <class Check>
 void run(Check check) {
+    {  // 停止中に差し込み音源へ替えたトラックは、前に内蔵の音で作った先読みを捨てる
+        dropa::Player player;
+        player.setBpm(120);
+        player.enableLookahead();
+        player.setNotes(song(7));
+        player.waitLookahead();
+        const bool had = !player.takeWaves().empty();
+        player.setExternalTracks({7});
+        player.setNotes(song(7));
+        const auto gone = player.takeWaves();
+        check(had && gone.size() == 1 && gone[0].bars == 0, "a track switched to a plugin while stopped is not read ahead");
+    }
     const auto notes = song(7);
     const auto live = play(notes, false, 120.0, 0.0, 8.0);
     check(difference(live, play(notes, true, 120.0, 0.0, 8.0)) < 1e-6, "cached playback sounds the same");
@@ -175,12 +187,60 @@ void run(Check check) {
     stall(check);
 }
 
+
+// 差し込み音源も、先読み専用の音源があれば先に作る。鳴らす方の音源は音を出さない
+struct Tone : dropa::IInstrument {
+    float value;
+    bool on = false;
+    int deaf = 0, asleep = 0;  // 始め直してから deaf サンプルは、頼まれても鳴らさない(そういう音源がある)
+    explicit Tone(float v) : value(v) {}
+    void prepare(double, int) override {}
+    void reset() override { on = false, asleep = deaf; }
+    void process(const dropa::NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override {
+        std::size_t next = 0;
+        for (int i = 0; i < frames; ++i) {
+            for (; next < count && events[next].offset == i; ++next) on = events[next].on && asleep == 0;
+            if (asleep > 0) --asleep;
+            if (on) left[i] += value, right[i] += value;
+        }
+    }
+};
+
+template <class Check>
+void plugin(Check check) {
+    const std::vector<dropa::PlayNote> notes{{0.0, 4.0, 60, 7}};
+    dropa::Player player;
+    player.metronome().setClickEnabled(false);
+    player.setBpm(120.0);
+    player.enableLookahead();
+    player.setInstruments({{7, std::make_shared<Tone>(0.0f)}});  // 鳴らす方は無音にして、区別する
+    player.setMix({{{7, 1.0f, 1.0f}}, 1.0f});
+    const auto reader = std::make_shared<Tone>(0.25f);
+    const auto sound = [&](std::uint64_t stamp) {
+        player.setReaders({{7, {reader, stamp}}});
+        player.setNotes(notes);
+        player.start(48000.0);
+        player.waitLookahead();
+        std::vector<float> out(2 * 4800);
+        player.render(out.data(), 4800, 2);
+        return out.back();
+    };
+    const float first = sound(1);
+    check(first > 0.1f && !player.takeWaves().empty(), "a plugin track is read ahead and shows its waveform");
+    player.cancelLookahead();
+    reader->deaf = 24000;
+    check(sound(3) > 0.1f, "the first note survives a plugin that is deaf just after a reset");
+    player.cancelLookahead();
+    reader->value = 0.5f;
+    check(sound(2) > first * 1.5f, "a changed plugin setting is read ahead again");
+}
 }  // namespace lookahead_test
 
 namespace lookahead_test {
 // 出力の速さが変わったら、先読みした音を作り直す
 template <class Check>
 void rateChange(Check check) {
+    plugin(check);  // 差し込み音源の分も
     dropa::Player player;
     player.enableLookahead();
     player.setNotes(song(7));

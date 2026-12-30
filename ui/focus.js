@@ -116,6 +116,12 @@ function createLane(track) {
   updateLane(lane, track);
 
   lane.addEventListener("pointerdown", (event) => {
+    if (event.button === 2 && trackOf(track.id)?.audio) {  // 録音は、フォーカスした所に操作を出す
+      const bar = barStart(beatOn(area, event.clientX));
+      if (focus?.track !== track.id || bar < focus.from || bar >= focus.to) setFocus(track.id, bar, bar + 4);
+      openRoll();
+      return audioMenu(event);
+    }
     if (event.button === 2) return lanePress(event, lane, track.id);
     if (event.button !== 0) return;
     const edge = focusEdge(area, track.id, event.clientX);

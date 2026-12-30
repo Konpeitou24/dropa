@@ -9,11 +9,20 @@
 #include <thread>
 #include <vector>
 
+#include "Instrument.h"
 #include "Schedule.h"
 
 namespace dropa {
 
 class DiskCache;
+
+// 差し込み音源のトラックを先読みする相手。再生に使う物とは別に読み込んだ、同じ設定の音源
+struct Reader {
+    std::shared_ptr<IInstrument> instrument;
+    std::uint64_t stamp = 0;  // 音源の設定とテンポから決まる値。違えば作り直す
+    long long readyAt = 0;    // 音色の読み込みを待つ期限(steady_clock のミリ秒)。それまでは作り始めない
+};
+using Readers = std::map<int, Reader>;  // トラックごと
 
 // 1トラック分の先読みした音(音量と左右を掛ける前)。小節ごとに持ち、出来た小節から使える。
 // 出来た小節は書き換えないので、音声スレッドは待たずに読める
@@ -24,7 +33,8 @@ public:
     using Peaks = std::shared_ptr<const std::vector<std::uint8_t>>;  // 波形の表示用。区間ごとの最大の大きさ
     static constexpr int kPeaksPerBar = 64;
 
-    CachedTrack(int track, double bpm, double rate, std::vector<PlayNote> notes);
+    CachedTrack(int track, double bpm, double rate, std::vector<PlayNote> notes, Reader reader = {});
+    const Reader& reader() const { return reader_; }
 
     int track() const { return track_; }
     double bpm() const { return bpm_; }
@@ -62,6 +72,7 @@ private:
     int track_;
     double bpm_, rate_, framesPerBar_;
     std::vector<PlayNote> notes_;
+    Reader reader_;
     std::vector<Bar> data_;
     std::vector<Peaks> peaks_;
     std::unique_ptr<std::atomic<bool>[]> ready_;
@@ -86,7 +97,8 @@ public:
     }
 
     // 新しい並びで作り直す。変わっていないトラックと、変わった所より前の小節は引き継ぎ、fromBeat の小節から先に作る
-    const Tracks& update(std::map<int, std::vector<PlayNote>> notes, double bpm, double rate, double fromBeat);
+    const Tracks& update(std::map<int, std::vector<PlayNote>> notes, double bpm, double rate, double fromBeat,
+                         const Readers& readers = {});
     void resume(double fromBeat);  // 作りかけを、fromBeat の小節から続ける
     void cancel();                 // 作るのをやめる(出来た小節は残る)
     void wait();                   // 作り終えるまで待つ(テスト用)

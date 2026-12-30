@@ -488,10 +488,10 @@ test("the source tree opens at the right edge, keeps the roll, and closes with E
     assert.equal(await page.locator("#sources .leaf.picked").count(), 0);
     await page.locator('#sources .fold[data-category="synth"]').click();
     await page.locator('#sources-tabs [data-mode="sampler"]').click();
-    assert.deepEqual(await page.locator("#sources .sampler-card b").allInnerTexts(), ["ドラムサンプラー"]);
-    assert.ok((await page.locator("#sources .sampler-card .art").boundingBox()).width > 180);
+    assert.deepEqual(await page.locator("#sources .sampler-card b").allInnerTexts(), ["ドラムサンプラー", "録音"]);
+    assert.ok((await page.locator("#sources .sampler-card .art").first().boundingBox()).width > 180);
     await page.evaluate(() => { window.sent.length = 0; });
-    await page.locator("#sources .card-pick").click();
+    await page.locator("#sources .card-pick").first().dblclick();
     assert.match(await page.evaluate(() => window.sent.join()), /"setDrum".*"drum":true/);
     const over = await page.evaluate(() => [...document.querySelectorAll(".track-head, #sources, #sources header, #sources-list")].map((n) => n.scrollWidth - n.clientWidth)
       .concat(document.documentElement.scrollHeight - innerHeight));
@@ -539,14 +539,17 @@ test("renaming a track shows the old name selected, and typing replaces it visib
 
 test("the 808 track asks for its panel window and applies what is done there", async () => {
   const page = await app.open({ width: 1280, height: 720 });
-  await page.evaluate(() => { window.sent.length = 0; project.tracks[1].bass808 = true; setFocus(project.tracks[1].id, 0, 16); openRoll(); });
+  await page.evaluate(() => { window.sent.length = 0; project.tracks[1].bass808 = true; renderTracks(); });
   const sent = () => page.evaluate(() => window.sent.join("\n"));
+  const button = ".track:nth-child(2) .sound-open";
+  await page.click(button);
+  assert.ok(await page.locator("#roll").isHidden());
   assert.match(await sent(), /panel show \{"type":"state","id":/);
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "knob", id: project.tracks[1].id, index: 3, value: 0.5 }); });
   await page.waitForFunction(() => window.sent.some((m) => m.includes('"set808"')));
-  await page.click("#instrument-ui");
+  await page.click(button);
   assert.match(await sent(), /panel hide/);
-  await page.click("#instrument-ui");
+  await page.click(button);
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "close" }); });
   await page.waitForFunction(() => window.sent.includes("panel hide"));
   assert.deepEqual(page.errors, []);

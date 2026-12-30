@@ -13,6 +13,7 @@ const char* name(UpdateState state) {
     case UpdateState::Idle: return "idle";
     case UpdateState::Checking: return "checking";
     case UpdateState::Latest: return "latest";
+    case UpdateState::Available: return "available";
     case UpdateState::Downloading: return "downloading";
     case UpdateState::Ready: return "ready";
     case UpdateState::Failed: return "failed";
@@ -25,6 +26,12 @@ const char* name(UpdateState state) {
 void MainViewModel::checkUpdate(const std::string& channel) {
     if (!updater_) return;
     updater_->check(channelFrom(channel));
+    publishUpdate(true);
+}
+
+void MainViewModel::downloadUpdate() {
+    if (!updater_) return;
+    updater_->download();
     publishUpdate(true);
 }
 
@@ -41,7 +48,7 @@ void MainViewModel::publishUpdate(bool always) {
     if (!always && status == sentUpdate_) return;
     sentUpdate_ = status;
     view_.send(json{{"type", "update"}, {"state", name(status.state)}, {"current", status.current},
-                    {"next", status.next}, {"percent", status.percent}}.dump());
+                    {"next", status.next}, {"notes", status.notes}, {"percent", status.percent}}.dump());
 }
 
 // 裏の作業中と、まだ知らせていない変化がある間は tick を続ける

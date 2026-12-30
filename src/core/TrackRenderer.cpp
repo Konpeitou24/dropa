@@ -53,6 +53,22 @@ void TrackRenderer::seek(double position) {
     for (std::size_t i = 0; i < next_; ++i) {
         if (notes_[i].pedal) pedalUntil_ = (std::max)(pedalUntil_, notes_[i].end);
     }
+    for (Voice& v : voices_) {
+        if (v.clip) v.active = false;
+    }
+    resume_ = true;
+}
+
+void TrackRenderer::resumeClips(double position) {
+    resume_ = false;
+    for (std::size_t i = 0; i < next_; ++i) {
+        const PlayNote& note = notes_[i];
+        if (!note.clip || !note.sample || note.end <= position + 1e-9) continue;
+        Voice* voice = startVoice(note, 0);
+        const std::size_t channels = note.sample->channels == 2 ? 2 : 1;
+        const double done = (std::max)(0.0, (position - note.start) / (note.end - note.start));
+        if (voice) voice->cursor = done * static_cast<double>(note.sample->data.size() / channels);
+    }
 }
 
 void TrackRenderer::wrap(double length, double from) {
@@ -116,8 +132,9 @@ void TrackRenderer::releaseDue(double position, int offset) {
 }
 
 TrackRenderer::Voice* TrackRenderer::startVoice(const PlayNote& note, int offset) {
-    if (note.sample) choke(note);
-    else if (instrument_) {
+    if (note.sample) {
+        if (!note.clip) choke(note);
+    } else if (instrument_) {
         press(note, offset);
         return nullptr;
     }
@@ -145,6 +162,7 @@ TrackRenderer::Voice* TrackRenderer::startVoice(const PlayNote& note, int offset
         voice->step = note.sample->rate / sampleRate_;
         voice->level = 1.0;
         voice->stop = note.stop;
+        voice->clip = note.clip;
     }
     if (note.bass808) {
         voice->is808 = true;
@@ -204,7 +222,7 @@ bool TrackRenderer::sampleSample(Voice& v, double position, float& left, float& 
     const auto read = [&](std::size_t channel) {
         const float a = s.data[at * channels + channel];
         const float b = at + 1 < frames ? s.data[(at + 1) * channels + channel] : 0.0f;
-        return (a + (b - a) * t) * kDrumGain * static_cast<float>(v.level) * v.gain;
+        return (a + (b - a) * t) * (v.clip ? 1.0f : kDrumGain * v.gain) * static_cast<float>(v.level);
     };
     left += read(0);
     right += read(channels - 1);
@@ -227,6 +245,7 @@ void TrackRenderer::playInstrument(int frames, float* left, float* right) noexce
 void TrackRenderer::render(const double* positions, int frames, float* left, float* right) noexcept {
     for (int i = 0; i < frames; ++i) {
         const double position = positions[i];
+        if (resume_) resumeClips(position);
         releaseDue(position, i);
         if (instrument_) releaseAuditions(i);
         for (; next_ < notes_.size() && notes_[next_].start <= position + 1e-9; ++next_) {

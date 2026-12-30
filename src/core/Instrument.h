@@ -24,6 +24,7 @@ public:
     virtual void prepare(double sampleRate, int maxFrames) = 0;
     virtual void reset() = 0;
     virtual void setTempo(double) {}
+    virtual void setOffline(bool) {}  // 実時間より遅くても待てる作り方(先読み専用の音源に使う)。prepare の前に
 
     // 音声スレッドから。待たない・確保しない・例外を投げない。left と right は 0 で渡される
     virtual void process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept = 0;

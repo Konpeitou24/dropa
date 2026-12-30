@@ -7,7 +7,8 @@
 :root[data-style="studio"] {
   #theme-group { display: none; }
   .note, #playhead, #roll-head { box-shadow: none; }
-  .note.selected { outline: 2px solid #ffd84d; }
+  /* 選択: 線は音の内側に引き、中にも同じ黄色をうっすら差す。となりの音には届かない */
+  #notes .note.selected:not(.ghost) { --fill: color-mix(in srgb, var(--tc, var(--accent)) 74%, #ffe9a6); border-color: #f4dc8c; box-shadow: inset 0 0 0 1px #f4dc8c99; }
 
   /* 上の帯: 中央に再生まわりの操作盤 */
   header { position: relative; gap: 0.7rem; border-bottom: 1px solid var(--line); }
@@ -124,6 +125,8 @@
     header { gap: 0.2rem; padding-left: 0.2rem; }
     .toolbar, .tools { gap: 0.1rem; }
     .window-buttons button { width: 2rem; }
+    #island button { width: 1.6rem; }
+    .cell, .cell.bpm { padding: 0 0.15rem; }
   }
 
   /* 幅が足りない時は、切り替えをアイコンだけにする */

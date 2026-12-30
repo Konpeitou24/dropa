@@ -19,12 +19,17 @@ void raise(std::atomic<float>& peak, float value) {
 void Player::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
     metronome_.start(sampleRate, from);
+    count_.start(sampleRate);
+    countLeft_ = countNext_;
+    countNext_ = 0;
     // 出力の速さが変わったら、先読みした音は作り直す
     std::map<int, std::vector<PlayNote>> stale;
     for (const auto& [id, cache] : lookahead_.latest()) {
         if (cache->rate() != sampleRate) stale[id] = {};
     }
     if (!stale.empty()) {
+        lookahead_.cancel();
+        for (const auto& [id, reader] : readers_) reader.instrument->prepare(sampleRate, kBlock);
         for (const auto& [id, cache] : lookahead_.latest()) stale[id] = cache->notes();
         refresh(std::move(stale), metronome_.bpm());
         std::lock_guard<std::mutex> lock(mutex_);
@@ -106,14 +111,15 @@ void Player::refresh(std::map<int, std::vector<PlayNote>> notes, double bpm) {
         double end = 0.0;
         for (const PlayNote& n : it->second) end = std::max(end, n.end);
         const double size = (end + Metronome::kBeatsPerBar) * 60.0 / bpm * sampleRate_ * 2 * sizeof(float);
-        if (instrumentTracks_.count(it->first) || bytes + size > kCacheBytes) {
+        const bool plugin = instrumentTracks_.count(it->first) || externalTracks_.count(it->first);
+        if ((plugin && !readers_.count(it->first)) || bytes + size > kCacheBytes) {
             it = notes.erase(it);
             continue;
         }
         bytes += size;
         ++it;
     }
-    lookahead_.update(std::move(notes), bpm, sampleRate_, static_cast<double>(metronome_.beat()));
+    lookahead_.update(std::move(notes), bpm, sampleRate_, static_cast<double>(metronome_.beat()), readers_);
     pending_ = true;
 }
 
@@ -465,6 +471,18 @@ void Player::render(float* interleaved, int frames, int channels) {
         fresh_ = false;
         started_ = true;
         stalled_ = 0;
+        if (const double left = countLeft_.load(); left > 0.0) {  // 数えている間は、クリックだけ
+            count_.setBpm(metronome_.bpm());
+            const double step = metronome_.bpm() / 60.0 / sampleRate_;
+            const int n = std::min(frames, std::max(1, static_cast<int>(std::ceil(left / step - 1e-6))));
+            for (int i = 0; i < n; ++i) {
+                const float click = count_.nextSample();
+                for (int c = 0; c < channels; ++c) *interleaved++ = c < 2 ? click : 0.0f;
+            }
+            countLeft_ = left - n * step > 1e-6 ? left - n * step : 0.0;
+            frames -= n;
+            continue;
+        }
         for (int i = 0; i < count; ++i) {
             positions[i] = metronome_.position();
             mixLeft[i] = mixRight[i] = 0.0f;

@@ -5,6 +5,7 @@
 #include "../core/AudioConfig.h"
 #include "../core/Player.h"
 #include "../core/Schedule.h"
+#include "../core/Take.h"
 
 namespace dropa {
 
@@ -19,9 +20,12 @@ public:
     virtual void setClickEnabled(bool enabled) = 0;
     virtual void setLoop(double, double) {}  // from〜to 拍を繰り返す(to が from 以下なら解除)
     virtual long long beat() const = 0;
+    virtual double position() const { return static_cast<double>(beat()); }  // 今、耳に届いている位置(拍)
     virtual void setNotes(std::vector<PlayNote> notes) = 0;  // 鳴らす音。再生中でも差し替えられる
     virtual void setMix(Mix mix) = 0;                      // 音量など。再生中でも差し替えられる
     virtual void setInstruments(const Instruments&) {}      // トラックに差し込む音源
+    virtual void setReaders(const Readers&) {}              // 差し込み音源を先読みする相手。次の setNotes から効く
+    virtual void pauseReading() {}                          // 先読みの音源を触る前に手を止める
     virtual void setMonitoring(bool) {}  // 止まっていても出力を開けて、差し込み音源を動かし続ける
     virtual Levels takeLevels() = 0;                        // メーター用
     virtual std::vector<TrackWave> takeWaves() { return {}; }  // 先読みできた波形の、変わった分
@@ -37,6 +41,12 @@ public:
     virtual AudioStatus setAudio(const AudioConfig&, bool /*probe*/) { return {}; }
     virtual AudioStatus audioDevices(const std::string& /*mode*/) { return {}; }  // 開かずに機器の名前だけ
     virtual void openAudioPanel() {}  // 機器の設定画面
+    virtual void countIn(int) {}                      // 次の play は、この拍数を数えてから曲を始める
+    virtual double countRemaining() const { return 0.0; }  // 残りの拍
+    virtual bool startRecording() { return false; }  // 再生中に呼ぶ。入力を開けなければ false
+    virtual Take stopRecording() { return {}; }
+    virtual bool recording() const { return false; }  // false は、入力が切れた
+    virtual Progress recordingProgress() { return {}; }
     // 打ち込み中の試し聞き。再生の有無に関係なく、seconds 秒だけ押さえて鳴らす
     virtual void audition(const PlayNote& note, double seconds, Mix mix) = 0;
 };

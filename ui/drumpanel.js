@@ -2,7 +2,6 @@
 
 // ドラムサンプラーの画面(本体の側)。別ウィンドウは 808 と同じものを使い、ここは映す中身と操作の反映を受け持つ。
 // 勝手には開かない(開くのはボタンを押した時)
-let drumPanelOpen = load("drumPanelOpen", false);
 
 // 段の並びの決まった組。画面の PRESET で送る
 const kDrumPresets = [["BASIC", kBasicRows], ["ACOUSTIC", [36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]],
@@ -33,25 +32,9 @@ function drumState(track) {
     notes: track.notes.map((n) => [n[0], swung(n[1], track.swing ?? 0)]), beat: drumRec.playing ? drumRec.beat : 0, mute: !!track.mute, volume: gainKnob(track.volume ?? 1), bpm: project.bpm,
     playing: drumRec.playing, rec: drumRec.on, monitor: drumMonitor, preset: presetOf(track),
     wave: drumWave?.id === track.id ? drumWave : null,
-    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], knobs: track.padKnobs?.[pad.pitch], mix: track.padMix?.[pad.pitch] })),
+    pads: shownPads(track).map((pad) => ({ pitch: pad.pitch, key: pad.custom ? "custom" : pad.key, name: padLabel(track, pad), file: track.pads?.[pad.pitch]?.[1], notes: track.notes.filter((n) => n[0] === pad.pitch).length, knobs: track.padKnobs?.[pad.pitch], mix: track.padMix?.[pad.pitch] })),
     text: { add: t("drum.add"), none: t("midi.none"), denied: t("midi.denied"), close: t("roll.close") },
   };
-}
-
-function setDrumPanel(open) {
-  drumPanelOpen = open;
-  store("drumPanelOpen", open);
-  syncBassPanel(rollTrack());
-}
-
-// そのトラックの画面を開く。鍵盤が別のトラックか閉じていれば、先に合わせる
-function openDrumPanel(id) {
-  if (focus?.track !== id) {
-    if (focus) moveFocus(id);
-    else setFocus(id, 0, 8);
-  }
-  if (!rollOpen()) openRoll();
-  setDrumPanel(true);
 }
 
 // ドラムの画面だけの操作。それ以外は false
@@ -71,7 +54,7 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
     if (commit) { send({ type: "padWave", id: track.id, pitch }); if (drumMonitor) audition(pitch, track); }
   }
   else if (action === "resonator") { send({ type: "setResonator", id: track.id, values }); send({ type: "padWave", id: track.id, pitch }); if (drumMonitor) audition(pitch, track); }
-  else if (action === "monitor") { drumMonitor = !drumMonitor; store("drumMonitor", drumMonitor); syncBassPanel(rollTrack()); }
+  else if (action === "monitor") { drumMonitor = !drumMonitor; store("drumMonitor", drumMonitor); syncBassPanel(); }
   else if (action === "select") {
     if (values) {  // 回している途中: 曲の音も追いかける(履歴に残すのは離した時)
       send({ type: "setPadKnobs", id: track.id, pitch, values, commit: false });
@@ -85,13 +68,18 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
     send({ type: "setRows", id: track.id, rows: [...rows, ...(track.rows ?? []).filter((p) => p >= kFirstCustom)] });
   }
   else if (action === "play") send({ type: "togglePlay" });
-  else if (action === "rec") { drumRec.on = !drumRec.on; syncBassPanel(rollTrack()); }
+  else if (action === "rec") { drumRec.on = !drumRec.on; syncBassPanel(); }
   else if (action === "add") {
-    const at = addPad();  // ファイルを落とした時は、足した段にその音を入れる
+    const at = addPad(undefined, track);  // ファイルを落とした時は、足した段にその音を入れる
     if (at && pcm) send({ type: "setSample", id: track.id, pitch: at, name, rate, channels, pcm });
   }
   else if (action === "midi") openMidi();
   else if (action === "midiPick") pickMidi(device);
+  else if (action === "rename") send({ type: "renamePad", id: track.id, pitch, name });
+  else if (action === "remove") {  // 段ごと消す。置いた音と読み込んだ音も一緒に(元に戻すは1回)
+    const shown = shownPads(track).map((pad) => pad.pitch);
+    if (shown.length > 1) send({ type: "removePad", id: track.id, pitch, rows: shown.filter((p) => p !== pitch) });
+  }
   else if (action === "sample") send({ type: "setSample", id: track.id, pitch, name, rate, channels, pcm });
   else if (action === "reset") send({ type: "setSample", id: track.id, pitch });
   else return false;
@@ -112,9 +100,9 @@ function drumMessage(data) {
   if (data.type === "transport") {
     const changed = drumRec.playing !== data.playing;
     Object.assign(drumRec, { playing: data.playing, beat: data.beat, at: performance.now() });
-    if (changed || (data.playing && drumPanelOpen)) syncBassPanel(rollTrack());
+    if (changed || (data.playing && bassPanel.open)) syncBassPanel();
   } else {
     drumWave = { id: data.id, pitch: data.pitch, peaks: data.peaks };
-    syncBassPanel(rollTrack());
+    syncBassPanel();
   }
 }

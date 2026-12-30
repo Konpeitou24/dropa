@@ -24,6 +24,65 @@ bool AudioEngine::play(double from) {
     return true;
 }
 
+bool AudioEngine::startRecording() {
+    if (!playing_) return false;
+    inputChannels_ = -1;
+    inputRequest_ = 1;
+    for (int waited = 0; inputChannels_ < 0 && waited < 3000; waited += 5) Sleep(5);
+    const int channels = inputChannels_;
+    if (channels <= 0) {
+        inputRequest_ = 2;
+        return false;
+    }
+    const long long latency = static_cast<long long>((status_.latencyMs + inputLatencyMs_) * status_.rate / 1000.0);
+    std::lock_guard<std::mutex> lock(mixMutex_);
+    recorder_.begin(status_.rate, channels, latency);
+    capturing_ = true;
+    return true;
+}
+
+Take AudioEngine::stopRecording() {
+    Take take;
+    {
+        std::lock_guard<std::mutex> lock(mixMutex_);
+        if (capturing_) take = recorder_.finish();
+        capturing_ = false;
+    }
+    inputRequest_ = 2;
+    return take;
+}
+
+Progress AudioEngine::recordingProgress() {
+    std::lock_guard<std::mutex> lock(mixMutex_);
+    return capturing_ ? recorder_.progress() : Progress{};
+}
+
+void AudioEngine::serveInput(AudioOutput& output, int rate) {
+    const int request = inputRequest_.exchange(0);
+    if (!request) return;
+    {
+        std::lock_guard<std::mutex> lock(mixMutex_);  // ここを抜けたら、音声のスレッドは入力を読まない
+        input_ = nullptr;
+    }
+    output.closeInput();
+    if (request != 1) {
+        inputChannels_ = 0;
+        return;
+    }
+    AudioConfig config = config_;
+    config.rate = rate;
+    double latency = 0.0;
+    const int channels = output.openInput(config, latency);
+    if (channels > 0) {
+        std::lock_guard<std::mutex> lock(mixMutex_);
+        input_ = &output;
+    } else {
+        log_.write("audio", "could not open the input");
+    }
+    inputLatencyMs_ = latency;
+    inputChannels_ = channels;
+}
+
 void AudioEngine::stop() {
     bool wasPlaying = false;
     {
@@ -63,7 +122,17 @@ void AudioEngine::startPreview() {
 
 void AudioEngine::setInstruments(const Instruments& instruments) {
     instruments_ = instruments;
+    std::set<int> external;
+    for (const auto& [id, instrument] : instruments_) external.insert(id);
+    player_.setExternalTracks(std::move(external));  // 停止中の次の setNotes で、先読みから外れる
     lendInstruments(playing_);
+}
+
+void AudioEngine::setReaders(const Readers& readers) {
+    // 支度は画面側のスレッドで済ませる。作っている最中に重なると、その分が無音になるので手を止める
+    player_.cancelLookahead();
+    for (const auto& [id, reader] : readers) reader.instrument->prepare(status_.rate > 0 ? status_.rate : 48000, kBlock);
+    player_.setReaders(readers);
 }
 
 void AudioEngine::lendInstruments(bool toPlayer) {
@@ -149,10 +218,16 @@ void AudioEngine::run(std::promise<AudioStatus> started) {
         started.set_value(status);
         while (output && !quit_) {
             if (panel_.exchange(false)) output->showPanel();
+            serveInput(*output, rate);
             if (!output->pump(100)) {
                 // 出力先が抜けた・設定が変わった: 同じ速さでつなぎ直す(約3秒まで)
                 AudioConfig again = config_;
                 again.rate = rate;
+                {
+                    std::lock_guard<std::mutex> lock(mixMutex_);
+                    input_ = nullptr;  // 入力は出力と一緒に閉じる。録音はここまで
+                }
+                inputChannels_ = 0;
                 output.reset();
                 for (int attempt = 0; attempt < 10 && !output && !quit_; ++attempt) {
                     Sleep(300);
@@ -167,6 +242,11 @@ void AudioEngine::run(std::promise<AudioStatus> started) {
             if (!playing_ && !monitor_ && GetTickCount64() >= keepUntil_) break;
         }
         panel_ = false;
+        {
+            std::lock_guard<std::mutex> lock(mixMutex_);
+            input_ = nullptr;
+        }
+        inputChannels_ = 0;
         output.reset();  // COM の後始末より先に閉じる
         std::lock_guard<std::mutex> lock(mixMutex_);
         playing_ = false;
@@ -187,7 +267,17 @@ void AudioEngine::render(float* stereo, int frames) {
     // 音を作る側が失敗しても、アプリは落とさずに無音を流して再生を終える
     try {
         if (playing_) {
+            const double position = player_.metronome().position();
+            const double counting = player_.countRemaining();
+            // 数えの4拍目から取り込む(早めに入った音の頭を欠かさない)。曲の頭より前は置き場が無い
+            const double at = position - counting;
+            const bool early = counting <= 1.0 && at >= 0.0;
             player_.render(stereo, frames, 2);
+            if (capturing_ && input_) {
+                heard_.clear();
+                input_->readInput(heard_);
+                recorder_.feed(heard_.data(), heard_.size(), player_.loading() < 0 && early, at);
+            }
             if (soundAfter_ < 0 && player_.loading() < 0) soundAfter_ = static_cast<long long>(GetTickCount64() - pressed_);
         }
         if (previewOn_) {

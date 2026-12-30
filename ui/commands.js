@@ -9,6 +9,7 @@ const commands = {
   "project.close": { run: () => send({ type: "home" }) },
   "transport.rewind": { enabled: () => !!project, run: () => { send({ type: "seek", beat: 0 }); panTimeline(0, 0); } },
   "transport.toggle": { enabled: () => !!project, run: () => send({ type: "togglePlay" }) },
+  "transport.record": { enabled: () => !!project, run: () => startOrStopRecord() },
   "transport.metronome": {
     run: () => {
       const on = $("metronome").getAttribute("aria-pressed") !== "true";
@@ -26,14 +27,15 @@ const commands = {
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
   // タイムラインに範囲を選んでいる時は範囲に、そうでなければピアノロールのノートに効かせる
   "region.clear": { enabled: () => !mixerOpen() && !!region, run: () => clearRegion() },
-  "edit.delete": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? eraseRegion() : deleteSelection()) },
-  "edit.copy": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? copyRegion() : copySelection()) },
-  "edit.cut": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? cutRegion() : cutSelection()) },
-  "edit.paste": { enabled: () => !mixerOpen() && (region ? !!laneClipboard : rollOpen() && clipboard.length > 0),
-    run: () => (region ? pasteRegion(region.tracks[0], region.from)
+  "edit.delete": { enabled: () => !mixerOpen() && (!!audioFocus() || !!region || hasSelection()),
+    run: () => (!region && audioFocus() ? eraseAudio() : region ? eraseRegion() : deleteSelection()) },
+  "edit.copy": { enabled: () => !mixerOpen() && (!!audioFocus() || !!region || hasSelection()), run: () => (!region && audioFocus() ? copyAudio() : region ? copyRegion() : copySelection()) },
+  "edit.cut": { enabled: () => !mixerOpen() && (!!audioFocus() || !!region || hasSelection()), run: () => (!region && audioFocus() ? cutAudio() : region ? cutRegion() : cutSelection()) },
+  "edit.paste": { enabled: () => !mixerOpen() && (!region && audioFocus() ? audioCopied : region ? !!laneClipboard : rollOpen() && clipboard.length > 0),
+    run: () => (!region && audioFocus() ? pasteAudio() : region ? pasteRegion(region.tracks[0], region.from)
       : pasteAt(hoverBeat >= focus.from && hoverBeat < focus.to ? hoverBeat : focus.from)) },
   "edit.selectAll": { enabled: () => !mixerOpen() && rollOpen(), run: () => selectAll() },
-  "edit.duplicate": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? duplicateRegion() : duplicate("after")) },
+  "edit.duplicate": { enabled: () => !mixerOpen() && (!!audioFocus() || !!region || hasSelection()), run: () => (!region && audioFocus() ? duplicateAudio() : region ? duplicateRegion() : duplicate("after")) },
   "edit.duplicateBar": { enabled: () => !mixerOpen() && !region && hasSelection(), run: () => duplicate("bar") },
 };
 

@@ -107,6 +107,8 @@ struct Audio : IAudioEngine {
     void setMix(Mix) override {}
     Levels takeLevels() override { return {}; }
     void setInstruments(const Instruments& next) override { instruments = next; }
+    Readers readers;
+    void setReaders(const Readers& value) override { readers = value; }
     void audition(const PlayNote&, double, Mix) override {}
 };
 struct Host : IPluginHost {
@@ -119,6 +121,9 @@ struct Host : IPluginHost {
     std::pair<std::string, std::string> state(IInstrument& instrument) override {
         auto* synth = dynamic_cast<vst3::Instrument*>(&instrument);
         return synth ? std::make_pair(synth->state().component, std::string()) : std::make_pair(std::string(), std::string());
+    }
+    void restore(IInstrument& instrument, const std::string& component, const std::string&) override {
+        if (auto* synth = dynamic_cast<vst3::Instrument*>(&instrument)) synth->setState({component, ""});
     }
     bool openEditor(const std::shared_ptr<IInstrument>&, const std::string&) override { return true; }
     void closeEditor(IInstrument&) override {}
@@ -146,10 +151,17 @@ void project(const fs::path& work) {
     model.handle(R"({"type":"addTrack"})");
     model.handle(setPlugin("synth"));
     CHECK(audio.instruments.count(1) == 1);
+    // 先読み専用にもう1つ読み込む。鳴らす方の設定を変えたら、再生する時に写し直す
+    CHECK(audio.readers.count(1) == 1 && audio.readers[1].instrument != audio.instruments[1]);
+    const std::uint64_t before = audio.readers[1].stamp;
     const float quarter = 0.25f;
     static_cast<vst3::Instrument&>(*audio.instruments[1])
         .setState({std::string(reinterpret_cast<const char*>(&quarter), sizeof(quarter)), ""});
     model.pluginEdited();
+    model.save();
+    CHECK(audio.readers[1].stamp != before);
+    audio.readers[1].instrument->prepare(48000, 256);
+    CHECK(closeTo(play(*audio.readers[1].instrument, {{0, 60, true, 1.0f}}), 0.25f));
     model.handle(R"({"type":"home"})");  // 閉じる時に状態も保存する
     CHECK(audio.instruments.empty());
     model.handle(nlohmann::json{{"type", "open"}, {"path", toUtf8(work / "song.dropa")}}.dump());

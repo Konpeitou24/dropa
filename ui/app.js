@@ -51,7 +51,8 @@ $("resize-top").addEventListener("mousedown", (event) => {
 });
 // ボタンはコマンドを呼ぶだけ
 for (const [id, command] of [["play", "transport.toggle"], ["metronome", "transport.metronome"],
-  ["add", "track.add"], ["home", "project.close"]]) {
+  ["add", "track.add"], ["home", "project.close"],
+  ["record", "transport.record"]]) {
   $(id).addEventListener("click", () => runCommand(command));
 }
 $("bpm").addEventListener("change", () => {
@@ -76,6 +77,8 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "panel") receivePanel(data);
   if (data.type === "transport" || data.type === "padWave") drumMessage(data);
   if (data.type === "waves") receiveWaves(data.tracks);
+  if (data.type === "recording") receiveRecording(data);
+  if (data.type === "pitch") receivePitch(data);
   if (data.type === "cacheUsage") receiveCacheUsage(data.bytes);
   if (data.type === "audio") receiveAudio(data);
   if (data.type === "audioDevices") receiveDevices(data);

@@ -47,6 +47,7 @@ private:
         double cursor = 0.0;             // サンプルの読み出し位置
         int pitch = 0;
         bool stop = false;  // end で手で止める
+        bool clip = false;  // 録音した音
         double fade = 0.0;  // 止めている途中なら、1サンプルで下げる量
         bool is808 = false;
         Bass808 bass{};
@@ -76,6 +77,8 @@ private:
     double sampleRate_ = 48000.0;
     std::vector<PlayNote> notes_;
     std::size_t next_ = 0;
+    bool resume_ = false;  // 途中まで進んだ録音を、次に作る所から鳴らし直す
+    void resumeClips(double position);
     std::array<Voice, 64> voices_{};  // 同時に鳴らせる音は、トラックごとに 64
     bool voicing_ = false;            // 鳴っている声があるか(無いトラックは調べずに済ませる)
 

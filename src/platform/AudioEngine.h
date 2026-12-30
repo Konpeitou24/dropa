@@ -9,6 +9,7 @@
 #include "../core/DiskCache.h"
 #include "../core/IErrorLog.h"
 #include "../core/Player.h"
+#include "../core/Recorder.h"
 #include "AudioOutput.h"
 
 namespace dropa::platform {
@@ -42,9 +43,17 @@ public:
     void clearCache() override { disk_.clear(); }
     void setLoop(double from, double to) override { player_.setLoop(from, to); }
     void setInstruments(const Instruments& instruments) override;
+    void setReaders(const Readers& readers) override;
+    void pauseReading() override { player_.cancelLookahead(); }
     void setMonitoring(bool on) override;
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }
+    void countIn(int beats) override { player_.countIn(beats); }
+    double countRemaining() const override { return playing_ ? player_.countRemaining() : 0.0; }
+    double position() const override {  // 出力の遅れの分だけ戻す
+        const double late = status_.latencyMs * player_.metronome().bpm() / 60000.0;
+        return (std::max)(0.0, player_.metronome().now() - player_.countRemaining() - late);  // windows.h の max を避ける
+    }
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
     void setMix(Mix mix) override { player_.setMix(std::move(mix)); }
     Levels takeLevels() override { return player_.takeLevels(); }
@@ -52,6 +61,10 @@ public:
     AudioStatus setAudio(const AudioConfig& config, bool probe) override;
     AudioStatus audioDevices(const std::string& mode) override;
     void openAudioPanel() override;
+    bool startRecording() override;
+    Take stopRecording() override;
+    bool recording() const override { return capturing_ && inputChannels_ > 0; }
+    Progress recordingProgress() override;
 
 private:
     bool ensureOutput();  // 開いていなければ開く
@@ -60,6 +73,7 @@ private:
     std::unique_ptr<AudioOutput> open(const AudioConfig& config, AudioStatus& status);
     void render(float* stereo, int frames);  // 音声のスレッドから
     void startPreview();
+    void serveInput(AudioOutput& output, int rate);  // 出力のスレッドで、入力を開け閉めする
     void lendInstruments(bool toPlayer);  // 差し込み音源は、鳴らしている方の Player だけが持つ
 
     IErrorLog& log_;
@@ -81,6 +95,13 @@ private:
     std::atomic<bool> quit_{false};
     std::atomic<bool> panel_{false};
     std::vector<float> previewBuffer_;
+    Recorder recorder_;                      // mixMutex_ で守る
+    AudioOutput* input_ = nullptr;           // 入力を開いている出力。mixMutex_ で守る
+    std::vector<float> heard_;               // 音声のスレッドだけ
+    std::atomic<bool> capturing_{false};
+    std::atomic<int> inputRequest_{0};       // 1 = 開く、2 = 閉じる
+    std::atomic<int> inputChannels_{0};      // 開けたチャンネル数。-1 は返事待ち
+    std::atomic<double> inputLatencyMs_{0.0};
     unsigned long long pressed_ = 0;         // 再生を頼まれた時刻
     std::atomic<long long> soundAfter_{-1};  // そこから音が出るまでのミリ秒(停止する時にログへ)
 };

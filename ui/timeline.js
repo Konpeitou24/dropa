@@ -90,7 +90,7 @@ let beatStarted = 0;
 let frame = 0;
 
 function movePlayhead() {
-  const within = transport.playing && !(transport.loading >= 0) ? Math.min(1, ((performance.now() - beatStarted) * (project?.bpm ?? 120)) / 60000) : 0;
+  const within = transport.playing && !(transport.loading >= 0) && !(transport.count > 0) ? Math.min(1, ((performance.now() - beatStarted) * (project?.bpm ?? 120)) / 60000) : 0;
   const first = Number($("ruler").dataset.first ?? 0) * 4;
   const count = barsInView() * 4;
   if (count) {
@@ -102,11 +102,22 @@ function movePlayhead() {
   frame = transport.playing ? requestAnimationFrame(movePlayhead) : 0;
 }
 
+// 録音の前の数え: 今の数字を赤く、済んだ数字は明るく
+function showCount(left) {
+  const box = $("count-in"), numbers = [...box.querySelectorAll("b")], now = numbers.length - left;
+  box.hidden = !left;
+  numbers.forEach((b, i) => {
+    b.classList.toggle("on", left > 0 && i === now);
+    b.classList.toggle("done", left > 0 && i < now);
+  });
+}
+
 function renderTransport(next) {
   const waiting = next.loading >= 0;  // 先読み待ちの間は、再生バーを進めない
   document.body.classList.toggle("waiting", next.playing && waiting);
-  if (next.beat !== transport.beat || !transport.playing || waiting || transport.loading >= 0) beatStarted = performance.now();
+  if (next.beat !== transport.beat || !transport.playing || waiting || transport.loading >= 0 || transport.count > 0) beatStarted = performance.now();
   transport = next;
+  showCount(next.playing ? next.count ?? 0 : 0);
   const { playing, metronome, beat } = next;
   renderRuler();
   if (!frame) movePlayhead();

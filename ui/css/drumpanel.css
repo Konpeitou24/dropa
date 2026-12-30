@@ -58,9 +58,10 @@
 /* EDIT/STEP のような、下から光るボタン */
 #drum-panel .drum-btn { width: 4.8vw; height: 3.2vw; display: grid; place-items: center; color: #17130f; }
 .drum-btn .drum-icon { width: 1.7vw; height: 1.7vw; }
-.drum-load .drum-cap, .drum-init .drum-cap { background: #e8d9b3; color: #161413; padding: 0 0.7vw; }
-.drum-load, .drum-init, .drum-prev, .drum-next, .drum-play, .drum-rec { top: 47.8vw; width: 4.8vw; }
-.drum-load { left: 14.5vw; } .drum-init { left: 21.3vw; } .drum-prev { left: 30.5vw; } .drum-next { left: 36.5vw; } .drum-play { left: 45.7vw; } .drum-rec { left: 52.5vw; }
+#drum-panel .drum-name { position: absolute; box-sizing: border-box; z-index: 3; padding: 0.3vw; border: 0.16vw solid #ff7a2a; border-radius: 0.4vw; background: #0f0d0b; color: #ff9c4a; font: 700 1.05vw Consolas, Meiryo, monospace; text-align: center; outline: none; }
+.drum-load .drum-cap, .drum-init .drum-cap, .drum-del .drum-cap { background: #e8d9b3; color: #161413; padding: 0 0.7vw; }
+.drum-load, .drum-init, .drum-del, .drum-prev, .drum-next, .drum-play, .drum-rec { top: 47.8vw; width: 4.8vw; }
+.drum-load { left: 13.2vw; } .drum-init { left: 18.8vw; } .drum-del { left: 24.4vw; } .drum-prev { left: 30.5vw; } .drum-next { left: 36.5vw; } .drum-play { left: 45.7vw; } .drum-rec { left: 52.5vw; }
 .drum-prev .drum-cap, .drum-next .drum-cap { visibility: hidden; }
 #drum-panel > .drum-monitor { left: 53.3vw; top: 27.5vw; width: 4.8vw; }  /* RATE の右の空き */
 .drum-bank { left: 30.6vw; top: 53.3vw; width: 10.6vw; text-align: center; border-top: 0.14vw solid #e8d9b3; font-size: 1.1vw; font-weight: 700; letter-spacing: 0.2vw; }

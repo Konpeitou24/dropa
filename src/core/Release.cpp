@@ -67,7 +67,9 @@ std::optional<Release> readRelease(const nlohmann::json& document) {
         if (url.rfind(kDownloads, 0) != 0 || digest.rfind("sha256:", 0) != 0) return std::nullopt;
         const std::string sha256 = digest.substr(7);
         if (!isSha256(sha256)) return std::nullopt;
-        return Release{version, url, sha256};
+        const auto body = document.find("body");
+        const bool written = body != document.end() && body->is_string();
+        return Release{version, url, sha256, written ? body->get<std::string>() : std::string()};
     }
     return std::nullopt;
 }

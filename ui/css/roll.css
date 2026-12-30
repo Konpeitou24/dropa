@@ -13,6 +13,15 @@
 /* 黒鍵の右側には、両隣の白鍵の境目を引く */
 .key.black { background: linear-gradient(90deg, #262a3d 62%, transparent 62%), linear-gradient(180deg, #eceef6 calc(50% - 0.5px), #9ea4bd 0, #9ea4bd calc(50% + 0.5px), #eceef6 0); }
 #grid { position: relative; flex: 1; min-width: 0; background: var(--bg); cursor: crosshair; touch-action: none; user-select: none; }
+/* 端を引く手応え。中身がついてきて、引いている端に白い弧がふくらむ */
+#roll.pulling :is(#grid, #roll-ruler, #chords) { overflow: clip; }
+#roll.pulling :is(#grid, #roll-ruler, #chords) > * { translate: var(--pull) 0; }
+#roll.springing :is(#grid, #roll-ruler, #chords) > * { transition: translate 0.3s cubic-bezier(0.3, 1.7, 0.5, 1); }
+#pull-glow { --reach: 0; position: absolute; width: 4.5rem; pointer-events: none; z-index: 5; overflow: hidden; }
+#pull-glow::before { content: ""; position: absolute; top: -6%; bottom: -6%; width: 100%; border-radius: 50%; background: radial-gradient(closest-side, #fff9, #fff3 62%, transparent); opacity: calc(var(--reach) * 0.9); scale: var(--reach) 1; transition: opacity 0.2s, scale 0.2s; }
+#pull-glow.left::before { translate: -50% 0; transform-origin: center; }
+#pull-glow.right { translate: -100% 0; }
+#pull-glow.right::before { translate: 50% 0; }
 .pitch-row { height: var(--row-h); border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); }
 .pitch-row.black { background: transparent; }
 .pitch-row.c { border-bottom-color: color-mix(in srgb, var(--text) 30%, transparent); }  /* オクターブの区切り */

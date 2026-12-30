@@ -6,6 +6,7 @@
 const shortcutGroups = {
   play: {
     "transport.toggle": { keys: ["Space"] },
+    "transport.record": { keys: ["KeyR"] },
     "transport.rewind": { keys: ["Home"] },
     "project.save": { keys: ["Ctrl+KeyS"], typing: true },
   },
@@ -65,6 +66,8 @@ function showShortcutTitles() {
     node.dataset.keys = commands.filter((id) => keysOf(id).length).map(shortcutText).join(" ");
   };
   show($("play"), "transport.toggle");
+  $("record").title = t(document.body.classList.contains("recording") ? "transport.recordStop" : "transport.record");
+  show($("record"), "transport.record");
   const edit = document.querySelector('[data-page="edit"]'), mixer = document.querySelector('[data-page="mixer"]');
   edit.title = t("page.edit.tip");
   mixer.title = t("page.mixer.tip");

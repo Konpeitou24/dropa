@@ -100,6 +100,7 @@ void MainViewModel::togglePlay() {
     if (playing_) return stopPlayback();
     audio_.setBpm(project_->bpm);
     audio_.setClickEnabled(metronome_);
+    refreshReaders();
     audio_.setNotes(schedule(*project_));
     audio_.setMix(mixdown(*project_));
     playing_ = audio_.play(startBeat_);
@@ -109,10 +110,13 @@ void MainViewModel::togglePlay() {
 }
 
 void MainViewModel::setLoop(double from, double to) {
-    audio_.setLoop(std::clamp(from, 0.0, 100000.0), std::clamp(to, 0.0, 100000.0));
+    loopFrom_ = std::clamp(from, 0.0, 100000.0);
+    loopTo_ = std::clamp(to, 0.0, 100000.0);
+    if (!recordTrack_) audio_.setLoop(loopFrom_, loopTo_);
 }
 
 void MainViewModel::seek(double beat) {
+    finishRecording();
     startBeat_ = std::clamp(beat, 0.0, 100000.0);
     if (!playing_) return publishTransport();
     audio_.stop();  // 鳴っている音を切って、移した先から鳴らし直す
@@ -121,6 +125,7 @@ void MainViewModel::seek(double beat) {
 }
 
 void MainViewModel::stopPlayback() {
+    finishRecording();
     if (!playing_) return;
     audio_.stop();
     playing_ = false;
@@ -141,13 +146,22 @@ void MainViewModel::tick() {
         return publishError("slow");
     }
     publishMeters();
-    if (audio_.beat() != sentBeat_ || audio_.loading() != sentLoading_) publishTransport();  // 変わった時だけ送る
+    if (recordTrack_) {
+        if (!midiTake_ && !audio_.recording()) {  // 入力が抜けたなど
+            finishRecording();
+            return publishError("record");
+        }
+        publishRecording();
+    }
+    if (audio_.beat() != sentBeat_ || audio_.loading() != sentLoading_ ||
+        static_cast<int>(std::ceil(audio_.countRemaining())) != sentCount_) publishTransport();  // 変わった時だけ送る
 }
 
 void MainViewModel::publishTransport() {
     sentBeat_ = playing_ ? audio_.beat() : static_cast<long long>(startBeat_);
     sentLoading_ = playing_ ? audio_.loading() : -1;
-    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"loading", sentLoading_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
+    sentCount_ = playing_ ? static_cast<int>(std::ceil(audio_.countRemaining())) : 0;
+    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"loading", sentLoading_}, {"metronome", metronome_}, {"beat", sentBeat_}, {"count", sentCount_}}.dump());
 }
 
 // 打ち込み中の試し聞き。再生と同じ音源・同じ音量で鳴らす(ミュートとソロは効かせない)

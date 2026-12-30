@@ -196,7 +196,7 @@ void Instrument::prepare(double sampleRate, int maxFrames) {
     activate(false);
     sampleRate_ = sampleRate;
     maxFrames_ = maxFrames;
-    Vst::ProcessSetup setup{Vst::kRealtime, Vst::kSample32, maxFrames, sampleRate};
+    Vst::ProcessSetup setup{mode_, Vst::kSample32, maxFrames, sampleRate};
     processor_->setupProcessing(setup);
 
     buffers_.clear();
@@ -211,7 +211,7 @@ void Instrument::prepare(double sampleRate, int maxFrames) {
             ++bus;
         }
     }
-    data_.processMode = Vst::kRealtime;
+    data_.processMode = mode_;
     data_.symbolicSampleSize = Vst::kSample32;
     data_.numInputs = static_cast<int32>(inputs_.size());
     data_.numOutputs = static_cast<int32>(outputs_.size());

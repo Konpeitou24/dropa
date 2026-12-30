@@ -8,7 +8,7 @@ function drag(node, event, onMove, onEnd) {
   const move = (e) => {
     const dx = e.clientX - x, dy = e.clientY - y;
     moved ||= Math.abs(dx) > 3 || Math.abs(dy) > 3;
-    if (moved) onMove(dx, dy);
+    if (moved) onMove(dx, dy, e);
   };
   const end = () => {
     node.removeEventListener("pointermove", move);

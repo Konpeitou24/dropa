@@ -49,6 +49,7 @@ public:
     void process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override;
 
     void setTempo(double bpm) override { tempo_ = bpm; }
+    void setOffline(bool offline) override { mode_ = offline ? Steinberg::Vst::kOffline : Steinberg::Vst::kRealtime; }
     State state();
     void setState(const State& state);
     bool failed() const { return failed_; }  // 処理の中で落ちた。以後は無音
@@ -77,6 +78,7 @@ private:
     bool active_ = false;
     double sampleRate_ = 0.0;
     int maxFrames_ = 0;
+    Steinberg::int32 mode_ = Steinberg::Vst::kRealtime;
     std::atomic<double> tempo_{120.0};
     std::atomic<bool> failed_{false};
     std::function<void()> edited_;

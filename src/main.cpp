@@ -37,6 +37,7 @@ void sendWindowState(HWND window, dropa::IViewChannel& view) {
 
 // 保存できないまま閉じようとしたときだけ確認する
 bool canClose(HWND window, dropa::MainViewModel& viewModel) {
+    viewModel.finishRecording();
     if (viewModel.save()) return true;
     return MessageBoxW(window, dropa::lang::kConfirmDiscard, dropa::lang::kAppName,
                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
@@ -68,7 +69,10 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         }
         return DefWindowProcW(window, message, wParam, lParam);
     case WM_TIMER:
-        if (app && wParam == dropa::platform::AutoSaveTimer::kId) app->viewModel->save();
+        if (app && wParam == dropa::platform::AutoSaveTimer::kId) {
+            app->viewModel->save();
+            if (app->viewModel->busy()) SetTimer(window, kTransportTimer, 30, nullptr);  // 作り直しの波形を送る
+        }
         if (app && wParam == kTransportTimer) {
             app->viewModel->tick();
             if (!app->viewModel->busy()) KillTimer(window, kTransportTimer);
@@ -85,7 +89,10 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         DestroyWindow(window);
         return 0;
     case WM_ENDSESSION:  // Windows の終了・サインアウト
-        if (app && wParam) app->viewModel->save();
+        if (app && wParam) {
+            app->viewModel->finishRecording();
+            app->viewModel->save();
+        }
         return 0;
     case WM_DESTROY:
         if (app) {

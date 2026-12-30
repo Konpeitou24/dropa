@@ -18,6 +18,7 @@ struct PlayNote {
     Bass808Knobs knobs808 = kBass808Knobs;
     float velocity = kNormalVelocity;
     bool pedal = false;  // 音ではなくペダル。start で踏み、end で離す(差し込み音源だけが使う)
+    bool clip = false;   // 録音した音。大きさを変えず、途中からでも鳴らせる
 };
 
 // トラックごとの左右の音量。ミュートとソロはここで反映する

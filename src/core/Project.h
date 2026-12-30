@@ -8,6 +8,9 @@
 #include <utility>
 #include <vector>
 
+#include "Pitch.h"
+#include "Sample.h"
+
 namespace dropa {
 
 constexpr int kDefaultVelocity = 100;
@@ -36,15 +39,6 @@ struct ChannelStrip {
     int row = -1;
 };
 
-// サンプラーに読み込んだ音。中身は変えないので、元に戻す用の写しとも共有できる
-struct Sample {
-    std::string id;    // .dropa の中のファイル名にもなる(英数字と - だけ)
-    std::string name;  // 読み込んだ元のファイル名(UTF-8)
-    int rate = 48000;
-    int channels = 1;
-    std::vector<float> data;  // 左右は交互
-};
-using SamplePtr = std::shared_ptr<const Sample>;
 
 // パッドのつまみ: LEVEL, PITCH, ATTACK, DECAY, RELEASE, SEND(0〜1)
 using PadKnobs = std::array<double, 8>;
@@ -67,6 +61,20 @@ struct PluginRef {
     std::shared_ptr<const std::string> component, controller;
 };
 
+// 録音した音を置いた場所。長さは音そのもの(拍にすると、テンポで変わる)
+struct Clip {
+    double start;  // 拍
+    SamplePtr sample;           // 鳴らす音
+    SamplePtr source;           // 音程を直す前の音。直していなければ空
+    std::vector<Tune> tunes;    // 直し方
+};
+// 元の録音から、直した音を作り直す。直す所が無ければ元に戻る
+void applyTunes(Clip& clip, std::vector<Tune> tunes);
+inline double clipBeats(const Clip& clip, double bpm) {
+    const double channels = clip.sample->channels == 2 ? 2.0 : 1.0;
+    return clip.sample->data.size() / channels / clip.sample->rate * bpm / 60.0;
+}
+
 struct Track {
     int id;
     std::string name;  // UTF-8。空なら画面側が既定の名前を出す
@@ -84,6 +92,8 @@ struct Track {
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
     int number = 0;                   // 既定の名前の番号(種類ごと)。名前を付けたトラックは 0
     std::optional<PluginRef> plugin{};  // 差し込み音源(ドラムでも 808 でもない時だけ)
+    bool audio = false;         // 録音した音を置くトラックか。音源を選ぶと、ノートのトラックに戻る
+    std::vector<Clip> clips{};  // 始まる順。重ならない
 };
 
 // 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
@@ -110,6 +120,16 @@ public:
 
     void setBpm(double value);
     const Track& addInstrumentTrack();
+    const Track& addAudioTrack();
+    // 録音のトラックに切り替える。ノートと録音は、切り替えても残しておく(使わない方は鳴らない)
+    bool setAudioTrack(int id);
+    // 録音した音を置く。重なる前の音は、重なる分だけ削る(左右に残れば2つに分かれる)
+    bool addClip(int id, Clip clip);
+    // 録音の範囲の編集(拍)。空ける / 写す(始まりは範囲の頭から) / 写したものを置く
+    bool eraseRange(int id, double from, double to);
+    std::vector<Clip> copyRange(int id, double from, double to) const;
+    bool pasteClips(int id, double at, double span, const std::vector<Clip>& clips);
+    bool tuneClip(int id, int index, std::vector<Tune> tunes);
     bool removeTrack(int id);
     bool moveTrack(int id, int to);  // 一覧の to 番目(0始まり)へ。範囲外は端に丸める
     bool setDrum(int id, bool drum);
@@ -125,12 +145,14 @@ public:
     bool setSwing(int id, double value);
     bool setRows(int id, std::vector<int> rows);  // 段の無い高さと重複は捨てる
     bool renamePad(int id, int pitch, std::string name);  // 空は元の名前に戻す
-    bool removePad(int id, int pitch, std::vector<int> rows);  // 音と名前も一緒に消して、残る並びにする
+    bool removePad(int id, int pitch, std::vector<int> rows);  // ノート・音・名前も一緒に消して、残る並びにする
     // ドラムを、まとまり(名前と音の高さ)ごとのトラックに分ける
     bool splitDrums(int id, const std::vector<std::pair<std::string, std::vector<int>>>& groups);
     bool renameTrack(int id, std::string name);  // 変わらなければ false。空は既定の名前に戻す
 
     // from 以上 to 未満で始まるノートを入れ替える(フォーカスした範囲の編集)。範囲外の指定は捨てる
+    // 弾いた音を足す。前からある音は残し、同じ高さで同じ頭の音は置き換える
+    bool addNotes(int trackId, const std::vector<Note>& notes);
     bool setNotes(int trackId, double from, double to, const std::vector<Note>& notes);
     bool setChannel(int id, double volume, double pan, bool mute, bool solo);  // 範囲外は丸める
     bool placeStrip(int id, int column, int row);

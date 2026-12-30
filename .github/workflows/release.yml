@@ -49,4 +49,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$DROPA_VERSION" "Dropa-$DROPA_VERSION-win64.zip" $(ls DropaStudio-*.msix 2>/dev/null) --target "$GITHUB_SHA" --title "$DROPA_TITLE" --generate-notes --prerelease=$PRERELEASE
+        run: gh release create "v$DROPA_VERSION" "Dropa-$DROPA_VERSION-win64.zip" $(ls DropaStudio-*.msix 2>/dev/null) --target "$GITHUB_SHA" --title "$DROPA_TITLE" --notes-file NOTES.md --prerelease=$PRERELEASE

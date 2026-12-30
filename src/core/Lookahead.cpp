@@ -15,12 +15,15 @@ namespace {
 
 constexpr double kTail = 30.0;      // 秒。離した後の余韻が残りうる長さの上限
 constexpr double kShortTail = 0.1;  // 秒。仮の音と、手で止めたシンバル
+constexpr double kPluginTail = 8.0;  // 秒。差し込み音源の余韻(残響まで)
+constexpr double kPreRoll = 1.0;     // 秒。差し込み音源を始め直した後、音を頼む前に空回しする長さ
 constexpr float kSilent = 1.0e-7f;
 constexpr int kFirstBars = 2;              // どのトラックも、先にこれだけ作る
 
 // その音が鳴り終える拍(長めに見積もる)
-double tailEnd(const PlayNote& n, double bpm) {
+double tailEnd(const PlayNote& n, double bpm, bool plugin) {
     const double perSecond = bpm / 60.0;
+    if (plugin && !n.sample) return n.end + kPluginTail * perSecond;
     if (n.sample) {
         const double channels = n.sample->channels == 2 ? 2.0 : 1.0;
         const double seconds = n.sample->data.size() / channels / n.sample->rate;
@@ -31,10 +34,10 @@ double tailEnd(const PlayNote& n, double bpm) {
 }
 
 // beat の時点で鳴っている音が全部入るように、どこから走らせればよいか
-double warmFrom(const std::vector<PlayNote>& notes, double beat, double bpm) {
+double warmFrom(const std::vector<PlayNote>& notes, double beat, double bpm, bool plugin) {
     double from = beat;
     for (auto note = notes.rbegin(); note != notes.rend(); ++note) {
-        if (note->start < from && tailEnd(*note, bpm) > from) from = note->start;
+        if (note->start < from && tailEnd(*note, bpm, plugin) > from) from = note->start;
     }
     return from;
 }
@@ -42,7 +45,7 @@ double warmFrom(const std::vector<PlayNote>& notes, double beat, double bpm) {
 bool same(const PlayNote& a, const PlayNote& b) {
     return a.start == b.start && a.end == b.end && a.pitch == b.pitch && a.sample == b.sample && a.stop == b.stop &&
            a.bass808 == b.bass808 && (!a.bass808 || a.knobs808 == b.knobs808) && a.velocity == b.velocity &&
-           a.pedal == b.pedal;
+           a.pedal == b.pedal && a.clip == b.clip;
 }
 
 // 変わった最初の拍。同じなら -1
@@ -58,11 +61,11 @@ double changedFrom(const std::vector<PlayNote>& before, const std::vector<PlayNo
 
 }  // namespace
 
-CachedTrack::CachedTrack(int track, double bpm, double rate, std::vector<PlayNote> notes)
+CachedTrack::CachedTrack(int track, double bpm, double rate, std::vector<PlayNote> notes, Reader reader)
     : track_(track), bpm_(bpm), rate_(rate), framesPerBar_(rate * 60.0 / bpm * Metronome::kBeatsPerBar),
-      notes_(std::move(notes)) {
+      notes_(std::move(notes)), reader_(std::move(reader)) {
     double end = 0.0;
-    for (const PlayNote& n : notes_) end = (std::max)(end, tailEnd(n, bpm));
+    for (const PlayNote& n : notes_) end = (std::max)(end, tailEnd(n, bpm, reader_.instrument != nullptr));
     const int count = static_cast<int>(std::ceil(end / Metronome::kBeatsPerBar));
     data_.resize(count);
     peaks_.resize(count);
@@ -132,6 +135,18 @@ void CachedTrack::put(int bar, Bar data) {
 
 namespace {
 
+// 差し込み音源は、設定を入れた後も裏で音色を読み込んでいる。無音を実時間で処理させながら待ってから作る
+void settle(const Reader& reader, const std::atomic<bool>& quit) {
+    std::array<float, kBlock> left{}, right{};
+    const auto now = [] {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+    while (!quit && now() < reader.readyAt) {
+        reader.instrument->process(nullptr, 0, left.data(), right.data(), kBlock);
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
+
 // 出来ていない小節を、fromBar から後ろ、次に先頭から、の順に作る。見るのは limit 小節まで
 void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& quit) {
     const double step = cache.bpm() / 60.0 / cache.rate();
@@ -159,9 +174,20 @@ void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& 
         const int bar = (fromBar + k) % bars;
         if (cache.has(bar)) continue;
         if (bar != next) {  // 飛んだ先: 鳴っている音が始まる所から走らせて、その分は捨てる
-            const double warm = warmFrom(cache.notes(), cache.barStart(bar) * step, cache.bpm());
+            const double warm = warmFrom(cache.notes(), cache.barStart(bar) * step, cache.bpm(),
+                                         cache.reader().instrument != nullptr);
             std::vector<PlayNote> notes = cache.notes();
+            std::shared_ptr<IInstrument> instrument = cache.reader().instrument;
+            renderer.swapInstrument(instrument);
             renderer.start(cache.rate());
+            if (cache.reader().instrument) {
+                settle(cache.reader(), quit);
+                // 始め直した直後は、出だしを消したり取りこぼしたりする音源があるので、空回ししてから
+                std::array<float, kBlock> idleLeft{}, idleRight{};
+                for (int i = static_cast<int>(kPreRoll * cache.rate() / kBlock); i > 0 && !quit; --i) {
+                    cache.reader().instrument->process(nullptr, 0, idleLeft.data(), idleRight.data(), kBlock);
+                }
+            }
             renderer.swapNotes(notes);
             renderer.seek(warm);
             frame = static_cast<long long>(warm / step);
@@ -205,19 +231,23 @@ void inParallel(const Work& work, const Job& job) {
 }  // namespace
 
 const Lookahead::Tracks& Lookahead::update(std::map<int, std::vector<PlayNote>> notes, double bpm, double rate,
-                                           double fromBeat) {
+                                           double fromBeat, const Readers& readers) {
     cancel();
     Tracks next;
     for (auto& [track, list] : notes) {
         const auto found = latest_.find(track);
         const CachedTrack* old = found == latest_.end() ? nullptr : found->second.get();
-        const bool alike = old && old->bpm() == bpm && old->rate() == rate;
+        const auto source = readers.find(track);
+        const Reader reader = source == readers.end() ? Reader{} : source->second;
+        const bool alike = old && old->bpm() == bpm && old->rate() == rate &&
+                           old->reader().instrument == reader.instrument && old->reader().stamp == reader.stamp;
         const double changed = alike ? changedFrom(old->notes(), list) : 0.0;
         if (alike && changed < 0.0) {  // 何も変わっていない
             next[track] = found->second;
             continue;
         }
-        auto cache = std::make_shared<CachedTrack>(track, bpm, rate, std::move(list));
+        auto cache = std::make_shared<CachedTrack>(track, bpm, rate, std::move(list), reader);
+        if (reader.instrument) cache->markSaved();  // 音源の中身は名前に出来ないので、ディスクには残さない
         if (alike) cache->reuse(*old, static_cast<int>(std::floor(changed / Metronome::kBeatsPerBar)));
         next[track] = std::move(cache);
     }

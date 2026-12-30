@@ -30,8 +30,22 @@ test("the focus moves by clicking outside, widens from its edge and pans with th
   const y = view.y + view.height / 2;
   await page.mouse.move(grid.x + 20, y);
   await page.mouse.down({ button: "middle" });
-  await page.mouse.move(grid.x + 20 + grid.width / 2 + 10, y, { steps: 2 });
+  // 1px 目から中身がついてきて、引き切る前に離せば戻る
+  const shift = () => page.evaluate(() => parseFloat($("roll").style.getPropertyValue("--pull") || "0"));
+  await page.mouse.move(grid.x + 21, y);
+  assert.ok((await shift()) > 0);
+  await page.mouse.move(grid.x + 80, y, { steps: 4 });
+  assert.ok((await shift()) > 20);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "/tmp/i39/pull.png" });
   await page.mouse.up({ button: "middle" });
-  assert.ok((await range())[0] < 12, String(await range()));
+  assert.deepEqual(await range(), [12, 20]);
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator("#roll.pulling").count(), 0);
+  await page.mouse.move(grid.x + 20, y);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(grid.x + 130, y, { steps: 6 });
+  await page.mouse.up({ button: "middle" });
+  assert.deepEqual(await range(), [8, 16]);
   assert.deepEqual(page.errors, []);
 });

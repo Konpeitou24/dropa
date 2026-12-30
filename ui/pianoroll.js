@@ -2,9 +2,10 @@
 
 // ピアノロール。太い線が小節、中くらいの線が拍、細い線が16分。
 //   空きを押して引く: 押した所からマウスの位置までのノートを置く(押すだけなら1マス)
-//   ノートをドラッグ: 移動 / 右端をドラッグ: 長さ / Ctrl+クリック: 選択に足す / Delete: 消す
+//   ノートをドラッグ: 移動 / 右端をドラッグ: 長さ / Ctrl+クリック: 選択に足す / Ctrl+ドラッグ: 区切りに合わせず自由に / Delete: 消す
 //   右ボタンの操作(メニューと範囲選択)は edit.js
-const kLowPitch = 0, kHighPitch = 127, kStep = 0.25;  // MIDI の全音域(C-1〜G9)
+const kLowPitch = 0, kHighPitch = 127, kStep = 0.25;
+const kFine = 1 / 32;  // 区切りに合わせない時の、いちばん短い長さ(拍)  // MIDI の全音域(C-1〜G9)
 let notes = [];     // 表示中の範囲で始まるノート [pitch, start(範囲の先頭から), length]
 let selection = new Set();  // 選んだノート(edit.js の keyOf)
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
@@ -68,7 +69,6 @@ function closeRoll(immediately = false) {
   closeMenu();
   shown = "";
   window.endFollow?.();
-  syncBassPanel(null);
   const panel = $("roll");
   const wasOpen = rollOpen();
   if (wasOpen && !immediately) {
@@ -88,9 +88,10 @@ function renderRoll() {
   if (!rollOpen() || holding) return;
   const track = rollTrack();
   if (!track) return closeRoll();
+  $("roll").classList.toggle("tuning", !!track.audio);
+  if (track.audio) { window.endFollow?.(); return renderTune(track); }  // 録った音は、音程を直す欄を出す
   const length = rollLength();
   buildRows(track);
-  syncBassPanel(track);
   const shifts = JSON.stringify(shiftList());
   if (shifts !== drawnShifts) { drawnShifts = shifts; selection.clear(); }  // 高さが変わると、選んだ音を指せなくなる
   const inRange = rollNotes(track).filter((n) => n[1] >= focus.from && n[1] < focus.to)
@@ -182,7 +183,8 @@ function placeNote(node, [pitch, start, length, mark, velocity], shift = 0) {
   if (velocity !== undefined) node.style.setProperty("--vel", velocity / 127);
   const shown = drumRoll && !mark ? kStep : length;
   node.style.left = `${(start / rollLength()) * 100}%`;
-  node.style.width = `${(Math.min(shown, rollLength() - start) / rollLength()) * 100}%`;
+  // となりの音とは、見た目だけ 2px 空ける(鳴る長さは変えない)
+  node.style.width = `calc(${(Math.min(shown, rollLength() - start) / rollLength()) * 100}% - 2px)`;
   node.style.setProperty("--row", rowOf(pitch) + shift);
   if (drumRoll) {  // 余韻の帯。幅は1マスの何倍かで持つ
     const steps = mark ? 0 : Math.min(ringBeats(pitch, start), rollLength() - start) / kStep - 1;
@@ -265,7 +267,7 @@ function onGridPointer(event) {
   const adding = event.ctrlKey || event.shiftKey;  // 押している間は、選んだ音を外さない
   if (!node && adding) return;
   const created = !node;
-  let index;
+  let index, toggled = null;  // toggled: Ctrl で押した時の、押す前の選択
   if (created) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
     const pitch = pitchOf(Math.min(rowCount() - 1, Math.max(0, Math.floor((event.clientY - box.y) / rowHeight))));
@@ -275,10 +277,11 @@ function onGridPointer(event) {
   } else {
     index = Number(node.dataset.index);
     const key = keyOf(notes[index]);
-    if (adding) {  // 選択に足す・外す
+    if (adding && !event.ctrlKey) {  // Shift: 選択に足す・外す
       if (!selection.delete(key)) selection.add(key);
       return renderNotes();
     }
+    if (event.ctrlKey) toggled = new Set(selection);  // 動かさずに離した時だけ、足す・外す
     if (!selection.has(key)) selection = new Set([key]);
   }
   renderNotes();
@@ -302,7 +305,10 @@ function onGridPointer(event) {
   const cutting = drumRoll && resizing;  // シンバルを止める位置を決めている
   let sideways = false;  // 横に動かすまでは、長さを変えない
   holding = true;
-  drag(grid, event, (dx, dy) => {
+  drag(grid, event, (dx, dy, at) => {
+    const free = at.ctrlKey;  // Ctrl を押している間は、区切りに合わせない
+    const stepped = (beats) => (free ? beats : Math.round(beats / snapStep) * snapStep);
+    const least = free ? kFine : snapStep;
     sideways ||= Math.abs(dx) > 3;
     if (cutting && !sideways) return;
     if (!ghosts[0].isConnected) {
@@ -313,28 +319,28 @@ function onGridPointer(event) {
     if (fromStart) {
       // 左端は、マウスに近い方の区切り(右へ行き過ぎても1マスは残る)
       const head = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
-      delta = within(Math.round(head / snapStep) * snapStep - start, -start, noteWidth - snapStep);
+      delta = within(stepped(head) - start, -start, noteWidth - least);
       along = head - start;
     } else if (resizing) {
       // 右端はマウスの位置。影は、マウスに近い方の区切りまで(左へ行き過ぎても1マスは残る)
       const end = (event.clientX + dx - grid.getBoundingClientRect().x) / beatWidth;
-      delta = within(Math.round(end / snapStep) * snapStep - start, snapStep, length - start) - noteWidth;
+      delta = within(stepped(end) - start, least, length - start) - noteWidth;
       along = end - start - noteWidth;
     } else {
       down = rows(Math.round(dy / rowHeight));
-      delta = beatsWithin(Math.round(dx / beatWidth / snapStep) * snapStep);
+      delta = beatsWithin(stepped(dx / beatWidth));
     }
     group.forEach((i, k) => {
       const [p, s, l] = origin[k];
       if (fromStart) {
         const end = s + l;
-        notes[i][1] = within(s + delta, 0, end - Math.min(snapStep, l));
+        notes[i][1] = within(s + delta, 0, end - Math.min(least, l));
         notes[i][2] = end - notes[i][1];
-        const shown = within(s + along, 0, end - Math.min(snapStep, l));
+        const shown = within(s + along, 0, end - Math.min(least, l));
         placeNote(nodes[k], [p, shown, end - shown]);
       } else if (resizing) {
-        notes[i][2] = within(l + delta, Math.min(snapStep, l), length - s);
-        let shown = within(l + along, Math.min(snapStep, l), length - s);
+        notes[i][2] = within(l + delta, Math.min(least, l), length - s);
+        let shown = within(l + along, Math.min(least, l), length - s);
         if (cutting) {  // 鳴り切る所まで引いたら、止める印を外す
           const full = notes[i][2] >= Math.min(ringBeats(p, s), length - s) - kStep / 2;
           notes[i][3] = full ? 0 : 1;
@@ -361,7 +367,12 @@ function onGridPointer(event) {
       placeNote(nodes[k], notes[i]);
       nodes[k].value = [...notes[i]];
     });
-    if (!moved && !created) {  // 動かさずに離したら、その音だけを選ぶ
+    if (!moved && toggled) {
+      const key = keyOf(notes[index]);
+      if (!toggled.delete(key)) toggled.add(key);
+      selection = toggled;
+      renderNotes();
+    } else if (!moved && !created) {  // 動かさずに離したら、その音だけを選ぶ
       selection = new Set([keyOf(notes[index])]);
       renderNotes();
     }
@@ -373,6 +384,7 @@ function onGridPointer(event) {
 // ピアノロール内の再生バー
 function moveRollHead(songBeat) {
   if (!rollOpen() || !focus) return;
+  if (window.tuning?.()) return tunePlayhead(songBeat);
   const at = songBeat === undefined ? -1 : (songBeat - focus.from) / rollLength();
   $("roll-head").hidden = !(at >= 0 && at < 1);
   $("roll-head").style.left = `${at * 100}%`;
@@ -404,7 +416,7 @@ function buildRows(track) {
   const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)]) : `keys:${shift}`;
   $("roll").classList.toggle("drum", drum);
   const bar = $("sound-bar");  // 言葉と音源の一覧が読み込まれてから作る
-  if (!bar.firstChild) bar.append(soundSwitch(track.id, true));
+  if (!bar.firstChild) bar.append(soundSwitch(track.id, false));
   showSound(bar.firstChild, track);
   if (signature === builtPads) return;
   builtPads = signature;

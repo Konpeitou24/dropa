@@ -35,7 +35,7 @@ let rebuildingTracks = false;
 // 既定の名前は、種類ごとに1つ目が「トラック」、2つ目から「トラック 1」「トラック 2」…
 const defaultName = (track) => {
   const after = (track.number || track.id) - 1;
-  return t(track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", after || "").trim();
+  return t(track.audio ? "track.audio" : track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", after || "").trim();
 };
 const trackName = (track) => track.name || track.plugin?.name || defaultName(track);
 
@@ -79,6 +79,7 @@ function nameLabel(track, name = track.name) {
 
 function createTrackElement(track) {
   const item = element("li", knownIds.has(track.id) ? "track" : "track new");
+  if (track.audio) item.classList.add("audio");
   const remove = element("button", "remove");
   remove.title = t("track.remove");
   remove.append(icon("cross"));
@@ -161,6 +162,7 @@ function renderTracks() {
       item.showVolume(track.volume);
       item.showMix(track);
       item.showSound(track);
+      item.classList.toggle("audio", !!track.audio);
       if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
         item.dataset.name = trackName(track);
         const label = nameLabel(track);
@@ -185,6 +187,7 @@ function renderTracks() {
   window.syncInspector?.();
   showFocus();
   window.drawTrackWaves?.();
+  window.drawTake?.();
   window.pruneRegion?.();
   window.showPeekButtons?.();
 }
@@ -195,6 +198,7 @@ function renderState(next) {
     selectedTrack = null;
     window.clearRegion?.();
     closeRoll(true);
+    bassPanel.open = false;
     window.closeSources?.();
     window.clearTrackWaves?.();
     for (const strip of strips.values()) { removePair(strip); strip.node.remove(); }
@@ -214,7 +218,7 @@ function renderState(next) {
   $("start").hidden = !!project;
   $("editor").hidden = !project;
   document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
-  if (!project) { window.drawWave?.(); window.closeSources?.(); return closeRoll(true); }
+  if (!project) { window.offerUpdate?.(); window.drawWave?.(); window.closeSources?.(); closeBassPanel(); return closeRoll(true); }
 
   $("title").textContent = project.name;
   $("title").title = project.path;
@@ -230,6 +234,7 @@ function renderState(next) {
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
   renderRoll();
+  syncBassPanel();
   renderMixer();
 }
 

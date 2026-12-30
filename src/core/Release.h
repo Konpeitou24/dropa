@@ -10,6 +10,7 @@ struct Release {
     std::string version;
     std::string url;     // 配布する zip
     std::string sha256;  // zip の内容の照合値(16進の小文字)
+    std::string notes;   // 公開ページの説明文(変更点)
 };
 
 // 利用者が選ぶ版の種類。版番号の印で分ける(0.1.0 = 安定版、-early.N = アーリーアクセス版、-develop.N = 開発者版)

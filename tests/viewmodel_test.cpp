@@ -18,6 +18,7 @@
 #include "fileops_test.h"
 #include "padmix_test.h"
 #include "loop_test.h"
+#include "record_test.h"
 namespace fs = std::filesystem;
 using nlohmann::json;
 namespace {
@@ -49,7 +50,7 @@ struct FakeSaver : dropa::IAutoSaver {
     void schedule() override { pending = true; }
     void cancel() override { pending = false; }
 };
-struct FakeAudio : dropa::IAudioEngine {
+struct FakeAudio : FakeInput {
     bool playing = false;
     double bpm = 0;
     bool broken = false;  // 外部の部品が例外を投げる状況
@@ -74,7 +75,6 @@ struct FakeAudio : dropa::IAudioEngine {
 };
 
 int failures = 0;
-
 void check(bool ok, const char* what) {
     if (!ok) {
         std::printf("NG: %s\n", what);
@@ -120,7 +120,6 @@ int main() {
     const fs::path root = fs::temp_directory_path() / "dropa_test";
     fs::remove_all(root);
     fs::create_directories(root / "songs");
-
     dropa::ProjectStore store(root / "work");
     FakeView view;
     FakeSaver saver;
@@ -130,7 +129,7 @@ int main() {
     viewModel.handle(command({{"type", "ready"}}));
     check(view.state.is_null(), "no project at start");
 
-    testFileOps(root / "files", check), testPadMix(check), testLoop(check);
+    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check);
     viewModel.handle(command({{"type", "newFolder"}, {"name", "日本語 フォルダ"}}));
     const fs::path folder = root / "songs" / dropa::fromUtf8("日本語 フォルダ");
     check(fs::is_directory(folder), "new folder");
@@ -145,7 +144,7 @@ int main() {
         check(!store.inspect(root / "songs" / "none.dropa"), "inspect missing file");
         viewModel.handle(command({{"type", "inspect"}, {"path", dropa::toUtf8(file)}}));
     }
-
+    testRecordCommands(viewModel, audio, view, check);
     viewModel.handle(command({{"type", "togglePlay"}}));
     check(audio.playing && audio.bpm == 150.0, "play with project bpm");
     viewModel.handle(command({{"type", "togglePlay"}}));
@@ -436,10 +435,10 @@ int main() {
         {
             dropa::Project kit;
             const int id = kit.addInstrumentTrack().id;
-            kit.setDrum(id, true);
-            kit.setRows(id, {36, 84});
+            kit.setDrum(id, true), kit.setRows(id, {36, 84});
             check(kit.renamePad(id, 84, "hit") && kit.tracks()[0].padNames.at(84) == "hit", "a drum row can be named");
-            check(kit.removePad(id, 84, {36}) && kit.tracks()[0].padNames.empty() && kit.tracks()[0].rows == std::vector<int>({36}), "removing a row forgets its name");
+            kit.setNotes(id, 0, 4, {{84, 1, 0.25}});
+            check(kit.removePad(id, 84, {36}) && kit.tracks()[0].notes.empty() && kit.tracks()[0].padNames.empty() && kit.tracks()[0].rows == std::vector<int>({36}), "removing a row forgets its name and notes");
         }
         {
             dropa::Project kit;

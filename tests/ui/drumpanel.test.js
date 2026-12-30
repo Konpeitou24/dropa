@@ -8,15 +8,16 @@ let app;
 test.before(async () => { app = await start(); });
 test.after(async () => { await app.stop(); });
 
-test("the drum sampler has its own window: the card and the roll button open it, pads play", async () => {
+test("the drum sampler has its own window: it opens without the MIDI editor, pads play", async () => {
   const page = await app.open({ width: 1280, height: 720 });
   await page.evaluate(() => { project.tracks[1].drum = true; renderTracks(); });
-  await page.locator(".track").nth(1).locator(".sound-switch button").click();
+  await page.locator(".track").nth(1).locator(".sound-switch button[data-sound]").click();
   await page.evaluate(() => { window.sent.length = 0; });
   await page.locator("#sources .card-open").click();
   const sent = () => page.evaluate(() => window.sent.join("\n"));
   assert.match(await sent(), /panel show \{"type":"state","kind":"drum"/);
-  assert.equal(await page.locator("#instrument-ui").isVisible(), true);
+  assert.ok(await page.locator("#roll").isHidden(), "the MIDI editor stays closed");
+  assert.equal(await page.locator('.track .sound-open[aria-pressed="true"]').count(), 1);
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "hit", id: project.tracks[1].id, pitch: 36 }); });
   await page.waitForFunction(() => window.sent.some((m) => m.includes('"audition"')));
   // つまみを回した後の試し鳴らしは、PREVIEW を押すまでは鳴らない
@@ -27,6 +28,14 @@ test("the drum sampler has its own window: the card and the roll button open it,
   await page.evaluate(() => window.deliver({ type: "panel", action: "monitor", id: project.tracks[1].id }));
   await turned();
   await page.waitForFunction(() => window.sent.some((m) => m.includes('"audition"')));
+  // 編集欄が閉じたままでも段を足せる。編集欄を開いて閉じても画面は残り、開くボタンは行にだけある
+  await page.evaluate(() => window.deliver({ type: "panel", action: "add", id: project.tracks[1].id }));
+  await page.waitForFunction(() => window.sent.some((m) => m.includes('"setRows"')));
+  await page.evaluate(() => { window.sent.length = 0; setFocus(project.tracks[1].id, 0, 8); openRoll(); });
+  assert.equal(await page.locator("#roll-bar .sound-switch button").count(), 1);
+  assert.equal(await page.locator("#roll-bar .sound-open").count(), 0);
+  await page.evaluate(() => closeRoll());
+  assert.doesNotMatch(await sent(), /panel hide/);
   await page.evaluate(() => window.deliver({ type: "panel", action: "close", id: project.tracks[1].id }));
   await page.waitForFunction(() => window.sent.includes("panel hide"));
   assert.deepEqual(page.errors, []);
@@ -143,6 +152,31 @@ test("each pad has its own volume bar and pan knob, without opening anything", a
   await kick.locator(".pad-pan").dblclick();
   assert.match(await sent(), /"action":"padMix"[^\n]*"pan":0,"commit":true/);
   await panel.screenshot({ path: "/tmp/padmix.png" });
+  assert.deepEqual(panel.errors, []);
+});
+
+test("the drum window deletes and renames a pad", async () => {
+  const panel = await app.open({ width: 840, height: 655 }, "panel.html");
+  const pads = [{ pitch: 36, key: "kick", name: "Kick", notes: 3 }, { pitch: 38, key: "snare", name: "Snare", notes: 0 }];
+  await panel.evaluate((d) => window.deliver(d), { type: "state", kind: "drum", id: 2, volume: 0.89, bpm: 120, preset: { number: 1, name: "BASIC" }, pads, midi: { list: [], selected: "" }, text: { add: "add", none: "-", close: "x" } });
+  await panel.evaluate(() => { window.sent.length = 0; });
+  const sent = () => panel.evaluate(() => window.sent.join("\n"));
+  const del = panel.locator(".drum-del button");
+  await panel.locator('.drum-pad[data-pitch="38"]').click();
+  await del.click();
+  assert.match(await sent(), /"action":"remove","id":2,"pitch":38/);
+  await panel.locator('.drum-pad[data-pitch="36"]').click();
+  await del.click();
+  assert.doesNotMatch(await sent(), /"action":"remove","id":2,"pitch":36/);
+  await panel.screenshot({ path: "/tmp/i39/del.png" });
+  await del.click();
+  assert.match(await sent(), /"action":"remove","id":2,"pitch":36/);
+  await panel.locator('.drum-pad[data-pitch="38"] > span:not([role])').dblclick();
+  await panel.keyboard.type("Rim");
+  await panel.screenshot({ path: "/tmp/i39/ren.png" });
+  await panel.keyboard.press("Enter");
+  assert.match(await sent(), /"action":"rename","id":2,"pitch":38,"name":"Rim"/);
+  assert.doesNotMatch(await sent(), /"type":"panel","action":"key"/);
   assert.deepEqual(panel.errors, []);
 });
 

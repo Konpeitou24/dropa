@@ -1,11 +1,14 @@
 /* 自動アップデート: タイトルバーのボタンと、設定の「更新」 */
-#update { align-self: center; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
-  background: var(--accent); color: #fff; animation: update-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+/* 窓ボタンと同じ高さと線で並べる。色だけで「新しい版がある」と分かるようにする */
+#update { display: flex; align-items: center; justify-content: center; width: 2.8rem; color: var(--accent); }
 #update[hidden] { display: none; }
-#update svg { width: 1.1rem; height: 1.1rem; stroke: currentColor; stroke-width: 2.2; }
-#update:hover svg { transform: translateY(1px); }
-@keyframes update-pop { from { transform: scale(0); } }
-
+#update:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#update svg { width: 1.15rem; height: 1.15rem; stroke-width: 1.9; overflow: visible; }
+/* 出た時に矢印が2回すとんと落ちる。かざすと、その間くり返す */
+#update .arrow { animation: update-drop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 2; }
+#update:hover .arrow { animation: update-fall 0.8s var(--ease) infinite; }
+@keyframes update-drop { from { transform: translateY(-5px); opacity: 0; } }
+@keyframes update-fall { 0% { transform: translateY(-4px); opacity: 0; } 35%, 75% { transform: none; opacity: 1; } 100% { transform: translateY(2px); opacity: 0; } }
 .update-version { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6rem; font-variant-numeric: tabular-nums; }
 .update-version output { font-size: 1.4rem; font-weight: 700; }
 #update-next { color: var(--accent); }

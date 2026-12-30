@@ -28,6 +28,7 @@ public:
 
     std::shared_ptr<IInstrument> load(const PluginRef& plugin) override;
     std::pair<std::string, std::string> state(IInstrument& instrument) override;
+    void restore(IInstrument& instrument, const std::string& component, const std::string& controller) override;
     bool openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) override;
     void closeEditor(IInstrument& instrument) override;
     void setOnEdit(std::function<void()> edited) override { edited_ = std::move(edited); }
