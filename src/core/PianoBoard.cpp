@@ -59,11 +59,14 @@ double PianoBoard::mobility(const Point& at, double hz) const {
 }
 
 // 広い壁にはめた板の遠くの音(レイリー積分)。モードごとの打ち消し合いがここから出る。
-// 重みはそのモードの共振の高さで計算する。壁の無いピアノでの回り込みは入っていない。
+// 重みはそのモードの共振の高さで計算する。
 void PianoBoard::listen(const Direction& left, const Direction& right) {
     const auto weight = [](const Mode& mode, const Direction& d) {
         const double k = mode.omega / kSound * std::sin(d.theta);
-        return edge(mode.m, k * std::cos(d.phi) * kWidth) * edge(mode.n, k * std::sin(d.phi) * kHeight);
+        // 壁が無いと低い音は表と裏で打ち消し合う。同じ面積の円板の低音の理論(壁なし ÷ 壁あり = 4ka/3π)。
+        const double x = 4 * mode.omega / kSound * std::sqrt(kWidth * kHeight / kPi) / (3 * kPi);
+        const double open = x / std::sqrt(1 + x * x);
+        return open * edge(mode.m, k * std::cos(d.phi) * kWidth) * edge(mode.n, k * std::sin(d.phi) * kHeight);
     };
     for (Mode& m : modes_) {
         const auto l = weight(m, left), r = weight(m, right);
