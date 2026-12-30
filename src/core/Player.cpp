@@ -19,6 +19,9 @@ void raise(std::atomic<float>& peak, float value) {
 void Player::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
     metronome_.start(sampleRate, from);
+    count_.start(sampleRate);
+    countLeft_ = countNext_;
+    countNext_ = 0;
     // 出力の速さが変わったら、先読みした音は作り直す
     std::map<int, std::vector<PlayNote>> stale;
     for (const auto& [id, cache] : lookahead_.latest()) {
@@ -468,6 +471,18 @@ void Player::render(float* interleaved, int frames, int channels) {
         fresh_ = false;
         started_ = true;
         stalled_ = 0;
+        if (const double left = countLeft_.load(); left > 0.0) {  // 数えている間は、クリックだけ
+            count_.setBpm(metronome_.bpm());
+            const double step = metronome_.bpm() / 60.0 / sampleRate_;
+            const int n = std::min(frames, std::max(1, static_cast<int>(std::ceil(left / step - 1e-6))));
+            for (int i = 0; i < n; ++i) {
+                const float click = count_.nextSample();
+                for (int c = 0; c < channels; ++c) *interleaved++ = c < 2 ? click : 0.0f;
+            }
+            countLeft_ = left - n * step > 1e-6 ? left - n * step : 0.0;
+            frames -= n;
+            continue;
+        }
         for (int i = 0; i < count; ++i) {
             positions[i] = metronome_.position();
             mixLeft[i] = mixRight[i] = 0.0f;

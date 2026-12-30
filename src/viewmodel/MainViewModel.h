@@ -162,6 +162,7 @@ private:
     double loopFrom_ = 0.0, loopTo_ = 0.0;  // 録音中は繰り返しを止めるので、覚えておく
     long long sentBeat_ = -1;
     int sentLoading_ = -1;
+    int sentCount_ = 0;  // 数えの残り
     std::vector<Place> places_;
     std::vector<std::filesystem::path> pluginFolders_;  // VST3 の標準の置き場所
     std::filesystem::path folder_;  // 作成画面で表示中のフォルダ

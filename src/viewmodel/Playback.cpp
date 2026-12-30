@@ -153,13 +153,15 @@ void MainViewModel::tick() {
         }
         publishRecording();
     }
-    if (audio_.beat() != sentBeat_ || audio_.loading() != sentLoading_) publishTransport();  // 変わった時だけ送る
+    if (audio_.beat() != sentBeat_ || audio_.loading() != sentLoading_ ||
+        static_cast<int>(std::ceil(audio_.countRemaining())) != sentCount_) publishTransport();  // 変わった時だけ送る
 }
 
 void MainViewModel::publishTransport() {
     sentBeat_ = playing_ ? audio_.beat() : static_cast<long long>(startBeat_);
     sentLoading_ = playing_ ? audio_.loading() : -1;
-    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"loading", sentLoading_}, {"metronome", metronome_}, {"beat", sentBeat_}}.dump());
+    sentCount_ = playing_ ? static_cast<int>(std::ceil(audio_.countRemaining())) : 0;
+    view_.send(json{{"type", "transport"}, {"playing", playing_}, {"loading", sentLoading_}, {"metronome", metronome_}, {"beat", sentBeat_}, {"count", sentCount_}}.dump());
 }
 
 // 打ち込み中の試し聞き。再生と同じ音源・同じ音量で鳴らす(ミュートとソロは効かせない)

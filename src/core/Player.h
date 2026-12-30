@@ -48,6 +48,9 @@ public:
     const Metronome& metronome() const { return metronome_; }
 
     void start(double sampleRate, double from = 0.0);
+    // 次の start の後、曲を進めずにクリックだけを beats 拍鳴らしてから始める
+    void countIn(int beats) { countNext_ = beats; }
+    double countRemaining() const { return countLeft_.load(); }  // 残りの拍。数えていなければ 0
     void setBpm(double bpm);        // 画面側のスレッドから
     // from〜to 拍を繰り返す。to が from 以下なら繰り返さない。画面側のスレッドから、再生中でもよい
     void setLoop(double from, double to) {
@@ -115,6 +118,9 @@ private:
     void meterChannels(int frames);
 
     Metronome metronome_;
+    Metronome count_;  // 録音の前の数え。曲の位置は進めない
+    int countNext_ = 0;  // 画面側
+    std::atomic<double> countLeft_{0.0};
 
     // 先読み。cache の持ち主は kept_ で、音声スレッドは解放しない
     static constexpr int kLeadBars = 2;                    // 鳴らし始める前にそろえる小節

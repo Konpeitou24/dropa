@@ -24,3 +24,14 @@
 }
 .track.audio .track-wave { color: var(--tc, var(--accent)); }
 .track.audio .peek { display: none; }
+
+/* 録音の前の数え。録音ボタンの下に重ねて出すので、並びはずれない */
+#count-dots { position: relative; width: 0; align-self: stretch; margin: 0; }
+#count-dots[hidden] { display: none; }
+#count-dots i { position: absolute; bottom: 0.1rem; width: 0.32rem; height: 0.32rem; border-radius: 50%; background: color-mix(in srgb, var(--text) 25%, transparent); right: calc(var(--at) * 0.48rem + 0.3rem); }
+#count-dots i:nth-child(1) { --at: 3; }
+#count-dots i:nth-child(2) { --at: 2; }
+#count-dots i:nth-child(3) { --at: 1; }
+#count-dots i:nth-child(4) { --at: 0; }
+#count-dots i.on { background: #e5484d; box-shadow: 0 0 0.3rem #e5484d; animation: count-pop 0.16s ease-out; }
+@keyframes count-pop { from { scale: 1.9; } }

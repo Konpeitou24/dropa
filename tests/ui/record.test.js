@@ -16,7 +16,12 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     const page = await app.open({ width, height });
     await page.evaluate(() => { window.sent.length = 0; });
     await page.keyboard.press("r");
-    assert.match(await sent(page), /"toggleRecord"/);
+    assert.match(await sent(page), /"toggleRecord","id":\d+,"count":4/);
+    // 数えの間は、点が拍ごとに灯る
+    const dots = (count) => page.evaluate((c) => { renderTransport({ ...transport, playing: c > 0, count: c }); return [document.getElementById("count-dots").hidden, document.querySelectorAll("#count-dots i.on").length]; }, count);
+    assert.deepEqual(await dots(3), [false, 2]);
+    await page.screenshot({ path: `/tmp/i39/count-${width}.png` });
+    assert.deepEqual(await dots(0), [true, 0]);
     await page.locator("#record").click();
 
     await page.evaluate(() => {

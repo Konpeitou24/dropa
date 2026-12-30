@@ -1,5 +1,6 @@
 #pragma once
 // 録音: 位置そろえ、重なりの削り方、途中からの再生、保存、命令
+#include "../src/core/Player.h"
 #include "../src/core/ProjectStore.h"
 #include "../src/core/Recorder.h"
 #include "../src/core/SampleFormat.h"
@@ -17,6 +18,11 @@ struct FakeInput : dropa::IAudioEngine {
         return {2.0, 100, 1, std::vector<float>(100, 0.5f)};
     }
     bool recording() const override { return taping; }
+    int counted = 0, asked = 0;
+    void countIn(int beats) override {
+        counted = beats;
+        asked = beats ? beats : asked;
+    }
 };
 
 // 命令から: 録音を始めて止めると、オーディオトラックに置かれる
@@ -55,6 +61,31 @@ void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check&
     record(keys);
     check(view.state["tracks"].back()["notes"].size() == 2, "playing is recorded as notes");
     viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", keys}}.dump());
+
+    // 止まっている所から録る時だけ数える
+    viewModel.handle(R"({"type":"addAudioTrack"})");
+    const int counted = view.state["tracks"].back()["id"];
+    viewModel.handle(nlohmann::json{{"type", "toggleRecord"}, {"id", counted}, {"count", 4}}.dump());
+    check(audio.asked == 4 && audio.counted == 0 && audio.playing, "recording from a stop counts in");
+    viewModel.handle(R"({"type":"togglePlay"})");
+    viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", counted}}.dump());
+}
+
+// 数えの間は、クリックだけが鳴って曲は進まない
+template <class Check>
+void testCountIn(const Check& check) {
+    dropa::Player player;
+    player.setBpm(120);
+    player.countIn(4);
+    player.start(48000, 8.0);
+    std::vector<float> out(48000 * 2);
+    player.render(out.data(), 48000, 2);
+    float loudest = 0.0f;
+    for (float v : out) loudest = (std::max)(loudest, std::abs(v));
+    check(loudest > 0.2f && player.metronome().position() == 8.0 && std::abs(player.countRemaining() - 2.0) < 0.01, "count-in clicks, the song waits");
+    player.render(out.data(), 48000, 2);
+    player.render(out.data(), 24000, 2);
+    check(player.countRemaining() == 0.0 && std::abs(player.metronome().position() - 9.0) < 0.001, "then the song starts");
 }
 
 // 音程: 少し低めの声を測って、寄せて、ならす。元の音は残る

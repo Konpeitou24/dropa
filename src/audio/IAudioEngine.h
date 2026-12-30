@@ -41,6 +41,8 @@ public:
     virtual AudioStatus setAudio(const AudioConfig&, bool /*probe*/) { return {}; }
     virtual AudioStatus audioDevices(const std::string& /*mode*/) { return {}; }  // 開かずに機器の名前だけ
     virtual void openAudioPanel() {}  // 機器の設定画面
+    virtual void countIn(int) {}                      // 次の play は、この拍数を数えてから曲を始める
+    virtual double countRemaining() const { return 0.0; }  // 残りの拍
     virtual bool startRecording() { return false; }  // 再生中に呼ぶ。入力を開けなければ false
     virtual Take stopRecording() { return {}; }
     virtual bool recording() const { return false; }  // false は、入力が切れた

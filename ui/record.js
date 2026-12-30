@@ -4,6 +4,7 @@
 // 録った音は、トラックのレーンに箱で置く(中の波形は、先読みした音と同じ仕組みで出る)。
 // 録っている間は、届いた分だけ赤い箱が伸びる
 const kPeaksPerSecond = 20;  // C++ と同じ
+const kCountIn = 4;  // 録音の前に数える拍
 let take = null;  // { track, start, peaks } か、鍵盤なら { track, start, midi, now, notes }
 
 // 録った音の箱: 押すと選んで Delete で消せる。乗せると × も出る
@@ -59,7 +60,7 @@ function startOrStopRecord() {
   const id = selectedTrack ?? project.tracks[0]?.id;
   if (!id) return;
   if (!take && selectedTrack === null) selectTrack(id);
-  send({ type: "toggleRecord", id });
+  send({ type: "toggleRecord", id, count: kCountIn });
 }
 
 function receiveRecording({ on, midi, track, start, now, notes, peaks }) {

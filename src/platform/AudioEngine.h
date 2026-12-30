@@ -48,6 +48,8 @@ public:
     void setMonitoring(bool on) override;
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
     long long beat() const override { return player_.metronome().beat(); }
+    void countIn(int beats) override { player_.countIn(beats); }
+    double countRemaining() const override { return playing_ ? player_.countRemaining() : 0.0; }
     double position() const override {  // 出力の遅れの分だけ戻す
         const double late = status_.latencyMs * player_.metronome().bpm() / 60000.0;
         return (std::max)(0.0, player_.metronome().now() - late);  // windows.h の max を避ける

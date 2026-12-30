@@ -82,7 +82,13 @@ void MainViewModel::toggleRecord(const json& r) {
     if (!target) return;
     const bool sound = target->audio;
     const bool wasPlaying = playing_;
-    if (!playing_) togglePlay();
+    // 止まっている時は数えてから始める。再生中なら、そのまま録り始める
+    const int count = wasPlaying ? 0 : std::clamp(r.value("count", 0), 0, 16);
+    if (!playing_) {
+        audio_.countIn(count);
+        togglePlay();
+        audio_.countIn(0);
+    }
     if (!playing_) return;
     audio_.setLoop(0.0, 0.0);
     if (sound && !audio_.startRecording()) {
@@ -92,7 +98,7 @@ void MainViewModel::toggleRecord(const json& r) {
     }
     recordTrack_ = picked;
     midiTake_ = !sound;
-    takeStart_ = audio_.position();
+    takeStart_ = count ? startBeat_ : audio_.position();
     played_.clear();
     held_.clear();
     publishRecording();
@@ -100,9 +106,11 @@ void MainViewModel::toggleRecord(const json& r) {
 
 void MainViewModel::midiNote(const json& r) {
     if (!recordTrack_ || !midiTake_) return;
+    // 数えている間の音は録らない。頭の直前に弾いた分は、頭に置く
+    if (r.value("on", false) && audio_.countRemaining() > 0.25) return;
     const int pitch = std::clamp(r.at("pitch").get<int>(), 0, 127);
     finishNote(pitch);  // 離したことが届かないまま、もう一度押された時も
-    if (r.value("on", false)) held_.push_back({pitch, audio_.position(), 0.0, 0, std::clamp(r.value("velocity", 100), 1, 127)});
+    if (r.value("on", false)) held_.push_back({pitch, (std::max)(takeStart_, audio_.position()), 0.0, 0, std::clamp(r.value("velocity", 100), 1, 127)});
     publishRecording();
 }
 
