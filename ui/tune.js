@@ -8,7 +8,7 @@ const chosen = new Set();  // 選んだ塊 "トラック:番号:塊"
 let tuneView = null;       // 描いた塊の場所と、縦の範囲
 let tuneDrag = null;
 // 見ている場所と大きさ。フォーカスが変わると、その範囲へ戻る
-let tuneFrom = 0, tuneLift = 0, tuneHome = "", tuneHead, tuneFollowed = false;
+let tuneFrom = 0, tuneLift = 0, tuneHome = "", tuneHead, tuneFollowed = false, tuneSeeking = false;
 let tuneZoomX = load("tuneZoomX", 1), tuneZoomY = load("tuneZoomY", 1);
 const kTuneBeats = 16, kTuneRange = 24, kTuneRow = 20;  // 初めは4小節と2オクターブ。段は高くしすぎない
 const tuneSpan = () => Math.max(focus.to - focus.from, kTuneBeats) / tuneZoomX;
@@ -46,6 +46,8 @@ function renderTune(track) {
     tuneFrom = homeFrom();
     tuneLift = 0;
   }
+  // 開いた直後は、再生の知らせがまだ来ないので、今の位置を線にする
+  if (!transport.playing) tuneHead = transport.beat;
   askPitch(track);
   drawTune();
 }
@@ -64,7 +66,7 @@ function receivePitch(data) {
   if (tuning()) drawTune();
 }
 
-const tuning = () => rollOpen() && !!rollTrack()?.audio;
+function tuning() { return rollOpen() && !!rollTrack()?.audio; }
 
 // 今見えている塊
 function shownNotes() {
@@ -227,15 +229,22 @@ function panTune(beats, rows = 0) {
 }
 
 // 再生位置の線は、止まっていても出す。再生中に画面の端まで来たら曲の方を送り、止めたら元の場所へ戻る
+// 追いかけるのは線が動いた時だけ。自分で別の場所へ送った画面は、引き戻さない
 function tunePlayhead(beat) {
+  const last = tuneHead, span = tuneSpan();
   tuneHead = beat;
   if (!transport.playing && tuneFollowed) {
     tuneFollowed = false;
-    return panTune(homeFrom(), tuneLift);
+    const home = homeFrom();  // 線が見えなくなる時は、戻らずにその場に残る
+    return beat >= home && beat <= home + span ? panTune(home, tuneLift) : drawTune();
   }
-  if (transport.playing && !tuneDrag && (beat < tuneFrom || beat > tuneFrom + tuneSpan() * 0.9)) {
-    tuneFollowed = true;
-    return panTune(beat - tuneSpan() * 0.1, tuneLift);
+  if (last !== undefined && beat !== last && !tuneDrag && !tuneSeeking) {
+    const seen = last >= tuneFrom && last <= tuneFrom + span, jumped = Math.abs(beat - last) > 1;
+    const out = beat < tuneFrom || beat > tuneFrom + span * (transport.playing ? 0.9 : 1);
+    if (out && (!transport.playing || seen || jumped)) {
+      tuneFollowed ||= transport.playing;
+      return panTune(beat - span * 0.1, tuneLift);
+    }
   }
   drawTune();
 }
@@ -324,10 +333,15 @@ for (const name of ["correct", "flat"]) {
 }
 $("tune-view").addEventListener("pointerdown", pressTune);
 $("tune").addEventListener("wheel", wheelTune, { passive: false });
+// 拍に吸い付いた結果が、見えている範囲の外へ出ないようにする
 seekOnPress($("tune-ruler"), (x) => {
   const box = $("tune-ruler").getBoundingClientRect();
-  return tuneFrom + Math.min(1, Math.max(0, (x - box.x) / box.width)) * tuneSpan();
+  const beat = tuneFrom + ((x - box.x) / box.width) * tuneSpan();
+  return Math.min(Math.floor(tuneFrom + tuneSpan()), Math.max(Math.ceil(tuneFrom), beat));
 });
+// 帯を押している間は、画面を動かさない(指の下がずれてしまう)
+$("tune-ruler").addEventListener("pointerdown", () => { tuneSeeking = true; });
+for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => { tuneSeeking = false; });
 $("tune-view").addEventListener("pointermove", moveTune);
 $("tune-view").addEventListener("pointerup", releaseTune);
 $("tune-view").addEventListener("pointercancel", releaseTune);

@@ -29,6 +29,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     await tell(page, { type: "pitch", id: 3, index: 0, sample: "r1", hop: 0.01, pitch, notes: [note(0, 180, 57.4), note(200, 400, 61.6)] });
     assert.ok(await page.locator("#tune-view").isVisible());
     assert.ok(await page.locator("#grid").isHidden());
+    assert.equal(await page.evaluate(() => tuneHead), 0, "線は開いた直後から出る");
 
     // 選ばなければ、フォーカスしている小節の全部に効く(2小節目の音は変えない)
     await clear(page);
@@ -75,6 +76,25 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     const at = await view();
     await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + ruler.height / 2);
     assert.equal(JSON.parse(await sent(page)).beat, Math.round(at.from + at.span / 2));
+
+    // 端を押しても、見えている範囲の拍になる
+    await clear(page);
+    const edge = await view();
+    await page.mouse.click(ruler.x + 1, ruler.y + ruler.height / 2);
+    assert.equal(JSON.parse(await sent(page)).beat, Math.ceil(edge.from));
+
+    // 外から位置が飛んだら見せに行き、自分で送った画面は引き戻さない
+    const seek = (beat, playing = false) => page.evaluate(([b, p]) => renderTransport({ ...transport, beat: b, playing: p }), [beat, playing]);
+    const shows = async (beat) => { const v = await view(); return beat >= v.from && beat <= v.from + v.span; };
+    await seek(64);
+    assert.ok(await shows(64), "飛んだ先が見える " + await page.evaluate(() => JSON.stringify({ tuneFrom, span: tuneSpan(), tuneHead, tuneSeeking, drag: !!tuneDrag, beat: transport.beat, open: tuning() })));
+    await page.evaluate(() => panTune(0));
+    await seek(64);
+    assert.equal((await view()).from, 0);
+    await page.evaluate(() => { transport.beat = 64; renderTransport({ ...transport, playing: true }); panTune(0); });
+    await seek(65, true);
+    assert.equal((await view()).from, 0, "再生中に送った画面は残る");
+    await seek(65);
 
     // 打ち込みのトラックに移れば、鍵盤に戻る
     await page.locator('.track[data-id="2"] .lane .area').click({ position: { x: 5, y: 6 } });
