@@ -16,3 +16,9 @@
 #tune-tools input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--tc, var(--accent)) var(--filled, 0%), color-mix(in srgb, var(--text) 18%, transparent) 0); }
 #tune-tools input::-webkit-slider-thumb { appearance: none; width: 6px; height: 1rem; margin-top: calc(2px - 0.5rem); border-radius: 2px; background: var(--text); }
 #tune-tools input:disabled { opacity: 0.4; cursor: default; }
+/* 広い画面では1段に並べて、入りきらない分はつまみの長さを縮める */
+@media (min-width: 64rem) {
+  #roll.tuning #tune-tools { flex-wrap: nowrap; }
+  #tune-tools label { flex: 0 1 auto; min-width: 0; }
+  #tune-tools input { flex: 0 1 auto; min-width: 2.5rem; }
+}
