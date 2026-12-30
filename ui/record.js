@@ -25,7 +25,7 @@ function removeClip({ track, index }) {
 
 function clipBox() {
   const box = element("i", "clip");
-  const remove = iconButton("clip-remove", "trash", "clip.delete", () => removeClip(clipOf(box)));
+  const remove = iconButton("clip-remove", "cross", "clip.delete", () => removeClip(clipOf(box)));
   remove.type = "button";
   box.append(remove);
   box.addEventListener("pointerdown", (event) => {

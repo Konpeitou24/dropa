@@ -89,7 +89,7 @@ function renderRoll() {
   const track = rollTrack();
   if (!track) return closeRoll();
   $("roll").classList.toggle("tuning", !!track.audio);
-  if (track.audio) return renderTune(track);  // 録った音は、音程を直す欄を出す
+  if (track.audio) { window.endFollow?.(); return renderTune(track); }  // 録った音は、音程を直す欄を出す
   const length = rollLength();
   buildRows(track);
   const shifts = JSON.stringify(shiftList());
@@ -384,6 +384,7 @@ function onGridPointer(event) {
 // ピアノロール内の再生バー
 function moveRollHead(songBeat) {
   if (!rollOpen() || !focus) return;
+  if (window.tuning?.()) return tunePlayhead(songBeat);
   const at = songBeat === undefined ? -1 : (songBeat - focus.from) / rollLength();
   $("roll-head").hidden = !(at >= 0 && at < 1);
   $("roll-head").style.left = `${at * 100}%`;

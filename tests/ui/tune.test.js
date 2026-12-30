@@ -53,6 +53,22 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     assert.ok(bar <= 0, `bar overflows ${bar}`);
     await page.screenshot({ path: `/tmp/i39/tune-${width}.png` });
 
+    // 初めは4小節ぶん。中ボタンとホイールで動かせて、拡大もできる
+    const view = () => page.evaluate(() => ({ from: tuneFrom, span: tuneSpan(), row: tuneView.row }));
+    const first0 = await view();
+    assert.ok(first0.span === 16 && first0.row <= 24, JSON.stringify(first0));
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2, { steps: 3 });
+    await page.mouse.up({ button: "middle" });
+    assert.ok((await view()).from > first0.from, "middle drag pans");
+    const panned = await view();
+    await page.keyboard.down("Shift");
+    await page.mouse.wheel(0, 200);
+    await page.keyboard.up("Shift");
+    await page.waitForTimeout(100);
+    assert.ok((await view()).from > panned.from, "Shift+wheel pans");
+
     // 打ち込みのトラックに移れば、鍵盤に戻る
     await page.locator('.track[data-id="2"] .lane .area').click({ position: { x: 5, y: 6 } });
     await page.waitForTimeout(400);

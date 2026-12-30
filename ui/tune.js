@@ -7,6 +7,12 @@ const asked = new Set();
 const chosen = new Set();  // 選んだ塊 "トラック:番号:塊"
 let tuneView = null;       // 描いた塊の場所と、縦の範囲
 let tuneDrag = null;
+// 見ている場所と大きさ。フォーカスが変わると、その範囲へ戻る
+let tuneFrom = 0, tuneLift = 0, tuneHome = "", tuneHead;
+let tuneZoomX = load("tuneZoomX", 1), tuneZoomY = load("tuneZoomY", 1);
+const kTuneBeats = 16, kTuneRange = 24, kTuneRow = 20;  // 初めは4小節と2オクターブ。段は高くしすぎない
+const tuneSpan = () => Math.max(focus.to - focus.from, kTuneBeats) / tuneZoomX;
+const homeFrom = () => Math.max(0, Math.min(focus.from, Math.floor((focus.from + focus.to - tuneSpan()) / 8) * 4));
 
 // C++ の targetPitch と同じ: はっきりした半音は活かし、迷う高さはキーの音階かブルーノートへ
 const kAllowed = [1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1];
@@ -24,9 +30,9 @@ const tunedCenter = (note) => {
   return moved + (targetPitch(moved, note.key) - moved) * note.correct;
 };
 
-// フォーカスに掛かっている録音
-const clipsInFocus = (track) => (track.clips ?? []).map(([start, beats, sample], index) => ({ start, beats, sample, index, key: `${track.id}:${index}` }))
-  .filter((c) => c.start < focus.to && c.start + c.beats > focus.from);
+const clipsOf = (track) => (track.clips ?? []).map(([start, beats, sample], index) => ({ start, beats, sample, index, key: `${track.id}:${index}` }));
+// 見えている範囲に掛かっている録音
+const clipsInView = (track) => clipsOf(track).filter((c) => c.start < tuneFrom + tuneSpan() && c.start + c.beats > tuneFrom);
 
 function renderTune(track) {
   const bars = element("span", "roll-bars");
@@ -34,12 +40,22 @@ function renderTune(track) {
   bars.append(element("small", "", t("roll.bar")), element("b", "", first === last ? `${first}` : `${first}–${last}`));
   $("roll-name").replaceChildren(element("span", "roll-track", trackName(track)), bars);
   $("roll").dataset.color = (track.id - 1) % 6;
-  for (const clip of clipsInFocus(track)) {
+  const home = `${track.id}:${focus.from}:${focus.to}`;
+  if (home !== tuneHome) {
+    tuneHome = home;
+    tuneFrom = homeFrom();
+    tuneLift = 0;
+  }
+  askPitch(track);
+  drawTune();
+}
+
+function askPitch(track) {
+  for (const clip of clipsInView(track)) {
     if (takes.get(clip.key)?.sample === clip.sample || asked.has(clip.sample)) continue;
     asked.add(clip.sample);
     send({ type: "pitch", id: track.id, index: clip.index });
   }
-  drawTune();
 }
 
 function receivePitch(data) {
@@ -53,21 +69,21 @@ const tuning = () => rollOpen() && !!rollTrack()?.audio;
 // 今見えている塊
 function shownNotes() {
   const track = rollTrack(), out = [];
-  for (const clip of clipsInFocus(track)) {
+  for (const clip of clipsInView(track)) {
     const take = takes.get(clip.key);
     if (!take) continue;
     const beatOf = (frame) => clip.start + (frame * take.hop * project.bpm) / 60;
     take.notes.forEach((note, i) => {
-      if (beatOf(note.to) > focus.from && beatOf(note.from) < focus.to) out.push({ clip, take, note, id: `${clip.key}:${i}`, beatOf });
+      if (beatOf(note.to) > tuneFrom && beatOf(note.from) < tuneFrom + tuneSpan()) out.push({ clip, take, note, id: `${clip.key}:${i}`, beatOf });
     });
   }
   return out;
 }
 
-// つまみと操作の相手: 選んだ塊。選んでいなければ、見えている全部
+// つまみと操作の相手: 選んだ塊。選んでいなければ、フォーカスの中の全部
 function targets() {
   const all = shownNotes(), picked = all.filter((s) => chosen.has(s.id));
-  return picked.length ? picked : all;
+  return picked.length ? picked : all.filter((s) => s.beatOf(s.note.to) > focus.from && s.beatOf(s.note.from) < focus.to);
 }
 
 function sizeCanvas(canvas) {
@@ -85,19 +101,15 @@ function drawTune() {
   const keys = sizeCanvas($("tune-keys"));
   if (!width || !height) return;
   const shown = shownNotes();
-  // 縦の範囲は、歌っている高さに合わせる(引いている間は動かさない)
-  let { low, high } = tuneDrag && tuneView ? tuneView : { low: 55, high: 72 };
-  if (!tuneDrag && shown.length) {
-    const centers = shown.flatMap((s) => [s.note.center, tunedCenter(s.note)]);
-    low = Math.floor(Math.min(...centers)) - 3;
-    high = Math.ceil(Math.max(...centers)) + 3;
-    const spare = Math.max(0, 14 - (high - low));
-    low -= Math.floor(spare / 2);
-    high += Math.ceil(spare / 2);
-  }
-  const row = height / (high - low);
+  // 縦は歌っている高さを真ん中に。このトラック全体で決めるので、横へ動かしても跳ねない
+  const centers = clipsOf(rollTrack()).flatMap((c) => takes.get(c.key)?.notes.map((n) => n.center) ?? []);
+  const bottom = centers.length ? Math.floor(Math.min(...centers)) : 57, top = centers.length ? Math.ceil(Math.max(...centers)) : 64;
+  const count = Math.max(8, Math.round(Math.max(kTuneRange, top - bottom + 6, height / kTuneRow) / tuneZoomY));
+  const low = Math.round((bottom + top - count) / 2) + tuneLift, high = low + count;
+  const row = height / count;
   const y = (pitch) => (high - pitch - 0.5) * row;
-  const x = (beat) => ((beat - focus.from) / (focus.to - focus.from)) * width;
+  const span = tuneSpan();
+  const x = (beat) => ((beat - tuneFrom) / span) * width;
   const style = getComputedStyle($("roll"));
   const color = style.getPropertyValue("--tc").trim() || style.getPropertyValue("--accent").trim();
   const text = style.getPropertyValue("color");
@@ -118,10 +130,11 @@ function drawTune() {
     }
   }
   pen.fillStyle = text;
-  for (let beat = focus.from; beat <= focus.to; beat++) {
+  for (let beat = Math.ceil(tuneFrom); beat <= tuneFrom + span; beat++) {
+    pen.fillStyle = text;
     pen.globalAlpha = beat % 4 === 0 ? 0.3 : 0.1;
     pen.fillRect(Math.round(x(beat)), 0, 1, height);
-    if (beat % 4 === 0 && beat < focus.to) {
+    if (beat % 4 === 0) {
       pen.globalAlpha = 0.6;
       pen.font = "11px sans-serif";
       pen.fillText(String(beat / 4 + 1), x(beat) + 4, 12);
@@ -161,7 +174,16 @@ function drawTune() {
     if (changed) line((p) => p, 0.28, 1);
     line((p) => center + (p - note.center) * (1 - note.flat), 0.95, 1.6);
   }
+  // フォーカスの外は薄く。再生中は、再生の線
+  pen.fillStyle = style.backgroundColor;
+  pen.globalAlpha = 0.5;
+  pen.fillRect(0, 0, Math.max(0, x(focus.from)), height);
+  pen.fillRect(x(focus.to), 0, Math.max(0, width - x(focus.to)), height);
   pen.globalAlpha = 1;
+  if (tuneHead !== undefined) {
+    pen.fillStyle = text;
+    pen.fillRect(x(tuneHead), 0, 2, height);
+  }
   if (tuneDrag?.band) {
     const [a, b] = tuneDrag.band;
     pen.fillStyle = color;
@@ -169,7 +191,7 @@ function drawTune() {
     pen.fillRect(Math.min(a, b), 0, Math.abs(b - a), height);
     pen.globalAlpha = 1;
   }
-  tuneView = { low, high, row, boxes };
+  tuneView = { low, high, row, boxes, width };
   showTuneKnobs();
 }
 
@@ -197,7 +219,54 @@ function commitTunes(changed) {
 
 const noteAt = (px, py) => tuneView?.boxes.find((b) => px >= b.x && px <= b.x + b.width && py >= b.y - 3 && py <= b.y + b.height + 3);
 
+function panTune(beats, rows = 0) {
+  tuneFrom = Math.max(0, beats);
+  tuneLift = Math.max(-36, Math.min(36, rows));
+  askPitch(rollTrack());
+  drawTune();
+}
+
+// 再生の線。画面の端まで来たら、曲の方を送る
+function tunePlayhead(beat) {
+  const playing = transport.playing && beat !== undefined;
+  if (!playing && tuneHead === undefined) return;
+  if (!playing) {
+    tuneHead = undefined;
+    return panTune(homeFrom(), tuneLift);
+  }
+  tuneHead = beat;
+  if (!tuneDrag && (beat < tuneFrom || beat > tuneFrom + tuneSpan() * 0.9)) return panTune(beat - tuneSpan() * 0.1, tuneLift);
+  drawTune();
+}
+
+// ホイール: 鍵盤の欄と同じ割り当てで、横送りと拡大。そのまま回すと上下
+function wheelTune(event) {
+  const delta = event.deltaY || event.deltaX;
+  if (!tuning() || !delta) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const action = wheelAction(wheelChord(event)), width = $("tune-view").clientWidth;
+  const factor = delta < 0 ? 1.15 : 1 / 1.15;
+  if (action === "wheel.zoomX") {
+    const at = (event.clientX - $("tune-view").getBoundingClientRect().left) / width, beat = tuneFrom + at * tuneSpan();
+    store("tuneZoomX", tuneZoomX = Math.max(0.25, Math.min(8, tuneZoomX * factor)));
+    return panTune(beat - at * tuneSpan(), tuneLift);
+  }
+  if (action === "wheel.zoomY") {
+    store("tuneZoomY", tuneZoomY = Math.max(0.5, Math.min(3, tuneZoomY * factor)));
+    return drawTune();
+  }
+  const sideways = action === "wheel.scrollX" || Math.abs(event.deltaX) > Math.abs(event.deltaY);
+  if (sideways) panTune(tuneFrom + (delta / width) * tuneSpan(), tuneLift);
+  else panTune(tuneFrom, tuneLift - Math.sign(delta) * 2);
+}
+
 function pressTune(event) {
+  if (event.button === 1 && tuneView) {  // 中ボタンで掴んで動かす
+    $("tune-view").setPointerCapture(event.pointerId);
+    tuneDrag = { pan: { x: event.clientX, y: event.clientY, from: tuneFrom, lift: tuneLift } };
+    return;
+  }
   if (event.button !== 0 || !tuneView) return;
   const view = $("tune-view"), bounds = view.getBoundingClientRect();
   const px = event.clientX - bounds.left, py = event.clientY - bounds.top;
@@ -219,6 +288,10 @@ function moveTune(event) {
   const bounds = $("tune-view").getBoundingClientRect();
   const px = event.clientX - bounds.left, py = event.clientY - bounds.top;
   if (!tuneDrag) return void ($("tune-view").style.cursor = noteAt(px, py) ? "ns-resize" : "");
+  if (tuneDrag.pan) {
+    const start = tuneDrag.pan;
+    return panTune(start.from - ((event.clientX - start.x) / tuneView.width) * tuneSpan(), start.lift + Math.round((event.clientY - start.y) / tuneView.row));
+  }
   if (tuneDrag.band) {
     tuneDrag.band[1] = px;
     const a = Math.min(...tuneDrag.band), b = Math.max(...tuneDrag.band);
@@ -249,6 +322,7 @@ for (const name of ["correct", "flat"]) {
   input.addEventListener("change", () => commitTunes(targets()));
 }
 $("tune-view").addEventListener("pointerdown", pressTune);
+$("tune").addEventListener("wheel", wheelTune, { passive: false });
 $("tune-view").addEventListener("pointermove", moveTune);
 $("tune-view").addEventListener("pointerup", releaseTune);
 $("tune-view").addEventListener("pointercancel", releaseTune);
