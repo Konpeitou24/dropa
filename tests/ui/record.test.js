@@ -25,6 +25,19 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && Math.abs(bounds.height - island.height) <= 3 && bounds.y >= island.y + island.height, JSON.stringify([bounds, island]));
     await page.waitForTimeout(300);
     await page.screenshot({ path: `/tmp/i39/count-${width}.png` });
+    // 1マスは正方形
+    const cells = await page.locator("#count-in > *").evaluateAll((nodes) => nodes.map((n) => [n.getBoundingClientRect().width, n.parentNode.clientHeight]));
+    assert.ok(cells.slice(1).every(([w, h]) => Math.abs(w - h) <= 1), JSON.stringify(cells));
+    // 設定で線と札を選ぶと、操作盤の下に付く
+    for (const style of ["lines", "tab", "box"]) {
+      await page.evaluate((s) => document.querySelector(`[data-count-name="${s}"]`).click(), style);
+      await dots(3);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `/tmp/i39/count-${style}-${width}.png` });
+      const at = await page.locator("#count-in").boundingBox(), base = await page.locator("#island").boundingBox();
+      assert.ok(at.x >= 0 && at.x + at.width <= width, `${style} ${JSON.stringify(at)}`);
+      if (style !== "box") assert.ok(Math.abs(at.x + at.width / 2 - base.x - base.width / 2) <= 1 && Math.abs(at.y - base.y - base.height) <= 2, `${style} ${JSON.stringify([at, base])}`);
+    }
     assert.deepEqual(await dots(0), [true, ""]);
     await page.locator("#record").click();
 

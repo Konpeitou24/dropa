@@ -18,11 +18,10 @@
 .track.audio .track-wave { color: var(--tc, var(--accent)); }
 .track.audio .peek { display: none; }
 
-/* 録音の前の数え。操作盤と同じ大きさ・見た目で、そのすぐ下に少し透かして出す */
-#count-in { position: fixed; z-index: 30; top: 3.2rem; left: 50%; translate: -50% 0; display: flex; align-items: stretch; height: 2.5rem; border-radius: 4px; background: var(--well); border: 1px solid var(--line); opacity: 0.85; pointer-events: none; animation: count-show 0.18s ease-out; }
+/* 録音の前の数え。見た目は設定で選ぶ(数字・線・札) */
+#count-in { position: fixed; z-index: 30; top: 3.2rem; left: 50%; translate: -50% 0; display: flex; align-items: stretch; height: 2.5rem; border-radius: 4px; background: var(--well); border: 1px solid var(--line); pointer-events: none; animation: count-show 0.18s ease-out; }
 #count-in[hidden] { display: none; }
-#count-in > * { display: grid; place-items: center; width: 2.8rem; border-right: 1px solid var(--line); }
-#count-in > :last-child { border-right: 0; }
+#count-in > * { display: grid; place-items: center; width: calc(2.5rem - 2px); flex: none; }
 #count-in > svg { align-self: center; height: 1.1rem; color: #ff5a67; fill: currentColor; }
 /* 数字は線の絵(操作盤の細い数字に合わせる) */
 #count-in b { position: relative; color: color-mix(in srgb, var(--text) 25%, transparent); transition: color 0.2s; }
@@ -31,5 +30,30 @@
 #count-in b.done { color: color-mix(in srgb, var(--text) 60%, transparent); }
 #count-in b.on { color: #ff5a67; }
 #count-in b.on::after { scale: 1 1; }
+
+/* 線と札は操作盤の下に付ける(左右の位置は timeline.js が合わせる) */
+:root:is([data-count="lines"], [data-count="tab"]) #count-in > svg { display: none; }
+:root:is([data-count="lines"], [data-count="tab"]) #count-in b { width: auto; flex: 1; }
+:root:is([data-count="lines"], [data-count="tab"]) #count-in b::after { height: 3px; border-radius: 2px; transform-origin: left; }
+
+/* 線: 4本が拍ごとに赤く満ちる */
+:root[data-count="lines"] #count-in { gap: 0.4rem; height: 0.6rem; background: none; border: 0; }
+:root[data-count="lines"] #count-in b svg { display: none; }
+:root[data-count="lines"] #count-in b::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 2px; background: var(--line); }
+:root[data-count="lines"] #count-in b.done::after { scale: 1 1; opacity: 0.55; }
+:root[data-count="lines"] #count-in b.on::after { z-index: 1; box-shadow: 0 0 8px #ff5a67; }
+
+/* 札: 操作盤から下がる小さな札。下の光が区切りになる */
+:root[data-count="tab"] #count-in { width: 13rem; height: 1.75rem; gap: 0.25rem; padding: 0 0.5rem; border-top: 0; border-radius: 0 0 6px 6px; }
+:root[data-count="tab"] #count-in b svg { width: 0.65rem; height: 0.85rem; margin-bottom: 0.4rem; }
+:root[data-count="tab"] #count-in b::before { content: ""; position: absolute; left: 0; right: 0; bottom: 3px; height: 2px; border-radius: 2px; background: var(--line); }
+:root[data-count="tab"] #count-in b::after { bottom: 3px; height: 2px; z-index: 1; }
+:root[data-count="tab"] #count-in b.on { color: var(--text); background: linear-gradient(transparent, rgb(255 90 103 / 0.28)); }
+:root[data-count="tab"] #count-in b.on::after { box-shadow: 0 0 7px #ff5a67; }
+:root[data-count="tab"] #count-in b.done::after { scale: 1 1; opacity: 0.55; }
+
+/* 設定の見本 */
+[data-count-name] svg { width: 2.25rem; height: 1rem; flex: none; }
+
 @keyframes count-show { from { opacity: 0; transform: translateY(-0.35rem); } }
 @media (prefers-reduced-motion: reduce) { #count-in, #count-in * { animation: none; transition: none; } }

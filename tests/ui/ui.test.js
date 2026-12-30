@@ -174,7 +174,7 @@ test("the settings tabs show one group of settings at a time", async () => {
   await page.click('[data-area="env"]');
   await page.click('[data-page="look"]');
   const shown = () => page.locator("#settings [role=group]:visible h3").allInnerTexts();
-  assert.deepEqual(await shown(), ["スタイル", "大きさ", "レベルメーター"]);
+  assert.deepEqual(await shown(), ["スタイル", "大きさ", "4カウント", "レベルメーター"]);
   await page.click('[data-section="roll"]');
   assert.deepEqual(await shown(), ["表示する小節数", "キーの表示", "主音の色分け"]);
   await page.click('[data-section="chord"]');

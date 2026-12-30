@@ -97,3 +97,12 @@ function drawPlayed(pen, width, height, ratio, beats) {
     pen.fillRect(x, ((top - pitch) / span) * (height - thick), Math.max(2 * ratio, (length / beats) * width - 1), thick);
   }
 }
+
+// 録音の前の数えの見た目
+function applyCount(name) {
+  document.documentElement.dataset.count = name;
+  for (const button of document.querySelectorAll("#settings [data-count-name]")) button.setAttribute("aria-pressed", String(button.dataset.countName === name));
+  store("countStyle", name);
+}
+for (const button of document.querySelectorAll("#settings [data-count-name]")) button.addEventListener("click", () => applyCount(button.dataset.countName));
+applyCount(load("countStyle", "box"));
