@@ -6,6 +6,11 @@ namespace dropa {
 namespace {
 constexpr double kPi = 3.141592653589793;
 constexpr double kYoung = 2.0e11;        // 鋼のヤング率 Pa
+// 弦そのもので失う分(Valette–Cuesta の式)。定数は Issanchou ら 2017 がギターの弦に合わせた値(仮)
+constexpr double kAirViscosity = 1.8e-5;  // kg/(m s)
+constexpr double kAirDensity = 1.2;       // kg/m^3
+constexpr double kViscoelastic = 4.5e-3;  // 曲げの損失角
+constexpr double kThermal = 2.03e-4;      // 周波数によらない 1/Q
 constexpr double kMostBridge = 0.9;      // 1本弦で、減衰のうち駒へ逃げる割合の上限(仮の値)
 constexpr double kLongDecay = 10.0;      // 縦振動の減衰 1/s(時定数 0.1 秒)
 constexpr int kLongModes = 10;           // 縦振動のモード数(論文では約10)
@@ -21,18 +26,22 @@ PianoString::PianoString(const PianoStringSpec& spec, double sampleRate, int ove
     inharmonicity_ = base * base;
     limit_ = sampleRate * 0.45;  // 出力の帯域の外は持たない
     const double modalMass = spec.mass / 2.0;
+    // 芯の太さは硬さ κ から逆算する(κ^2 = E I / 線密度)
+    const double thick = std::pow(64.0 * std::pow(spec.stiffness, 2) * density / (kPi * kYoung), 0.25);
     for (int k = 1;; ++k) {
         const double beta = k * kPi / spec.length;
         const double omega = std::sqrt(wave * wave * beta * beta + std::pow(spec.stiffness * beta * beta, 2));
         if (omega >= 2 * kPi * limit_) break;
         const double loss = spec.lossConstant + spec.lossSquare * beta * beta;
-        // b1, b2 は Bensa らがグランドピアノで1音分の弦をまとめて測った減り方。
-        // 複数弦では、そろって揺れる速い減りと残響の中間がその値になると置く(仮定)。
-        // 駒へ逃げる速さは Re Y × 張力 / 長さ(響板から)。残響が残るように上限を付ける。
+        // b1, b2 は Bensa らがグランドピアノで1音分の弦をまとめて測った減り方(全体)。
+        // 弦と空気で失う分は式で出すが、測った全体は超えない。駒へ逃げる速さは Re Y × 張力 / 長さ。
+        const double hz = omega / (2 * kPi);
+        const double air = kPi / density * (kAirViscosity + thick * std::sqrt(kPi * kAirViscosity * kAirDensity * hz));
+        const double bend = 4 * std::pow(kPi * hz, 3) * std::pow(spec.stiffness, 2) * kViscoelastic / std::pow(wave, 4);
         const int strings = spec.strings;
+        const double inside = std::fmin(air + bend + kPi * hz * kThermal, loss * (strings > 1 ? 1.0 : 1.0 - kMostBridge));
         const double most = loss * (strings > 1 ? 1.0 / strings : kMostBridge);
-        const double out = std::fmin(mobility(omega / (2 * kPi)) * tension / spec.length, most);
-        const double inside = loss - (strings > 1 ? strings * out / 2.0 : out);
+        const double out = std::fmin(mobility(hz) * tension / spec.length, most);
         PianoMode m{};
         const double fine = std::exp(-inside * dt), whole = std::exp(-inside * sample);
         m.a = fine * std::cos(omega * dt);
