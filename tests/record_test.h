@@ -37,6 +37,8 @@ void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check&
     record(id);
     const auto clips = view.state["tracks"].back()["clips"];
     check(!audio.playing && !audio.taping && clips.size() == 1 && clips[0][0] == 2.0, "R again places the take");
+    viewModel.handle(nlohmann::json{{"type", "removeClip"}, {"id", id}, {"index", 0}}.dump());
+    check(view.state["tracks"].back()["clips"].empty(), "a take can be deleted");
     record(id);
     viewModel.handle(R"({"type":"togglePlay"})");
     check(view.state["tracks"].size() == count, "stopping with play keeps the take on the picked track");

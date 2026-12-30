@@ -20,6 +20,10 @@ void MainViewModel::setAudioTrack(const json& r) {
     if (project_->setAudioTrack(r.at("id").get<int>())) changed();
 }
 
+void MainViewModel::removeClip(const json& r) {
+    if (project_->removeClip(r.at("id").get<int>(), r.at("index").get<int>())) changed();
+}
+
 // もう一度呼べば止まる。選んでいるトラックに録る(勝手には増やさない)。
 // 録音のトラックなら音を、ほかのトラックなら鍵盤の演奏を録る
 void MainViewModel::toggleRecord(const json& r) {

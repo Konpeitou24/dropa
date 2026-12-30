@@ -67,6 +67,7 @@ private:
     void addTrack();
     void addAudioTrack();
     void setAudioTrack(const nlohmann::json& request);
+    void removeClip(const nlohmann::json& request);
     void midiNote(const nlohmann::json& request);  // 録音中の鍵盤。押した時と離した時
     void toggleRecord(const nlohmann::json& request);
     void publishRecording();

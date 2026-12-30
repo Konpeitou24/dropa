@@ -35,11 +35,27 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     await page.evaluate(() => { window.sent.length = 0; });
     await page.locator(".track").nth(1).locator(".sound-switch button[data-sound]").click();
     await page.locator('#sources-tabs [data-mode="sampler"]').click();
-    await page.locator("#sources .card-pick", { hasText: "録音" }).click();
+    const card = page.locator("#sources .card-pick", { hasText: "録音" });
+    await card.click();
+    assert.doesNotMatch(await sent(page), /"setAudioTrack"/);  // 1回では切り替えない
+    await card.dblclick();
     assert.match(await sent(page), /"setAudioTrack","id":2/);
     await page.locator("#sources-close").click();
     assert.equal(await rows.nth(1).locator(".taking").count(), 1);
     assert.equal(await page.locator("#record").getAttribute("aria-pressed"), "true");
+
+    // 録った音は、押して Delete か、× で消せる
+    await page.evaluate(() => { window.sent.length = 0; });
+    const clip = rows.nth(0).locator(".clip");
+    await clip.click({ position: { x: 10, y: 8 } });
+    await page.keyboard.press("Delete");
+    assert.match(await sent(page), /"removeClip","id":3,"index":0/);
+    await page.evaluate(() => { window.sent.length = 0; });
+    await clip.hover();
+    await clip.locator(".clip-remove").click();
+    assert.match(await sent(page), /"removeClip"/);
+    await clip.click({ position: { x: 10, y: 8 } });
+    await page.screenshot({ path: `/tmp/i39/clip-${width}.png` });
 
     // 録音のトラックを押しても、打ち込みの欄は開かない
     await rows.nth(0).locator(".lane").click({ position: { x: 20, y: 5 } });

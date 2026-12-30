@@ -491,7 +491,7 @@ test("the source tree opens at the right edge, keeps the roll, and closes with E
     assert.deepEqual(await page.locator("#sources .sampler-card b").allInnerTexts(), ["ドラムサンプラー", "録音"]);
     assert.ok((await page.locator("#sources .sampler-card .art").first().boundingBox()).width > 180);
     await page.evaluate(() => { window.sent.length = 0; });
-    await page.locator("#sources .card-pick").first().click();
+    await page.locator("#sources .card-pick").first().dblclick();
     assert.match(await page.evaluate(() => window.sent.join()), /"setDrum".*"drum":true/);
     const over = await page.evaluate(() => [...document.querySelectorAll(".track-head, #sources, #sources header, #sources-list")].map((n) => n.scrollWidth - n.clientWidth)
       .concat(document.documentElement.scrollHeight - innerHeight));

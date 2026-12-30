@@ -115,6 +115,28 @@ function showSoundButtons() {
   }
 }
 
+// 切り替えはダブルクリック(キーボードは Enter)。1回目は、狙った所に枠が付くだけ
+let justChose = false;  // 次の描き直しで、切り替わった印を弾ませる
+function onChoose(button, row, run) {
+  button.addEventListener("click", (event) => {
+    if (event.detail !== 0 && event.detail !== 2) {
+      for (const other of $("sources-list").querySelectorAll(".aimed")) other.classList.remove("aimed");
+      return row.classList.add("aimed");
+    }
+    row.classList.remove("aimed");
+    justChose = !button.matches('[aria-pressed="true"]');
+    run();
+  });
+}
+
+// 今使っている物の印
+function nowMark() {
+  const mark = element("span", justChose ? "now pop" : "now");
+  mark.append(icon("check"));
+  justChose = false;
+  return mark;
+}
+
 // ツリーの1行。お気に入りは環境のプラグインと同じ記録(内蔵は "builtin:…")
 function sourceLeaf({ id, name, note, iconName, picked, run, open, missing }) {
   const leaf = element("li", picked ? "leaf picked" : "leaf");
@@ -124,10 +146,11 @@ function sourceLeaf({ id, name, note, iconName, picked, run, open, missing }) {
   pick.title = note ? `${name} / ${note}` : name;
   pick.setAttribute("aria-pressed", String(!!picked));
   pick.append(icon(iconName), element("b", "", name), element("small"));
-  if (run) pick.addEventListener("click", run);
+  if (run) onChoose(pick, leaf, run);
   else pick.querySelector("small").append(icon("lock"));
   leaf.classList.toggle("missing", !!missing);
   leaf.append(pick);
+  if (picked) pick.querySelector("small").before(nowMark());
   if (open) leaf.append(iconButton("open-plugin", "window", "sources.openPanel", open));
   leaf.append(sourceStar(id));
   return leaf;
@@ -146,8 +169,9 @@ function samplerCard({ id, name, art, picked, run }) {
   use.setAttribute("href", `#${art}`);
   picture.append(use);
   pick.append(picture, element("b", "", name));
-  pick.addEventListener("click", run);
+  onChoose(pick, card, run);
   card.append(pick, sourceStar(id));
+  if (picked) card.append(nowMark());
   if (picked && art !== "art-record") {  // 録音には、開く画面が無い
     const open = element("button", "card-open");
     open.type = "button";

@@ -73,6 +73,13 @@ bool Project::addNotes(int trackId, const std::vector<Note>& notes) {
     return true;
 }
 
+bool Project::removeClip(int id, int index) {
+    Track* track = findTrack(id);
+    if (!track || index < 0 || index >= static_cast<int>(track->clips.size())) return false;
+    track->clips.erase(track->clips.begin() + index);
+    return true;
+}
+
 bool Project::setChannel(int id, double volume, double pan, bool mute, bool solo) {
     Track* track = findTrack(id);
     if (!track) return false;

@@ -127,6 +127,7 @@ public:
     bool setAudioTrack(int id);
     // 録音した音を置く。重なる前の音は、重なる分だけ削る(左右に残れば2つに分かれる)
     bool addClip(int id, Clip clip);
+    bool removeClip(int id, int index);
     bool removeTrack(int id);
     bool moveTrack(int id, int to);  // 一覧の to 番目(0始まり)へ。範囲外は端に丸める
     bool setDrum(int id, bool drum);

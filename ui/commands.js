@@ -27,7 +27,8 @@ const commands = {
   "roll.close": { enabled: () => rollOpen() && !mixerOpen(), run: () => closeRoll() },
   // タイムラインに範囲を選んでいる時は範囲に、そうでなければピアノロールのノートに効かせる
   "region.clear": { enabled: () => !mixerOpen() && !!region, run: () => clearRegion() },
-  "edit.delete": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? eraseRegion() : deleteSelection()) },
+  "edit.delete": { enabled: () => !mixerOpen() && (!!pickedClip || !!region || hasSelection()),
+    run: () => (pickedClip ? removeClip(pickedClip) : region ? eraseRegion() : deleteSelection()) },
   "edit.copy": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? copyRegion() : copySelection()) },
   "edit.cut": { enabled: () => !mixerOpen() && (!!region || hasSelection()), run: () => (region ? cutRegion() : cutSelection()) },
   "edit.paste": { enabled: () => !mixerOpen() && (region ? !!laneClipboard : rollOpen() && clipboard.length > 0),

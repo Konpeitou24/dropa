@@ -6,11 +6,49 @@
 const kPeaksPerSecond = 20;  // C++ と同じ
 let take = null;  // { track, start, peaks } か、鍵盤なら { track, start, midi, now, notes }
 
+// 録った音の箱: 押すと選んで Delete で消せる。乗せると × も出る
+let pickedClip = null;  // { track, index }
+const clipOf = (box) => ({ track: Number(box.closest(".track").dataset.id), index: Number(box.dataset.index) });
+
+function pickClip(clip) {
+  pickedClip = clip;
+  for (const box of document.querySelectorAll(".clip")) {
+    const own = clipOf(box);
+    box.classList.toggle("picked", clip?.track === own.track && clip.index === own.index);
+  }
+}
+
+function removeClip({ track, index }) {
+  pickClip(null);
+  send({ type: "removeClip", id: track, index });
+}
+
+function clipBox() {
+  const box = element("i", "clip");
+  const remove = iconButton("clip-remove", "trash", "clip.delete", () => removeClip(clipOf(box)));
+  remove.type = "button";
+  box.append(remove);
+  box.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    if (region) clearRegion();
+    selectTrack(clipOf(box).track);
+    pickClip(clipOf(box));
+  });
+  return box;
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (pickedClip && event.button === 0 && !event.target.closest?.(".clip")) pickClip(null);
+}, true);
+
 function showClips(area, track) {
   const old = [...area.querySelectorAll(".clip")];
   const clips = track.clips ?? [];
   clips.forEach(([start, beats], i) => {
-    const box = old[i] ?? area.appendChild(element("i", "clip"));
+    const box = old[i] ?? area.appendChild(clipBox());
+    box.dataset.index = i;
+    box.classList.toggle("picked", pickedClip?.track === track.id && pickedClip.index === i);
     box.style.setProperty("--s", start);
     box.style.setProperty("--l", beats);
   });
