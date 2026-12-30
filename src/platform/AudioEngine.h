@@ -50,7 +50,7 @@ public:
     long long beat() const override { return player_.metronome().beat(); }
     double position() const override {  // 出力の遅れの分だけ戻す
         const double late = status_.latencyMs * player_.metronome().bpm() / 60000.0;
-        return std::max(0.0, player_.metronome().now() - late);
+        return (std::max)(0.0, player_.metronome().now() - late);  // windows.h の max を避ける
     }
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
     void setMix(Mix mix) override { player_.setMix(std::move(mix)); }
