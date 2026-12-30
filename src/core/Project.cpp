@@ -23,7 +23,7 @@ Track* Project::findTrack(int id) {
 }
 
 void Project::assignNumbers() {
-    const auto kind = [](const Track& t) { return t.audio ? 4 : t.drum ? 2 : t.bass808 ? 1 : t.plugin ? 3 : 0; };
+    const auto kind = [](const Track& t) { return t.guitar ? 5 : t.audio ? 4 : t.drum ? 2 : t.bass808 ? 1 : t.plugin ? 3 : 0; };
     std::set<std::pair<int, int>> used;  // (種類, 番号)
     for (Track& t : tracks_) {
         if (!t.name.empty() || (t.number > 0 && !used.insert({kind(t), t.number}).second)) t.number = 0;
@@ -128,6 +128,7 @@ bool Project::setDrum(int id, bool drum) {
     if (!track || (!track->audio && track->drum == drum)) return false;
     track->audio = false;
     track->drum = drum;
+    track->guitar = false;
     track->plugin.reset();
     track->number = 0;  // 種類が変わったので、番号を振り直す
     assignNumbers();
@@ -138,7 +139,7 @@ bool Project::setPlugin(int id, PluginRef plugin) {
     Track* track = findTrack(id);
     if (!track || plugin.path.empty() || plugin.classId.empty()) return false;
     if (track->plugin && track->plugin->path == plugin.path && track->plugin->classId == plugin.classId) return false;
-    track->audio = track->drum = track->bass808 = false;
+    track->audio = track->drum = track->bass808 = track->guitar = false;
     track->plugin = std::move(plugin);
     track->number = 0;
     assignNumbers();
@@ -160,9 +161,9 @@ bool Project::setPluginState(int id, const std::string& component, const std::st
 
 bool Project::setBass808(int id, bool bass808) {
     Track* track = findTrack(id);
-    if (!track || (!track->audio && !track->drum && !track->plugin && track->bass808 == bass808)) return false;
+    if (!track || (!track->audio && !track->drum && !track->plugin && !track->guitar && track->bass808 == bass808)) return false;
     track->plugin.reset();
-    track->audio = track->drum = false;
+    track->audio = track->drum = track->guitar = false;
     track->bass808 = bass808;
     track->number = 0;
     assignNumbers();
@@ -175,6 +176,26 @@ bool Project::setKnob808(int id, int knob, double value) {
     value = std::clamp(value, 0.0, 1.0);
     if (track->knobs808[knob] == value) return false;
     track->knobs808[knob] = value;
+    return true;
+}
+
+bool Project::setGuitar(int id) {
+    Track* track = findTrack(id);
+    if (!track || track->guitar) return false;
+    track->plugin.reset();
+    track->audio = track->drum = track->bass808 = false;
+    track->guitar = true;
+    track->number = 0;
+    assignNumbers();
+    return true;
+}
+
+bool Project::setGuitarKnob(int id, int knob, double value) {
+    Track* track = findTrack(id);
+    if (!track || knob < 0 || knob >= static_cast<int>(track->knobsGuitar.size())) return false;
+    value = std::clamp(value, 0.0, 1.0);
+    if (track->knobsGuitar[knob] == value) return false;
+    track->knobsGuitar[knob] = value;
     return true;
 }
 
@@ -407,7 +428,7 @@ bool Project::setAudioTrack(int id) {
     Track* track = findTrack(id);
     if (!track || track->audio) return false;
     track->audio = true;
-    track->drum = track->bass808 = false;
+    track->drum = track->bass808 = track->guitar = false;
     track->plugin.reset();
     track->number = 0;
     assignNumbers();

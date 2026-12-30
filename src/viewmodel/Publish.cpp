@@ -78,7 +78,7 @@ void MainViewModel::publishState() {
                 plugin = {{"path", track.plugin->path}, {"classId", track.plugin->classId}, {"name", track.plugin->name},
                           {"missing", loaded == loaded_.end() || !loaded->second.ok}};
             }
-            tracks.push_back({{"audio", track.audio}, {"clips", clips}, {"plugin", plugin}, {"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"padMix", mixes}, {"resonator", track.resonator}, {"swing", track.swing}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
+            tracks.push_back({{"audio", track.audio}, {"clips", clips}, {"plugin", plugin}, {"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"guitar", track.guitar}, {"knobsGuitar", track.knobsGuitar}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"padMix", mixes}, {"resonator", track.resonator}, {"swing", track.swing}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
         }
         json transposes = json::array();

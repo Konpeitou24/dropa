@@ -44,7 +44,7 @@ double warmFrom(const std::vector<PlayNote>& notes, double beat, double bpm, boo
 
 bool same(const PlayNote& a, const PlayNote& b) {
     return a.start == b.start && a.end == b.end && a.pitch == b.pitch && a.sample == b.sample && a.stop == b.stop &&
-           a.bass808 == b.bass808 && (!a.bass808 || a.knobs808 == b.knobs808) && a.velocity == b.velocity &&
+           a.bass808 == b.bass808 && a.guitar == b.guitar && a.string == b.string && (!a.bass808 || a.knobs808 == b.knobs808) && a.velocity == b.velocity &&
            a.pedal == b.pedal && a.clip == b.clip;
 }
 

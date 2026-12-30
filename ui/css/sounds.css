@@ -90,3 +90,12 @@
 /* まだ鳴らせないもの */
 .leaf .pick:disabled { opacity: 0.45; cursor: default; }
 .leaf .pick:disabled > small svg { width: 0.85rem; height: 0.85rem; }
+
+/* ギターのつまみ。選んでいる行の下で、1段ずつ */
+#sources .leaf:has(.guitar-knobs) { flex-wrap: wrap; }
+.guitar-knobs { display: grid; gap: 0.5rem; flex-basis: 100%; padding: 0.35rem 0.6rem 0.6rem 1.6rem; }
+.guitar-knobs label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.4rem; font-size: var(--fs-s); }
+.guitar-knobs output { grid-area: 1 / 2; font-variant-numeric: tabular-nums; }
+.guitar-knobs input { grid-area: 2 / 1 / 3 / -1; }
+.guitar-knobs input { appearance: none; width: 100%; height: 0.3rem; margin: 0; border-radius: 0.2rem; cursor: pointer; background: linear-gradient(90deg, var(--tc, var(--accent)) var(--at, 50%), color-mix(in srgb, var(--text) 16%, transparent) var(--at, 50%)); }
+.guitar-knobs input::-webkit-slider-thumb { appearance: none; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--text); border: 2px solid var(--tc, var(--accent)); }

@@ -7,7 +7,9 @@
 const kCategories = ["synth", "guitar", "keyboard", "bass", "drums", "other"];
 const kSounds = [
   { key: "synth", icon: "sound", pitch: 60, category: "synth",
-    is: (track) => !track.audio && !track.drum && !track.bass808 && !track.plugin, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
+    is: (track) => !track.audio && !track.drum && !track.bass808 && !track.guitar && !track.plugin, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
+  { key: "guitar", icon: "guitar", pitch: 52, category: "guitar",
+    is: (track) => !!track.guitar, use: (track) => send({ type: "setGuitar", id: track.id }) },
   { key: "808", icon: "bass", retired: true,
     is: (track) => !track.drum && !!track.bass808 },
   { key: "drum", icon: "drum", art: "art-drum-sampler", pitch: 36, sampler: true,
@@ -74,6 +76,28 @@ function openSoundPanel(id) {
   if (track.plugin) return send({ type: "openPlugin", id });
   if (panelShown(track)) return closeBassPanel();
   openBassPanel(id);
+}
+
+// ギターのつまみ: 走り・もたり と ストラムの速さ(0〜100%)
+function guitarKnobs(track) {
+  const box = element("div", "guitar-knobs");
+  ["guitar.loose", "guitar.speed"].forEach((label, knob) => {
+    const row = element("label");
+    const input = element("input");
+    input.type = "range";
+    input.min = "0";
+    input.max = "100";
+    input.value = String(Math.round((track.knobsGuitar?.[knob] ?? 0.5) * 100));
+    const value = element("output", "", `${input.value}%`);
+    const paint = () => { input.style.setProperty("--at", `${input.value}%`); value.textContent = `${input.value}%`; };
+    const tell = (commit) => send({ type: "setGuitarKnob", id: track.id, knob, value: Number(input.value) / 100, commit });
+    input.addEventListener("input", () => { paint(); tell(false); });
+    input.addEventListener("change", () => tell(true));
+    paint();
+    row.append(element("span", "", t(label)), input, value);
+    box.append(row);
+  });
+  return box;
 }
 
 // ---- 右端のツリー ----
@@ -264,8 +288,13 @@ function renderSources() {
   const builtin = (sound) => sourceLeaf({ id: `builtin:${sound.key}`, name: t(`sound.${sound.key}`), note: t("sources.builtin"),
     iconName: sound.icon, picked: sound.is(track), run: () => chooseSound(track.id, sound.key),
     open: sound.is(track) && hasPanel(track) ? () => { const id = track.id; closeSources(); openSoundPanel(id); } : null });
-  const leavesOf = (category) => kSounds.filter((s) => s.category === category && fits(`builtin:${s.key}`, t(`sound.${s.key}`))).map(builtin);
+  const leavesOf = (category) => kSounds.filter((s) => s.category === category && fits(`builtin:${s.key}`, t(`sound.${s.key}`))).map((s) => guitarRow(builtin(s), s));
 
+  // ギターのつまみは、選んでいる行のすぐ下に出す
+  const guitarRow = (leaf, sound) => {
+    if (sound.key === "guitar" && sound.is(track)) leaf.append(guitarKnobs(track));
+    return leaf;
+  };
   let nodes;
   if (sampler) {
     nodes = kSounds.filter((s) => s.sampler).map((s) => samplerCard({ id: `builtin:${s.key}`, name: t(`sound.${s.key}`),

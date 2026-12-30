@@ -96,7 +96,7 @@ void writeInto(json& document, const Project& project) {
         item["id"] = track.id;
         item["name"] = track.name;
         item["number"] = track.number;
-        item["type"] = track.audio ? "audio" : track.drum ? "drum" : track.bass808 ? "808" : track.plugin ? "vst3" : "placeholder";
+        item["type"] = track.audio ? "audio" : track.drum ? "drum" : track.bass808 ? "808" : track.guitar ? "guitar" : track.plugin ? "vst3" : "placeholder";
         item.erase("plugin");
         if (track.plugin) {
             const PluginRef& p = *track.plugin;
@@ -108,6 +108,7 @@ void writeInto(json& document, const Project& project) {
                               {"controller", p.controller ? text(*p.controller) : ""}};
         }
         item["knobs808"] = track.knobs808;
+        item["knobsGuitar"] = track.knobsGuitar;
         json pads = json::object();
         for (const auto& [pitch, sample] : track.pads) {
             pads[std::to_string(pitch)] = {{"id", sample->id}, {"name", sample->name},
@@ -193,6 +194,12 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             }
             track.drum = item.value("type", "") == "drum";
             track.bass808 = item.value("type", "") == "808";
+            track.guitar = item.value("type", "") == "guitar";
+            if (const auto knobs = item.find("knobsGuitar"); knobs != item.end()) {
+                for (std::size_t i = 0; i < knobs->size() && i < track.knobsGuitar.size(); ++i) {
+                    track.knobsGuitar[i] = std::clamp(knobs->at(i).get<double>(), 0.0, 1.0);
+                }
+            }
             if (const auto saved = item.find("plugin"); saved != item.end() && item.value("type", "") == "vst3") {
                 const auto bytes = [&saved](const char* key) {
                     const std::vector<unsigned char> raw = decodeBase64(saved->value(key, ""));
