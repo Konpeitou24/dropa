@@ -177,6 +177,9 @@ private:
             readSamples(buffers_[channels_].buffers[index], frames_, inputFormat_, heard_.data() + at);
         }
         source_(scratch_.data(), frames_);
+        if (channels_ == 1) {  // 出力が1本だけなら、左右を混ぜて出す
+            for (int i = 0; i < frames_; ++i) scratch_[i * 2] = (scratch_[i * 2] + scratch_[i * 2 + 1]) * 0.5f;
+        }
         for (int i = 0; i < channels_; ++i) {
             writeSamples(scratch_.data() + i, 2, buffers_[i].buffers[index], 1, frames_, formats_[i]);
         }

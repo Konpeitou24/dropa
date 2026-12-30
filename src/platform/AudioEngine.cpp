@@ -285,7 +285,20 @@ void AudioEngine::render(float* stereo, int frames) {
             preview_.render(previewBuffer_.data(), frames, 2);
             for (std::size_t i = 0; i < count; ++i) stereo[i] += previewBuffer_[i];
         }
+    } catch (const std::exception& e) {
+        // 音声スレッドではログを書かず、文だけ置いて画面側に任せる
+        if (!failed_.load(std::memory_order_acquire)) {
+            std::strncpy(failure_.data(), e.what(), failure_.size() - 1);
+            failed_.store(true, std::memory_order_release);
+        }
+        std::memset(stereo, 0, count * sizeof(float));
+        playing_ = false;
+        previewOn_ = false;
     } catch (...) {
+        if (!failed_.load(std::memory_order_acquire)) {
+            std::strncpy(failure_.data(), "unknown exception", failure_.size() - 1);
+            failed_.store(true, std::memory_order_release);
+        }
         std::memset(stereo, 0, count * sizeof(float));
         playing_ = false;
         previewOn_ = false;

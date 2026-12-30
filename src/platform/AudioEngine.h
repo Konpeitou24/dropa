@@ -1,5 +1,8 @@
 #pragma once
+#include <array>
 #include <atomic>
+#include <cstring>
+#include <string>
 #include <future>
 #include <mutex>
 #include <thread>
@@ -56,7 +59,10 @@ public:
     }
     void setNotes(std::vector<PlayNote> notes) override { player_.setNotes(std::move(notes)); }
     void setMix(Mix mix) override { player_.setMix(std::move(mix)); }
-    Levels takeLevels() override { return player_.takeLevels(); }
+    Levels takeLevels() override {
+        logFailures();
+        return player_.takeLevels();
+    }
     void audition(const PlayNote& note, double seconds, Mix mix) override;
     AudioStatus setAudio(const AudioConfig& config, bool probe) override;
     AudioStatus audioDevices(const std::string& mode) override;
@@ -77,6 +83,15 @@ private:
     void lendInstruments(bool toPlayer);  // 差し込み音源は、鳴らしている方の Player だけが持つ
 
     IErrorLog& log_;
+    void logFailures() {
+        if (failed_.load(std::memory_order_acquire)) {
+            log_.write("audio", failure_.data());
+            failed_.store(false, std::memory_order_release);
+        }
+        if (const std::string error = player_.takeError(); !error.empty()) log_.write("read-ahead", error.c_str());
+    }
+    std::array<char, 200> failure_{};
+    std::atomic<bool> failed_{false};
     DiskCache disk_;  // player_ より先に作り、後に壊す
     Player player_;
     Player preview_;  // 試し聞き用(再生の動きを変えないため)

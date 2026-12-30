@@ -80,6 +80,7 @@ public:
     // 差し込み音源のトラック。音源を貸していない間(停止中)でも、内蔵の音で先読みしないように教える
     void setExternalTracks(std::set<int> tracks) { externalTracks_ = std::move(tracks); }
     Levels takeLevels();                          // 画面側のスレッドから
+    std::string takeError() { return lookahead_.takeError(); }  // 先読みの失敗
     void audition(const PlayNote& note, double seconds);  // 試し聞き。曲の位置と関係なく、すぐに鳴らす
     void render(float* interleaved, int frames, int channels);
 
@@ -104,7 +105,7 @@ private:
         std::shared_ptr<CachedTrack> pendingCache, next, cache, old;
         int fade = kFade;
     };
-    static constexpr std::size_t kMeters = 64;
+    static constexpr std::size_t kMeters = 256;
 
     Lane& lane(int id);  // mutex_ を取ってから。無ければ作る
     void takePending();
