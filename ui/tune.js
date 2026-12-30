@@ -8,7 +8,7 @@ const chosen = new Set();  // 選んだ塊 "トラック:番号:塊"
 let tuneView = null;       // 描いた塊の場所と、縦の範囲
 let tuneDrag = null;
 // 見ている場所と大きさ。フォーカスが変わると、その範囲へ戻る
-let tuneFrom = 0, tuneLift = 0, tuneHome = "", tuneHead;
+let tuneFrom = 0, tuneLift = 0, tuneHome = "", tuneHead, tuneFollowed = false;
 let tuneZoomX = load("tuneZoomX", 1), tuneZoomY = load("tuneZoomY", 1);
 const kTuneBeats = 16, kTuneRange = 24, kTuneRow = 20;  // 初めは4小節と2オクターブ。段は高くしすぎない
 const tuneSpan = () => Math.max(focus.to - focus.from, kTuneBeats) / tuneZoomX;
@@ -226,16 +226,17 @@ function panTune(beats, rows = 0) {
   drawTune();
 }
 
-// 再生の線。画面の端まで来たら、曲の方を送る
+// 再生位置の線は、止まっていても出す。再生中に画面の端まで来たら曲の方を送り、止めたら元の場所へ戻る
 function tunePlayhead(beat) {
-  const playing = transport.playing && beat !== undefined;
-  if (!playing && tuneHead === undefined) return;
-  if (!playing) {
-    tuneHead = undefined;
+  tuneHead = beat;
+  if (!transport.playing && tuneFollowed) {
+    tuneFollowed = false;
     return panTune(homeFrom(), tuneLift);
   }
-  tuneHead = beat;
-  if (!tuneDrag && (beat < tuneFrom || beat > tuneFrom + tuneSpan() * 0.9)) return panTune(beat - tuneSpan() * 0.1, tuneLift);
+  if (transport.playing && !tuneDrag && (beat < tuneFrom || beat > tuneFrom + tuneSpan() * 0.9)) {
+    tuneFollowed = true;
+    return panTune(beat - tuneSpan() * 0.1, tuneLift);
+  }
   drawTune();
 }
 
@@ -323,6 +324,10 @@ for (const name of ["correct", "flat"]) {
 }
 $("tune-view").addEventListener("pointerdown", pressTune);
 $("tune").addEventListener("wheel", wheelTune, { passive: false });
+seekOnPress($("tune-ruler"), (x) => {
+  const box = $("tune-ruler").getBoundingClientRect();
+  return tuneFrom + Math.min(1, Math.max(0, (x - box.x) / box.width)) * tuneSpan();
+});
 $("tune-view").addEventListener("pointermove", moveTune);
 $("tune-view").addEventListener("pointerup", releaseTune);
 $("tune-view").addEventListener("pointercancel", releaseTune);

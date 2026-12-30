@@ -69,6 +69,13 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     await page.waitForTimeout(100);
     assert.ok((await view()).from > panned.from, "Shift+wheel pans");
 
+    // 上の帯を押すと、そこへ再生位置が移る
+    await clear(page);
+    const ruler = await page.locator("#tune-ruler").boundingBox();
+    const at = await view();
+    await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + ruler.height / 2);
+    assert.equal(JSON.parse(await sent(page)).beat, Math.round(at.from + at.span / 2));
+
     // 打ち込みのトラックに移れば、鍵盤に戻る
     await page.locator('.track[data-id="2"] .lane .area').click({ position: { x: 5, y: 6 } });
     await page.waitForTimeout(400);

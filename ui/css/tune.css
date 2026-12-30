@@ -2,7 +2,10 @@
 #tune, #tune-tools { display: none; }
 #roll.tuning > :not(#roll-grip, #roll-bar, #tune) { display: none; }
 #roll.tuning #roll-bar > :not(#roll-name, #tune-tools, #roll-shorter, #roll-longer, #roll-close) { display: none; }
-#roll.tuning #tune { display: flex; flex: 1; min-height: 0; }
+#roll.tuning #tune { display: flex; flex: 1; min-height: 0; position: relative; }
+/* 小節番号の帯: 押すか引くと、再生位置が動く(番号は下の絵が描く) */
+#tune-ruler { position: absolute; top: 0; left: 3rem; right: 0; height: 1.25rem; cursor: pointer; background: color-mix(in srgb, var(--text) 9%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+#tune-ruler:hover { background: color-mix(in srgb, var(--text) 16%, transparent); }
 #roll.tuning #tune-tools { display: flex; flex: 1; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.2rem 1.4rem; min-width: 0; }
 #tune canvas { display: block; height: 100%; min-height: 0; touch-action: none; }
 #tune-keys { width: 3rem; flex-shrink: 0; }
