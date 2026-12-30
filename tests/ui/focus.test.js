@@ -78,7 +78,12 @@ test("playback that leaves the focus scrolls the song under a ghosted view, and 
     await play(true, 5);
     assert.equal(await page.locator("#follow-notes").count(), 0);
     await play(true, 20);
-    await page.waitForTimeout(400);
+    // 曲は描画の回数だけ少しずつ流れるので、バーが入るまで待つ
+    await page.waitForFunction(() => {
+      const head = document.querySelector("#follow-notes .follow-head")?.getBoundingClientRect().x;
+      const box = $("follow-notes")?.getBoundingClientRect();
+      return box && head >= box.x && head < box.x + box.width;
+    }, null, { timeout: 8000 }).catch(() => {});  // 入らなければ、下の確認で値を出して落ちる
     assert.ok(await page.locator("#follow-notes .follow-head").isVisible());
     assert.ok(await page.locator("#follow-notes .follow-dim").count() > 0);
     const [head, box] = await page.evaluate(() => [$("follow-notes").querySelector(".follow-head").getBoundingClientRect().x,
