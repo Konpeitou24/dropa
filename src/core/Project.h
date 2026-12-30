@@ -67,6 +67,16 @@ struct PluginRef {
     std::shared_ptr<const std::string> component, controller;
 };
 
+// 録音した音を置いた場所。長さは音そのもの(拍にすると、テンポで変わる)
+struct Clip {
+    double start;  // 拍
+    SamplePtr sample;
+};
+inline double clipBeats(const Clip& clip, double bpm) {
+    const double channels = clip.sample->channels == 2 ? 2.0 : 1.0;
+    return clip.sample->data.size() / channels / clip.sample->rate * bpm / 60.0;
+}
+
 struct Track {
     int id;
     std::string name;  // UTF-8。空なら画面側が既定の名前を出す
@@ -84,6 +94,8 @@ struct Track {
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
     int number = 0;                   // 既定の名前の番号(種類ごと)。名前を付けたトラックは 0
     std::optional<PluginRef> plugin{};  // 差し込み音源(ドラムでも 808 でもない時だけ)
+    bool audio = false;         // 録音した音を置くトラックか。ノートと音源は持たない
+    std::vector<Clip> clips{};  // 始まる順。重ならない
 };
 
 // 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
@@ -110,6 +122,9 @@ public:
 
     void setBpm(double value);
     const Track& addInstrumentTrack();
+    const Track& addAudioTrack();
+    // 録音した音を置く。重なる前の音は、重なる分だけ削る(左右に残れば2つに分かれる)
+    bool addClip(int id, Clip clip);
     bool removeTrack(int id);
     bool moveTrack(int id, int to);  // 一覧の to 番目(0始まり)へ。範囲外は端に丸める
     bool setDrum(int id, bool drum);

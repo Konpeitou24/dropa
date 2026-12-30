@@ -5,6 +5,7 @@
 #include "../core/AudioConfig.h"
 #include "../core/Player.h"
 #include "../core/Schedule.h"
+#include "../core/Take.h"
 
 namespace dropa {
 
@@ -39,6 +40,10 @@ public:
     virtual AudioStatus setAudio(const AudioConfig&, bool /*probe*/) { return {}; }
     virtual AudioStatus audioDevices(const std::string& /*mode*/) { return {}; }  // 開かずに機器の名前だけ
     virtual void openAudioPanel() {}  // 機器の設定画面
+    virtual bool startRecording() { return false; }  // 再生中に呼ぶ。入力を開けなければ false
+    virtual Take stopRecording() { return {}; }
+    virtual bool recording() const { return false; }  // false は、入力が切れた
+    virtual Progress recordingProgress() { return {}; }
     // 打ち込み中の試し聞き。再生の有無に関係なく、seconds 秒だけ押さえて鳴らす
     virtual void audition(const PlayNote& note, double seconds, Mix mix) = 0;
 };

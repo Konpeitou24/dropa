@@ -46,6 +46,7 @@ public:
 
     bool isPlaying() const { return playing_; }
     void tick();  // 再生中に定期的に呼んで、位置を画面へ送る
+    void finishRecording();  // 録音中なら、ここまでをトラックに置く
 
 private:
     void checkUpdate(const std::string& channel);
@@ -64,6 +65,9 @@ private:
     void goHome();
     void setMetronome(bool on);
     void addTrack();
+    void addAudioTrack();
+    void toggleRecord(const nlohmann::json& request);
+    void publishRecording();
     void removeTrack(int id);
     void moveTracks(const std::vector<int>& ids, int to);  // 並びを保ったまま、残りの中の to 番目へ
     void removeTracks(const std::vector<int>& ids);
@@ -143,6 +147,8 @@ private:
     bool playing_ = false;
     double startBeat_ = 0.0;  // 停止中の再生位置
     bool metronome_ = true;
+    int recordTrack_ = 0;  // 録音中のトラック。0 なら録音していない
+    double loopFrom_ = 0.0, loopTo_ = 0.0;  // 録音中は繰り返しを止めるので、覚えておく
     long long sentBeat_ = -1;
     int sentLoading_ = -1;
     std::vector<Place> places_;

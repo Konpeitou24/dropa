@@ -110,10 +110,13 @@ void MainViewModel::togglePlay() {
 }
 
 void MainViewModel::setLoop(double from, double to) {
-    audio_.setLoop(std::clamp(from, 0.0, 100000.0), std::clamp(to, 0.0, 100000.0));
+    loopFrom_ = std::clamp(from, 0.0, 100000.0);
+    loopTo_ = std::clamp(to, 0.0, 100000.0);
+    if (!recordTrack_) audio_.setLoop(loopFrom_, loopTo_);
 }
 
 void MainViewModel::seek(double beat) {
+    finishRecording();
     startBeat_ = std::clamp(beat, 0.0, 100000.0);
     if (!playing_) return publishTransport();
     audio_.stop();  // 鳴っている音を切って、移した先から鳴らし直す
@@ -122,6 +125,7 @@ void MainViewModel::seek(double beat) {
 }
 
 void MainViewModel::stopPlayback() {
+    finishRecording();
     if (!playing_) return;
     audio_.stop();
     playing_ = false;
@@ -142,6 +146,13 @@ void MainViewModel::tick() {
         return publishError("slow");
     }
     publishMeters();
+    if (recordTrack_) {
+        if (!audio_.recording()) {  // 入力が抜けたなど
+            finishRecording();
+            return publishError("record");
+        }
+        publishRecording();
+    }
     if (audio_.beat() != sentBeat_ || audio_.loading() != sentLoading_) publishTransport();  // 変わった時だけ送る
 }
 

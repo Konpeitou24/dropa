@@ -1,0 +1,53 @@
+"use strict";
+// 録音: ボタンと R、オーディオトラックの行、録っている途中の箱
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { start } = require("./harness");
+
+let app;
+test.before(async () => { app = await start(); });
+test.after(async () => { await app.stop(); });
+
+const tell = async (page, data) => { await page.evaluate((d) => window.deliver(d), data); await page.waitForTimeout(80); };
+const sent = (page) => page.evaluate(() => window.sent.join("\n"));
+
+for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800]]) {
+  test(`recording ${width}x${height}`, async () => {
+    const page = await app.open({ width, height });
+    await page.evaluate(() => { window.sent.length = 0; });
+    await page.keyboard.press("r");
+    assert.match(await sent(page), /"toggleRecord"/);
+    await page.locator("#record").click();
+    await page.locator("#add-audio").click();
+    assert.match(await sent(page), /"addAudioTrack"/);
+
+    await page.evaluate(() => {
+      project.tracks.push({ id: 3, name: "", number: 1, audio: true, clips: [[0, 8]], notes: [], volume: 1, pan: 0, mute: false, solo: false, column: -1, row: -1 });
+      project.tracks.push({ id: 4, name: "", number: 2, audio: true, clips: [], notes: [], volume: 1, pan: 0, mute: false, solo: false, column: -1, row: -1 });
+      renderState({ ...project });
+    });
+    await tell(page, { type: "waves", tracks: [{ id: 3, bars: 2, set: [0, 1].map((bar) => [bar, Array.from({ length: 64 }, (_, i) => (i * 37) % 200)]) }] });
+    await tell(page, { type: "recording", on: true, track: 4, start: 4, seconds: 3, peaks: Array.from({ length: 60 }, (_, i) => (i * 53) % 230) });
+    const rows = page.locator(".track.audio");
+    assert.equal(await rows.count(), 2);
+    assert.equal(await rows.nth(0).locator(".clip").count(), 1);
+    assert.equal(await rows.nth(0).locator(".sound-switch").count(), 0);
+    assert.equal(await rows.nth(1).locator(".taking").count(), 1);
+    assert.equal(await page.locator("#record").getAttribute("aria-pressed"), "true");
+
+    // 録音のトラックを押しても、打ち込みの欄は開かない
+    await rows.nth(0).locator(".lane").click({ position: { x: 20, y: 5 } });
+    assert.ok(await page.locator("#roll").isHidden());
+
+    const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
+    assert.deepEqual(over.map((v) => Math.max(0, v)), [0, 0]);
+    const head = await rows.nth(0).locator(".track-head").evaluate((node) => [node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight]);
+    assert.ok(head[0] <= 0 && head[1] <= 0, `head overflows ${head}`);
+    await page.screenshot({ path: `/tmp/i39/rec-${width}.png` });
+
+    await tell(page, { type: "recording", on: false, track: 0, start: -1, seconds: 0, peaks: [] });
+    assert.equal(await page.locator(".taking").count(), 0);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  });
+}

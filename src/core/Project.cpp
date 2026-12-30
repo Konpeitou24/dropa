@@ -21,7 +21,7 @@ Track* Project::findTrack(int id) {
 }
 
 void Project::assignNumbers() {
-    const auto kind = [](const Track& t) { return t.drum ? 2 : t.bass808 ? 1 : t.plugin ? 3 : 0; };
+    const auto kind = [](const Track& t) { return t.audio ? 4 : t.drum ? 2 : t.bass808 ? 1 : t.plugin ? 3 : 0; };
     std::set<std::pair<int, int>> used;  // (種類, 番号)
     for (Track& t : tracks_) {
         if (!t.name.empty() || (t.number > 0 && !used.insert({kind(t), t.number}).second)) t.number = 0;
@@ -44,7 +44,7 @@ bool Project::renameTrack(int id, std::string name) {
 
 bool Project::setNotes(int trackId, double from, double to, const std::vector<Note>& notes) {
     Track* track = findTrack(trackId);
-    if (!track || !(from >= 0.0 && to > from && to <= kMaxBeats)) return false;
+    if (!track || track->audio || !(from >= 0.0 && to > from && to <= kMaxBeats)) return false;
     const auto inRange = [&](double start) { return start >= from && start < to; };
     auto& all = track->notes;
     all.erase(std::remove_if(all.begin(), all.end(), [&](const Note& n) { return inRange(n.start); }), all.end());
@@ -80,7 +80,7 @@ bool Project::placeStrip(int id, int column, int row) {
 
 bool Project::setDrum(int id, bool drum) {
     Track* track = findTrack(id);
-    if (!track || track->drum == drum) return false;
+    if (!track || track->audio || track->drum == drum) return false;
     track->drum = drum;
     track->plugin.reset();
     track->number = 0;  // 種類が変わったので、番号を振り直す
@@ -90,7 +90,7 @@ bool Project::setDrum(int id, bool drum) {
 
 bool Project::setPlugin(int id, PluginRef plugin) {
     Track* track = findTrack(id);
-    if (!track || plugin.path.empty() || plugin.classId.empty()) return false;
+    if (!track || track->audio || plugin.path.empty() || plugin.classId.empty()) return false;
     if (track->plugin && track->plugin->path == plugin.path && track->plugin->classId == plugin.classId) return false;
     track->drum = track->bass808 = false;
     track->plugin = std::move(plugin);
@@ -114,7 +114,7 @@ bool Project::setPluginState(int id, const std::string& component, const std::st
 
 bool Project::setBass808(int id, bool bass808) {
     Track* track = findTrack(id);
-    if (!track || (!track->drum && !track->plugin && track->bass808 == bass808)) return false;
+    if (!track || track->audio || (!track->drum && !track->plugin && track->bass808 == bass808)) return false;
     track->plugin.reset();
     track->drum = false;
     track->bass808 = bass808;
@@ -291,6 +291,52 @@ const Track& Project::addInstrumentTrack() {
     tracks_.push_back({id, ""});
     assignNumbers();
     return tracks_.back();
+}
+
+const Track& Project::addAudioTrack() {
+    Track track{nextId_++, ""};
+    track.audio = true;
+    tracks_.push_back(std::move(track));
+    assignNumbers();
+    return tracks_.back();
+}
+
+namespace {
+
+// clip の from〜to 拍の部分だけを写す
+Clip part(const Clip& clip, double from, double to, double bpm, const char* suffix) {
+    const Sample& source = *clip.sample;
+    const std::size_t channels = source.channels == 2 ? 2 : 1;
+    const std::size_t frames = source.data.size() / channels;
+    const auto frame = [&](double beat) {
+        return std::min(frames, static_cast<std::size_t>(std::llround((beat - clip.start) * 60.0 / bpm * source.rate)));
+    };
+    Sample cut{source.id.substr(0, 60) + suffix, source.name, source.rate, source.channels, {}};
+    cut.data.assign(source.data.begin() + frame(from) * channels, source.data.begin() + frame(to) * channels);
+    return {from, std::make_shared<const Sample>(std::move(cut))};
+}
+
+}  // namespace
+
+bool Project::addClip(int id, Clip clip) {
+    Track* track = findTrack(id);
+    if (!track || !track->audio || !clip.sample || clip.sample->data.empty() || !(clip.start >= 0.0)) return false;
+    constexpr double kSliver = 0.001;  // 拍。これより短い切れ端は捨てる
+    const double from = clip.start, to = from + clipBeats(clip, bpm);
+    std::vector<Clip> next;
+    for (const Clip& old : track->clips) {
+        const double end = old.start + clipBeats(old, bpm);
+        if (end <= from || old.start >= to) {
+            next.push_back(old);
+            continue;
+        }
+        if (from - old.start > kSliver) next.push_back(part(old, old.start, from, bpm, "-a"));
+        if (end - to > kSliver) next.push_back(part(old, to, end, bpm, "-b"));
+    }
+    next.push_back(std::move(clip));
+    std::sort(next.begin(), next.end(), [](const Clip& a, const Clip& b) { return a.start < b.start; });
+    track->clips = std::move(next);
+    return true;
 }
 
 void Project::restoreTrack(Track track) {

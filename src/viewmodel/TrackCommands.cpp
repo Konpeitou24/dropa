@@ -94,6 +94,7 @@ void MainViewModel::removeTracks(const std::vector<int>& ids) {
 }
 
 void MainViewModel::setBpm(double bpm, bool commit) {
+    if (recordTrack_) return publishState();  // 途中で変えると、録った音の位置がずれる
     const double before = project_->bpm;
     project_->setBpm(bpm);
     if (project_->bpm != before) audio_.setBpm(project_->bpm);

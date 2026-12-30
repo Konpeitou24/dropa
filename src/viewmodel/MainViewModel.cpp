@@ -82,6 +82,7 @@ void MainViewModel::changed() {
 
 void MainViewModel::restore(std::optional<Project> project) {
     if (!project) return;
+    finishRecording();
     project_ = std::move(project);
     audio_.setBpm(project_->bpm);
     apply();
@@ -123,6 +124,7 @@ void MainViewModel::saveByUser() {
 }
 
 bool MainViewModel::closeProject() {
+    finishRecording();
     if (!save()) return false;
     discardProject();
     return true;

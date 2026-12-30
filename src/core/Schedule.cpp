@@ -24,6 +24,12 @@ double swung(double beat, double swing) {
 std::vector<PlayNote> schedule(const Project& project) {
     std::vector<PlayNote> result;
     for (const Track& track : project.tracks()) {
+        for (const Clip& clip : track.clips) {
+            PlayNote play{clip.start, clip.start + clipBeats(clip, project.bpm), 0, track.id};
+            play.sample = clip.sample;
+            play.clip = true;
+            result.push_back(std::move(play));
+        }
         for (const Note& note : track.notes) {
             PlayNote play{note.start, note.start + note.length, note.pitch, track.id};
             play.velocity = note.velocity / 127.0f;  // 曲は 1〜127、音源は 0〜1

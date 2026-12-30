@@ -22,6 +22,10 @@ public:
     // 最大 milliseconds 待って、頼まれた分を書く。false なら壊れたので開き直す
     virtual bool pump(DWORD milliseconds) = 0;
     virtual void showPanel() {}  // 機器の設定画面
+    // 録音の入力を開く。戻り値はチャンネル数(開けなければ 0)。latencyMs には入力の遅れを入れる
+    virtual int openInput(const AudioConfig&, double& /*latencyMs*/) { return 0; }
+    virtual void closeInput() {}
+    virtual void readInput(std::vector<float>&) {}  // render の中から。届いた分を足す
 };
 
 std::unique_ptr<AudioOutput> makeWasapiOutput(bool exclusive);

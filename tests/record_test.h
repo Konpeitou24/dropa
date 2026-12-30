@@ -1,0 +1,109 @@
+#pragma once
+// 録音: 位置そろえ、重なりの削り方、途中からの再生、保存、命令
+#include "../src/core/ProjectStore.h"
+#include "../src/core/Recorder.h"
+#include "../src/core/SampleFormat.h"
+#include "../src/core/TrackRenderer.h"
+#include "../src/audio/IAudioEngine.h"
+
+#include <array>
+
+// 録音できる偽の音声出力の元
+struct FakeInput : dropa::IAudioEngine {
+    bool micBroken = false, taping = false;
+    bool startRecording() override { return taping = !micBroken; }
+    dropa::Take stopRecording() override {
+        taping = false;
+        return {2.0, 100, 1, std::vector<float>(100, 0.5f)};
+    }
+    bool recording() const override { return taping; }
+};
+
+// 命令から: 録音を始めて止めると、オーディオトラックに置かれる
+template <class Model, class Audio, class View, class Check>
+void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check& check) {
+    const std::size_t before = view.state["tracks"].size();
+    audio.micBroken = true;
+    viewModel.handle(R"({"type":"toggleRecord","id":0})");
+    check(view.error == "record" && view.state["tracks"].size() == before && !audio.playing, "no input, nothing changes");
+    audio.micBroken = false;
+    viewModel.handle(R"({"type":"toggleRecord","id":0})");
+    check(audio.playing && audio.taping && view.state["tracks"].size() == before + 1 &&
+              view.state["tracks"].back()["audio"] == true, "R starts playing and makes an audio track");
+    const int id = view.state["tracks"].back()["id"];
+    viewModel.handle(R"({"type":"toggleRecord","id":0})");
+    const auto clips = view.state["tracks"].back()["clips"];
+    check(!audio.playing && !audio.taping && clips.size() == 1 && clips[0][0] == 2.0, "R again places the take");
+    viewModel.handle(nlohmann::json{{"type", "toggleRecord"}, {"id", id}}.dump());
+    viewModel.handle(R"({"type":"togglePlay"})");
+    check(view.state["tracks"].size() == before + 1, "stopping with play keeps the take on the picked track");
+    viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", id}}.dump());
+}
+
+template <class Check>
+void testRecording(const Check& check) {
+    using namespace dropa;
+    Recorder recorder;
+    recorder.begin(100, 1, 3);
+    const std::vector<float> block{1, 2, 3, 4, 5};
+    std::vector<float> in(block.size());
+    for (std::size_t i = 0; i < in.size(); ++i) in[i] = block[i] / 10.0f;
+    recorder.feed(in.data(), in.size(), false, 0.0);  // 曲が鳴る前は捨てる
+    recorder.feed(in.data(), in.size(), true, 2.0);   // 鳴り始めの回の入力も捨てる
+    recorder.feed(in.data(), in.size(), true, 3.0);
+    const Progress progress = recorder.progress();
+    check(progress.start == 2.0 && progress.peaks.empty(), "recording starts where the song was");
+    const Take take = recorder.finish();
+    check(take.data.size() == 2 && take.data[0] == 0.4f, "latency is dropped from the head");
+
+    std::uint8_t raw[8]{};
+    const float source[2]{0.5f, -0.5f};
+    for (const SampleFormat f : {SampleFormat::Int16, SampleFormat::Int24, SampleFormat::Int24in32, SampleFormat::Int32Low20}) {
+        float back[1]{};
+        for (int i = 0; i < 2; ++i) {
+            writeSamples(source + i, 1, raw, 1, 1, f);
+            readSamples(raw, 1, f, back);
+            if (f != SampleFormat::Int32Low20) check(std::abs(back[0] - source[i]) < 0.001f, "input format round trip");
+        }
+    }
+
+    Project project;
+    project.setBpm(60.0);  // 1拍 = 1秒
+    const int id = project.addAudioTrack().id;
+    const auto sound = [](const char* name, int seconds, float value) {
+        return std::make_shared<const Sample>(Sample{name, "", 8000, 1, std::vector<float>(8000 * seconds, value)});
+    };
+    check(project.addClip(id, {0.0, sound("a", 10, 0.25f)}), "clip added");
+    check(project.addClip(id, {4.0, sound("b", 2, 0.5f)}), "clip over clip");
+    const auto& clips = project.tracks()[0].clips;
+    check(clips.size() == 3 && clips[0].sample->data.size() == 32000 && clips[2].start == 6.0 &&
+              clips[2].sample->data.size() == 32000, "the old take is cut around the new one");
+    check(!project.setNotes(id, 0, 4, {{60, 0, 1}}) && !project.setDrum(id, true), "audio tracks take no notes");
+
+    // 録音は曲と一緒に保存され、60秒より長くても読み直せる
+    const auto folder = std::filesystem::temp_directory_path() / "dropa_record_test";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    check(project.addClip(id, {20.0, sound("long", 90, 0.1f)}), "long take");
+    {
+        ProjectStore store(folder / "work");
+        check(store.create(folder / "take.dropa", project).has_value(), "save takes");
+    }
+    ProjectStore store(folder / "work");
+    const auto opened = store.open(folder / "take.dropa");
+    check(opened && opened->tracks()[0].audio && opened->tracks()[0].clips.size() == 4 &&
+              opened->tracks()[0].clips[3].sample->data.size() == 720000, "takes come back");
+    store.close();
+    std::filesystem::remove_all(folder);
+
+    // 途中から鳴らしても、録音は続きが鳴る
+    TrackRenderer renderer(id);
+    std::vector<PlayNote> notes = schedule(project);
+    renderer.start(8000);
+    renderer.swapNotes(notes);
+    renderer.seek(5.0);
+    std::array<double, 4> at{5.0, 5.000125, 5.00025, 5.000375};
+    std::array<float, 4> left{}, right{};
+    renderer.render(at.data(), 4, left.data(), right.data());
+    check(left[0] == 0.5f && right[3] == 0.5f, "playing from the middle of a take, at its own level");
+}

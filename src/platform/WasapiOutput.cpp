@@ -1,4 +1,5 @@
 #include "AudioOutput.h"
+#include "WasapiInput.h"
 
 #include <audioclient.h>
 #include <mmdeviceapi.h>
@@ -123,6 +124,16 @@ public:
     }
 
     bool pump(DWORD milliseconds) override { return !waitAndDispatch(event_, milliseconds) || fill(); }
+
+    int openInput(const AudioConfig& config, double& latencyMs) override {
+        input_ = std::make_unique<WasapiInput>();
+        if (!input_->open(config.input, rate_, latencyMs)) input_.reset();
+        return input_ ? 2 : 0;
+    }
+    void closeInput() override { input_.reset(); }
+    void readInput(std::vector<float>& into) override {
+        if (input_) input_->read(into);
+    }
 
     void showPanel() override { ShellExecuteW(nullptr, L"open", L"ms-settings:sound", nullptr, nullptr, SW_SHOWNORMAL); }
 
@@ -256,6 +267,7 @@ private:
     ComPtr<IAudioClient> client_;
     ComPtr<IAudioRenderClient> render_;
     std::vector<float> scratch_;
+    std::unique_ptr<WasapiInput> input_;
     UINT32 bufferFrames_ = 0, period_ = 0;
     int rate_ = kDefaultRate, channels_ = 2;
     SampleFormat format_ = SampleFormat::Float32;

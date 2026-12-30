@@ -26,6 +26,10 @@ window.LANG = {
   "transport.play": "再生",
   "transport.stop": "停止",
   "transport.metronome": "メトロノーム",
+  "transport.record": "録音",
+  "transport.recordStop": "録音を止める",
+  "toolbar.addAudio": "オーディオトラックを追加",
+  "error.record": "録音の入力を開けませんでした",
   "status.audioFailed": "音声の出力先が使えません",
 
   "info.hint": "クリックで詳細、ダブルクリックで開きます",
@@ -97,6 +101,7 @@ window.LANG = {
   "keys.wheel": "ホイール",
   "keys.none": "なし",
   "keys.transport.toggle": "再生・停止",
+  "keys.transport.record": "録音・停止",
   "keys.transport.rewind": "先頭へ戻る",
   "keys.project.save": "保存",
   "keys.edit.undo": "元に戻す",
@@ -243,6 +248,7 @@ window.LANG = {
   "place.music": "ミュージック",
 
   "track.placeholder": "トラック {0}",
+  "track.audio": "オーディオ {0}",
   "sound.synth": "仮音源",
   "sound.808": "808ベース",
   "sound.drum": "ドラムサンプラー",

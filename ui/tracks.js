@@ -35,7 +35,7 @@ let rebuildingTracks = false;
 // 既定の名前は、種類ごとに1つ目が「トラック」、2つ目から「トラック 1」「トラック 2」…
 const defaultName = (track) => {
   const after = (track.number || track.id) - 1;
-  return t(track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", after || "").trim();
+  return t(track.audio ? "track.audio" : track.drum ? "track.drum" : track.bass808 ? "track.808" : "track.placeholder", after || "").trim();
 };
 const trackName = (track) => track.name || track.plugin?.name || defaultName(track);
 
@@ -79,6 +79,7 @@ function nameLabel(track, name = track.name) {
 
 function createTrackElement(track) {
   const item = element("li", knownIds.has(track.id) ? "track" : "track new");
+  if (track.audio) item.classList.add("audio");
   const remove = element("button", "remove");
   remove.title = t("track.remove");
   remove.append(icon("cross"));
@@ -112,9 +113,16 @@ function createTrackElement(track) {
   };
   item.showMix(track);
   item.dataset.color = (track.id - 1) % 6;
-  const sounds = soundSwitch(track.id);
-  item.showSound = (now) => showSound(sounds, now);
-  item.showSound(track);
+  let sounds;  // 録音のトラックは音源を選ばないので、マイクの印だけ
+  if (track.audio) {
+    sounds = element("span", "audio-mark");
+    sounds.append(icon("mic"));
+    item.showSound = () => {};
+  } else {
+    sounds = soundSwitch(track.id);
+    item.showSound = (now) => showSound(sounds, now);
+    item.showSound(track);
+  }
   const more = element("button", "more");
   more.type = "button";
   more.title = t("track.more");
@@ -185,6 +193,7 @@ function renderTracks() {
   window.syncInspector?.();
   showFocus();
   window.drawTrackWaves?.();
+  window.drawTake?.();
   window.pruneRegion?.();
   window.showPeekButtons?.();
 }

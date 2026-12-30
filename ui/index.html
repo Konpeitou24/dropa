@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="css/tab-mark.css">
   <link rel="stylesheet" href="css/sounds.css">
   <link rel="stylesheet" href="css/transpose.css">
+  <link rel="stylesheet" href="css/record.css">
   <link rel="stylesheet" href="studio.css">
 </head>
 <body>
@@ -36,6 +37,9 @@
     <symbol id="i-updown" viewBox="0 0 12 20" fill="none" stroke="currentColor"><path d="M2.5 7L6 3.5 9.5 7M2.5 13L6 16.5 9.5 13" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500L19 12L8 18.500z"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9.500"/></symbol>
+    <symbol id="i-add-audio" viewBox="0 0 24 24"><path d="M3 10v4M7 6v12M11 9v6M18 12v8M14 16h8M15 5v4"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/></symbol>
     <symbol id="i-metronome" viewBox="0 0 24 24"><path d="M9 3h6l3 18H6zM12 16L18.500 6M7.500 16h9"/></symbol>
     <symbol id="i-speaker" viewBox="0 0 16 16"><path d="M2 6h2.5L8 3v10L4.5 10H2z" stroke-width="1.4"/><path d="M10.5 5.5q2 2.5 0 5M12.5 4q3 4 0 8" stroke-width="1.4"/></symbol>
     <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5.5 5.5h8v8h-8zM3 10.5h-.5v-8h8V3" stroke-width="1.4"/></symbol>
@@ -126,6 +130,7 @@
       <button id="home" class="icon" data-i18n-title="toolbar.home"><svg><use href="#i-home"/></svg></button>
       <div id="island">
       <button id="play" class="icon"><svg class="icon-play"><use href="#i-play"/></svg><svg class="icon-stop"><use href="#i-stop"/></svg></button>
+      <button id="record" class="icon" data-i18n-label="transport.record" aria-pressed="false"><svg><use href="#i-record"/></svg></button>
       <button id="metronome" class="icon" data-i18n-title="transport.metronome" aria-pressed="true"><svg><use href="#i-metronome"/></svg></button>
       <span class="cell"><span id="position">1.1</span><small data-i18n="label.position"></small></span>
       <label class="bpm cell"><span data-i18n="label.bpm"></span><input id="bpm" type="number" min="20" max="999" step="1"><small data-i18n="label.bpm"></small></label>
@@ -372,6 +377,7 @@
     <div id="ruler-row">
       <div id="lane-head">
         <button id="add" class="icon" data-i18n-title="toolbar.addTrack.tip" data-i18n-label="toolbar.addTrack.tip"><svg><use href="#i-add-track"/></svg></button>
+        <button id="add-audio" class="icon" data-i18n-title="toolbar.addAudio" data-i18n-label="toolbar.addAudio"><svg><use href="#i-add-audio"/></svg></button>
         <button id="peek-all" aria-pressed="false" data-i18n-title="track.peek"><svg><use href="#i-peek"/></svg><span></span></button>
         <button id="key-toggle" class="icon" data-i18n-title="key.toggle" data-i18n-label="key.toggle"><svg><use href="#i-transpose"/></svg></button>
       </div>
@@ -475,6 +481,7 @@
   <script src="drag.js"></script>
   <script src="focus.js"></script>
   <script src="trackwave.js"></script>
+  <script src="record.js"></script>
   <script src="commands.js"></script>
   <script src="sampledecode.js"></script>
   <script src="drums.js"></script>

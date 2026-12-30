@@ -32,6 +32,7 @@ function placeFocus(box, trackId) {
 
 // 別のトラックを選んだ時は、幅を保ったまま移る。bar が今の範囲の外なら、そこから始める
 function moveFocus(track, bar = focus.from) {
+  if (trackOf(track)?.audio) return;  // 録音のトラックには、打ち込む鍵盤が無い
   const from = bar >= focus.from && bar < focus.to ? focus.from : bar;
   setFocus(track, from, from + focus.to - focus.from);
   openRoll();
@@ -44,6 +45,7 @@ function showFocus() {
 // ノートの小さな表示。高さはそのトラックで使っている音域に合わせる
 function updateLane(lane, track) {
   const area = lane.firstElementChild;
+  showClips(area, track);
   const pitches = track.notes.map((n) => n[0]);
   const high = Math.max(...pitches) + 2, range = Math.max(12, high - Math.min(...pitches) + 2);
   const old = [...area.querySelectorAll(".mini:not(.leaving)")];
@@ -111,11 +113,13 @@ function createLane(track) {
   const area = element("div", "area");
   const box = element("div", "focus");
   area.append(element("canvas", "track-wave"), box, element("div", "region"));
+  showClips(area, track);
   lane.append(area);
   placeFocus(box, track.id);
   updateLane(lane, track);
 
   lane.addEventListener("pointerdown", (event) => {
+    if (trackOf(track.id)?.audio) return;
     if (event.button === 2) return lanePress(event, lane, track.id);
     if (event.button !== 0) return;
     const edge = focusEdge(area, track.id, event.clientX);
@@ -153,7 +157,7 @@ function createLane(track) {
     });
   });
   lane.addEventListener("pointermove", (event) => {
-    if (event.buttons) return;
+    if (event.buttons || trackOf(track.id)?.audio) return;
     lane.style.cursor = focusEdge(area, track.id, event.clientX) ? "ew-resize" : inRegion(track.id, beatOn(area, event.clientX)) ? "grab" : "";
   });
   return lane;

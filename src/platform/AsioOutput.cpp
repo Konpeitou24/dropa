@@ -82,7 +82,7 @@ public:
         }
         const long frames = chooseSize(config.frames, status.sizes);
         if (frames <= 0) return false;
-        for (long i = 0; i < inputs; ++i) {  // 録音はまだなので、名前だけ
+        for (long i = 0; i < inputs; ++i) {
             ASIOChannelInfo info{};
             info.channel = i;
             info.isInput = ASIOTrue;
@@ -96,8 +96,21 @@ public:
         }
         active = this;
         static ASIOCallbacks callbacks{&AsioOutput::onSwitch, &AsioOutput::onRate, &AsioOutput::onMessage, &AsioOutput::onTime};
-        if (driver_->createBuffers(buffers_, channels_, frames, &callbacks) != ASE_OK) return false;
+        // 録音の入力は、選んだ1チャンネルを最初から用意しておく。用意できないドライバは出力だけにする
+        const long input = config.input.empty() ? 0 : std::atol(config.input.c_str());
+        if (inputs > 0) {
+            buffers_[channels_].isInput = ASIOTrue;
+            buffers_[channels_].channelNum = input >= 0 && input < inputs ? input : 0;
+            hasInput_ = driver_->createBuffers(buffers_, channels_ + 1, frames, &callbacks) == ASE_OK;
+        }
+        if (!hasInput_ && driver_->createBuffers(buffers_, channels_, frames, &callbacks) != ASE_OK) return false;
         buffered_ = true;
+        if (hasInput_) {
+            ASIOChannelInfo info{};
+            info.channel = buffers_[channels_].channelNum;
+            info.isInput = ASIOTrue;
+            hasInput_ = driver_->getChannelInfo(&info) == ASE_OK && formatOf(info.type, inputFormat_);
+        }
         for (int i = 0; i < channels_; ++i) {
             ASIOChannelInfo info{};
             info.channel = i;
@@ -113,6 +126,8 @@ public:
         status.frames = frames_;
         status.latencyMs = (outputLatency > 0 ? outputLatency : frames_) * 1000.0 / rate;
         status.inputLatencyMs = inputs > 0 ? inputLatency * 1000.0 / rate : 0.0;
+        inputLatencyMs_ = status.inputLatencyMs;
+        heard_.reserve(static_cast<std::size_t>(frames_) * 4);
         running_ = driver_->start() == ASE_OK;
         return running_;
     }
@@ -125,6 +140,17 @@ public:
 
     void showPanel() override {
         if (driver_) driver_->controlPanel();
+    }
+
+    int openInput(const AudioConfig&, double& latencyMs) override {
+        latencyMs = inputLatencyMs_;
+        capturing_ = hasInput_;
+        return hasInput_ ? 1 : 0;
+    }
+    void closeInput() override { capturing_ = false; }
+    void readInput(std::vector<float>& into) override {  // ASIO のスレッドから(play の中)
+        into.insert(into.end(), heard_.begin(), heard_.end());
+        heard_.clear();
     }
 
 private:
@@ -145,6 +171,11 @@ private:
     }
 
     void play(long index) {
+        if (capturing_) {
+            const std::size_t at = heard_.size() < static_cast<std::size_t>(frames_) * 3 ? heard_.size() : 0;
+            heard_.resize(at + frames_);
+            readSamples(buffers_[channels_].buffers[index], frames_, inputFormat_, heard_.data() + at);
+        }
         source_(scratch_.data(), frames_);
         for (int i = 0; i < channels_; ++i) {
             writeSamples(scratch_.data() + i, 2, buffers_[i].buffers[index], 1, frames_, formats_[i]);
@@ -177,8 +208,12 @@ private:
 
     IASIO* driver_ = nullptr;
     Render source_;
-    ASIOBufferInfo buffers_[2]{};
-    SampleFormat formats_[2]{};
+    ASIOBufferInfo buffers_[3]{};  // 出力2つと、録音の入力1つ
+    SampleFormat formats_[2]{}, inputFormat_{};
+    std::vector<float> heard_;  // 取り込んで、まだ渡していない入力
+    std::atomic<bool> capturing_{false};
+    double inputLatencyMs_ = 0.0;
+    bool hasInput_ = false;
     std::vector<float> scratch_;
     std::atomic<bool> reset_{false};
     int channels_ = 0, frames_ = 0;

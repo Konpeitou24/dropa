@@ -51,4 +51,35 @@ inline void writeSamples(const float* source, int sourceStride, void* target, in
     }
 }
 
+// writeSamples の逆。1チャンネル分を -1〜1 にする(ASIO の入力)
+inline void readSamples(const void* source, int frames, SampleFormat format, float* out) {
+    const auto* in = static_cast<const std::uint8_t*>(source);
+    const int width = bytesOf(format);
+    for (int i = 0; i < frames; ++i, in += width) {
+        if (format == SampleFormat::Float32) {
+            std::memcpy(out + i, in, 4);
+            continue;
+        }
+        if (format == SampleFormat::Float64) {
+            double wide = 0.0;
+            std::memcpy(&wide, in, 8);
+            out[i] = static_cast<float>(wide);
+            continue;
+        }
+        std::uint32_t raw = 0;
+        std::memcpy(&raw, in, static_cast<std::size_t>(width));
+        int bits = 32;
+        switch (format) {
+            case SampleFormat::Int16: case SampleFormat::Int32Low16: bits = 16; break;
+            case SampleFormat::Int24: case SampleFormat::Int32Low24: bits = 24; break;
+            case SampleFormat::Int32Low18: bits = 18; break;
+            case SampleFormat::Int32Low20: bits = 20; break;
+            default: break;
+        }
+        if (format == SampleFormat::Int24in32) { raw >>= 8; bits = 24; }
+        const auto value = static_cast<std::int32_t>(raw << (32 - bits));  // 符号の位を一番上へ
+        out[i] = static_cast<float>(value / 2147483648.0);
+    }
+}
+
 }  // namespace dropa
