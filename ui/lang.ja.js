@@ -28,6 +28,8 @@ window.LANG = {
   "transport.metronome": "メトロノーム",
   "transport.record": "録音",
   "transport.follow": "再生位置を追いかける",
+  "pan.group": "中ボタンで引く速さ",
+  "pan.speed": "速さ",
   "transport.recordStop": "録音を止める",
   "error.record": "録音の入力を開けませんでした",
   "status.audioFailed": "音声の出力先が使えません",

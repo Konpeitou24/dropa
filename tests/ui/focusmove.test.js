@@ -8,6 +8,8 @@ test.after(async () => { await app.stop(); });
 
 test("the focus moves by clicking outside, widens from its edge and pans with the middle button", async () => {
   const page = await app.open({ width: 1366, height: 768 });
+  // 引いた長さと動きの関係を見るので、速さは手の動きと同じにする
+  await page.evaluate(() => { $("pan-speed").value = 100; $("pan-speed").dispatchEvent(new Event("input")); });
   const lane = page.locator(".track .lane").nth(1);
   const range = () => page.evaluate(() => [focus.from, focus.to]);
   const bar = async (n) => page.evaluate((n) => { const a = document.querySelectorAll(".track .lane .area")[1].getBoundingClientRect(); return { x: a.x + (a.width / barsInView()) * (n + 0.5), y: a.y + a.height / 2, width: a.width / barsInView() }; }, n);

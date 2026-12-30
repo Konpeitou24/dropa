@@ -176,7 +176,7 @@ test("the settings tabs show one group of settings at a time", async () => {
   const shown = () => page.locator("#settings [role=group]:visible h3").allInnerTexts();
   assert.deepEqual(await shown(), ["スタイル", "大きさ", "4カウント", "レベルメーター"]);
   await page.click('[data-section="roll"]');
-  assert.deepEqual(await shown(), ["横幅の初期値", "キーの表示", "主音の色分け"]);
+  assert.deepEqual(await shown(), ["横幅の初期値", "キーの表示", "主音の色分け", "中ボタンで引く速さ"]);
   await page.click('[data-section="chord"]');
   assert.deepEqual(await shown(), ["コードの予想"]);
   assert.deepEqual(page.errors, []);

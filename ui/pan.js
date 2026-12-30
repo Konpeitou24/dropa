@@ -15,6 +15,11 @@ function panTargets(node) {
   return { x: scrollable("overflowX", "Width"), y: scrollable("overflowY", "Height") };
 }
 
+// ピアノロールを引く速さ(%)。100 で手の動きと同じ
+let panSpeed = load("panSpeed", 50);
+$("pan-speed").value = panSpeed;
+$("pan-speed").addEventListener("input", () => store("panSpeed", (panSpeed = Number($("pan-speed").value))));
+
 // ブラウザ標準の自動スクロール(丸い印)は出さない
 document.addEventListener("mousedown", (event) => { if (event.button === 1) event.preventDefault(); }, true);
 
@@ -23,14 +28,15 @@ document.addEventListener("pointerdown", (event) => {
   const { time, x, y } = panTargets(event.target);
   const start = { x: event.clientX, y: event.clientY, left: x?.scrollLeft, top: y?.scrollTop, bar: viewBar };
   const roll = x && event.target.closest("#roll") && focus ? { x: start.x, left: start.left } : null;
+  const speed = event.target.closest("#roll") ? panSpeed / 100 : 1;
   const move = (next) => {
     if (!(next.buttons & 4)) return end();
-    const dx = next.clientX - start.x, dy = next.clientY - start.y;
+    const dx = (next.clientX - start.x) * speed, dy = (next.clientY - start.y) * speed, at = start.x + dx;
     if (roll && following && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
       holdView();
-      Object.assign(roll, { x: next.clientX, left: x.scrollLeft });
+      Object.assign(roll, { x: at, left: x.scrollLeft });
     }
-    if (roll && !following) panRoll(roll, next.clientX, x);
+    if (roll && !following) panRoll(roll, at, x);
     else if (roll) return;
     else if (x) x.scrollLeft = start.left - dx;
     if (y) y.scrollTop = start.top - dy;

@@ -226,3 +226,22 @@ test("a right-drag selection can start outside the focus and only picks notes in
   assert.equal(await page.evaluate(() => focus.from), 8);
   assert.deepEqual(page.errors, []);
 });
+
+test("middle-drag moves the piano roll at the chosen speed", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  const box = await page.locator("#roll-scroll").boundingBox();
+  const drag = async () => {
+    await page.evaluate(() => { $("roll-scroll").scrollTop = 200; });
+    await page.mouse.move(box.x + box.width / 2, box.y + 150);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 2, box.y + 50, { steps: 4 });
+    await page.mouse.up({ button: "middle" });
+    return page.evaluate(() => $("roll-scroll").scrollTop - 200);
+  };
+  assert.equal(await drag(), 50);
+  await page.evaluate(() => { const range = $("pan-speed"); range.value = 100; range.dispatchEvent(new Event("input")); });
+  assert.equal(await drag(), 100);
+  assert.deepEqual(page.errors, []);
+});
