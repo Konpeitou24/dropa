@@ -195,6 +195,7 @@ function renderState(next) {
     selectedTrack = null;
     window.clearRegion?.();
     closeRoll(true);
+    bassPanel.open = false;
     window.closeSources?.();
     window.clearTrackWaves?.();
     for (const strip of strips.values()) { removePair(strip); strip.node.remove(); }
@@ -214,7 +215,7 @@ function renderState(next) {
   $("start").hidden = !!project;
   $("editor").hidden = !project;
   document.title = project ? `${t("app.name")} - ${project.name}` : t("app.name");
-  if (!project) { window.offerUpdate?.(); window.drawWave?.(); window.closeSources?.(); return closeRoll(true); }
+  if (!project) { window.offerUpdate?.(); window.drawWave?.(); window.closeSources?.(); closeBassPanel(); return closeRoll(true); }
 
   $("title").textContent = project.name;
   $("title").title = project.path;
@@ -230,6 +231,7 @@ function renderState(next) {
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
   renderRoll();
+  syncBassPanel();
   renderMixer();
 }
 

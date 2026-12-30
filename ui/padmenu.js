@@ -5,14 +5,13 @@
 const usedPitches = (track) => new Set([...usedRows(track), ...pads.map((pad) => pad.pitch)]);
 
 // 空いている高さの段を1つ増やす。ファイルがあれば、そのまま読み込む
-function addPad(file) {
-  const track = rollTrack();
+function addPad(file, track = rollTrack()) {
   if (!track?.drum) return;
   const used = usedPitches(track);
   let pitch = kFirstCustom;
   while (used.has(pitch) && pitch <= kLastCustom) pitch++;
   if (pitch > kLastCustom) return notify("error.padFull", true);
-  send({ type: "setRows", id: track.id, rows: [...pads.map((pad) => pad.pitch), pitch] });
+  send({ type: "setRows", id: track.id, rows: [...shownPads(track).map((pad) => pad.pitch), pitch] });
   if (file) loadSample(track.id, pitch, file);
   return pitch;
 }

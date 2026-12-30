@@ -25,8 +25,9 @@ function chooseSound(trackId, key) {
 }
 
 // 音源ボタンは1つ。今の音の絵を出し、何を選んでいるかはツールチップで分かる
-function soundSwitch(trackId) {
+function soundSwitch(trackId, withWindow = true) {
   const node = element("div", "sound-switch");
+  node.withWindow = withWindow;  // 画面を開くボタンは、トラックの行にだけ置く
   const button = element("button");
   button.type = "button";
   button.addEventListener("click", () => toggleSources(node.track));
@@ -56,7 +57,7 @@ const panelShown = (track) => !track.plugin && !!bassPanel.shown && bassPanel.id
 
 function showOpenButton(node, track) {
   let open = node.querySelector(".sound-open");
-  if (!hasPanel(track)) return open?.remove();
+  if (!node.withWindow || !hasPanel(track)) return open?.remove();
   if (!open) {
     open = iconButton("sound-open", "window", "sources.openPanel", () => openSoundPanel(node.track));
     open.type = "button";
@@ -70,14 +71,8 @@ function openSoundPanel(id) {
   const track = trackOf(id);
   if (!track) return;
   if (track.plugin) return send({ type: "openPlugin", id });
-  if (panelShown(track)) return track.drum ? setDrumPanel(false) : toggleBassPanel(false);
-  if (track.drum) return openDrumPanel(id);
-  if (focus?.track !== id) {
-    if (focus) moveFocus(id);
-    else setFocus(id, 0, 8);
-  }
-  if (!rollOpen()) openRoll();
-  toggleBassPanel(true);
+  if (panelShown(track)) return closeBassPanel();
+  openBassPanel(id);
 }
 
 // ---- 右端のツリー ----
@@ -156,7 +151,7 @@ function samplerCard({ id, name, art, picked, run }) {
     const open = element("button", "card-open");
     open.type = "button";
     open.append(icon("window"), element("span", "", t("sources.openPanel")));
-    open.addEventListener("click", () => { const id = sourceTrack; closeSources(); openDrumPanel(id); });
+    open.addEventListener("click", () => { const id = sourceTrack; closeSources(); openBassPanel(id); });
     card.append(open);
   }
   return card;

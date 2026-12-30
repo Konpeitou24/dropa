@@ -69,7 +69,6 @@ function closeRoll(immediately = false) {
   closeMenu();
   shown = "";
   window.endFollow?.();
-  syncBassPanel(null);
   const panel = $("roll");
   const wasOpen = rollOpen();
   if (wasOpen && !immediately) {
@@ -91,7 +90,6 @@ function renderRoll() {
   if (!track) return closeRoll();
   const length = rollLength();
   buildRows(track);
-  syncBassPanel(track);
   const shifts = JSON.stringify(shiftList());
   if (shifts !== drawnShifts) { drawnShifts = shifts; selection.clear(); }  // 高さが変わると、選んだ音を指せなくなる
   const inRange = rollNotes(track).filter((n) => n[1] >= focus.from && n[1] < focus.to)
@@ -415,7 +413,7 @@ function buildRows(track) {
   const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)]) : `keys:${shift}`;
   $("roll").classList.toggle("drum", drum);
   const bar = $("sound-bar");  // 言葉と音源の一覧が読み込まれてから作る
-  if (!bar.firstChild) bar.append(soundSwitch(track.id, true));
+  if (!bar.firstChild) bar.append(soundSwitch(track.id, false));
   showSound(bar.firstChild, track);
   if (signature === builtPads) return;
   builtPads = signature;

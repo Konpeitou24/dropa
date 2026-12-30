@@ -22,7 +22,7 @@ function playMidi({ data: [status, pitch, velocity] }) {
     midiIn.hit = { pitch, count: (midiIn.hit?.count ?? 0) + 1 };
     recordHit(track, pitch);
   }
-  syncBassPanel(rollTrack());
+  syncBassPanel();
 }
 
 async function openMidi() {
@@ -30,20 +30,20 @@ async function openMidi() {
     try {
       midiIn.access = await navigator.requestMIDIAccess();
       midiIn.denied = false;
-      midiIn.access.onstatechange = () => { listenMidi(); syncBassPanel(rollTrack()); };
+      midiIn.access.onstatechange = () => { listenMidi(); syncBassPanel(); };
     } catch {
       midiIn.denied = true;
     }
   }
   if (midiIn.access) listenMidi();
-  syncBassPanel(rollTrack());
+  syncBassPanel();
 }
 
 function pickMidi(id) {
   midiIn.selected = id;
   store("midiInput", id);
   if (midiIn.access) listenMidi();
-  syncBassPanel(rollTrack());
+  syncBassPanel();
 }
 
 if (midiIn.selected) openMidi();

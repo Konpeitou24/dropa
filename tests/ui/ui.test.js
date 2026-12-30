@@ -539,14 +539,17 @@ test("renaming a track shows the old name selected, and typing replaces it visib
 
 test("the 808 track asks for its panel window and applies what is done there", async () => {
   const page = await app.open({ width: 1280, height: 720 });
-  await page.evaluate(() => { window.sent.length = 0; project.tracks[1].bass808 = true; setFocus(project.tracks[1].id, 0, 16); openRoll(); });
+  await page.evaluate(() => { window.sent.length = 0; project.tracks[1].bass808 = true; renderTracks(); });
   const sent = () => page.evaluate(() => window.sent.join("\n"));
+  const button = ".track:nth-child(2) .sound-open";
+  await page.click(button);
+  assert.ok(await page.locator("#roll").isHidden());
   assert.match(await sent(), /panel show \{"type":"state","id":/);
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "knob", id: project.tracks[1].id, index: 3, value: 0.5 }); });
   await page.waitForFunction(() => window.sent.some((m) => m.includes('"set808"')));
-  await page.click("#roll-bar .sound-open");
+  await page.click(button);
   assert.match(await sent(), /panel hide/);
-  await page.click("#roll-bar .sound-open");
+  await page.click(button);
   await page.evaluate(() => { window.sent.length = 0; window.deliver({ type: "panel", action: "close" }); });
   await page.waitForFunction(() => window.sent.includes("panel hide"));
   assert.deepEqual(page.errors, []);
