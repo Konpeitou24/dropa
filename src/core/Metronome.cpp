@@ -20,6 +20,7 @@ constexpr Click kClicks[Metronome::kBeatsPerBar] = {
 void Metronome::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
     position_ = from;
+    now_ = from;
     nextBeat_ = static_cast<long long>(std::ceil(from - 1e-9));
     beat_ = static_cast<long long>(from);
     age_ = -1;
@@ -27,6 +28,7 @@ void Metronome::start(double sampleRate, double from) {
 
 void Metronome::jump(double to) {
     position_ = to;
+    now_ = to;
     nextBeat_ = static_cast<long long>(std::ceil(to - 1e-9));
     beat_ = static_cast<long long>(to);
 }
@@ -43,6 +45,7 @@ float Metronome::nextSample() {
         }
     }
     position_ += bpm_ / 60.0 / sampleRate_;
+    now_.store(position_, std::memory_order_relaxed);
 
     if (age_ < 0) return 0.0f;
     const double t = age_++ / sampleRate_;

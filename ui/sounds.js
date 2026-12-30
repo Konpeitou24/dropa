@@ -6,13 +6,13 @@
 //   retired: 新しくは選べない(前に作ったプロジェクトは、そのまま鳴らして表示する)
 const kCategories = ["synth", "guitar", "keyboard", "bass", "drums", "other"];
 const kSounds = [
-  { key: "record", icon: "mic", is: (track) => !!track.audio, use: (track) => send({ type: "setAudioTrack", id: track.id }) },
   { key: "synth", icon: "sound", pitch: 60, category: "synth",
     is: (track) => !track.audio && !track.drum && !track.bass808 && !track.plugin, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
   { key: "808", icon: "bass", retired: true,
     is: (track) => !track.drum && !!track.bass808 },
   { key: "drum", icon: "drum", art: "art-drum-sampler", pitch: 36, sampler: true,
     is: (track) => !!track.drum, use: (track) => setDrum(track, true) },
+  { key: "record", icon: "mic", art: "art-record", sampler: true, is: (track) => !!track.audio, use: (track) => send({ type: "setAudioTrack", id: track.id }) },
 ];
 // VST3 を差したトラックは、内蔵の一覧には無い
 const soundOf = (track) => kSounds.find((sound) => sound.is(track))
@@ -89,7 +89,7 @@ function toggleSources(id) {
   const wasClosed = !sourcesOpen();
   sourceTrack = id;
   pinnedRecent = [...recentPlugins];
-  sourceMode = trackOf(id)?.drum ? "sampler" : "sound";
+  sourceMode = trackOf(id)?.drum || trackOf(id)?.audio ? "sampler" : "sound";
   selectTrack(id);
   if (rollOpen() && focus && focus.track !== id) moveFocus(id);
   $("sources").hidden = false;
@@ -148,7 +148,7 @@ function samplerCard({ id, name, art, picked, run }) {
   pick.append(picture, element("b", "", name));
   pick.addEventListener("click", run);
   card.append(pick, sourceStar(id));
-  if (picked) {
+  if (picked && art !== "art-record") {  // 録音には、開く画面が無い
     const open = element("button", "card-open");
     open.type = "button";
     open.append(icon("window"), element("span", "", t("sources.openPanel")));
@@ -262,9 +262,6 @@ function renderSources() {
     nodes = kCategories.map((category) => sourceBranch(category,
       [...leavesOf(category), ...plugins.filter((p) => !often(p) && categoryFor(p) === category).map(pluginLeaf)], searching));
     if (top.length) nodes.unshift(sourceBranch("often", top.map(pluginLeaf), false));
-    // 録音は、探さなくても見える一番上に
-    const record = kSounds[0];
-    if (!favorites && fits(`builtin:${record.key}`, t(`sound.${record.key}`))) nodes.unshift(builtin(record));
   }
   $("sources-list").replaceChildren(...nodes);
   $("sources-empty").hidden = sampler || (!!pluginScan && !pluginScan.scanning);

@@ -148,6 +148,8 @@ public:
     bool renameTrack(int id, std::string name);  // 変わらなければ false。空は既定の名前に戻す
 
     // from 以上 to 未満で始まるノートを入れ替える(フォーカスした範囲の編集)。範囲外の指定は捨てる
+    // 弾いた音を足す。前からある音は残し、同じ高さで同じ頭の音は置き換える
+    bool addNotes(int trackId, const std::vector<Note>& notes);
     bool setNotes(int trackId, double from, double to, const std::vector<Note>& notes);
     bool setChannel(int id, double volume, double pan, bool mute, bool solo);  // 範囲外は丸める
     bool placeStrip(int id, int column, int row);

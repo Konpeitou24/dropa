@@ -18,8 +18,6 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     await page.keyboard.press("r");
     assert.match(await sent(page), /"toggleRecord"/);
     await page.locator("#record").click();
-    await page.locator("#add-audio").click();
-    assert.match(await sent(page), /"addAudioTrack"/);
 
     await page.evaluate(() => {
       project.tracks.push({ id: 3, name: "", number: 1, audio: true, clips: [[0, 8]], notes: [], volume: 1, pan: 0, mute: false, solo: false, column: -1, row: -1 });
@@ -32,11 +30,12 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     assert.equal(await rows.count(), 2);
     assert.equal(await rows.nth(0).locator(".clip").count(), 1);
     await rows.nth(0).locator(".sound-switch button[data-sound]").click();
-    assert.equal(await page.locator('#sources .pick[aria-pressed="true"]').textContent(), "録音");
+    assert.equal(await page.locator("#sources .sampler-card.picked b").textContent(), "録音");
     await page.locator("#sources-close").click();
     await page.evaluate(() => { window.sent.length = 0; });
     await page.locator(".track").nth(1).locator(".sound-switch button[data-sound]").click();
-    await page.locator("#sources .pick", { hasText: "録音" }).click();
+    await page.locator('#sources-tabs [data-mode="sampler"]').click();
+    await page.locator("#sources .card-pick", { hasText: "録音" }).click();
     assert.match(await sent(page), /"setAudioTrack","id":2/);
     await page.locator("#sources-close").click();
     assert.equal(await rows.nth(1).locator(".taking").count(), 1);
@@ -53,6 +52,11 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     await page.screenshot({ path: `/tmp/i39/rec-${width}.png` });
 
     await tell(page, { type: "recording", on: false, track: 0, start: -1, seconds: 0, peaks: [] });
+    assert.equal(await page.locator(".taking").count(), 0);
+    await tell(page, { type: "recording", on: true, midi: true, track: 2, start: 4, now: 12, notes: [[60, 4, 2], [67, 7, 1]] });
+    assert.equal(await page.locator('.track[data-id="2"] .taking').count(), 1);
+    await page.screenshot({ path: `/tmp/i39/midi-${width}.png` });
+    await tell(page, { type: "recording", on: false, track: 0 });
     assert.equal(await page.locator(".taking").count(), 0);
     assert.deepEqual(page.errors, []);
     await page.close();

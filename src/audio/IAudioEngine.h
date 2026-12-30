@@ -20,6 +20,7 @@ public:
     virtual void setClickEnabled(bool enabled) = 0;
     virtual void setLoop(double, double) {}  // from〜to 拍を繰り返す(to が from 以下なら解除)
     virtual long long beat() const = 0;
+    virtual double position() const { return static_cast<double>(beat()); }  // 今、耳に届いている位置(拍)
     virtual void setNotes(std::vector<PlayNote> notes) = 0;  // 鳴らす音。再生中でも差し替えられる
     virtual void setMix(Mix mix) = 0;                      // 音量など。再生中でも差し替えられる
     virtual void setInstruments(const Instruments&) {}      // トラックに差し込む音源

@@ -59,6 +59,20 @@ bool Project::setNotes(int trackId, double from, double to, const std::vector<No
     return true;
 }
 
+bool Project::addNotes(int trackId, const std::vector<Note>& notes) {
+    Track* track = findTrack(trackId);
+    if (!track || track->audio || notes.empty()) return false;
+    auto& all = track->notes;
+    for (const Note& n : notes) {
+        all.erase(std::remove_if(all.begin(), all.end(), [&](const Note& old) {
+            return old.pitch == n.pitch && std::abs(old.start - n.start) < 0.01;
+        }), all.end());
+        all.push_back(n);
+    }
+    std::stable_sort(all.begin(), all.end(), [](const Note& a, const Note& b) { return a.start < b.start; });
+    return true;
+}
+
 bool Project::setChannel(int id, double volume, double pan, bool mute, bool solo) {
     Track* track = findTrack(id);
     if (!track) return false;

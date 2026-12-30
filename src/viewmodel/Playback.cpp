@@ -147,7 +147,7 @@ void MainViewModel::tick() {
     }
     publishMeters();
     if (recordTrack_) {
-        if (!audio_.recording()) {  // 入力が抜けたなど
+        if (!midiTake_ && !audio_.recording()) {  // 入力が抜けたなど
             finishRecording();
             return publishError("record");
         }

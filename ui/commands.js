@@ -9,7 +9,7 @@ const commands = {
   "project.close": { run: () => send({ type: "home" }) },
   "transport.rewind": { enabled: () => !!project, run: () => { send({ type: "seek", beat: 0 }); panTimeline(0, 0); } },
   "transport.toggle": { enabled: () => !!project, run: () => send({ type: "togglePlay" }) },
-  "transport.record": { enabled: () => !!project, run: () => send({ type: "toggleRecord", id: selectedTrack ?? 0 }) },
+  "transport.record": { enabled: () => !!project, run: () => startOrStopRecord() },
   "transport.metronome": {
     run: () => {
       const on = $("metronome").getAttribute("aria-pressed") !== "true";
@@ -19,7 +19,6 @@ const commands = {
   },
   "velocity.hold": { enabled: () => !mixerOpen() && rollOpen(), run: () => setVelocityMode(true) },
   "track.add": { run: () => send({ type: "addTrack" }) },
-  "track.addAudio": { run: () => send({ type: "addAudioTrack" }) },
   "page.next": { enabled: () => !!project || inEnv(), run: () => nextPage() },
   "mixer.toggle": { enabled: () => !!project, run: () => openPage(currentPage === "mixer" ? "edit" : "mixer") },
   "mixer.close": { enabled: () => currentPage === "mixer", run: () => openPage("edit") },

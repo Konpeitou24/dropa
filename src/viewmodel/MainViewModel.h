@@ -67,6 +67,7 @@ private:
     void addTrack();
     void addAudioTrack();
     void setAudioTrack(const nlohmann::json& request);
+    void midiNote(const nlohmann::json& request);  // 録音中の鍵盤。押した時と離した時
     void toggleRecord(const nlohmann::json& request);
     void publishRecording();
     void removeTrack(int id);
@@ -149,6 +150,11 @@ private:
     double startBeat_ = 0.0;  // 停止中の再生位置
     bool metronome_ = true;
     int recordTrack_ = 0;  // 録音中のトラック。0 なら録音していない
+    bool midiTake_ = false;  // 録っているのが鍵盤の演奏か
+    double takeStart_ = 0.0;
+    std::vector<Note> played_, held_;  // 弾き終えた音と、押さえている音(長さは未定)
+    void finishNote(int pitch);
+    void finishPlaying(int id);
     double loopFrom_ = 0.0, loopTo_ = 0.0;  // 録音中は繰り返しを止めるので、覚えておく
     long long sentBeat_ = -1;
     int sentLoading_ = -1;

@@ -10,17 +10,21 @@ const midiState = () => ({
 });
 
 function listenMidi() {
-  for (const input of midiIn.access.inputs.values()) input.onmidimessage = input.id === midiIn.selected ? playMidi : null;
+  // 録音中で、選んだ機器がつながっていなければ、どの鍵盤からでも受ける
+  const any = take?.midi && ![...midiIn.access.inputs.values()].some((input) => input.id === midiIn.selected);
+  for (const input of midiIn.access.inputs.values()) input.onmidimessage = any || input.id === midiIn.selected ? playMidi : null;
 }
 
 function playMidi({ data: [status, pitch, velocity] }) {
-  if ((status & 0xf0) !== 0x90 || !velocity) return;
-  const track = (bassPanel.shown && trackOf(bassPanel.id)) || rollTrack();
-  if (!track) return;
+  const kind = status & 0xf0, on = kind === 0x90 && velocity > 0;
+  if (take?.midi && (kind === 0x90 || kind === 0x80)) send({ type: "midiNote", pitch, velocity, on });
+  if (!on) return;
+  const track = (take?.midi && trackOf(take.track)) || (bassPanel.shown && trackOf(bassPanel.id)) || rollTrack() || trackOf(selectedTrack);
+  if (!track || track.audio) return;
   send({ type: "audition", id: track.id, pitch });
   if (track.drum) {
     midiIn.hit = { pitch, count: (midiIn.hit?.count ?? 0) + 1 };
-    recordHit(track, pitch);
+    if (!take?.midi) recordHit(track, pitch);  // R で録っている時は、そちらに入る
   }
   syncBassPanel();
 }

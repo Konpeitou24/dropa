@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 
 #include "../core/Recorder.h"
 
@@ -19,32 +20,60 @@ void MainViewModel::setAudioTrack(const json& r) {
     if (project_->setAudioTrack(r.at("id").get<int>())) changed();
 }
 
-// もう一度呼べば止まる。選んでいるオーディオトラックに録る。違えば新しく作る(前の録音を消さない)
+// もう一度呼べば止まる。選んでいるトラックに録る(勝手には増やさない)。
+// 録音のトラックなら音を、ほかのトラックなら鍵盤の演奏を録る
 void MainViewModel::toggleRecord(const json& r) {
     if (recordTrack_) return stopPlayback();
+    const int picked = r.value("id", 0);
+    const Track* target = nullptr;
+    for (const Track& track : project_->tracks()) {
+        if (track.id == picked) target = &track;
+    }
+    if (!target) return;
+    const bool sound = target->audio;
     const bool wasPlaying = playing_;
     if (!playing_) togglePlay();
     if (!playing_) return;
     audio_.setLoop(0.0, 0.0);
-    if (!audio_.startRecording()) {
+    if (sound && !audio_.startRecording()) {
         audio_.setLoop(loopFrom_, loopTo_);
         if (!wasPlaying) stopPlayback();
         return publishError("record");
     }
-    const int picked = r.value("id", 0);
-    int target = 0;
-    for (const Track& track : project_->tracks()) {
-        if (track.audio && track.id == picked) target = track.id;
-    }
-    if (!target) {
-        target = project_->addAudioTrack().id;
-        changed();
-    }
-    recordTrack_ = target;
+    recordTrack_ = picked;
+    midiTake_ = !sound;
+    takeStart_ = audio_.position();
+    played_.clear();
+    held_.clear();
     publishRecording();
 }
 
+void MainViewModel::midiNote(const json& r) {
+    if (!recordTrack_ || !midiTake_) return;
+    const int pitch = std::clamp(r.at("pitch").get<int>(), 0, 127);
+    finishNote(pitch);  // 離したことが届かないまま、もう一度押された時も
+    if (r.value("on", false)) held_.push_back({pitch, audio_.position(), 0.0, 0, std::clamp(r.value("velocity", 100), 1, 127)});
+    publishRecording();
+}
+
+void MainViewModel::finishNote(int pitch) {
+    const auto found = std::find_if(held_.begin(), held_.end(), [&](const Note& n) { return n.pitch == pitch; });
+    if (found == held_.end()) return;
+    Note note = *found;
+    held_.erase(found);
+    note.length = std::max(0.0625, audio_.position() - note.start);
+    played_.push_back(note);
+}
+
 void MainViewModel::publishRecording() {
+    if (recordTrack_ && midiTake_) {
+        const double now = audio_.position();
+        json notes = json::array();
+        for (const Note& n : played_) notes.push_back(json::array({n.pitch, n.start, n.length}));
+        for (const Note& n : held_) notes.push_back(json::array({n.pitch, n.start, std::max(0.0625, now - n.start)}));
+        return view_.send(json{{"type", "recording"}, {"on", true}, {"midi", true}, {"track", recordTrack_}, {"start", takeStart_},
+                               {"now", now}, {"notes", notes}}.dump());
+    }
     const Progress progress = recordTrack_ ? audio_.recordingProgress() : Progress{};
     view_.send(json{{"type", "recording"}, {"on", recordTrack_ != 0}, {"track", recordTrack_}, {"start", progress.start},
                     {"seconds", progress.seconds}, {"peaks", progress.peaks}}
@@ -52,10 +81,36 @@ void MainViewModel::publishRecording() {
     if (progress.seconds >= Recorder::kMaxSeconds) stopPlayback();  // 長さの上限
 }
 
+// 弾いた音は聞こえた高さなので、移調の分を戻して置く。ドラムは段の区切り(1/16)に寄せる
+void MainViewModel::finishPlaying(int id) {
+    while (!held_.empty()) finishNote(held_.front().pitch);
+    std::vector<Note> notes;
+    notes.swap(played_);
+    if (!project_) return;
+    for (const Track& track : project_->tracks()) {
+        if (track.id != id) continue;
+        for (Note& n : notes) {
+            if (track.drum) {
+                n.start = std::round(n.start * 4.0) / 4.0;
+                n.length = 0.25;
+            } else {
+                n.pitch = std::clamp(n.pitch - project_->transposeAt(n.start), 0, 127);
+            }
+        }
+    }
+    if (project_->addNotes(id, notes)) changed();
+}
+
 void MainViewModel::finishRecording() {
     if (!recordTrack_) return;
     const int id = recordTrack_;
     recordTrack_ = 0;
+    if (midiTake_) {
+        midiTake_ = false;
+        audio_.setLoop(loopFrom_, loopTo_);
+        publishRecording();
+        return finishPlaying(id);
+    }
     Take take = audio_.stopRecording();
     audio_.setLoop(loopFrom_, loopTo_);
     publishRecording();

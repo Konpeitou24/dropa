@@ -58,6 +58,7 @@ void MainViewModel::handle(const std::string& message) {
         {"setPlugin", [](MainViewModel& self, const json& r) { self.setPlugin(r); }},
         {"openPlugin", [](MainViewModel& self, const json& r) { self.openPlugin(r); }},
         {"setAudioTrack", [](MainViewModel& self, const json& r) { self.setAudioTrack(r); }},
+        {"midiNote", [](MainViewModel& self, const json& r) { self.midiNote(r); }},
         {"setDrum", [](MainViewModel& self, const json& r) { self.setDrum(r); }},
         {"set808", [](MainViewModel& self, const json& r) { self.setKnob808(r); }},
         {"setBass808", [](MainViewModel& self, const json& r) { self.setBass808(r); }},

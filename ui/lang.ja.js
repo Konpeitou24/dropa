@@ -28,7 +28,6 @@ window.LANG = {
   "transport.metronome": "メトロノーム",
   "transport.record": "録音",
   "transport.recordStop": "録音を止める",
-  "toolbar.addAudio": "オーディオトラックを追加",
   "error.record": "録音の入力を開けませんでした",
   "status.audioFailed": "音声の出力先が使えません",
 

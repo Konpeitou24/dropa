@@ -18,6 +18,7 @@ public:
     void setClickEnabled(bool enabled) { click_ = enabled; }
     long long beat() const { return beat_; }                 // 今の拍(0始まり)
     double position() const { return position_; }            // 次に作る音の位置(拍)
+    double now() const { return now_; }                     // 同じ位置を、別の手から読む時
     float nextSample();                                      // 1サンプル進める
 
 private:
@@ -25,6 +26,7 @@ private:
     std::atomic<double> bpm_{120.0};
     std::atomic<bool> click_{true};
     std::atomic<long long> beat_{0};
+    std::atomic<double> now_{0.0};
 
     double sampleRate_ = 48000.0;
     double position_ = 0.0;  // 拍数

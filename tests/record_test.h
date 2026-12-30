@@ -22,22 +22,37 @@ struct FakeInput : dropa::IAudioEngine {
 // 命令から: 録音を始めて止めると、オーディオトラックに置かれる
 template <class Model, class Audio, class View, class Check>
 void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check& check) {
-    const std::size_t before = view.state["tracks"].size();
-    audio.micBroken = true;
-    viewModel.handle(R"({"type":"toggleRecord","id":0})");
-    check(view.error == "record" && view.state["tracks"].size() == before && !audio.playing, "no input, nothing changes");
-    audio.micBroken = false;
-    viewModel.handle(R"({"type":"toggleRecord","id":0})");
-    check(audio.playing && audio.taping && view.state["tracks"].size() == before + 1 &&
-              view.state["tracks"].back()["audio"] == true, "R starts playing and makes an audio track");
+    viewModel.handle(R"({"type":"addAudioTrack"})");
     const int id = view.state["tracks"].back()["id"];
-    viewModel.handle(R"({"type":"toggleRecord","id":0})");
+    const auto record = [&](int track) { viewModel.handle(nlohmann::json{{"type", "toggleRecord"}, {"id", track}}.dump()); };
+    const std::size_t count = view.state["tracks"].size();
+    audio.micBroken = true;
+    record(id);
+    check(view.error == "record" && !audio.playing, "no input, nothing changes");
+    audio.micBroken = false;
+    record(0);
+    check(!audio.playing && view.state["tracks"].size() == count, "nothing picked, nothing recorded or added");
+    record(id);
+    check(audio.playing && audio.taping && view.state["tracks"].size() == count, "R records on the picked track");
+    record(id);
     const auto clips = view.state["tracks"].back()["clips"];
     check(!audio.playing && !audio.taping && clips.size() == 1 && clips[0][0] == 2.0, "R again places the take");
-    viewModel.handle(nlohmann::json{{"type", "toggleRecord"}, {"id", id}}.dump());
+    record(id);
     viewModel.handle(R"({"type":"togglePlay"})");
-    check(view.state["tracks"].size() == before + 1, "stopping with play keeps the take on the picked track");
+    check(view.state["tracks"].size() == count, "stopping with play keeps the take on the picked track");
     viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", id}}.dump());
+
+    // 鍵盤の演奏: 打ち込みのトラックに録ると、ノートになる。押さえたままでも残る
+    viewModel.handle(R"({"type":"addTrack"})");
+    const int keys = view.state["tracks"].back()["id"];
+    record(keys);
+    check(audio.playing && !audio.taping, "no microphone for a MIDI take");
+    viewModel.handle(R"({"type":"midiNote","pitch":64,"velocity":90,"on":true})");
+    viewModel.handle(R"({"type":"midiNote","pitch":64,"velocity":0,"on":false})");
+    viewModel.handle(R"({"type":"midiNote","pitch":67,"velocity":80,"on":true})");
+    record(keys);
+    check(view.state["tracks"].back()["notes"].size() == 2, "playing is recorded as notes");
+    viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", keys}}.dump());
 }
 
 template <class Check>
