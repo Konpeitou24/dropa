@@ -72,7 +72,7 @@ $("folder-form").addEventListener("submit", (event) => {
   if ($("folder-name").value) send({ type: "newFolder", name: $("folder-name").value });
 });
 host?.addEventListener("message", ({ data }) => {
-  if (data.type === "state") renderState(data.project);
+  if (data.type === "state") { renderState(data.project); openDone(); }
   if (data.type === "transport") renderTransport(data);
   if (data.type === "panel") receivePanel(data);
   if (data.type === "transport" || data.type === "padWave") drumMessage(data);

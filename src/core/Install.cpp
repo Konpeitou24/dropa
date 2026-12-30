@@ -63,13 +63,12 @@ bool swapIn(const fs::path& staged, const fs::path& folder, const std::string& e
     return ok;
 }
 
-void removeOld(const fs::path& folder) {
+void removeOld(const fs::path& folder, const std::string& exeName) {
     std::error_code error;
-    std::vector<fs::path> old;
-    for (const auto& entry : fs::directory_iterator(folder, error)) {
-        if (entry.path().extension() == ".old") old.push_back(entry.path());
+    for (const char* name : {"ui", "LICENSE.txt", "LICENSE-EXCEPTION.txt", "THIRD-PARTY-LICENSES.txt"}) {
+        fs::remove_all(withSuffix(folder / name, ".old"), error);
     }
-    for (const fs::path& path : old) fs::remove_all(path, error);
+    fs::remove_all(withSuffix(folder / fromUtf8(exeName), ".old"), error);
 }
 
 }  // namespace dropa::install

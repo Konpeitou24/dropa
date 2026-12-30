@@ -60,7 +60,9 @@ inline void testUpdate() {
     assert(dropa::install::swapIn(root / "new", root / "app", "MyDropa.exe"));
     assert(read(root / "app" / "MyDropa.exe") == "new" && read(root / "app" / "ui" / "index.html") == "new");
     assert(!fs::exists(root / "app" / "ui" / "gone.js") && fs::exists(root / "app" / "MyDropa.exe.old"));
-    dropa::install::removeOld(root / "app");
+    write(root / "app" / "mine.old", "keep");
+    dropa::install::removeOld(root / "app", "MyDropa.exe");
+    assert(fs::exists(root / "app" / "mine.old"));
     assert(!fs::exists(root / "app" / "MyDropa.exe.old") && !fs::exists(root / "app" / "ui.old"));
     assert(!dropa::install::swapIn(root / "none", root / "app", "MyDropa.exe"));
     assert(read(root / "app" / "MyDropa.exe") == "new");

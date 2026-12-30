@@ -6,12 +6,43 @@ let selected = null;
 
 function projectRow(name, path) {
   const button = row("song", name, (event) => {
-    if (event.detail === 0) return send({ type: "open", path });  // Enter キー
+    if (event.detail === 0) return openFile(path);  // Enter キー
     selectProject(path, button);
   }, "song");
-  button.addEventListener("dblclick", () => send({ type: "open", path }));
+  button.addEventListener("dblclick", () => openFile(path));
   button.dataset.path = path;
   return button;
+}
+
+// 開いている間は全部の操作を受け止める。連打が次の画面のボタン(トラックを消すなど)に届かないようにする
+let opening = null;  // { timer } 読み込みが終わり、連打が止むのを待っている
+
+function openFile(path) {
+  if (opening) return;
+  opening = { timer: 0, ready: false };
+  $("opening").hidden = false;
+  send({ type: "open", path });
+}
+
+function openSettle() {
+  if (!opening?.ready) return;
+  clearTimeout(opening.timer);
+  opening.timer = setTimeout(() => { opening = null; $("opening").hidden = true; }, 350);
+}
+
+function openDone() {
+  if (!opening) return;
+  opening.ready = true;
+  openSettle();
+}
+
+for (const type of ["pointerdown", "pointerup", "click", "dblclick", "contextmenu", "keydown", "wheel"]) {
+  window.addEventListener(type, (event) => {
+    if (!opening) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (type === "pointerdown" || type === "keydown") openSettle();
+  }, { capture: true, passive: false });
 }
 
 function selectProject(path, button) {

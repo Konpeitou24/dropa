@@ -5,6 +5,8 @@
 #include <cctype>
 #include <ctime>
 #include <fstream>
+#include <random>
+#include <set>
 
 #include "Base64.h"
 #include "ProjectArchive.h"
@@ -30,7 +32,7 @@ bool isSampleId(const std::string& id) {
 fs::path samplePath(const fs::path& folder, const std::string& id) { return folder / kSamples / (id + ".f32"); }
 
 // 読み込んだ音は曲の中に入れるので、元のファイルが無くなっても鳴る
-bool writeSamples(const fs::path& folder, const Project& project) {
+bool writeSamples(const fs::path& folder, const Project& project, const std::set<std::string>& lost) {
     std::error_code error;
     std::vector<fs::path> used;
     for (const Track& track : project.tracks()) {
@@ -52,6 +54,7 @@ bool writeSamples(const fs::path& folder, const Project& project) {
     std::vector<fs::path> unused;
     for (fs::directory_iterator it(folder / kSamples, error), end; !error && it != end; it.increment(error)) {
         // 自分で作った形式だけを片付ける(知らないファイルは残す)
+        if (lost.count(it->path().stem().string())) continue;  // 読めなかった音は消さない
         if (it->path().extension() == ".f32" && std::find(used.begin(), used.end(), it->path()) == used.end()) unused.push_back(it->path());
     }
     for (const fs::path& path : unused) fs::remove(path, error);
@@ -76,7 +79,7 @@ SamplePtr readSample(const fs::path& folder, const json& item, std::uintmax_t li
     return std::make_shared<const Sample>(std::move(sample));
 }
 
-void writeInto(json& document, const Project& project) {
+void writeInto(json& document, const Project& project, const std::set<std::string>& lost) {
     document["format"] = "dropa";
     document["version"] = kFormatVersion;
     document["name"] = project.name;
@@ -114,6 +117,9 @@ void writeInto(json& document, const Project& project) {
             pads[std::to_string(pitch)] = {{"id", sample->id}, {"name", sample->name},
                                            {"rate", sample->rate}, {"channels", sample->channels}};
         }
+        for (const auto& [pitch, old] : item.value("pads", json::object()).items()) {
+            if (lost.count(old.value("id", "")) && !pads.contains(pitch)) pads[pitch] = old;
+        }
         item["pads"] = std::move(pads);
         item["rows"] = track.rows;
         json names = json::object();
@@ -127,7 +133,11 @@ void writeInto(json& document, const Project& project) {
         item["padMix"] = std::move(mixes);
         item["resonator"] = track.resonator;
         item["swing"] = track.swing;
+        const json before = item.value("audio", json::array());
         item.erase("audio");
+        for (const json& old : before) {
+            if (lost.count(old.value("id", ""))) item["audio"].push_back(old);
+        }
         for (const Clip& clip : track.clips) {
             const Sample& kept = clip.source ? *clip.source : *clip.sample;  // 直す前の音を残す
             json tunes = json::array();
@@ -148,7 +158,7 @@ void writeInto(json& document, const Project& project) {
 }
 
 // folder が空なら、音は読まない(一覧に出すための読み込み)
-std::optional<Project> readFrom(const json& document, const fs::path& folder = {}) {
+std::optional<Project> readFrom(const json& document, const fs::path& folder = {}, std::set<std::string>* lost = nullptr) {
     try {
         if (document.at("format") != "dropa" || document.at("version") > kFormatVersion) {
             return std::nullopt;
@@ -190,6 +200,8 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                     }
                     applyTunes(clip, std::move(tunes));
                     track.clips.push_back(std::move(clip));
+                } else if (lost) {
+                    lost->insert(saved.value("id", ""));
                 }
             }
             track.drum = item.value("type", "") == "drum";
@@ -239,6 +251,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                 const int pitch = std::atoi(pad.key().c_str());
                 if (folder.empty() || pitch < 0 || pitch > 127) continue;
                 if (auto sample = readSample(folder, pad.value())) track.pads[pitch] = std::move(sample);
+                else if (lost) lost->insert(pad.value().value("id", ""));
             }
             project.restoreTrack(std::move(track));
         }
@@ -251,8 +264,23 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
 }  // namespace
 
 fs::path ProjectStore::newWorkFolder() const {
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-    return workRoot_ / std::to_string(stamp);
+    // 再起動しても重ならないように、時刻と乱数で名前を作る
+    const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+    return workRoot_ / (std::to_string(stamp) + "-" + std::to_string(std::random_device{}()));
+}
+
+// 落ちた時に残った作業フォルダを片付ける。ほかの Dropa が使っている分を避けて、古い物だけ消す
+void ProjectStore::removeStale() const {
+    std::error_code error;
+    std::vector<fs::path> stale;
+    const auto limit = fs::file_time_type::clock::now() - std::chrono::hours(24 * 14);
+    for (fs::directory_iterator it(workRoot_, error), end; !error && it != end; it.increment(error)) {
+        std::error_code ignored;
+        const fs::path manifest = it->path() / kManifest;
+        const auto written = fs::last_write_time(fs::exists(manifest, ignored) ? manifest : it->path(), ignored);
+        if (!ignored && written < limit) stale.push_back(it->path());
+    }
+    for (const fs::path& folder : stale) fs::remove_all(folder, error);
 }
 
 std::optional<ProjectInfo> ProjectStore::inspect(const fs::path& file) const {
@@ -307,11 +335,12 @@ std::optional<Project> ProjectStore::open(const fs::path& file) {
     fs::create_directories(folder, error);
 
     std::optional<Project> project;
+    std::set<std::string> lost;
     json document;
     if (!error && archive::unpack(file, folder)) {
         std::ifstream in(folder / kManifest, std::ios::binary);
         document = json::parse(in, nullptr, false);
-        if (document.is_object()) project = readFrom(document, folder);
+        if (document.is_object()) project = readFrom(document, folder, &lost);
     }
     if (!project) {
         fs::remove_all(folder, error);
@@ -321,13 +350,14 @@ std::optional<Project> ProjectStore::open(const fs::path& file) {
     workFolder_ = folder;
     file_ = file;
     document_ = std::move(document);
+    lost_ = std::move(lost);
     return project;
 }
 
 bool ProjectStore::save(const Project& project) {
     if (file_.empty()) return false;
-    writeInto(document_, project);
-    if (!writeSamples(workFolder_, project)) return false;
+    writeInto(document_, project, lost_);
+    if (!writeSamples(workFolder_, project, lost_)) return false;
     {
         std::ofstream out(workFolder_ / kManifest, std::ios::binary | std::ios::trunc);
         out << document_.dump(2);
@@ -341,6 +371,7 @@ void ProjectStore::close() {
     if (!workFolder_.empty()) fs::remove_all(workFolder_, error);
     workFolder_.clear();
     file_.clear();
+    lost_.clear();
     document_ = json();
 }
 

@@ -27,7 +27,8 @@ public:
     virtual std::optional<Project> open(const std::filesystem::path& file) = 0;
     virtual bool save(const Project& project) = 0;
     virtual std::optional<ProjectInfo> inspect(const std::filesystem::path& file) const = 0;
-    virtual void close() = 0;  // 作業フォルダを片付ける
+    virtual void close() = 0;
+    virtual bool lostSound() const { return false; }  // 開いた曲に読めない音があった  // 作業フォルダを片付ける
     virtual std::filesystem::path currentFile() const = 0;
 };
 
