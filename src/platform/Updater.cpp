@@ -21,8 +21,8 @@ constexpr const char* kList = "https://api.github.com/repos/Konpeitou24/dropa/re
 constexpr std::size_t kMaxAnswer = 4 * 1024 * 1024;
 
 fs::path exePath() {
-    wchar_t path[MAX_PATH]{};
-    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring path(32768, L'\0');  // 深い場所でも切れない長さ
+    path.resize(GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())));
     return path;
 }
 

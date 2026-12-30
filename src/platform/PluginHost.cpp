@@ -136,6 +136,25 @@ PluginHost::~PluginHost() {
     editors_.clear();
 }
 
+bool PluginHost::blocked(const PluginRef& plugin) const {
+    return blocked_.count(plugin.path + "|" + std::to_string(stampOf(plugin.path))) != 0;
+}
+
+void PluginHost::unblock(const std::string& path) {
+    bool removed = false;
+    for (auto it = blocked_.begin(); it != blocked_.end();) {
+        if (it->rfind(path + "|", 0) == 0) {
+            it = blocked_.erase(it);
+            removed = true;
+        } else {
+            ++it;
+        }
+    }
+    if (!removed) return;
+    std::ofstream out(folder_ / L"blocked.txt", std::ios::binary | std::ios::trunc);
+    for (const std::string& mark : blocked_) out << mark << '\n';
+}
+
 std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& plugin) {
     const std::string mark = plugin.path + "|" + std::to_string(stampOf(plugin.path));
     if (blocked_.count(mark)) return nullptr;
@@ -222,11 +241,23 @@ std::vector<FoundPlugin> PluginHost::found() const {
 }
 
 void PluginHost::work() {
-    while (!quit_) {
+    for (;;) {
+        bool drained = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            drained = quit_ || queue_.empty();
+        }
+        if (drained) {
+            if (!quit_) remember();
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (!quit_ && !queue_.empty()) continue;
+            working_ = false;
+            return;
+        }
         std::string path;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (queue_.empty()) break;
+            if (queue_.empty()) continue;
             path = queue_.front();
             queue_.erase(queue_.begin());
         }
@@ -236,8 +267,6 @@ void PluginHost::work() {
         known_[path] = std::move(known);  // 失敗した物も覚えて、更新されるまで調べ直さない
         fresh_ = true;
     }
-    if (!quit_) remember();
-    working_ = false;
 }
 
 bool PluginHost::examine(const std::string& path, std::vector<FoundPlugin>& parts) {

@@ -82,7 +82,7 @@ void MainViewModel::syncPlugins() {
             const bool ok = instrument != nullptr;
             if (!ok) {
                 log_.write("plugin", "could not load " + ref.path);
-                publishError("plugin");
+                publishError(plugins_ && plugins_->blocked(wanted) ? "pluginBlocked" : "plugin");
                 instrument = std::make_shared<SilentInstrument>();
             }
             std::shared_ptr<IInstrument> reader = ok ? plugins_->load(wanted) : nullptr;
@@ -179,7 +179,13 @@ void MainViewModel::setPlugin(const json& r) {
     plugin.path = r.at("path").get<std::string>();
     plugin.classId = r.at("classId").get<std::string>();
     plugin.name = r.value("name", "");
-    if (project_->setPlugin(r.at("id").get<int>(), std::move(plugin))) changed();
+    const int id = r.at("id").get<int>();
+    // 選び直した時は、止めていた音源や読めなかった音源をもう一度読む
+    if (plugins_) plugins_->unblock(plugin.path);
+    const auto before = loaded_.find(id);
+    const bool retry = before != loaded_.end() && !before->second.ok;
+    if (retry) loaded_.erase(before);
+    if (project_->setPlugin(id, std::move(plugin)) || retry) changed();
 }
 
 void MainViewModel::openPlugin(const json& r) {

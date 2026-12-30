@@ -27,6 +27,8 @@ public:
     ~PluginHost() override;
 
     std::shared_ptr<IInstrument> load(const PluginRef& plugin) override;
+    bool blocked(const PluginRef& plugin) const override;
+    void unblock(const std::string& path) override;
     std::pair<std::string, std::string> state(IInstrument& instrument) override;
     void restore(IInstrument& instrument, const std::string& component, const std::string& controller) override;
     bool openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) override;

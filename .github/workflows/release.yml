@@ -11,7 +11,19 @@ on:
 permissions:
   contents: write
 jobs:
+  # 画面と和音のテストが通らない版は公開しない
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/chords_test.js
+      - run: npm ci && npx playwright install --with-deps chromium && npm test
+        working-directory: tests/ui
   windows:
+    needs: test
     if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-2022
     steps:
