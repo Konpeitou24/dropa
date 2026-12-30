@@ -83,6 +83,8 @@ struct Track {
     bool drum = false;                // ドラムサンプラーか
     bool bass808 = false;             // 808ベースか(ドラムでない時。どちらでもなければ仮音源)
     Bass808Knobs knobs808 = kBass808Knobs;
+    bool guitar = false;              // 内蔵のエレキギターか
+    std::array<double, 2> knobsGuitar{0.5, 0.5};  // 走り・もたり、ストラムの速さ(0〜1)
     std::map<int, SamplePtr> pads{};  // 音の高さ → 読み込んだ音。無い段は内蔵の音
     std::map<int, std::string> padNames{};  // 段に付けた名前
     std::map<int, PadKnobs> padKnobs{};     // つまみを回したパッドだけ
@@ -138,6 +140,8 @@ public:
     // 音源の状態を覚え直す(取り消しの対象ではない)。変わらなければ false
     bool setPluginState(int id, const std::string& component, const std::string& controller);
     bool setKnob808(int id, int knob, double value);
+    bool setGuitar(int id);  // 内蔵のエレキギターにする
+    bool setGuitarKnob(int id, int knob, double value);
     bool setSample(int id, int pitch, SamplePtr sample);  // nullptr で内蔵の音に戻す
     bool setPadMix(int id, int pitch, PadMix mix);  // そのままの値に戻すと消える
     bool setPadKnobs(int id, int pitch, PadKnobs knobs);  // そのままの値に戻すと消える

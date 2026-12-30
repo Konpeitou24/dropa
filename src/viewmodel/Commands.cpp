@@ -63,6 +63,8 @@ void MainViewModel::handle(const std::string& message) {
         {"pitch", [](MainViewModel& self, const json& r) { self.publishPitch(r); }},
         {"setTune", [](MainViewModel& self, const json& r) { self.setTune(r); }},
         {"setDrum", [](MainViewModel& self, const json& r) { self.setDrum(r); }},
+        {"setGuitar", [](MainViewModel& self, const json& r) { self.setGuitar(r); }},
+        {"setGuitarKnob", [](MainViewModel& self, const json& r) { self.setGuitarKnob(r); }},
         {"set808", [](MainViewModel& self, const json& r) { self.setKnob808(r); }},
         {"setBass808", [](MainViewModel& self, const json& r) { self.setBass808(r); }},
         {"setRows", [](MainViewModel& self, const json& r) { self.setRows(r); }},

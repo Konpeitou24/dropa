@@ -143,6 +143,11 @@ TrackRenderer::Voice* TrackRenderer::startVoice(const PlayNote& note, int offset
             if (v.active && v.is808) v.bass.cut();
         }
     }
+    if (note.guitar) {  // 1本の弦で鳴るのは1音。前の音は短く消す
+        for (Voice& v : voices_) {
+            if (v.active && v.isGuitar && v.string == note.string) v.guitar.stop();
+        }
+    }
     // 空きが無ければ、一番古い音を止めて使う
     Voice* voice = &voices_[0];
     for (Voice& v : voices_) {
@@ -168,6 +173,12 @@ TrackRenderer::Voice* TrackRenderer::startVoice(const PlayNote& note, int offset
         voice->is808 = true;
         voice->bass.start(frequency, sampleRate_, note.knobs808);
     }
+    if (note.guitar) {
+        static constexpr int kOpen[6] = {40, 45, 50, 55, 59, 64};
+        voice->isGuitar = true;
+        voice->string = note.string;
+        voice->guitar.start(note.string, note.pitch - kOpen[note.string], note.velocity, sampleRate_);
+    }
     return voice;
 }
 
@@ -185,6 +196,9 @@ void TrackRenderer::voiceSample(double position, float& left, float& right) {
         if (v.is808) {
             sample = static_cast<float>(kBassGain) * v.bass.next(held) * v.gain;
             v.active = !v.bass.done();
+        } else if (v.isGuitar) {
+            sample = v.guitar.next(held);
+            v.active = !v.guitar.done();
         } else {
             if (held) {
                 v.level = v.age < kAttack ? v.age / kAttack

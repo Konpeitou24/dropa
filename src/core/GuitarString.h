@@ -1,0 +1,33 @@
+#pragma once
+#include <array>
+
+// エレキギターの弦1本を、モードの足し合わせで作る。録音は使わない。
+// 弦の減り方は Valette-Cuesta の式、拾う所はピックアップの位置と幅。
+namespace dropa {
+
+class GuitarString {
+public:
+    static constexpr int kStrings = 6;
+
+    // string は 0(6弦)〜5(1弦)。fret は開放弦からの半音の数。velocity は 0〜1
+    void start(int string, int fret, double velocity, double rate);
+    void stop() { if (fade_ == 0.0f) fade_ = fadeStep_; }  // 同じ弦の次の音や、音の終わりで止める
+    float next(bool held);
+    bool done() const { return level_ <= 0.0f || age_ > length_; }
+
+private:
+    static constexpr int kModes = 96;
+    struct Mode { float q = 0, p = 0, c = 0, s = 0, gain = 0; };
+    std::array<Mode, kModes> modes_{};
+    int count_ = 0, age_ = 0, length_ = 0;
+    float level_ = 0.0f, fade_ = 0.0f, fadeStep_ = 0.0f;
+    // ピックアップのコイルとケーブルの共振と、その先の高い側の落ち
+    struct Lowpass {
+        float b0 = 0, b1 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        void set(double hz, double q, double rate);
+        float next(float v);
+    };
+    Lowpass pickup_{}, speaker_{};
+};
+
+}  // namespace dropa
