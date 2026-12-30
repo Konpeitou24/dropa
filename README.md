@@ -1,6 +1,12 @@
 # Dropa
 
-**Drop A Wave** — a compact DAW for Windows, built with C++ and WebView2. Work in progress.
+**Drop A Wave** — a free, open-source DAW (digital audio workstation) for Windows, built with C++ and WebView2. Work in progress.
+
+Dropa は、Windows 向けの無料でオープンソースの DAW(作曲ソフト)です。開発中です。
+
+**[Download / ダウンロード](https://github.com/Konpeitou24/dropa/releases)**
+
+![Dropa: timeline and piano roll](https://raw.githubusercontent.com/Konpeitou24/dropa/issue-assets/readme-screenshot.png)
 
 日本語の設計メモは [設計メモ.md](設計メモ.md) にあります。
 
