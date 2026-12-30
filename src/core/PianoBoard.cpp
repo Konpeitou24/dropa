@@ -12,6 +12,7 @@ constexpr double kSpacing = 19.5;        // 共振の間隔 Hz(約 1.1 kHz よ�
 constexpr double kWidth = 1.39, kHeight = 0.91;  // m
 constexpr double kHighest = 10000.0;     // Hz
 constexpr double kSound = 343.0;         // 音速 m/s
+constexpr int kRings = 6, kAround = 16;  // 向きの平均の細かさ
 
 // ∫0..1 sin(mπu) e^{iκu} du
 std::complex<double> edge(int m, double kappa) {
@@ -69,7 +70,17 @@ void PianoBoard::listen(const Direction& left, const Direction& right) {
         return open * edge(mode.m, k * std::cos(d.phi) * kWidth) * edge(mode.n, k * std::sin(d.phi) * kHeight);
     };
     for (Mode& m : modes_) {
-        const auto l = weight(m, left), r = weight(m, right);
+        // 1方向だけで拾うと、打ち消し合う向きの倍音が消える。大きさは前の半球の平均、位相は聞く向きから取る。
+        double power = 0, area = 0;
+        for (int i = 0; i < kRings; ++i) {
+            const double theta = (i + 0.5) * kPi / 2 / kRings;
+            for (int j = 0; j < kAround; ++j) {
+                power += std::sin(theta) * std::norm(weight(m, {theta, 2 * kPi * j / kAround}));
+                area += std::sin(theta);
+            }
+        }
+        const double size = std::sqrt(power / area);
+        const auto l = std::polar(size, std::arg(weight(m, left))), r = std::polar(size, std::arg(weight(m, right)));
         m.left = l.real();
         m.leftTurn = l.imag();
         m.right = r.real();
