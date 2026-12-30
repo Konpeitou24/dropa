@@ -211,3 +211,18 @@ test("middle-dragging keeps the sides visible, and moving by hand while followin
   assert.ok(await page.evaluate(() => focus.from > 8));
   assert.deepEqual(page.errors, []);
 });
+
+test("a right-drag selection can start outside the focus and only picks notes inside it", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  const [side, grid] = await page.evaluate(() => [$("aside-before").getBoundingClientRect().toJSON(), $("grid").getBoundingClientRect().toJSON()]);
+  const view = await page.locator("#roll-scroll").boundingBox();
+  await page.mouse.move(side.x + 20, view.y + 10);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(grid.right - 10, view.y + view.height - 10, { steps: 5 });
+  await page.mouse.up({ button: "right" });
+  assert.ok(await page.evaluate(() => selection.size > 0 && [...selection].every((key) => notes.some((note) => keyOf(note) === key))));
+  assert.equal(await page.evaluate(() => focus.from), 8);
+  assert.deepEqual(page.errors, []);
+});
