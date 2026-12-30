@@ -21,7 +21,9 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     const dots = (count) => page.evaluate((c) => { renderTransport({ ...transport, playing: c > 0, count: c }); return [document.getElementById("count-in").hidden, document.querySelector("#count-in b.on")?.dataset.n ?? ""]; }, count);
     assert.deepEqual(await dots(3), [false, "2"]);
     const bounds = await page.locator("#count-in").boundingBox();
-    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.height > 40, JSON.stringify(bounds));
+    const island = await page.locator("#island #play").boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && Math.abs(bounds.height - island.height) <= 3 && bounds.y >= island.y + island.height, JSON.stringify([bounds, island]));
+    await page.waitForTimeout(300);
     await page.screenshot({ path: `/tmp/i39/count-${width}.png` });
     assert.deepEqual(await dots(0), [true, ""]);
     await page.locator("#record").click();
