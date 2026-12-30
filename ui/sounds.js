@@ -6,8 +6,9 @@
 //   retired: 新しくは選べない(前に作ったプロジェクトは、そのまま鳴らして表示する)
 const kCategories = ["synth", "guitar", "keyboard", "bass", "drums", "other"];
 const kSounds = [
+  { key: "record", icon: "mic", is: (track) => !!track.audio, use: (track) => send({ type: "setAudioTrack", id: track.id }) },
   { key: "synth", icon: "sound", pitch: 60, category: "synth",
-    is: (track) => !track.drum && !track.bass808 && !track.plugin, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
+    is: (track) => !track.audio && !track.drum && !track.bass808 && !track.plugin, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
   { key: "808", icon: "bass", retired: true,
     is: (track) => !track.drum && !!track.bass808 },
   { key: "drum", icon: "drum", art: "art-drum-sampler", pitch: 36, sampler: true,
@@ -21,7 +22,7 @@ function chooseSound(trackId, key) {
   const track = trackOf(trackId), sound = kSounds.find((other) => other.key === key);
   if (!track || sound.is(track)) return;
   sound.use(track);
-  audition(sound.pitch, track);  // C++ は届いた順に処理するので、切り替えた後の音で鳴る
+  if (sound.pitch) audition(sound.pitch, track);  // C++ は届いた順に処理するので、切り替えた後の音で鳴る
 }
 
 // 音源ボタンは1つ。今の音の絵を出し、何を選んでいるかはツールチップで分かる
@@ -261,6 +262,9 @@ function renderSources() {
     nodes = kCategories.map((category) => sourceBranch(category,
       [...leavesOf(category), ...plugins.filter((p) => !often(p) && categoryFor(p) === category).map(pluginLeaf)], searching));
     if (top.length) nodes.unshift(sourceBranch("often", top.map(pluginLeaf), false));
+    // 録音は、探さなくても見える一番上に
+    const record = kSounds[0];
+    if (!favorites && fits(`builtin:${record.key}`, t(`sound.${record.key}`))) nodes.unshift(builtin(record));
   }
   $("sources-list").replaceChildren(...nodes);
   $("sources-empty").hidden = sampler || (!!pluginScan && !pluginScan.scanning);

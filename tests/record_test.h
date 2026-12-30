@@ -78,7 +78,15 @@ void testRecording(const Check& check) {
     const auto& clips = project.tracks()[0].clips;
     check(clips.size() == 3 && clips[0].sample->data.size() == 32000 && clips[2].start == 6.0 &&
               clips[2].sample->data.size() == 32000, "the old take is cut around the new one");
-    check(!project.setNotes(id, 0, 4, {{60, 0, 1}}) && !project.setDrum(id, true), "audio tracks take no notes");
+    check(!project.setNotes(id, 0, 4, {{60, 0, 1}}), "audio tracks take no notes");
+    {
+        Project other;
+        const int track = other.addInstrumentTrack().id;
+        other.setNotes(track, 0, 4, {{60, 0, 1}});
+        check(other.setAudioTrack(track) && schedule(other).empty(), "switched to recording, notes are silent");
+        check(other.addClip(track, {0.0, sound("c", 1, 0.1f)}) && schedule(other).size() == 1, "and it takes recordings");
+        check(other.setBass808(track, false) && !other.tracks()[0].audio && schedule(other).front().pitch == 60, "notes come back");
+    }
 
     // 録音は曲と一緒に保存され、60秒より長くても読み直せる
     const auto folder = std::filesystem::temp_directory_path() / "dropa_record_test";

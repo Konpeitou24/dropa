@@ -66,6 +66,7 @@ private:
     void setMetronome(bool on);
     void addTrack();
     void addAudioTrack();
+    void setAudioTrack(const nlohmann::json& request);
     void toggleRecord(const nlohmann::json& request);
     void publishRecording();
     void removeTrack(int id);

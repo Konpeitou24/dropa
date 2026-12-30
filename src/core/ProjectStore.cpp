@@ -176,7 +176,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             }
             track.audio = item.value("type", "") == "audio";
             for (const json& saved : item.value("audio", json::array())) {  // 以前の曲には無い
-                if (folder.empty() || !track.audio) break;
+                if (folder.empty()) break;
                 if (auto sample = readSample(folder, saved, kMaxClipBytes)) {
                     track.clips.push_back({std::max(0.0, saved.value("start", 0.0)), std::move(sample)});
                 }

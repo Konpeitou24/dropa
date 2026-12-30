@@ -80,7 +80,8 @@ bool Project::placeStrip(int id, int column, int row) {
 
 bool Project::setDrum(int id, bool drum) {
     Track* track = findTrack(id);
-    if (!track || track->audio || track->drum == drum) return false;
+    if (!track || (!track->audio && track->drum == drum)) return false;
+    track->audio = false;
     track->drum = drum;
     track->plugin.reset();
     track->number = 0;  // 種類が変わったので、番号を振り直す
@@ -90,9 +91,9 @@ bool Project::setDrum(int id, bool drum) {
 
 bool Project::setPlugin(int id, PluginRef plugin) {
     Track* track = findTrack(id);
-    if (!track || track->audio || plugin.path.empty() || plugin.classId.empty()) return false;
+    if (!track || plugin.path.empty() || plugin.classId.empty()) return false;
     if (track->plugin && track->plugin->path == plugin.path && track->plugin->classId == plugin.classId) return false;
-    track->drum = track->bass808 = false;
+    track->audio = track->drum = track->bass808 = false;
     track->plugin = std::move(plugin);
     track->number = 0;
     assignNumbers();
@@ -114,9 +115,9 @@ bool Project::setPluginState(int id, const std::string& component, const std::st
 
 bool Project::setBass808(int id, bool bass808) {
     Track* track = findTrack(id);
-    if (!track || track->audio || (!track->drum && !track->plugin && track->bass808 == bass808)) return false;
+    if (!track || (!track->audio && !track->drum && !track->plugin && track->bass808 == bass808)) return false;
     track->plugin.reset();
-    track->drum = false;
+    track->audio = track->drum = false;
     track->bass808 = bass808;
     track->number = 0;
     assignNumbers();
@@ -317,6 +318,17 @@ Clip part(const Clip& clip, double from, double to, double bpm, const char* suff
 }
 
 }  // namespace
+
+bool Project::setAudioTrack(int id) {
+    Track* track = findTrack(id);
+    if (!track || track->audio) return false;
+    track->audio = true;
+    track->drum = track->bass808 = false;
+    track->plugin.reset();
+    track->number = 0;
+    assignNumbers();
+    return true;
+}
 
 bool Project::addClip(int id, Clip clip) {
     Track* track = findTrack(id);

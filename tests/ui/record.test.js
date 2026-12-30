@@ -31,7 +31,14 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     const rows = page.locator(".track.audio");
     assert.equal(await rows.count(), 2);
     assert.equal(await rows.nth(0).locator(".clip").count(), 1);
-    assert.equal(await rows.nth(0).locator(".sound-switch").count(), 0);
+    await rows.nth(0).locator(".sound-switch button[data-sound]").click();
+    assert.equal(await page.locator('#sources .pick[aria-pressed="true"]').textContent(), "録音");
+    await page.locator("#sources-close").click();
+    await page.evaluate(() => { window.sent.length = 0; });
+    await page.locator(".track").nth(1).locator(".sound-switch button[data-sound]").click();
+    await page.locator("#sources .pick", { hasText: "録音" }).click();
+    assert.match(await sent(page), /"setAudioTrack","id":2/);
+    await page.locator("#sources-close").click();
     assert.equal(await rows.nth(1).locator(".taking").count(), 1);
     assert.equal(await page.locator("#record").getAttribute("aria-pressed"), "true");
 

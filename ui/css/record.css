@@ -7,11 +7,6 @@
 .clip { background: color-mix(in srgb, var(--tc, var(--accent)) 18%, transparent); border: 1px solid color-mix(in srgb, var(--tc, var(--accent)) 60%, transparent); border-top-width: 3px; }
 .taking { background: color-mix(in srgb, #ff5a67 22%, transparent); border: 1px solid #ff5a67; color: #ff5a67; }
 .taking canvas { width: 100%; height: 100%; display: block; }
-.audio-mark { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1.5rem; height: 1.15rem; color: var(--tc, var(--accent)); }
-.audio-mark svg { width: 0.95rem; height: 0.95rem; }
-:root[data-style="kawaii"] .track-head .audio-mark { grid-area: 2 / 5 / 3 / 9; justify-self: end; }
-:root[data-style="studio"] .track .audio-mark { grid-area: 2 / 5 / 3 / 8; justify-self: end; }
-:root[data-style="kawaii"] .track-head:has(.name-input) .audio-mark { display: none; }
 #arrange.sliding :is(.clip, .taking) { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :root #island #record[aria-pressed="true"] svg { animation: none; } }
 /* 幅が狭い時は、録音ボタンの分だけ操作盤を詰める */

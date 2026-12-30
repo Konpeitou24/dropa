@@ -15,6 +15,10 @@ void MainViewModel::addAudioTrack() {
     changed();
 }
 
+void MainViewModel::setAudioTrack(const json& r) {
+    if (project_->setAudioTrack(r.at("id").get<int>())) changed();
+}
+
 // もう一度呼べば止まる。選んでいるオーディオトラックに録る。違えば新しく作る(前の録音を消さない)
 void MainViewModel::toggleRecord(const json& r) {
     if (recordTrack_) return stopPlayback();

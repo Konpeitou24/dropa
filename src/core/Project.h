@@ -94,7 +94,7 @@ struct Track {
     std::vector<int> rows{};          // ドラムで並べる楽器(音の高さ)。空なら画面の基本の並び
     int number = 0;                   // 既定の名前の番号(種類ごと)。名前を付けたトラックは 0
     std::optional<PluginRef> plugin{};  // 差し込み音源(ドラムでも 808 でもない時だけ)
-    bool audio = false;         // 録音した音を置くトラックか。ノートと音源は持たない
+    bool audio = false;         // 録音した音を置くトラックか。音源を選ぶと、ノートのトラックに戻る
     std::vector<Clip> clips{};  // 始まる順。重ならない
 };
 
@@ -123,6 +123,8 @@ public:
     void setBpm(double value);
     const Track& addInstrumentTrack();
     const Track& addAudioTrack();
+    // 録音のトラックに切り替える。ノートと録音は、切り替えても残しておく(使わない方は鳴らない)
+    bool setAudioTrack(int id);
     // 録音した音を置く。重なる前の音は、重なる分だけ削る(左右に残れば2つに分かれる)
     bool addClip(int id, Clip clip);
     bool removeTrack(int id);

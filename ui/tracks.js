@@ -113,16 +113,9 @@ function createTrackElement(track) {
   };
   item.showMix(track);
   item.dataset.color = (track.id - 1) % 6;
-  let sounds;  // 録音のトラックは音源を選ばないので、マイクの印だけ
-  if (track.audio) {
-    sounds = element("span", "audio-mark");
-    sounds.append(icon("mic"));
-    item.showSound = () => {};
-  } else {
-    sounds = soundSwitch(track.id);
-    item.showSound = (now) => showSound(sounds, now);
-    item.showSound(track);
-  }
+  const sounds = soundSwitch(track.id);
+  item.showSound = (now) => showSound(sounds, now);
+  item.showSound(track);
   const more = element("button", "more");
   more.type = "button";
   more.title = t("track.more");
@@ -169,6 +162,7 @@ function renderTracks() {
       item.showVolume(track.volume);
       item.showMix(track);
       item.showSound(track);
+      item.classList.toggle("audio", !!track.audio);
       if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
         item.dataset.name = trackName(track);
         const label = nameLabel(track);
@@ -239,6 +233,7 @@ function renderState(next) {
   window.renderKeyLane?.();
   knownIds = new Set(project.tracks.map((t) => t.id));
   if (added) $("tracks").scrollTop = $("tracks").scrollHeight;
+  if (rollOpen() && rollTrack()?.audio) closeRoll();  // 録音に切り替えたトラックには、鍵盤が無い
   renderRoll();
   syncBassPanel();
   renderMixer();
