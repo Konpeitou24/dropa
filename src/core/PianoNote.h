@@ -19,6 +19,7 @@ private:
     void couple(double seconds);
 
     std::vector<PianoString> strings_;
+    std::vector<double> pressed_;  // 直前の 縮み^p(戻りの損失に使う)
     std::vector<double> felt_;  // 弦ごとのフェルトの硬さ(当たりは完全にはそろわない)
     PianoStringSpec spec_;
     double sample_;

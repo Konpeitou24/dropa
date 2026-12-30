@@ -17,6 +17,7 @@ PianoNote::PianoNote(const PianoStringSpec& spec, double sampleRate, const Piano
     for (int s = 0; s < count; ++s) {
         strings_.emplace_back(spec_, sampleRate, kOversample, kCents[count - 1][s], mobility);
         felt_.push_back(spec.feltStiffness * kFelt[count - 1][s]);
+        pressed_.push_back(0);
     }
 }
 
@@ -27,6 +28,7 @@ void PianoNote::strike(double speed) {
     speed_ = speed;
     contact_ = 0;
     striking_ = true;
+    std::fill(pressed_.begin(), pressed_.end(), 0.0);
 }
 
 // 同じ番号のモードが同じ向きに動くほど駒が動いて、速く減る。逆向きの分は残る。
@@ -60,10 +62,14 @@ void PianoNote::render(float* bridge, float* longitudinal, int frames) {
                 for (size_t s = 0; s < strings_.size(); ++s) {
                     double force = 0;
                     const double felt = striking_ ? hammer_ - strings_[s].displacement() : 0.0;
+                    const double pressed = felt > 0 ? std::pow(felt, spec_.feltExponent) : 0.0;
                     if (felt > 0) {
-                        force = felt_[s] * std::pow(felt, spec_.feltExponent);
+                        // F = K d^p + R d(d^p)/dt (Chabassier ら)。引っ張る向きにはならない
+                        const double rate = (pressed - pressed_[s]) / dt;
+                        force = std::fmax(0.0, felt_[s] * (pressed + spec_.feltLoss * rate));
                         touching = true;
                     }
+                    pressed_[s] = pressed;
                     total += force;
                     out += strings_[s].step(force) / kOversample;
                 }

@@ -18,6 +18,7 @@ struct PianoStringSpec {
     double feltStiffness; // K (N/m^p)
     double feltExponent;  // p
     int strings;          // 1音の弦の本数
+    double feltLoss = 0;  // フェルトの戻りの損失 R/K (s)。速く押すほど硬くなる
 };
 
 // 横の振動の1モード。q は変位、v は速度を角周波数で割った値。
