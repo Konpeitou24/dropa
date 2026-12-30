@@ -71,6 +71,18 @@ void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check&
     viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", counted}}.dump());
 }
 
+// 頭より前の無音は落とし、早く入った音は残す
+template <class Check>
+void testLead(const Check& check) {
+    dropa::Take quiet{1.0, 100, 1, std::vector<float>(200, 0.0f)};
+    dropa::trimLead(quiet, 2.0, 60);
+    check(std::abs(quiet.start - 2.0) < 1e-6 && quiet.data.size() == 100, "a silent lead-in is dropped");
+    dropa::Take early{1.0, 100, 1, std::vector<float>(200, 0.0f)};
+    early.data[80] = 0.5f;
+    dropa::trimLead(early, 2.0, 60);
+    check(std::abs(early.start - 1.79) < 1e-6 && early.data[1] == 0.5f, "an early attack is kept");
+}
+
 // 数えの間は、クリックだけが鳴って曲は進まない
 template <class Check>
 void testCountIn(const Check& check) {

@@ -5,6 +5,20 @@
 
 namespace dropa {
 
+void trimLead(Take& take, double until, double bpm) {
+    if (take.start < 0.0 || take.start >= until || take.rate <= 0 || bpm <= 0.0) return;
+    const std::size_t frames = take.data.size() / take.channels;
+    const std::size_t lead = (std::min)(frames, static_cast<std::size_t>((until - take.start) * 60.0 / bpm * take.rate));
+    std::size_t first = lead;
+    for (std::size_t i = 0; i < lead * take.channels && first == lead; ++i) {
+        if (std::abs(take.data[i]) > 0.03f) first = i / take.channels;
+    }
+    const std::size_t margin = static_cast<std::size_t>(take.rate / 100);  // 立ち上がりを欠かさない
+    const std::size_t cut = first == lead ? lead : first - (std::min)(first, margin);
+    take.data.erase(take.data.begin(), take.data.begin() + cut * take.channels);
+    take.start += cut * bpm / 60.0 / take.rate;
+}
+
 void Recorder::begin(int rate, int channels, long long latency) {
     take_ = {-1.0, rate, channels == 1 ? 1 : 2, {}};
     chunks_.clear();

@@ -268,13 +268,15 @@ void AudioEngine::render(float* stereo, int frames) {
     try {
         if (playing_) {
             const double position = player_.metronome().position();
-            const bool counted = player_.countRemaining() > 0.0;
+            const double counting = player_.countRemaining();
+            // 数えの4拍目から取り込む(早めに入った音の頭を欠かさない)。曲の頭より前は置き場が無い
+            const double at = position - counting;
+            const bool early = counting <= 1.0 && at >= 0.0;
             player_.render(stereo, frames, 2);
             if (capturing_ && input_) {
                 heard_.clear();
                 input_->readInput(heard_);
-                // 数えている間と、数え終わりをまたいだ回は、まだ曲が始まっていない
-                recorder_.feed(heard_.data(), heard_.size(), player_.loading() < 0 && !counted, position);
+                recorder_.feed(heard_.data(), heard_.size(), player_.loading() < 0 && early, at);
             }
             if (soundAfter_ < 0 && player_.loading() < 0) soundAfter_ = static_cast<long long>(GetTickCount64() - pressed_);
         }

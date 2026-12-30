@@ -132,12 +132,12 @@
       <div id="island">
       <button id="play" class="icon"><svg class="icon-play"><use href="#i-play"/></svg><svg class="icon-stop"><use href="#i-stop"/></svg></button>
       <button id="record" class="icon" data-i18n-label="transport.record" aria-pressed="false"><svg><use href="#i-record"/></svg></button>
-      <span id="count-dots" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></span>
       <button id="metronome" class="icon" data-i18n-title="transport.metronome" aria-pressed="true"><svg><use href="#i-metronome"/></svg></button>
       <span class="cell"><span id="position">1.1</span><small data-i18n="label.position"></small></span>
       <label class="bpm cell"><span data-i18n="label.bpm"></span><input id="bpm" type="number" min="20" max="999" step="1"><small data-i18n="label.bpm"></small></label>
       </div>
     </div>
+    <div id="count-in" role="timer" hidden><svg><use href="#i-record"/></svg><b data-n="1"><svg viewBox="0 0 24 32"><path d="M7 8 13 4V28"/></svg></b><b data-n="2"><svg viewBox="0 0 24 32"><path d="M5 10Q5 4 12 4t7 7q0 4-4 8L5 28h15"/></svg></b><b data-n="3"><svg viewBox="0 0 24 32"><path d="M5 7q3-3 7-3 7 0 7 6t-8 6q8 0 8 6t-8 6q-4 0-6-3"/></svg></b><b data-n="4"><svg viewBox="0 0 24 32"><path d="M16 28V4L4 21h17"/></svg></b></div>
     <div class="tools">
       <button id="update" data-i18n-title="update.news" data-i18n-label="update.news" hidden><svg viewBox="0 0 24 24"><path class="arrow" d="M12 4v10.5M7.8 10.6 12 14.8l4.2-4.2"/><path d="M4.5 15.5v2.3q0 1.7 1.7 1.7h11.6q1.7 0 1.7-1.7v-2.3"/></svg></button>
       <div class="window-buttons">

@@ -17,11 +17,13 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800
     await page.evaluate(() => { window.sent.length = 0; });
     await page.keyboard.press("r");
     assert.match(await sent(page), /"toggleRecord","id":\d+,"count":4/);
-    // 数えの間は、点が拍ごとに灯る
-    const dots = (count) => page.evaluate((c) => { renderTransport({ ...transport, playing: c > 0, count: c }); return [document.getElementById("count-dots").hidden, document.querySelectorAll("#count-dots i.on").length]; }, count);
-    assert.deepEqual(await dots(3), [false, 2]);
+    // 数えの間は、上の数字が 1 から進む
+    const dots = (count) => page.evaluate((c) => { renderTransport({ ...transport, playing: c > 0, count: c }); return [document.getElementById("count-in").hidden, document.querySelector("#count-in b.on")?.dataset.n ?? ""]; }, count);
+    assert.deepEqual(await dots(3), [false, "2"]);
+    const bounds = await page.locator("#count-in").boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.height > 40, JSON.stringify(bounds));
     await page.screenshot({ path: `/tmp/i39/count-${width}.png` });
-    assert.deepEqual(await dots(0), [true, 0]);
+    assert.deepEqual(await dots(0), [true, ""]);
     await page.locator("#record").click();
 
     await page.evaluate(() => {

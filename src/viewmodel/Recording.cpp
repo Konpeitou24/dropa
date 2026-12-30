@@ -106,11 +106,11 @@ void MainViewModel::toggleRecord(const json& r) {
 
 void MainViewModel::midiNote(const json& r) {
     if (!recordTrack_ || !midiTake_) return;
-    // 数えている間の音は録らない。頭の直前に弾いた分は、頭に置く
-    if (r.value("on", false) && audio_.countRemaining() > 0.25) return;
+    // 数えの4拍目からは録る(走って入った音を欠かさない)。それより前の音は録らない
+    if (r.value("on", false) && audio_.countRemaining() > 1.0) return;
     const int pitch = std::clamp(r.at("pitch").get<int>(), 0, 127);
     finishNote(pitch);  // 離したことが届かないまま、もう一度押された時も
-    if (r.value("on", false)) held_.push_back({pitch, (std::max)(takeStart_, audio_.position()), 0.0, 0, std::clamp(r.value("velocity", 100), 1, 127)});
+    if (r.value("on", false)) held_.push_back({pitch, audio_.position(), 0.0, 0, std::clamp(r.value("velocity", 100), 1, 127)});
     publishRecording();
 }
 
@@ -170,6 +170,7 @@ void MainViewModel::finishRecording() {
         return finishPlaying(id);
     }
     Take take = audio_.stopRecording();
+    if (project_) trimLead(take, takeStart_, project_->bpm);
     audio_.setLoop(loopFrom_, loopTo_);
     publishRecording();
     const std::size_t shortest = static_cast<std::size_t>(take.rate / 20) * take.channels;

@@ -8,6 +8,9 @@
 namespace dropa {
 
 // 入力の音を、曲の位置にそろえて溜める。複数のスレッドから使う時は、外で守ること
+// 曲の頭(until 拍)より前の分は、音が入っている所からだけ残す。無音なら落とす(前の録音を削らないため)
+void trimLead(Take& take, double until, double bpm);
+
 class Recorder {
 public:
     static constexpr int kPeaksPerSecond = 20;  // 録音中に画面へ出す波形の細かさ

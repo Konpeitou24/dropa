@@ -102,10 +102,14 @@ function movePlayhead() {
   frame = transport.playing ? requestAnimationFrame(movePlayhead) : 0;
 }
 
-// 録音の前の数え: 録音ボタンの下の4つの点が、拍ごとに灯る
+// 録音の前の数え: 今の数字を赤く、済んだ数字は明るく
 function showCount(left) {
-  $("count-dots").hidden = !left;
-  [...$("count-dots").children].forEach((dot, i) => dot.classList.toggle("on", left > 0 && i <= $("count-dots").children.length - left));
+  const box = $("count-in"), numbers = [...box.querySelectorAll("b")], now = numbers.length - left;
+  box.hidden = !left;
+  numbers.forEach((b, i) => {
+    b.classList.toggle("on", left > 0 && i === now);
+    b.classList.toggle("done", left > 0 && i < now);
+  });
 }
 
 function renderTransport(next) {
