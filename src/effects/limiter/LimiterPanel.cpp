@@ -15,9 +15,9 @@ namespace {
 constexpr float kTopDb = 6.0f, kBottomDb = -36.0f, kReductionRange = 24.0f;  // Range はメーターの幅
 constexpr unsigned kBars = 96, kPerBar = 5;  // 棒1本が 25ms、全体で 2.4 秒
 
-// つや消しの黒。光らせず、色は音の黄色と、削られた分の赤だけ
+// つや消しの黒。光らせず、色は音の青と、削られた分の赤だけ
 const Color kBack{0x141414}, kWell{0x0d0d0d}, kCard{0x1f1f1f}, kOn{0x383734}, kText{0xdedbd3}, kDim{0x77756f};
-const Color kSignal{0xf0b323}, kReduce{0xd6402f}, kTrack{0x242424};
+const Color kSignal{0x2f86eb}, kReduce{0xd6402f}, kTrack{0x242424};
 
 struct Layout {
     float unit, pad;
@@ -180,7 +180,7 @@ private:
             }
             const float x = r.left + 8 * u + step * static_cast<float>(bar), width = step * 0.72f;
             const float kept = (std::min)(base, levelY(r, toDb(out))), before = (std::min)(base, levelY(r, toDb(in)));
-            // 出ていく音は黄色、削られた分はその上に赤で積む
+            // 出ていく音は青、削られた分はその上に赤で積む
             if (base - kept > 0.5f) c.fill(D2D1::RectF(x, kept, x + width, base), kSignal);
             if (kept - before > 1.0f) c.fill(D2D1::RectF(x, before, x + width, kept - 1.0f * u), kReduce);
         }
