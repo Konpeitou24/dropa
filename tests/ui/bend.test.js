@@ -97,3 +97,17 @@ test("the guitar roll has a sound side and a playing side, and picks a chord pos
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("a switch band reaches the next switch or the end, also from an earlier range", async () => {
+  const page = await openSong({ width: 480, height: 800 });
+  await page.click('#guitar-side [data-side="hand"]');
+  await page.waitForTimeout(400);
+  const gap = () => page.evaluate(() => $("grid").getBoundingClientRect().right
+    - document.querySelector("#reach .hold").getBoundingClientRect().right);
+  assert.ok(Math.abs(await gap()) < 2.5, `${await gap()}`);
+  await page.evaluate(() => { setFocus(2, 16, 32); renderRoll(); });
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator("#reach .hold").count(), 1);
+  assert.ok(Math.abs(await gap()) < 2.5, `${await gap()}`);
+  assert.deepEqual(page.errors, []);
+});
