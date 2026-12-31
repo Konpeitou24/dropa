@@ -245,3 +245,22 @@ test("middle-drag moves the piano roll at the chosen speed", async () => {
   assert.equal(await drag(), 100);
   assert.deepEqual(page.errors, []);
 });
+
+test("how far to pull before moving to the next bars can be chosen", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  const box = await page.locator("#roll-scroll").boundingBox();
+  const drag = async () => {
+    await page.mouse.move(box.x + box.width / 2, box.y + 100);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 2 - 120, box.y + 100, { steps: 6 });
+    await page.mouse.up({ button: "middle" });
+    await page.waitForTimeout(400);
+    return page.evaluate(() => focus.from);
+  };
+  assert.equal(await drag(), 8);
+  await page.evaluate(() => { $("pan-pull").value = 100; $("pan-pull").dispatchEvent(new Event("input")); });
+  assert.equal(await drag(), 12);
+  assert.deepEqual(page.errors, []);
+});
