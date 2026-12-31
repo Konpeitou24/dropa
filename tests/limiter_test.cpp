@@ -58,7 +58,8 @@ static float measure(const std::vector<float>& x) {
 
 // 極端な形の大きな音でも、サンプルの間を含めて天井を超えない
 static void truePeakStaysUnder(bool automatic) {
-    for (int shape = 0; shape < 4; ++shape) {
+    unsigned seed = 7;
+    for (int shape = 0; shape < 5; ++shape) {
         dropa::Brickwall limiter;
         limiter.prepare(48000.0);
         std::vector<float> out;
@@ -68,7 +69,8 @@ static void truePeakStaysUnder(bool automatic) {
             const double wave = shape == 0   ? (std::sin(2 * pi * 997 * t) >= 0 ? 1.0 : -1.0)  // 矩形波
                                 : shape == 1 ? std::sin(pi * i / 2 + pi / 4)                    // 山がサンプルの間
                                 : shape == 2 ? std::sin(2 * pi * 20000 * t)
-                                             : std::sin(2 * pi * 55 * t) + 0.5 * std::sin(2 * pi * 7000 * t);
+                                             : shape == 3 ? std::sin(2 * pi * 55 * t) + 0.5 * std::sin(2 * pi * 7000 * t)
+                                             : noise(seed);  // 最高音域まで鳴るノイズ
             float frame[1] = {static_cast<float>(wave) * burst};
             limiter.process(frame, 1, 0.891f, 1.0, true, false, automatic);
             out.push_back(frame[0]);
@@ -191,7 +193,7 @@ static void plugin() {
     Vst::ProcessSetup setup{Vst::kRealtime, Vst::kSample32, 512, 96000.0};
     CHECK(processor->setupProcessing(setup) == kResultOk);
     CHECK(component->setActive(true) == kResultOk);
-    CHECK(processor->getLatencySamples() == (288 - 1 + 32) + (96 - 1 + 32));
+    CHECK(processor->getLatencySamples() == (288 - 1 + 64) + (96 - 1 + 64));
 
     // 同じ場所に書き戻すホストでも動く
     std::vector<float> left(512, 2.0f), right(512, -2.0f);

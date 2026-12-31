@@ -13,11 +13,12 @@ namespace dropa::fx::limiter {
 namespace {
 
 constexpr float kTopDb = 6.0f, kBottomDb = -36.0f, kReductionRange = 24.0f;  // Range はメーターの幅
-constexpr unsigned kBars = 96, kPerBar = 5;  // 棒1本が 25ms、全体で 2.4 秒
+constexpr unsigned kPoints = 240, kPerPoint = 2;  // 1点が 10ms、全体で 2.4 秒
 
 // Dropa 本体(ui/studio.css)と同じ色。光らせない
 const Color kBack{0x141518}, kWell{0x0e0f12}, kCard{0x1b1d21}, kOn{0x2b2e34}, kText{0xd9dce1}, kDim{0x7d828b};
 const Color kSignal{0x6fb7d6}, kReduce{0xe5484d}, kTrack{0x23252a};
+const Color kScreen{0x090a0c}, kGrid{0x2b2e34};
 
 struct Layout {
     float unit, pad;
@@ -161,35 +162,58 @@ private:
         c.line(x, y - radius * 0.62f, x, y - radius * 0.1f, icon, 2.0f * at.unit);
     }
 
+    // 音を映すモニター。枠の中の画面に目盛りを引き、波を左へ流す
     void drawGraph(Canvas& c, const Layout& at, bool bypass) {
         const D2D1_RECT_F& r = at.graph;
-        const float u = at.unit, base = r.bottom - 6 * u;
-        c.fill(r, kWell, 6 * u);
+        const float u = at.unit;
+        const D2D1_RECT_F screen = D2D1::RectF(r.left + 6 * u, r.top + 6 * u, r.right - 6 * u, r.bottom - 6 * u);
+        c.fill(r, kCard, 6 * u);
+        c.fill(screen, kScreen, 2 * u);
+        c.stroke(screen, kGrid, 1.0f * u, 2 * u);
 
         const unsigned count = effect_.history().count();
-        const unsigned end = count - count % kPerBar;  // 区切りを固定して、棒がちらつかないようにする
-        const float step = (r.right - r.left - 16 * u) / static_cast<float>(kBars);
-        for (unsigned bar = 0; bar < kBars; ++bar) {
-            const unsigned back = (kBars - bar) * kPerBar;
-            if (back > end) continue;
+        const unsigned end = count - count % kPerPoint;  // 区切りを固定して、波がちらつかないようにする
+        const float left = screen.left + 1 * u, base = screen.bottom - 1 * u;
+        const float step = (screen.right - screen.left - 2 * u) / static_cast<float>(kPoints - 1);
+        const auto clamped = [&](float amp) { return (std::max)(screen.top + 1 * u, (std::min)(base, levelY(r, toDb(amp)))); };
+        std::vector<D2D1_POINT_2F> before, after;
+        for (unsigned point = 0; point < kPoints; ++point) {
+            const unsigned back = (kPoints - point) * kPerPoint;
             float in = 0.0f, out = 0.0f;
-            for (unsigned i = 0; i < kPerBar; ++i) {
-                const Frame f = effect_.history().at(end - back + i);
-                in = (std::max)(in, f.in);
-                out = (std::max)(out, f.out);
-            }
-            const float x = r.left + 8 * u + step * static_cast<float>(bar), width = step * 0.72f;
-            const float kept = (std::min)(base, levelY(r, toDb(out))), before = (std::min)(base, levelY(r, toDb(in)));
-            // 出ていく音は青、削られた分はその上に赤で積む
-            if (base - kept > 0.5f) c.fill(D2D1::RectF(x, kept, x + width, base), kSignal);
-            if (kept - before > 1.0f) c.fill(D2D1::RectF(x, before, x + width, kept - 1.0f * u), kReduce);
+            if (back <= end)
+                for (unsigned i = 0; i < kPerPoint; ++i) {
+                    const Frame f = effect_.history().at(end - back + i);
+                    in = (std::max)(in, f.in);
+                    out = (std::max)(out, f.out);
+                }
+            const float x = left + step * static_cast<float>(point);
+            const float kept = clamped(out);
+            before.push_back(D2D1::Point2F(x, (std::min)(kept, clamped(in))));
+            after.push_back(D2D1::Point2F(x, kept));
+        }
+        // 先に入った音を赤で塗り、出ていく音を青で重ねる。はみ出て残る赤が削られた分
+        c.area(before, base, Color{kReduce.rgb, 0.75f});
+        c.area(after, base, kScreen);
+        c.area(after, base, Color{kSignal.rgb, 0.45f});
+        c.curve(after, kSignal, 1.5f * u);
+
+        // 目盛りは波の上に重ねる
+        for (int db = 0; db >= -30; db -= 6) {
+            const float line = levelY(r, static_cast<float>(db));
+            c.line(screen.left, line, screen.right, line, Color{kDim.rgb, 0.22f}, 1.0f);
+            c.text(std::to_wstring(db).c_str(), D2D1::RectF(screen.left + 4 * u, line - 12 * u, screen.left + 28 * u, line), 9.0f * u,
+                   kDim, Align::Left);
+        }
+        for (int i = 1; i < 12; ++i) {
+            const float x = screen.left + (screen.right - screen.left) * static_cast<float>(i) / 12.0f;
+            c.line(x, screen.top, x, screen.bottom, Color{kDim.rgb, 0.12f}, 1.0f);
         }
 
         const double ceiling = ceilingDb(effect_.value(kCeiling));
         const float y = levelY(r, static_cast<float>(ceiling));
         const Color line = bypass ? kDim : kText;
-        c.line(r.left, y, r.right, y, line, 1.5f * u);
-        const D2D1_RECT_F tag = D2D1::RectF(r.right - 76 * u, y - 10 * u, r.right - 6 * u, y + 10 * u);
+        c.line(screen.left, y, screen.right, y, line, 1.5f * u);
+        const D2D1_RECT_F tag = D2D1::RectF(screen.right - 72 * u, y - 10 * u, screen.right - 4 * u, y + 10 * u);
         c.fill(tag, line, 3 * u);
         c.text(number(ceiling, 1, L"dB").c_str(), tag, 11.0f * u, kBack, Align::Center, true);
     }

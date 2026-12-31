@@ -1,5 +1,5 @@
 #pragma once
-// サンプルの間の山を細かく探す。リミッター用に、メーターの TruePeak より長い補間(64点・8倍)を使う
+// サンプルの間の山を細かく探す。リミッター用に、メーターの TruePeak より長い補間(128点・8倍)を使う
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,7 +14,7 @@ namespace dropa {
 
 class PeakDetector {
 public:
-    static constexpr int kDelay = 32;  // 結果が指すのは、これだけ前のサンプルから次のサンプルまで
+    static constexpr int kDelay = 64;  // 結果が指すのは、これだけ前のサンプルから次のサンプルまで
 
     void reset() {
         history_.fill(0.0f);
@@ -33,10 +33,10 @@ public:
     }
 
 private:
-    static constexpr std::size_t kTaps = 64, kOver = 8;
+    static constexpr std::size_t kTaps = 128, kOver = 8;
     using Phase = std::array<float, kTaps>;
 
-    // 4個ずつまとめて掛け算する(64点は4の倍数)
+    // 4個ずつまとめて掛け算する(128点は8の倍数)
     static float dot(const float* a, const float* b) {
 #ifdef DROPA_PEAK_SSE
         __m128 sum = _mm_setzero_ps(), other = _mm_setzero_ps();
@@ -54,6 +54,16 @@ private:
 #endif
     }
 
+    // 変形ベッセル関数 I0(Kaiser 窓の形。強さは 1)
+    static double bessel(double x) {
+        double sum = 1.0, term = 1.0;
+        for (int k = 1; k < 20; ++k) {
+            term *= (x / 2.0 / k) * (x / 2.0 / k);
+            sum += term;
+        }
+        return sum;
+    }
+
     static const std::array<Phase, kOver>& table() {
         static const std::array<Phase, kOver> phases = [] {
             constexpr double pi = 3.141592653589793;
@@ -63,7 +73,9 @@ private:
                 for (std::size_t i = 0; i < kTaps; ++i) {
                     const double x = static_cast<double>(i) - (kTaps - 1 - kDelay) - static_cast<double>(p) / kOver;
                     const double sinc = x == 0.0 ? 1.0 : std::sin(pi * x) / (pi * x);
-                    const double window = 0.5 + 0.5 * std::cos(pi * x / (kTaps / 2 + 1));
+                    // 窓は弱めの Kaiser。高い音の山を低く見積もると天井を超えるので、高域まで測れる形にする
+                    const double r = x / (kTaps / 2 + 1);
+                    const double window = bessel(std::sqrt((std::max)(0.0, 1.0 - r * r))) / bessel(1.0);
                     result[p][i] = static_cast<float>(sinc * window);
                     total += result[p][i];
                 }
