@@ -26,6 +26,7 @@ struct Note {
     //   ドラム: 1=右端で手で止める(シンバル)
     int chord = 0;
     int velocity = kDefaultVelocity;  // 打つ強さ 1〜127
+    int technique = 0;                // ギターの奏法。下2ビット: 1=半音 2=全音 3=戻し、+4=ビブラート
 };
 
 constexpr double kMaxGain = 2.0;  // 約 +6dB

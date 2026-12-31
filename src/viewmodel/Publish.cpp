@@ -59,7 +59,7 @@ void MainViewModel::publishState() {
         json tracks = json::array();
         for (const Track& track : project_->tracks()) {
             json notes = json::array();
-            if (!track.audio) for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity});
+            if (!track.audio) for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity, note.technique});
             const ChannelStrip& s = track.strip;
             json pads = json::object();
             for (const auto& [pitch, sample] : track.pads) pads[std::to_string(pitch)] = {sample->id, sample->name};
