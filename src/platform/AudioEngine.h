@@ -32,6 +32,7 @@ public:
     bool play(double from) override;
     void stop() override;
     void unload() override;
+    int rate() const override { return status_.rate > 0 ? status_.rate : 48000; }
     bool isPlaying() const override { return playing_; }
     void setBpm(double bpm) override { player_.setBpm(bpm); }
     std::vector<TrackWave> takeWaves() override { return player_.takeWaves(); }

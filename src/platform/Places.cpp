@@ -31,6 +31,8 @@ fs::path defaultProjectFolder() {
     return error ? documents : folder;
 }
 
+fs::path exportFolder() { return knownFolder(FOLDERID_Music) / L"Dropa"; }
+
 std::vector<Place> standardPlaces() {
     std::vector<Place> places = {
         {"", "dropa", defaultProjectFolder()},

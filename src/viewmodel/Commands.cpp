@@ -84,11 +84,19 @@ void MainViewModel::handle(const std::string& message) {
         {"placeStrips", [](MainViewModel& self, const json& r) { self.placeStrips(r); }},
         {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>(), r.value("commit", true)); }},
         {"setTranspose", [](MainViewModel& self, const json& r) { self.setTranspose(r); }},
+        {"export", [](MainViewModel& self, const json& r) { self.startExport(r); }},
+        {"exportCancel", [](MainViewModel& self, const json&) { self.cancelExport(); }},
+        {"exportInfo", [](MainViewModel& self, const json&) { self.publishExport(); }},
         {"setPeek", [](MainViewModel& self, const json& r) { self.setPeek(r); }},
     };
 
     const json request = json::parse(message, nullptr, false);
     if (!request.is_object()) return;
+    // 書き出し中は、曲を変える命令も鳴らす命令も受けない
+    if (export_) {
+        const auto name = request.find("type");
+        if (name == request.end() || (*name != "exportCancel" && *name != "ready" && *name != "logError")) return;
+    }
     std::string type;
     try {
         type = request.value("type", "");

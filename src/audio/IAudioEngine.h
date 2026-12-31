@@ -15,6 +15,7 @@ public:
     virtual ~IAudioEngine() = default;
     virtual bool play(double from) = 0;  // from 拍目から再生する。音声出力を開けなければ false
     virtual void stop() = 0;
+    virtual int rate() const { return 48000; }  // 出力の速さ。書き出しも同じ速さで作る
     virtual void unload() {}  // 曲を閉じた: 再生を止めて、持っている音を手放す
     virtual bool isPlaying() const = 0;  // 出力先が抜けた場合なども false になる
     virtual void setBpm(double bpm) = 0;

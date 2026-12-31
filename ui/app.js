@@ -77,7 +77,7 @@ $("folder-form").addEventListener("submit", (event) => {
   if (folderName && !badFileName(folderName)) send({ type: "newFolder", name: $("folder-name").value });
 });
 host?.addEventListener("message", ({ data }) => {
-  if (data.type === "state") { renderState(data.project); openDone(); }
+  if (data.type === "state") { renderState(data.project); renderExport(); openDone(); }
   if (data.type === "transport") renderTransport(data);
   if (data.type === "panel") receivePanel(data);
   if (data.type === "transport" || data.type === "padWave") drumMessage(data);
@@ -93,7 +93,8 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "places") { places = data.places; renderPlaces(); }
   if (data.type === "info") renderInfo(data);
   if (data.type === "plugins") receivePlugins(data);
-  if (data.type === "pluginFolder") addPluginFolder(data.path);
+  if (data.type === "pluginFolder") currentPage === "export" ? changeExport({ folder: data.path }) : addPluginFolder(data.path);
+  if (data.type === "export") receiveExport(data);
   if (data.type === "notice") notify(data.key, data.failed);
   if (data.type === "error") showError(data.where);
   if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);

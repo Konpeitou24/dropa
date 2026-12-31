@@ -132,6 +132,7 @@ bool MainViewModel::closeProject() {
 }
 
 void MainViewModel::discardProject() {
+    export_.reset();  // 作りかけのファイルは消える
     stopPlayback();
     startBeat_ = 0.0;
     autoSaver_.cancel();

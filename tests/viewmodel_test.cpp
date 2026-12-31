@@ -131,7 +131,7 @@ int main() {
     viewModel.handle(command({{"type", "ready"}}));
     check(view.state.is_null(), "no project at start");
 
-    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check);
+    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check);
     viewModel.handle(command({{"type", "newFolder"}, {"name", "日本語 フォルダ"}}));
     const fs::path folder = root / "songs" / dropa::fromUtf8("日本語 フォルダ");
     check(fs::is_directory(folder), "new folder");

@@ -42,6 +42,24 @@ if not exist "%JS%\nlohmann\json.hpp" (
   call :verify "%JS%\nlohmann\json.hpp" 9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6 || exit /b 1
 )
 
+rem Ogg Vorbis for audio export (BSD-3-Clause)
+set "OGG=third_party\ogg"
+set "VORBIS=third_party\vorbis"
+if not exist "%OGG%\src\framing.c" (
+  if not exist "%OGG%" mkdir "%OGG%"
+  curl -L --fail -o third_party\ogg.zip https://github.com/xiph/ogg/releases/download/v1.3.5/libogg-1.3.5.zip || exit /b 1
+  call :verify third_party\ogg.zip fd4e5ba7e93b84b3ec41cdf01494cc586ef6e912b313dbab25512dd02665dfaf || exit /b 1
+  tar -xf third_party\ogg.zip -C "%OGG%" --strip-components=1 || exit /b 1
+  del third_party\ogg.zip
+)
+if not exist "%VORBIS%\lib\vorbisenc.c" (
+  if not exist "%VORBIS%" mkdir "%VORBIS%"
+  curl -L --fail -o third_party\vorbis.zip https://github.com/xiph/vorbis/releases/download/v1.3.7/libvorbis-1.3.7.zip || exit /b 1
+  call :verify third_party\vorbis.zip 57c8bc92d2741934b8dc939af49c2639edc44b8879cba2ec14ad3189e2814582 || exit /b 1
+  tar -xf third_party\vorbis.zip -C "%VORBIS%" --strip-components=1 || exit /b 1
+  del third_party\vorbis.zip
+)
+
 rem VST3 interfaces (MIT)
 set "VST=third_party\vst3\pluginterfaces"
 if not exist "%VST%\base\funknown.h" (
@@ -67,12 +85,16 @@ rem Only a release build has a version, so a local build is never overwritten by
 set "RELEASE="
 if "%MODE%"=="release" set "RELEASE=%DROPA_VERSION%"
 >obj\version.h echo #define DROPA_RELEASE_VERSION "%RELEASE%"
-set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"obj" /Fo"obj\\""
+set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"third_party\ogg\include" /I"third_party\vorbis\include" /I"obj" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4 /D_CRT_SECURE_NO_WARNINGS"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarString.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarString.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
+call :progress 22 "Compiling ogg vorbis"
+if not exist obj\vorbis mkdir obj\vorbis
+for %%f in (bitwise framing) do cl %CFLAGS% /W0 /Fo"obj\vorbis\\" "%OGG%\src\%%f.c" || exit /b 1
+for %%f in (analysis bitrate block codebook envelope floor0 floor1 info lookup lpc lsp mapping0 mdct psy registry res0 sharedbook smallft synthesis vorbisenc window) do cl %CFLAGS% /W0 /I"%VORBIS%\lib" /Fo"obj\vorbis\\" "%VORBIS%\lib\%%f.c" || exit /b 1
 call :compile 25 src\core\Metronome.cpp || exit /b 1
 call :compile 26 src\core\Player.cpp || exit /b 1
 call :compile 26 src\core\Recorder.cpp || exit /b 1
@@ -98,6 +120,10 @@ call :compile 55 src\viewmodel\TrackCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\Publish.cpp || exit /b 1
 call :compile 55 src\viewmodel\Playback.cpp || exit /b 1
 call :compile 55 src\viewmodel\Recording.cpp || exit /b 1
+call :compile 55 src\viewmodel\ExportCommands.cpp || exit /b 1
+call :compile 55 src\core\Exporter.cpp || exit /b 1
+call :compile 55 src\core\WavWriter.cpp || exit /b 1
+call :compile 55 src\codec\OggWriter.cpp || exit /b 1
 call :compile 56 src\viewmodel\UpdateCommands.cpp || exit /b 1
 call :compile 56 src\viewmodel\PluginCommands.cpp || exit /b 1
 call :compile 57 src\core\Release.cpp || exit /b 1
@@ -139,7 +165,7 @@ cl %CPPFLAGS% /I"%ASIO%\common" src\platform\AsioOutput.cpp || exit /b 1
 
 call :progress 93 "Linking"
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
-link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\WasapiInput.obj obj\AsioOutput.obj obj\PluginHost.obj obj\PluginEditor.obj %VSTOBJ% obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
+link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\WasapiInput.obj obj\AsioOutput.obj obj\PluginHost.obj obj\PluginEditor.obj obj\OggWriter.obj obj\vorbis\*.obj %VSTOBJ% obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
 rem License texts go with the program (the screen also reads the GPL from ui)
