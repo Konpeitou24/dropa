@@ -43,7 +43,9 @@ double seconds(const Project& project) {
         return total;
     };
     for (const Track& track : project.tracks()) effects = (std::max)(effects, add(track.inserts));
-    return end + kTail + effects + add(project.inserts);
+    double returns = 0.0;
+    for (const SendBus& s : project.sends) returns = (std::max)(returns, add(s.inserts));
+    return end + kTail + effects + returns + add(project.inserts);
 }
 
 }  // namespace
@@ -102,6 +104,7 @@ ExportJob::ExportJob(const Project& project, ExportOptions options, Instruments 
     }
     if (options_.dry) {
         project_.inserts.clear();
+        for (const SendBus& s : project.sends) project_.removeSend(s.id);
         for (const Track& track : project.tracks()) project_.restoreInserts(track.id, {});
     }
     files_ = planExport(project_, options_);

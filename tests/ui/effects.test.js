@@ -45,6 +45,32 @@ test("effects are listed in a pane and added, switched and removed", async () =>
   assert.deepEqual(page.errors, []);
 });
 
+test("sends are fed from a track and opened as their own chain", async () => {
+  const page = await openFx({ width: 1280, height: 720 });
+  await page.click("#effect-sends .send-add");
+  assert.equal((await sent(page, "addSend"))[0].effect, "reverb");
+  await page.evaluate(() => {
+    project.sends = [{ id: 5, level: 1, inserts: [{ id: 9, type: "reverb", on: true, values: [0.5, 0.5, 1, 1] }] }];
+    project.tracks[0].sends = { 5: 0.3 };
+    window.renderMixer();
+  });
+  assert.equal(await page.textContent("#effect-sends output"), "30%");
+  const rail = await page.locator("#effect-sends .param").boundingBox();
+  await page.mouse.click(rail.x + 5, rail.y + rail.height / 2);
+  await page.mouse.move(rail.x + rail.width * 0.3, rail.y + rail.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rail.x + rail.width, rail.y + rail.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const moved = (await sent(page, "setSend")).at(-1);
+  assert.deepEqual([moved.id, moved.commit, moved.amount > 0.5], [5, true, true]);
+  await page.click("#effect-sends .send-name");
+  assert.equal(await page.textContent("#effects-name"), "センド A");
+  assert.equal(await page.locator("#effect-list .effect-reverb").count(), 1);
+  await page.click("#effect-sends .send-remove");
+  assert.equal((await sent(page, "removeSend"))[0].id, 5);
+  assert.deepEqual(page.errors, []);
+});
+
 test("the effect pane fits every window size without sideways scrolling", async () => {
   for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 480, height: 800 }]) {
     const page = await openFx(size);

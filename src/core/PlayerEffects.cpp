@@ -27,11 +27,34 @@ void Player::setRacks(const Mix& mix) {
         t.rackChanged = true;
     }
     pendingMasterRack_ = rack(mix.inserts);
+    for (std::size_t n = 0; n < kMaxSends; ++n) {
+        Return& back = pendingReturns_[n];
+        back.rack = n < mix.sends.size() ? rack(mix.sends[n].inserts) : std::vector<Slot>{};
+        // 効くエフェクトが無い送り先は返さない(元の音が二重にならないように)
+        back.level = back.rack.empty() ? 0.0f : static_cast<float>(mix.sends[n].level);
+    }
     masterRackChanged_ = true;
 }
 
 void Player::runRack(const std::vector<Slot>& slots, float* left, float* right, int frames) noexcept {
     for (const Slot& slot : slots) slot.unit->process(slot.values, metronome_.bpm(), left, right, frames);
+}
+
+void Player::runSends(float* left, float* right, int frames) noexcept {
+    for (std::size_t n = 0; n < kMaxSends; ++n) {
+        float* l = sendBuffer_[n * 2].data();
+        float* r = sendBuffer_[n * 2 + 1].data();
+        const Return& back = returns_[n];
+        if (!back.rack.empty()) {
+            runRack(back.rack, l, r, frames);
+            for (int i = 0; i < frames; ++i) {
+                left[i] += l[i] * back.level;
+                right[i] += r[i] * back.level;
+            }
+        }
+        std::fill(l, l + frames, 0.0f);
+        std::fill(r, r + frames, 0.0f);
+    }
 }
 
 }  // namespace dropa

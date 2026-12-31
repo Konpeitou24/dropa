@@ -68,6 +68,37 @@ void testEffects(const Check& check) {
         return peak(out, 2000, 8000);
     };
     check(loud(true) < loud(false) * 0.7f && loud(false) > 0.0f, "inserts change what is heard");
+
+    // 送り: 本線とは別に響きが返る
+    Project sending;
+    const int lead = sending.addInstrumentTrack().id;
+    const int bus = sending.addSend("reverb");
+    check(bus && sending.sends[0].inserts[0].values[2] == 1.0, "a send returns only the effect");
+    check(sending.setSend(lead, bus, 0.5) && !sending.setSend(lead, 99, 0.5) && sending.addEffect(-bus, "eq") > 0, "send amounts and effects");
+    const auto tailOf = [&](const Project& p) {
+        Player player;
+        player.metronome().setClickEnabled(false);
+        player.setNotes({PlayNote{0.0, 0.5, 60, lead}});
+        player.setMix(mixdown(p));
+        player.start(kRate);
+        std::vector<float> out(kRate * 4, 0.0f);
+        player.render(out.data(), kRate * 2, 2);
+        return peak(out, kRate * 2, kRate * 4);
+    };
+    Project without = sending;
+    without.removeSend(bus);
+    check(tailOf(sending) > tailOf(without) + 0.001f,
+          "the send adds a tail");
+    {
+        ProjectStore keep(folder / "work2");
+        std::filesystem::create_directories(folder);
+        check(keep.create(folder / "send.dropa", sending).has_value(), "save sends");
+    }
+    ProjectStore again(folder / "work2");
+    const auto back = again.open(folder / "send.dropa");
+    check(back && back->sends.size() == 1 && back->sends[0].inserts.size() == 2 && back->tracks()[0].sends == sending.tracks()[0].sends, "sends come back");
+    again.close();
+    check(sending.removeSend(bus) && sending.tracks()[0].sends.empty(), "removing a send clears the amounts");
     std::filesystem::remove_all(folder);
 }
 
@@ -84,4 +115,13 @@ void testEffectCommands(ViewModel& viewModel, const View& view, const Command& c
     viewModel.handle(command(Json{{"type", "moveEffect"}, {"target", 0}, {"id", id}, {"to", 0}}));
     viewModel.handle(command(Json{{"type", "removeEffect"}, {"target", 0}, {"id", id}}));
     check(view.state["inserts"].empty(), "removeEffect");
+    const int track = view.state["tracks"][0]["id"].template get<int>();
+    viewModel.handle(command(Json{{"type", "addSend"}, {"effect", "delay"}, {"track", track}}));
+    check(view.state["sends"].size() == 1 && view.state["tracks"][0]["sends"].size() == 1, "addSend from the screen");
+    const int bus = view.state["sends"][0]["id"].template get<int>();
+    viewModel.handle(command(Json{{"type", "setSend"}, {"track", track}, {"id", bus}, {"amount", 0.7}, {"commit", true}}));
+    viewModel.handle(command(Json{{"type", "setSend"}, {"id", bus}, {"level", 0.5}, {"commit", true}}));
+    check(view.state["sends"][0]["level"] == 0.5 && view.state["tracks"][0]["sends"][std::to_string(bus)] == 0.7, "setSend");
+    viewModel.handle(command(Json{{"type", "removeSend"}, {"id", bus}}));
+    check(view.state["sends"].empty(), "removeSend");
 }
