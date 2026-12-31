@@ -6,7 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "../src/effects/limiter/Limiter.h"
+#include "../src/core/TruePeak.h"
+#include "../src/effects/limiter/Brickwall.h"
 #include "../src/effects/limiter/LimiterParams.h"
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/vst/vstspeaker.h"
@@ -34,9 +35,70 @@ static float noise(unsigned& seed) {
     return static_cast<float>(seed >> 8) / 8388608.0f - 1.0f;
 }
 
+// リミッターとは別の、ずっと細かい方法(32倍・前後64点)でサンプルの間の一番大きい所を測る
+static float measure(const std::vector<float>& x) {
+    constexpr int kHalf = 64, kOver = 32;
+    static std::vector<float> table;
+    if (table.empty())
+        for (int p = 0; p < kOver; ++p)
+            for (int i = -kHalf + 1; i <= kHalf; ++i) {
+                const double d = i - static_cast<double>(p) / kOver, pi = 3.141592653589793;
+                const double sinc = d == 0.0 ? 1.0 : std::sin(pi * d) / (pi * d);
+                table.push_back(static_cast<float>(sinc * (0.5 + 0.5 * std::cos(pi * d / (kHalf + 1)))));
+            }
+    float top = 0.0f;
+    for (int n = kHalf; n + kHalf < static_cast<int>(x.size()); ++n)
+        for (int p = 0; p < kOver; ++p) {
+            float sum = 0.0f;
+            for (int i = 0; i < 2 * kHalf; ++i) sum += table[p * 2 * kHalf + i] * x[n - kHalf + 1 + i];
+            top = (std::max)(top, std::abs(sum));
+        }
+    return top;
+}
+
+// 極端な形の大きな音でも、サンプルの間を含めて天井を超えない
+static void truePeakStaysUnder() {
+    for (int shape = 0; shape < 4; ++shape) {
+        dropa::Brickwall limiter;
+        limiter.prepare(48000.0);
+        std::vector<float> out;
+        for (int i = 0; i < 24000; ++i) {
+            const double t = i / 48000.0, pi = 3.141592653589793;
+            const float burst = (i / 3000) % 3 == 0 ? 8.0f : 0.3f;
+            const double wave = shape == 0   ? (std::sin(2 * pi * 997 * t) >= 0 ? 1.0 : -1.0)  // 矩形波
+                                : shape == 1 ? std::sin(pi * i / 2 + pi / 4)                    // 山がサンプルの間
+                                : shape == 2 ? std::sin(2 * pi * 20000 * t)
+                                             : std::sin(2 * pi * 55 * t) + 0.5 * std::sin(2 * pi * 7000 * t);
+            float frame[1] = {static_cast<float>(wave) * burst};
+            limiter.process(frame, 1, 0.891f, 1.0, true, false);
+            out.push_back(frame[0]);
+        }
+        const float top = measure(out);
+        std::printf("shape %d true peak %.4f\n", shape, top);
+        CHECK(top <= 0.891f);
+    }
+}
+
+// 低い音を一番短い Release で抑えても、波の形が崩れない
+static void lowNotesStayClean(double hz) {
+    dropa::Brickwall limiter;
+    limiter.prepare(48000.0);
+    float low = 10.0f, high = 0.0f;
+    for (int i = 0; i < 96000; ++i) {
+        const float x = 3.0f * static_cast<float>(std::sin(2 * 3.141592653589793 * hz * i / 48000.0));
+        float frame[1] = {x};
+        const float gain = limiter.process(frame, 1, 0.891f, 1.0, true, false);
+        if (i > 48000) {
+            low = (std::min)(low, gain);
+            high = (std::max)(high, gain);
+        }
+    }
+    CHECK(high - low < 0.001f);  // 音量が波に合わせて揺れない = 歪まない
+}
+
 // 大きな音でも天井を超えない。True Peak が有効なら、サンプルの間もほぼ超えない
 static void neverExceeds(double rate, bool truePeak) {
-    dropa::Limiter limiter;
+    dropa::Brickwall limiter;
     limiter.prepare(rate);
     dropa::TruePeak meter;
     const float ceiling = 0.891f;
@@ -57,7 +119,7 @@ static void neverExceeds(double rate, bool truePeak) {
 
 // 天井より小さい音は、遅れるだけで変わらない。バイパスでも同じ遅れ
 static void passesQuiet(bool bypass) {
-    dropa::Limiter limiter;
+    dropa::Brickwall limiter;
     limiter.prepare(48000.0);
     std::vector<float> in, out;
     for (int i = 0; i < 4000; ++i) {
@@ -109,7 +171,7 @@ static void plugin() {
     Vst::ProcessSetup setup{Vst::kRealtime, Vst::kSample32, 512, 96000.0};
     CHECK(processor->setupProcessing(setup) == kResultOk);
     CHECK(component->setActive(true) == kResultOk);
-    CHECK(processor->getLatencySamples() == 288 - 1 + 6);
+    CHECK(processor->getLatencySamples() == (288 - 1 + 32) + (96 - 1 + 32));
 
     // 同じ場所に書き戻すホストでも動く
     std::vector<float> left(512, 2.0f), right(512, -2.0f);
@@ -149,6 +211,8 @@ static void plugin() {
 int main() {
     for (double rate : {44100.0, 48000.0, 192000.0})
         for (bool truePeak : {false, true}) neverExceeds(rate, truePeak);
+    truePeakStaysUnder();
+    for (double hz : {40.0, 55.0, 100.0}) lowNotesStayClean(hz);
     passesQuiet(false);
     passesQuiet(true);
     plugin();

@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "Limiter.h"
+#include "Brickwall.h"
 #include "LimiterParams.h"
 
 namespace dropa::fx::limiter {
@@ -57,7 +57,7 @@ public:
     }
 
 private:
-    Limiter limiter_;
+    Brickwall limiter_;
     Frame frame_;
     float smooth_ = 0.0f, gain_ = -1.0f, ceiling_ = -1.0f;
     int frameLength_ = 240, filled_ = 0;

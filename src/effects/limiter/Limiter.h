@@ -1,26 +1,28 @@
 #pragma once
 // ブリックウォールリミッター。少し先を読んで、天井を超える前に滑らかに音量を下げる。
 //   1. 入力(ゲイン後)の大きさから、要る下げ幅を出す
-//   2. 先読みの長さの間の一番深い下げを保ち、戻りだけ Release でゆっくりにする
+//   2. 先読みより少し長い間の一番深い下げを保ち、戻りだけ Release でゆっくりにする
 //   3. 同じ長さで平均して角を取る。音はその分だけ遅らせるので、天井を超えない
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-#include "../../core/TruePeak.h"
+#include "PeakDetector.h"
 
 namespace dropa {
 
 class Limiter {
 public:
-    static constexpr int kDetectorDelay = 6;  // TruePeak の結果が遅れるサンプル数
+    static constexpr int kDetectorDelay = PeakDetector::kDelay;
 
-    void prepare(double sampleRate) {
+    void prepare(double sampleRate, double lookaheadSeconds = 0.003) {
         rate_ = sampleRate;
-        window_ = (std::max)(8, static_cast<int>(std::lround(sampleRate * 0.003)));
+        window_ = (std::max)(8, static_cast<int>(std::lround(sampleRate * lookaheadSeconds)));
+        // 低い音の山と山の間で音量が戻ると波の形が崩れるので、下げは 12.5ms 長く保つ(遅れは増えない)
+        span_ = window_ + static_cast<int>(std::lround(sampleRate * 0.0125));
         for (auto& line : delay_) line.assign(static_cast<std::size_t>(window_ - 1 + kDetectorDelay + 1), 0.0f);
-        holdValue_.assign(static_cast<std::size_t>(window_), 1.0f);
-        holdTime_.assign(static_cast<std::size_t>(window_), 0);
+        holdValue_.assign(static_cast<std::size_t>(span_), 1.0f);
+        holdTime_.assign(static_cast<std::size_t>(span_), 0);
         average_.assign(static_cast<std::size_t>(window_), 1.0f);
         reset();
     }
@@ -78,14 +80,14 @@ public:
     }
 
 private:
-    // 直近 window_ サンプルの最小値。小さくなる順の列を持つ
+    // 直近 span_ サンプルの最小値。小さくなる順の列を持つ
     float hold(float value) {
-        while (size_ > 0 && holdValue_[(head_ + size_ - 1) % window_] >= value) --size_;
-        if (size_ > 0 && holdTime_[head_] <= time_ - window_) {
-            head_ = (head_ + 1) % window_;
+        while (size_ > 0 && holdValue_[(head_ + size_ - 1) % span_] >= value) --size_;
+        if (size_ > 0 && holdTime_[head_] <= time_ - span_) {
+            head_ = (head_ + 1) % span_;
             --size_;
         }
-        const int at = (head_ + size_) % window_;
+        const int at = (head_ + size_) % span_;
         holdValue_[at] = value;
         holdTime_[at] = time_;
         ++size_;
@@ -93,12 +95,12 @@ private:
     }
 
     double rate_ = 48000.0, sum_ = 0.0;
-    int window_ = 8, head_ = 0, size_ = 0, averageAt_ = 0, delayAt_ = 0;
+    int window_ = 8, span_ = 8, head_ = 0, size_ = 0, averageAt_ = 0, delayAt_ = 0;
     long long time_ = 0;
     float envelope_ = 1.0f, last_ = 0.0f;
     std::vector<float> delay_[2], holdValue_, average_;
     std::vector<long long> holdTime_;
-    TruePeak truePeak_[2];
+    PeakDetector truePeak_[2];
 };
 
 }  // namespace dropa
