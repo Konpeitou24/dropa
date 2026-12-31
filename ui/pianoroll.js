@@ -236,7 +236,7 @@ function renderNotes() {
       placeNote(node, value);
     }
     node.value = [...value];
-    node.dataset.name = drumRoll ? "" : `${kNoteNames[value[0] % 12]}${Math.floor(value[0] / 12) - 1}`;
+    node.dataset.name = drumRoll ? "" : `${noteNames(mod12(shiftAt(focus.from + value[1])))[value[0] % 12]}${Math.floor(value[0] / 12) - 1}`;
     node.classList.toggle("hit", drumRoll);
     node.classList.toggle("cymbal", drumRoll && !!drumPad(value[0])?.cymbal);
     node.classList.toggle("stopped", drumRoll && value[3] === 1);
@@ -303,7 +303,7 @@ function onGridPointer(event) {
   const bound = (pick, low, high) => (delta) => within(delta, low - Math.min(...origin.map(pick)), high - Math.max(...origin.map(pick)));
   const rows = bound((n) => rowOf(n[0]), 0, rowCount() - 1), beatsWithin = bound((n) => n[1], 0, length - kStep);
   let changed = created;
-  preview(pitch);
+  preview(pitch, notes[index][4]);
   let heard = pitch;
   const cutting = drumRoll && resizing;  // シンバルを止める位置を決めている
   let sideways = false;  // 横に動かすまでは、長さを変えない
@@ -360,7 +360,7 @@ function onGridPointer(event) {
       placeNote(ghosts[k], notes[i]);
     });
     selection = new Set(group.map((i) => keyOf(notes[i])));
-    if (notes[index][0] !== heard) preview(heard = notes[index][0]);  // 高さが変わるたびに鳴らす
+    if (notes[index][0] !== heard) preview(heard = notes[index][0], notes[index][4]);  // 高さが変わるたびに鳴らす
     changed = true;
   }, (moved) => {
     holding = false;

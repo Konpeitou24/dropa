@@ -88,12 +88,12 @@ function receiveDrumPanel(track, { action, pitch, name, rate, channels, pcm, dev
 }
 
 // REC が点いていて再生中なら、叩いた所を 1/16 に寄せて書き込む
-function recordHit(track, pitch) {
+function recordHit(track, pitch, velocity = 100) {
   if (!drumRec.on || !drumRec.playing) return;
   const beat = Math.round((drumRec.beat + ((performance.now() - drumRec.at) / 60000) * project.bpm) * 4) / 4;
   if (track.notes.some((n) => n[0] === pitch && Math.abs(n[1] - beat) < 0.01)) return;
   const end = Math.max(beat, ...track.notes.map((n) => n[1])) + 1;
-  send({ type: "setNotes", track: track.id, from: 0, to: end, notes: [...track.notes, [pitch, beat, 0.25, 0, 100]] });
+  send({ type: "setNotes", track: track.id, from: 0, to: end, notes: [...track.notes, [pitch, beat, 0.25, 0, velocity]] });
 }
 
 // 再生の位置(拍が変わるたびに届く)と、本体が作った波形

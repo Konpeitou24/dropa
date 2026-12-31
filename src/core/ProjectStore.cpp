@@ -9,6 +9,7 @@
 #include <set>
 
 #include "Base64.h"
+#include "PathText.h"
 #include "ProjectArchive.h"
 
 namespace fs = std::filesystem;
@@ -164,7 +165,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             return std::nullopt;
         }
         Project project;
-        project.name = document.at("name").get<std::string>();
+        document.at("name").get<std::string>();  // 無ければ壊れたファイル。名前はファイル名を使う
         project.setBpm(document.at("bpm").get<double>());
         project.setMaster(document.value("master", 1.0));  // 以前の曲には無い
         std::vector<Transpose> transposes;
@@ -292,7 +293,7 @@ std::optional<ProjectInfo> ProjectStore::inspect(const fs::path& file) const {
     if (!project) return std::nullopt;
 
     ProjectInfo info;
-    info.name = project->name;
+    info.name = toUtf8(file.stem());
     info.bpm = project->bpm;
     info.tracks = static_cast<int>(project->tracks().size());
     const auto created = document.find("createdAt");
@@ -347,6 +348,7 @@ std::optional<Project> ProjectStore::open(const fs::path& file) {
         return std::nullopt;
     }
     close();
+    project->name = toUtf8(file.stem());  // 写したり名前を変えたりした曲も、ファイル名で分かるように
     workFolder_ = folder;
     file_ = file;
     document_ = std::move(document);

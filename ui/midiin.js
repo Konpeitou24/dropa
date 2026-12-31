@@ -21,10 +21,10 @@ function playMidi({ data: [status, pitch, velocity] }) {
   if (!on) return;
   const track = (take?.midi && trackOf(take.track)) || (bassPanel.shown && trackOf(bassPanel.id)) || rollTrack() || trackOf(selectedTrack);
   if (!track || track.audio) return;
-  send({ type: "audition", id: track.id, pitch });
+  send({ type: "audition", id: track.id, pitch, velocity });
   if (track.drum) {
     midiIn.hit = { pitch, count: (midiIn.hit?.count ?? 0) + 1 };
-    if (!take?.midi) recordHit(track, pitch);  // R で録っている時は、そちらに入る
+    if (!take?.midi) recordHit(track, pitch, velocity);  // R で録っている時は、そちらに入る
   }
   syncBassPanel();
 }

@@ -10,7 +10,8 @@ void testFileOps(const std::filesystem::path& box, Check check) {
     namespace fs = std::filesystem;
     fs::create_directories(box / "to");
     { std::ofstream(box / "a.dropa") << "x"; }
-    check(dropa::transferProject(box / "a.dropa", box, false) && fs::exists(box / "a (2).dropa"), "copy beside itself gets a number");
+    check(dropa::transferProject(box / "a.dropa", box, false) && fs::exists(box / "a_1.dropa"), "copy beside itself gets a number");
+    check(dropa::transferProject(box / "a.dropa", box, false) && fs::exists(box / "a_2.dropa"), "the next copy takes the next number");
     check(dropa::transferProject(box / "a.dropa", box / "to", true) && !fs::exists(box / "a.dropa") && fs::exists(box / "to" / "a.dropa"), "cut and paste moves");
     check(!dropa::transferProject(box / "none.dropa", box, false), "nothing to paste");
     fs::remove_all(box);
