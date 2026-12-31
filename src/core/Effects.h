@@ -7,6 +7,8 @@
 
 namespace dropa {
 
+constexpr int kEffectBlock = 512;  // EffectUnit に1回で渡す長さの上限
+
 // エフェクトの音の処理。余韻などの状態を持つので、差した1つにつき1個作る
 class EffectUnit {
 public:

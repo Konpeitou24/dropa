@@ -12,8 +12,13 @@ using namespace Steinberg::Vst;
 inline const TUID kSynthId = INLINE_UID(0x11111111, 0x22222222, 0x33333333, 0x44444444);
 constexpr const char* kSynthHex = "11111111222222223333333344444444";
 
+inline const TUID kEffectId = INLINE_UID(0x55555555, 0x66666666, 0x77777777, 0x88888888);
+constexpr const char* kEffectHex = "55555555666666667777777788888888";
+
+// effect なら、入った音に音量をかけて返すエフェクトになる
 class Synth : public IComponent, public IAudioProcessor, public IEditController {
 public:
+    explicit Synth(bool effect = false) : effect_(effect) {}
     tresult PLUGIN_API queryInterface(const TUID iid, void** out) override {
         *out = nullptr;
         if (FUnknownPrivate::iidEqual(iid, IComponent::iid)) *out = static_cast<IComponent*>(this);
@@ -34,6 +39,7 @@ public:
     tresult PLUGIN_API getControllerClassId(TUID) override { return kNotImplemented; }
     tresult PLUGIN_API setIoMode(IoMode) override { return kResultOk; }
     int32 PLUGIN_API getBusCount(MediaType type, BusDirection dir) override {
+        if (effect_) return type == kAudio ? 1 : 0;
         return type == kAudio ? (dir == kOutput ? 2 : 0) : (dir == kInput ? 1 : 0);
     }
     tresult PLUGIN_API getBusInfo(MediaType, BusDirection, int32, BusInfo& info) override {
@@ -84,7 +90,8 @@ public:
                 if (event.type == Event::kNoteOffEvent) held_ = 0.0f;
             }
             for (int32 channel = 0; channel < data.outputs[0].numChannels; ++channel) {
-                data.outputs[0].channelBuffers32[channel][sample] = held_ * gain_;
+                const float source = effect_ ? data.inputs[0].channelBuffers32[channel][sample] : held_;
+                data.outputs[0].channelBuffers32[channel][sample] = source * gain_;
             }
         }
         return kResultOk;
@@ -110,6 +117,7 @@ private:
     float held_ = 0.0f;
     float gain_ = 0.5f;
     IComponentHandler* handler_ = nullptr;
+    bool effect_ = false;
 };
 
 class Factory : public IPluginFactory2 {
@@ -126,24 +134,25 @@ public:
         std::strcpy(info->vendor, "Dropa");
         return kResultOk;
     }
-    int32 PLUGIN_API countClasses() override { return 1; }
-    tresult PLUGIN_API getClassInfo(int32, PClassInfo* info) override {
-        std::memcpy(info->cid, kSynthId, sizeof(TUID));
+    int32 PLUGIN_API countClasses() override { return 2; }
+    tresult PLUGIN_API getClassInfo(int32 index, PClassInfo* info) override {
+        std::memcpy(info->cid, index ? kEffectId : kSynthId, sizeof(TUID));
         std::strcpy(info->category, kVstAudioEffectClass);
-        std::strcpy(info->name, "Fake Synth");
+        std::strcpy(info->name, index ? "Fake Effect" : "Fake Synth");
         return kResultOk;
     }
-    tresult PLUGIN_API getClassInfo2(int32, PClassInfo2* info) override {
-        std::memcpy(info->cid, kSynthId, sizeof(TUID));
+    tresult PLUGIN_API getClassInfo2(int32 index, PClassInfo2* info) override {
+        std::memcpy(info->cid, index ? kEffectId : kSynthId, sizeof(TUID));
         std::strcpy(info->category, kVstAudioEffectClass);
-        std::strcpy(info->name, "Fake Synth");
-        std::strcpy(info->subCategories, "Instrument|Synth");
+        std::strcpy(info->name, index ? "Fake Effect" : "Fake Synth");
+        std::strcpy(info->subCategories, index ? "Fx|Tools" : "Instrument|Synth");
         return kResultOk;
     }
     tresult PLUGIN_API createInstance(FIDString cid, FIDString iid, void** out) override {
         *out = nullptr;
-        if (std::memcmp(cid, kSynthId, sizeof(TUID)) != 0) return kResultFalse;
-        Synth* synth = new Synth;
+        const bool effect = std::memcmp(cid, kEffectId, sizeof(TUID)) == 0;
+        if (!effect && std::memcmp(cid, kSynthId, sizeof(TUID)) != 0) return kResultFalse;
+        Synth* synth = new Synth(effect);
         const tresult result = synth->queryInterface(reinterpret_cast<const char*>(iid), out);
         synth->release();
         return result;

@@ -1,5 +1,6 @@
 #pragma once
 #include "Effect.h"
+#include "PluginRef.h"
 #include "Bass808.h"
 #include <array>
 #include <map>
@@ -56,13 +57,6 @@ using Resonator = std::array<double, 3>;
 constexpr Resonator kFlatResonator{0.5, 0.5, 0.5};
 
 // 差し込みの音源(VST3)。state は音源が保存した中身(取り消しの履歴と共有する)
-struct PluginRef {
-    std::string path;     // .vst3 の場所(UTF-8)
-    std::string classId;  // 中の音源の ID(16進)
-    std::string name;
-    std::shared_ptr<const std::string> component, controller;
-};
-
 // 録音した音を置いた場所。長さは音そのもの(拍にすると、テンポで変わる)
 struct Clip {
     double start;  // 拍
@@ -129,6 +123,8 @@ public:
 
     // target はトラックの ID(0 は全体、負は送り先)。addEffect は付けた ID、差せなければ 0
     int addEffect(int target, const std::string& type);
+    int addPluginEffect(int target, PluginRef plugin);  // VST3 を差す
+    bool setEffectState(int effect, const std::string& component, const std::string& controller);
     bool removeEffect(int target, int effect);
     bool moveEffect(int target, int effect, int to);
     bool setEffect(int target, int effect, bool on, std::array<double, 4> values);

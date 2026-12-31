@@ -50,18 +50,23 @@ function createEffectRow(effect, target) {
   const open = element("button", "effect-open");
   open.type = "button";
   row.value = element("output");
-  open.append(icon(type), element("span", "", t(`fx.${type}`)), row.value);
+  open.append(icon(type), element("span", "", type === "vst3" ? effect.name : t(`fx.${type}`)), row.value);
   node.append(power, open, effectButton("remove", "cross", t("fx.remove"), () => send({ type: "removeEffect", target, id })));
   // 引けば順の入れ替え、押しただけなら画面を開く
   let carried = false;
   open.addEventListener("pointerdown", (event) => { carried = false; dragEffect(row, id, event, () => { carried = true; }); });
-  open.addEventListener("click", () => { if (!carried) toggleEffectWindow(target, id); });
+  open.addEventListener("click", () => {
+    if (carried) return;
+    if (type === "vst3") send({ type: "openEffect", id });  // 画面はプラグインのもの
+    else toggleEffectWindow(target, id);
+  });
   return row;
 }
 
 function showEffectRow(row) {
   const { on, type, values, id } = row.data;
   row.node.classList.toggle("off", !on);
+  row.node.classList.toggle("missing", !!row.data.missing);
   row.node.querySelector(".power").setAttribute("aria-pressed", String(on));
   row.node.querySelector(".effect-open").setAttribute("aria-pressed", String(effectWindows.has(id)));
   row.value.textContent = effectSummary(type, values);
@@ -186,6 +191,32 @@ function renderEffects() {
     showEffectRow(row);
   });
   for (const button of $("effect-add").children) button.disabled = list.length >= 8;
+  renderEffectPlugins(list.length >= 8);
+}
+
+// ---- VST3 を差す。一覧はペインの中に開く ----
+let choosing = false;
+
+function renderEffectPlugins(full) {
+  const box = $("effect-plugins");
+  box.hidden = !choosing || full;
+  $("effect-vst3").setAttribute("aria-expanded", String(!box.hidden));
+  if (box.hidden) return box.replaceChildren();
+  const found = (pluginScan?.effects ?? []).filter((p) => !pluginHidden.has(p.path))
+    .sort((a, b) => pluginFavorites.has(b.path) - pluginFavorites.has(a.path) || a.name.localeCompare(b.name));
+  box.classList.toggle("scanning", !pluginScan || !!pluginScan.scanning);
+  box.replaceChildren(...found.map((p) => {
+    const button = element("button");
+    button.type = "button";
+    button.title = p.vendor;
+    button.append(element("span", "", p.name), element("small", "", p.vendor));
+    button.addEventListener("click", () => {
+      choosing = false;
+      send({ type: "addEffect", target: effectTarget, effect: "vst3", path: p.path, classId: p.classId, name: p.name });
+      renderEffects();
+    });
+    return button;
+  }));
 }
 
 function showEffectMark(button, target) {
@@ -200,6 +231,7 @@ const effectFxButton = (target) => effectButton("toggle fx", "fx", t("fx.open"),
 function buildEffects() {
   const shapes = {
     fx: '<path d="M3 6h9M3 6v12M3 12h6M13 10l8 8M21 10l-8 8"/>',
+    vst3: '<path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
     gain: '<circle cx="12" cy="13" r="7"/><path d="M12 13l3.500-3.500M3.500 4.500h5M6 2v5M15.500 4.500h5"/>',
     power: '<path d="M12 3v9M7 6a8.500 8.500 0 1 0 10 0"/>',
   };
@@ -224,9 +256,20 @@ function buildEffects() {
     button.append(element("small", "", t(`fx.${type}`)));
     add.append(button);
   }
+  const vst3 = effectButton("", "vst3", t("fx.vst3"), () => {
+    choosing = !choosing;
+    if (choosing && !pluginScan) send({ type: "scanPlugins", folders: pluginFolders });
+    renderEffects();
+  });
+  vst3.id = "effect-vst3";
+  vst3.append(element("small", "", t("fx.vst3")));
+  add.append(vst3);
+  const plugins = element("div");
+  plugins.id = "effect-plugins";
+  plugins.hidden = true;
   const sends = element("div");
   sends.id = "effect-sends";
-  pane.append(head, list, add, sends);
+  pane.append(head, list, add, plugins, sends);
   $("mixer").append(pane);
   masterStrip.fx = effectFxButton(0);
   const toggles = element("div", "toggles");

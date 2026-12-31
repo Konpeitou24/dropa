@@ -6,7 +6,18 @@ using nlohmann::json;
 namespace dropa {
 
 void MainViewModel::addEffect(const json& r) {
-    if (project_->addEffect(r.at("target").get<int>(), r.at("effect").get<std::string>())) changed();
+    const int target = r.at("target").get<int>();
+    const std::string type = r.at("effect").get<std::string>();
+    if (type != "vst3") {
+        if (project_->addEffect(target, type)) changed();
+        return;
+    }
+    PluginRef plugin;
+    plugin.path = r.at("path").get<std::string>();
+    plugin.classId = r.at("classId").get<std::string>();
+    plugin.name = r.value("name", "");
+    if (plugins_) plugins_->unblock(plugin.path);
+    if (project_->addPluginEffect(target, std::move(plugin))) changed();
 }
 
 void MainViewModel::removeEffect(const json& r) {

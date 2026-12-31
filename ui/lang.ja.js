@@ -18,7 +18,7 @@ window.LANG = {
   "export.center": "パンを中央に",
   "export.dry": "エフェクトを外す",
   "fx.open": "エフェクト", "fx.close": "閉じる", "fx.power": "オン・オフ", "fx.remove": "外す",
-  "fx.gain": "Gain",
+  "fx.gain": "Gain", "fx.vst3": "VST3",
   "fx.send": "センド {0}", "fx.addSend": "センドを足す", "fx.removeSend": "このセンドを削除", "fx.return": "戻りの音量",
   "export.songFolder": "曲名のフォルダ",
   "export.choose": "書き出し先を選ぶ",

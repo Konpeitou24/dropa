@@ -46,8 +46,10 @@ void MainViewModel::startExport(const json& r) {
         instruments[id] = loaded.reader ? loaded.reader : loaded.instrument;
         exportAfter_ = (std::max)(exportAfter_, loaded.readyAt);  // 音色を読み終えるまで待つ
     }
+    EffectPlugins effects;
+    if (!options.dry && !exportEffects(effects)) return publishExport("plugin");
     if (options.folder.empty()) return publishExport("write");
-    export_ = std::make_unique<ExportJob>(*project_, std::move(options), std::move(instruments), writers_);
+    export_ = std::make_unique<ExportJob>(*project_, std::move(options), std::move(instruments), writers_, std::move(effects));
     if (export_->done()) return endExport();
     publishExport();
 }

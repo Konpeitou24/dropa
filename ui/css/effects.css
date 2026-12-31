@@ -28,6 +28,17 @@
 #effect-add button:hover:not(:disabled) { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, transparent); }
 #effect-add button:disabled { opacity: 0.35; cursor: default; }
 
+.effect.missing .effect-open { opacity: 0.4; text-decoration: line-through; }
+#effect-plugins { flex: 1; min-height: 4rem; max-height: 50%; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; padding: 0.2rem; border-radius: 0.35rem; background: var(--bg); animation: list-in 0.14s var(--ease); }
+@keyframes list-in { from { opacity: 0; } }
+#effect-plugins[hidden] { display: none; }
+#effect-plugins button { display: flex; flex-shrink: 0; align-items: baseline; gap: 0.4rem; padding: 0.25rem 0.4rem; border: 0; border-radius: 0.25rem; background: none; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+#effect-plugins button:hover { background: color-mix(in srgb, var(--accent2) 22%, transparent); }
+#effect-plugins span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#effect-plugins small { font-size: var(--fs-s); opacity: 0.5; white-space: nowrap; }
+#effect-plugins.scanning::after { content: ""; flex-shrink: 0; align-self: center; width: 1rem; height: 1rem; margin: 0.4rem; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 18%, transparent); border-top-color: var(--accent2); animation: fx-spin 0.7s linear infinite; }
+@keyframes fx-spin { to { rotate: 1turn; } }
+
 /* ---- エフェクトの窓 ---- */
 .fx-window { position: absolute; left: 0; top: 0; width: min(13rem, 100%); display: flex; flex-direction: column; border-radius: 0.5rem; background: var(--panel); box-shadow: 0 0.8rem 2rem #000b, 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); animation: window-in 0.14s var(--ease); }
 @keyframes window-in { from { opacity: 0; scale: 0.94; } }

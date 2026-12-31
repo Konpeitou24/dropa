@@ -41,6 +41,7 @@ struct TrackWave {
 
 // トラックに差し込む音源。無いトラックは仮音源で鳴る
 using Instruments = std::map<int, std::shared_ptr<IInstrument>>;
+using EffectPlugins = std::map<int, std::shared_ptr<EffectUnit>>;  // {差したエフェクトの ID, 読み込んだ VST3}
 
 // 再生中の音を作る。トラックごとの音(TrackRenderer)に音量と左右を掛けて混ぜ、メトロノームを足す。OS に依存しないのでそのままテストできる。
 class Player {
@@ -80,6 +81,7 @@ public:
     void setNotes(std::vector<PlayNote> notes);  // 画面側のスレッドから。再生中でも差し替えられる
     void setMix(Mix mix);                        // 同上
     void setInstruments(const Instruments& instruments);  // 同上
+    void setEffectPlugins(const EffectPlugins& plugins);  // 同上
     // 差し込み音源のトラック。音源を貸していない間(停止中)でも、内蔵の音で先読みしないように教える
     void setExternalTracks(std::set<int> tracks) { externalTracks_ = std::move(tracks); }
     Levels takeLevels();                          // 画面側のスレッドから
@@ -101,6 +103,7 @@ private:
     struct Slot {
         EffectUnit* unit;
         std::array<double, 4> values;
+        std::shared_ptr<EffectUnit> held{};  // VST3 は、鳴らし終わるまで持っておく
     };
     // 画面側で作って持ち続ける。音声スレッドは、待ちの中身を入れ替えるだけ
     struct Lane {
@@ -182,6 +185,8 @@ private:
     bool mixChanged_ = false;
     Mix mix_;  // 音声スレッドが使う
     std::map<std::pair<int, std::string>, std::unique_ptr<EffectUnit>> units_;  // {ID, 種類}。音声スレッドが動いている間は消さない
+    EffectPlugins plugins_;  // 画面側が使う
+    Mix rackMix_;            // 同上。VST3 が読み込み直されたら、並べ直す
     std::vector<Slot> masterRack_, pendingMasterRack_;
     struct Return {
         std::vector<Slot> rack;

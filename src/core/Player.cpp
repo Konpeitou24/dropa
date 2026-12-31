@@ -73,6 +73,7 @@ void Player::start(double sampleRate, double from) {
         // 音声スレッドが動く前なので、使い終わった音をここで手放せる
         std::lock_guard<std::mutex> lock(mutex_);
         retained_.clear();
+        for (auto& [id, plugin] : plugins_) plugin->prepare(sampleRate);
         for (auto& [key, unit] : units_) {
             if (unit) unit->prepare(sampleRate);  // 前の余韻を残さない。速さが変わっても合うように
         }

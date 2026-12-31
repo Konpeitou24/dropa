@@ -28,6 +28,35 @@ int Project::addEffect(int target, const std::string& type) {
     return nextEffect_++;
 }
 
+int Project::addPluginEffect(int target, PluginRef plugin) {
+    std::vector<Effect>* list = chain(target);
+    if (!list || list->size() >= kMaxInserts || plugin.path.empty() || plugin.classId.empty()) return 0;
+    plugin.effect = true;
+    list->push_back({nextEffect_, "vst3", true, {}, std::make_shared<const PluginRef>(std::move(plugin))});
+    return nextEffect_++;
+}
+
+bool Project::setEffectState(int effect, const std::string& component, const std::string& controller) {
+    std::vector<std::vector<Effect>*> lists{&inserts};
+    for (SendBus& bus : sends) lists.push_back(&bus.inserts);
+    for (Track& track : tracks_) lists.push_back(&track.inserts);
+    const auto same = [](const std::shared_ptr<const std::string>& a, const std::string& b) {
+        return a ? *a == b : b.empty();
+    };
+    for (std::vector<Effect>* list : lists) {
+        for (Effect& e : *list) {
+            if (e.id != effect || !e.plugin) continue;
+            if (same(e.plugin->component, component) && same(e.plugin->controller, controller)) return false;
+            PluginRef next = *e.plugin;  // 取り消し用の写しと中身を分ける
+            next.component = std::make_shared<const std::string>(component);
+            next.controller = std::make_shared<const std::string>(controller);
+            e.plugin = std::make_shared<const PluginRef>(std::move(next));
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Project::removeEffect(int target, int effect) {
     std::vector<Effect>* list = chain(target);
     if (!list) return false;

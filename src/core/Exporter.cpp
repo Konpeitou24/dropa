@@ -86,8 +86,10 @@ std::vector<ExportFile> planExport(const Project& project, const ExportOptions& 
     return files;
 }
 
-ExportJob::ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers)
-    : project_(project), options_(std::move(options)), instruments_(std::move(instruments)), writers_(std::move(writers)) {
+ExportJob::ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers,
+                     EffectPlugins effects)
+    : project_(project), options_(std::move(options)), instruments_(std::move(instruments)), effects_(std::move(effects)),
+      writers_(std::move(writers)) {
     if (options_.center) {  // ドラムのパッドごとの振りも中央へ
         for (const Track& track : project.tracks()) {
             for (const auto& [pitch, mix] : track.padMix) project_.setPadMix(track.id, pitch, {mix.volume, 0.0});
@@ -158,6 +160,7 @@ bool ExportJob::open() {
     player_->metronome().setClickEnabled(false);
     player_->setBpm(project_.bpm);
     player_->setInstruments(instruments);
+    player_->setEffectPlugins(effects_);
     player_->setNotes(std::move(notes));
     player_->setMix(std::move(mix));
     player_->start(options_.rate);

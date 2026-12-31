@@ -80,9 +80,29 @@ SamplePtr readSample(const fs::path& folder, const json& item, std::uintmax_t li
     return std::make_shared<const Sample>(std::move(sample));
 }
 
+json pluginToJson(const PluginRef& p) {
+    const auto text = [](const std::shared_ptr<const std::string>& b) {
+        return b ? encodeBase64(reinterpret_cast<const unsigned char*>(b->data()), b->size()) : std::string();
+    };
+    return {{"path", p.path}, {"id", p.classId}, {"name", p.name}, {"component", text(p.component)},
+            {"controller", text(p.controller)}};
+}
+
+PluginRef pluginFromJson(const json& saved) {
+    const auto bytes = [&saved](const char* key) {
+        const std::vector<unsigned char> raw = decodeBase64(saved.value(key, ""));
+        return std::make_shared<const std::string>(raw.begin(), raw.end());
+    };
+    return {saved.value("path", ""), saved.value("id", ""), saved.value("name", ""), bytes("component"), bytes("controller")};
+}
+
 json effectsToJson(const std::vector<Effect>& effects) {
     json list = json::array();
-    for (const Effect& e : effects) list.push_back({{"id", e.id}, {"type", e.type}, {"on", e.on}, {"values", e.values}});
+    for (const Effect& e : effects) {
+        json item = {{"id", e.id}, {"type", e.type}, {"on", e.on}, {"values", e.values}};
+        if (e.plugin) item["plugin"] = pluginToJson(*e.plugin);
+        list.push_back(std::move(item));
+    }
     return list;
 }
 
@@ -90,7 +110,14 @@ std::vector<Effect> effectsFromJson(const json& list) {
     std::vector<Effect> effects;
     for (const json& item : list) {
         Effect e{item.value("id", 0), item.value("type", ""), item.value("on", true), {}};
-        if (e.id <= 0 || !effectDefaults(e.type, e.values)) continue;  // 知らない種類は読み飛ばす
+        if (e.type == "vst3" && item.contains("plugin")) {
+            PluginRef plugin = pluginFromJson(item.at("plugin"));
+            plugin.effect = true;
+            e.plugin = std::make_shared<const PluginRef>(std::move(plugin));
+        } else if (!effectDefaults(e.type, e.values)) {
+            continue;  // 知らない種類は読み飛ばす
+        }
+        if (e.id <= 0) continue;
         e.values = item.value("values", e.values);
         effects.push_back(std::move(e));
     }
@@ -123,15 +150,7 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
         item["number"] = track.number;
         item["type"] = track.audio ? "audio" : track.drum ? "drum" : track.bass808 ? "808" : track.guitar ? "guitar" : track.plugin ? "vst3" : "placeholder";
         item.erase("plugin");
-        if (track.plugin) {
-            const PluginRef& p = *track.plugin;
-            const auto text = [](const std::string& b) {
-                return encodeBase64(reinterpret_cast<const unsigned char*>(b.data()), b.size());
-            };
-            item["plugin"] = {{"path", p.path}, {"id", p.classId}, {"name", p.name},
-                              {"component", p.component ? text(*p.component) : ""},
-                              {"controller", p.controller ? text(*p.controller) : ""}};
-        }
+        if (track.plugin) item["plugin"] = pluginToJson(*track.plugin);
         item["knobs808"] = track.knobs808;
         item["knobsGuitar"] = track.knobsGuitar;
         json pads = json::object();
@@ -245,12 +264,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                 }
             }
             if (const auto saved = item.find("plugin"); saved != item.end() && item.value("type", "") == "vst3") {
-                const auto bytes = [&saved](const char* key) {
-                    const std::vector<unsigned char> raw = decodeBase64(saved->value(key, ""));
-                    return std::make_shared<const std::string>(raw.begin(), raw.end());
-                };
-                track.plugin = PluginRef{saved->value("path", ""), saved->value("id", ""), saved->value("name", ""),
-                                         bytes("component"), bytes("controller")};
+                track.plugin = pluginFromJson(*saved);
             }
             if (const auto knobs = item.find("knobs808"); knobs != item.end()) {  // 以前の曲には無い
                 for (std::size_t i = 0; i < knobs->size() && i < track.knobs808.size(); ++i) {

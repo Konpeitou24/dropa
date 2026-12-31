@@ -82,6 +82,27 @@ test("screens open in windows side by side, can be moved, and set the gain", asy
   assert.deepEqual(page.errors, []);
 });
 
+test("VST3 effects are picked in the pane and open their own screen", async () => {
+  const page = await openFx({ width: 1280, height: 720 });
+  assert.equal(await page.locator("#effect-plugins").isVisible(), false);
+  await page.click("#effect-vst3");
+  assert.equal((await sent(page, "scanPlugins")).length, 1);
+  await page.locator("#effect-plugins button").first().waitFor();
+  assert.deepEqual(await page.locator("#effect-plugins button > span").allTextContents(), ["Air", "Bright"]);
+  await page.click("#effect-plugins button:first-child");
+  const added = (await sent(page, "addEffect"))[0];
+  assert.deepEqual([added.effect, added.path, added.classId, added.name], ["vst3", "C:/a.vst3", "A", "Air"]);
+  assert.equal(await page.locator("#effect-plugins").isVisible(), false);
+  await page.evaluate(() => {
+    project.tracks[0].inserts = [{ id: 7, type: "vst3", name: "Air", on: true, missing: false, values: [0, 0, 0, 0] }];
+    window.renderMixer();
+  });
+  await page.click("#effect-list .effect-open");
+  assert.equal((await sent(page, "openEffect"))[0].id, 7);
+  assert.equal(await page.locator(".fx-window").count(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
 test("sends are fed from a track and opened as their own chain", async () => {
   const page = await openFx({ width: 1280, height: 720 });
   await page.click("#effect-sends .send-add");
@@ -105,8 +126,11 @@ test("the pane and windows fit every window size without sideways scrolling", as
   for (const size of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 480, height: 800 }]) {
     const page = await openFx(size);
     await page.locator("#effect-list .effect-open").first().click();
-    const over = await page.evaluate(() => ["effects", "effect-list", "effect-add"].map((id) => $(id).scrollWidth - $(id).clientWidth)
+    await page.click("#effect-vst3");
+    await page.evaluate(() => receivePlugins({ plugins: [], standard: [], missing: [], instruments: [], scanning: false,
+      effects: Array.from({ length: 20 }, (_, i) => ({ path: `p${i}`, classId: "A", name: `A very long effect name number ${i}`, vendor: "Some Maker" })) }));
+    const over = await page.evaluate(() => ["effects", "effect-list", "effect-add", "effect-plugins"].map((id) => $(id).scrollWidth - $(id).clientWidth)
       .concat(document.documentElement.scrollWidth - innerWidth));
-    assert.deepEqual(over, [0, 0, 0, 0], JSON.stringify(size));
+    assert.deepEqual(over, [0, 0, 0, 0, 0], JSON.stringify(size));
   }
 });

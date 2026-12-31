@@ -162,7 +162,7 @@ std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& plugin) {
     std::shared_ptr<vst3::Instrument> instrument;
     try {
         if (auto module = Module::load(plugin.path)) {
-            instrument = vst3::Instrument::create(module->factory(), plugin.classId, module);
+            instrument = vst3::Instrument::create(module->factory(), plugin.classId, module, plugin.effect);
         }
         if (instrument) {
             instrument->setState({plugin.component ? *plugin.component : "", plugin.controller ? *plugin.controller : ""});
