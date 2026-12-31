@@ -145,9 +145,11 @@ function estimateChords(sources, from, to, keyAt = () => 0) {
 
 function renderChords() {
   if (!rollOpen() || !focus || drumRoll) return;
-  const current = notes.map(([p, s, l, c]) => [p, focus.from + s, l, c])
-    .concat(rollNotes(rollTrack()).filter((n) => n[1] < focus.from));
-  const sources = [current, ...peekTracks().map(rollNotes)];
+  const track = rollTrack();
+  // ギターは、コードの帯の音から名前を付ける(鳴る高さに直す)
+  const current = track?.guitar ? harmonyNotes(track, track.notes).map(([p, s, ...rest]) => [p + shiftAt(s), s, ...rest])
+    : notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]).concat(rollNotes(track).filter((n) => n[1] < focus.from));
+  const sources = [current, ...peekTracks().map((other) => harmonyNotes(other, rollNotes(other)))];
   $("chords").replaceChildren(...estimateChords(sources, focus.from, focus.to, (beat) => mod12(shiftAt(beat))).map((span) => {
     const node = element("span", "chord", span.name);
     node.style.left = `${((span.from - focus.from) / rollLength()) * 100}%`;

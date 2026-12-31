@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/follow.css">
   <link rel="stylesheet" href="css/overlays.css">
   <link rel="stylesheet" href="css/tracks.css">
-  <link rel="stylesheet" href="css/drums.css">
+  <link rel="stylesheet" href="css/drums.css"><link rel="stylesheet" href="css/guitar.css">
   <link rel="stylesheet" href="css/plugins.css">
   <link rel="stylesheet" href="css/driver.css">
   <link rel="stylesheet" href="css/update.css">
@@ -460,7 +460,7 @@
       <div id="roll-bar">
         <span id="roll-name"></span>
         <button id="split" data-i18n-title="drum.split.tip"><svg><use href="#i-split"/></svg><span data-i18n="drum.split"></span></button>
-        <span id="sound-bar"></span><span id="tech-tools" hidden></span>
+        <span id="sound-bar"></span><span id="tech-tools" hidden></span><span id="guitar-side" hidden><button type="button" data-side="sound" data-i18n-title="guitar.sound" data-i18n-label="guitar.sound"><svg viewBox="0 0 16 16"><path d="M6 12V3l7-1v9"/><circle cx="4.3" cy="12" r="1.7"/><circle cx="11.3" cy="11" r="1.7"/></svg></button><button type="button" data-side="hand" data-i18n-title="guitar.hand" data-i18n-label="guitar.hand"><svg viewBox="0 0 16 16"><path d="M8 1.5c4 0 6 1.3 6 3.5 0 3-4 9.5-6 9.5S2 8 2 5c0-2.2 2-3.5 6-3.5z"/></svg></button></span>
         <input id="sample-file" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" multiple hidden>
         <label id="swing-cell" data-i18n-title="swing.tip" hidden><span>SWING</span><input id="swing" type="number" min="0" max="100" step="1" data-i18n-label="swing.tip"><small>%</small></label>
         <button id="groove-toggle" class="icon" aria-pressed="false" data-i18n-title="groove.open" data-i18n-label="groove.open"><svg><use href="#i-groove"/></svg></button>
@@ -493,11 +493,11 @@
         <span></span>
         <div id="chord-view"><div id="chords"></div></div>
       </div>
-      <div id="roll-scroll">
+      <div id="positions" hidden></div><div id="roll-scroll">
         <div id="keys" aria-hidden="true"></div>
         <div id="grid">
           <div id="rows"></div>
-          <div id="key-zones"></div>
+          <div id="key-zones"></div><div id="reach"></div>
           <div id="aside-before" class="aside-area"></div>
           <div id="aside-after" class="aside-area"></div>
           <div id="grid-lines"></div>
@@ -556,7 +556,7 @@
   <script src="velocity.js"></script>
   <script src="vellane.js"></script>
   <script src="gridsize.js"></script>
-  <script src="pianoroll.js"></script><script src="bend.js"></script>
+  <script src="pianoroll.js"></script><script src="bend.js"></script><script src="guitarroll.js"></script>
   <script src="follow.js"></script>
   <script src="levels.js"></script>
   <script src="tooltip.js"></script>

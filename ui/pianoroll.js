@@ -21,9 +21,10 @@ const rollLength = () => focus.to - focus.from;
 let drumRoll = false;
 let unplayed = [];  // ドラムの段に無い高さのノート。見せないが、消さずに送り返す
 let builtPads = "";
-const rowCount = () => (drumRoll ? pads.length : kHighPitch - kLowPitch + 1);
-const rowOf = (pitch) => (drumRoll ? pads.findIndex((pad) => pad.pitch === pitch) : kHighPitch - pitch);
-const pitchOf = (row) => (drumRoll ? pads[row].pitch : kHighPitch - row);
+let ownRows = null;  // ギターの段の並び(guitarroll.js)
+const rowCount = () => (drumRoll ? pads.length : ownRows ? ownRows.length : kHighPitch - kLowPitch + 1);
+const rowOf = (pitch) => (drumRoll ? pads.findIndex((pad) => pad.pitch === pitch) : ownRows ? ownRows.indexOf(pitch) : kHighPitch - pitch);
+const pitchOf = (row) => (drumRoll ? pads[row].pitch : ownRows ? ownRows[row] : kHighPitch - row);
 const isBlackKey = (pitch) => [1, 3, 6, 8, 10].includes(pitch % 12);
 const snap = (beat) => Math.floor(beat / snapStep + 1e-6) * snapStep;
 
@@ -58,7 +59,7 @@ function openRoll() {
   // 同じトラックを横へ移るだけなら高さは変えない。トラックを替えた時は、その音の高さへ滑る
   if (wasClosed || wasDrum !== drumRoll || (!sameTrack && notes.length)) {
     const middle = notes.length ? notes.reduce((sum, n) => sum + rowOf(n[0]), 0) / notes.length
-      : drumRoll ? rowCount() - 1 : rowOf(60);
+      : drumRoll ? rowCount() - 1 : rowOf(ownRows && guitarSide === "hand" ? 33 : ownRows ? 52 : 60);
     const top = ((middle + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
     scroller.scrollTo({ top, behavior: wasClosed || calm.matches ? "instant" : "smooth" });
   }
@@ -221,7 +222,7 @@ function renderNotes() {
     layer.append(node);
   }
   const { pairs, rest } = pairNodes(noteNodes(), notes);
-  const excluded = drumRoll ? new Set() : excludedNotes(notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]));
+  const excluded = drumRoll || ownRows ? new Set() : excludedNotes(notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]));
   notes.forEach((value, i) => {
     let node = pairs[i];
     if (!node) {
@@ -243,10 +244,11 @@ function renderNotes() {
     node.dataset.index = i;
     node.classList.toggle("selected", selection.has(keyOf(value)));
     node.classList.toggle("off-chord", excluded.has(i));
-    drawBend(node, rollTrack()?.guitar ? value[5] : 0);
+    drawBend(node, rollTrack()?.guitar && bendable(value[0]) ? value[5] : 0);
   });
   for (const node of rest) popOut(node);
   renderChords();
+  drawGuitar();
 }
 
 const sendNotes = () => send({ type: "setNotes", track: focus.track, from: focus.from, to: focus.to,
@@ -424,20 +426,25 @@ function resizeFocus(delta) {
 function buildRows(track) {
   const drum = !!track.drum;
   const shift = viewShift(track, focus.from);  // 鍵盤は、範囲の先頭のキーに合わせる
-  const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)]) : `keys:${shift}`;
+  const own = track.guitar ? guitarRows() : null;
+  const signature = drum ? JSON.stringify([track.id, track.pads, track.padNames, shownPads(track).map((pad) => pad.pitch)])
+    : own ? `guitar:${guitarSide}` : `keys:${shift}`;
   $("roll").classList.toggle("drum", drum);
   const bar = $("sound-bar");  // 言葉と音源の一覧が読み込まれてから作る
   if (!bar.firstChild) bar.append(soundSwitch(track.id, false));
   showSound(bar.firstChild, track);
   if (signature === builtPads) return;
   builtPads = signature;
-  if (drum !== drumRoll) $("notes").replaceChildren();
+  if (drum !== drumRoll || !!own !== !!ownRows) $("notes").replaceChildren();
   drumRoll = drum;
+  ownRows = own;
   if (drum) pads = shownPads(track);
   $("roll").style.setProperty("--drum-rows", pads.length);
   if (drum) {
     buildPads(track);
     $("rows").replaceChildren(...pads.map((pad, i) => element("div", `pitch-row${i % 2 ? " black" : ""}`)));
+  } else if (own && guitarSide === "hand") {
+    buildHandKeys();
   } else {
     buildKeyboard(shift);
   }
@@ -475,7 +482,7 @@ function renderKeyZones(track) {
 
 function buildKeyboard(shift = 0) {
   const keys = [], rows = [];
-  for (let pitch = kHighPitch; pitch >= kLowPitch; pitch--) {
+  for (const pitch of ownRows ?? Array.from({ length: kHighPitch - kLowPitch + 1 }, (_, i) => kHighPitch - i)) {
     const kind = rowKind(pitch, shift);
     const name = mod12(pitch - shift) === 0 ? `${kTonicNames[pitch % 12]}${Math.floor(pitch / 12) - 1}` : "";
     keys.push(element("div", `key${kind}`, name));
