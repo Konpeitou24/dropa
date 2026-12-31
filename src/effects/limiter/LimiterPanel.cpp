@@ -15,8 +15,9 @@ namespace {
 constexpr float kTopDb = 6.0f, kBottomDb = -36.0f, kReductionRange = 24.0f;  // Range はメーターの幅
 constexpr unsigned kBars = 96, kPerBar = 5;  // 棒1本が 25ms、全体で 2.4 秒
 
-const Color kBack{0x07080d}, kCard{0x161926}, kGrid{0xffffff, 0.05f}, kText{0xeef1ff}, kDim{0x737a99};
-const Color kAccent{0x46f0e0}, kViolet{0x8b6cff}, kReduce{0xff5f7e}, kTrack{0x1d2030};
+// つや消しの黒。光らせず、色は削られた分の赤茶だけ
+const Color kBack{0x141414}, kWell{0x0d0d0d}, kCard{0x1f1f1f}, kOn{0x383734}, kText{0xdedbd3}, kDim{0x77756f};
+const Color kSignal{0x8f8c85}, kReduce{0x9e4a40}, kTrack{0x242424};
 
 struct Layout {
     float unit, pad;
@@ -61,8 +62,7 @@ public:
         const Layout at(w, h);
         const bool bypass = effect_.value(kBypass) >= 0.5;
         c.clear(kBack);
-        c.gradient(D2D1::RectF(0, 0, w, h), Color{0x161a2c}, kBack);
-        drawLogo(c, at.pad, h * 0.065f - 12.0f * at.unit * 1.15f, 1.15f * at.unit, bypass);
+        drawLogo(c, at.pad, h * 0.065f - 12.0f * at.unit * 1.1f, 1.1f * at.unit);
         drawButtons(c, at, bypass);
         drawGraph(c, at, bypass);
         drawMeters(c, at);
@@ -147,16 +147,16 @@ private:
     void drawButtons(Canvas& c, const Layout& at, bool bypass) {
         const bool truePeak = effect_.value(kTruePeak) >= 0.5;
         const float radius = (at.truePeak.bottom - at.truePeak.top) / 2;
-        c.fill(at.truePeak, truePeak ? Color{kAccent.rgb, 0.18f} : kCard, radius);
-        c.text(L"TP", at.truePeak, 13.0f * at.unit, truePeak ? kAccent : kDim, Align::Center, true);
+        c.fill(at.truePeak, truePeak ? kOn : kCard, radius);
+        c.text(L"TP", at.truePeak, 13.0f * at.unit, truePeak ? kText : kDim, Align::Center, true);
         const bool automatic = effect_.value(kAutoRelease) >= 0.5;
         const float round = (at.autoRelease.bottom - at.autoRelease.top) / 2;
-        c.fill(at.autoRelease, automatic ? Color{kAccent.rgb, 0.18f} : kCard, round);
-        c.text(L"AUTO", at.autoRelease, 11.0f * at.unit, automatic ? kAccent : kDim, Align::Center, true);
+        c.fill(at.autoRelease, automatic ? kOn : kCard, round);
+        c.text(L"AUTO", at.autoRelease, 11.0f * at.unit, automatic ? kText : kDim, Align::Center, true);
 
         const float x = (at.power.left + at.power.right) / 2, y = (at.power.top + at.power.bottom) / 2;
-        c.circle(x, y, radius, bypass ? kCard : Color{kAccent.rgb, 0.18f});
-        const Color icon = bypass ? kDim : kAccent;
+        c.circle(x, y, radius, bypass ? kCard : kOn);
+        const Color icon = bypass ? kDim : kText;
         c.arc(x, y, radius * 0.48f, -55.0f, 235.0f, icon, 2.0f * at.unit);
         c.line(x, y - radius * 0.62f, x, y - radius * 0.1f, icon, 2.0f * at.unit);
     }
@@ -164,7 +164,7 @@ private:
     void drawGraph(Canvas& c, const Layout& at, bool bypass) {
         const D2D1_RECT_F& r = at.graph;
         const float u = at.unit, base = r.bottom - 6 * u;
-        c.fill(r, Color{0x0d0f19}, 14 * u);
+        c.fill(r, kWell, 6 * u);
 
         const unsigned count = effect_.history().count();
         const unsigned end = count - count % kPerBar;  // 区切りを固定して、棒がちらつかないようにする
@@ -180,9 +180,9 @@ private:
             }
             const float x = r.left + 8 * u + step * static_cast<float>(bar), width = step * 0.72f;
             const float kept = (std::min)(base, levelY(r, toDb(out))), before = (std::min)(base, levelY(r, toDb(in)));
-            // 出ていく音は青緑、削られた分はその上に赤で積む
-            if (base - kept > 0.5f) c.gradient(D2D1::RectF(x, kept, x + width, base), kAccent, Color{kViolet.rgb, 0.35f}, 1.5f * u);
-            if (kept - before > 1.0f) c.fill(D2D1::RectF(x, before, x + width, kept - 1.0f * u), kReduce, 1.5f * u);
+            // 出ていく音は灰色、削られた分はその上に赤茶で積む
+            if (base - kept > 0.5f) c.fill(D2D1::RectF(x, kept, x + width, base), kSignal);
+            if (kept - before > 1.0f) c.fill(D2D1::RectF(x, before, x + width, kept - 1.0f * u), kReduce);
         }
 
         const double ceiling = ceilingDb(effect_.value(kCeiling));
@@ -190,7 +190,7 @@ private:
         const Color line = bypass ? kDim : kText;
         c.line(r.left, y, r.right, y, line, 1.5f * u);
         const D2D1_RECT_F tag = D2D1::RectF(r.right - 76 * u, y - 10 * u, r.right - 6 * u, y + 10 * u);
-        c.fill(tag, line, 10 * u);
+        c.fill(tag, line, 3 * u);
         c.text(number(ceiling, 1, L"dB").c_str(), tag, 11.0f * u, kBack, Align::Center, true);
     }
 
@@ -219,7 +219,7 @@ private:
             const float y = at.gr.top + pitch * static_cast<float>(i);
             const auto cell = [&](const D2D1_RECT_F& r) { return D2D1::RectF(r.left + 4 * at.unit, y, r.right - 4 * at.unit, y + pitch * 0.66f); };
             c.fill(cell(at.gr), t < reduced ? kReduce : kTrack, 2 * at.unit);
-            c.fill(cell(at.out), 1.0f - t < level ? (t < 0.25f ? kViolet : kAccent) : kTrack, 2 * at.unit);
+            c.fill(cell(at.out), 1.0f - t < level ? kSignal : kTrack, 2 * at.unit);
         }
         const float text = 11.0f * at.unit, wide = 8.0f * at.unit, tall = 20.0f * at.unit;
         const auto above = [&](const D2D1_RECT_F& r) { return D2D1::RectF(r.left - wide, r.top - tall, r.right + wide, r.top - 2); };
@@ -239,18 +239,15 @@ private:
         const float v = static_cast<float>(effect_.value(id));
         // 自動の時の Release は使われないので、沈めて値を出さない
         const bool idle = id == kRelease && effect_.value(kAutoRelease) >= 0.5;
-        const Color color = bypass || idle ? kDim : kAccent;
-        const float body = r * 0.84f;
-        c.gradient(D2D1::RectF(x - body, y - body, x + body, y + body), active_ == id ? Color{0x3b4160} : Color{0x2b3048},
-                   Color{0x11131e}, body);
-        c.arc(x, y, r * 1.1f, 135.0f, 405.0f, kTrack, 4.0f * at.unit);
+        const Color color = bypass || idle ? kDim : kText;
+        c.circle(x, y, r * 0.86f, Color{0x0a0a0a});
+        c.circle(x, y, r * 0.8f, active_ == id ? kCard : Color{0x1a1a1a});
         const float to = 135.0f + 270.0f * v;
-        c.arc(x, y, r * 1.1f, 135.0f, to, Color{color.rgb, 0.12f}, 12.0f * at.unit);  // にじむ光
-        c.arc(x, y, r * 1.1f, 135.0f, to, Color{color.rgb, 0.25f}, 7.0f * at.unit);
-        c.arc(x, y, r * 1.1f, 135.0f, to, color, 3.0f * at.unit);
-        const float a = (135.0f + 270.0f * v) * 3.14159265f / 180.0f;
-        c.line(x + std::cos(a) * r * 0.35f, y + std::sin(a) * r * 0.35f, x + std::cos(a) * r * 0.7f, y + std::sin(a) * r * 0.7f,
-               kText, 3.0f * at.unit);
+        c.arc(x, y, r * 1.1f, 135.0f, 405.0f, kTrack, 2.5f * at.unit);
+        c.arc(x, y, r * 1.1f, 135.0f, to, color, 2.5f * at.unit);
+        const float a = to * 3.14159265f / 180.0f;
+        c.line(x + std::cos(a) * r * 0.3f, y + std::sin(a) * r * 0.3f, x + std::cos(a) * r * 0.68f, y + std::sin(a) * r * 0.68f,
+               color, 2.5f * at.unit);
         const float wide = 80.0f * at.unit, half = 10.0f * at.unit;
         c.text(name, D2D1::RectF(x - wide, h * 0.74f - half, x + wide, h * 0.74f + half), 11.0f * at.unit, kDim, Align::Center, true);
         const double plain = effect_.info().params[id].plain(v);

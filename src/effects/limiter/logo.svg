@@ -1,26 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 0 186 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <polyline stroke="#46f0e0" stroke-width="4" points="3,21 3,13"/>
-  <polyline stroke="#46f0e0" stroke-width="4" points="9,21 9,10"/>
-  <polyline stroke="#46f0e0" stroke-width="4" points="15,21 15,15"/>
-  <polyline stroke="#46f0e0" stroke-width="4" points="21,21 21,10"/>
-  <polyline stroke="#ff5f7e" stroke-width="4" points="9,5.5 9,3"/>
-  <polyline stroke="#ff5f7e" stroke-width="4" points="21,5.5 21,5"/>
-  <polyline stroke="#eef1ff" stroke-width="1.4" points="0,8 24,8"/>
-  <polyline stroke="#eef1ff" stroke-width="2" points="34,5 39,5 42.5,7 44,10 44,14 42.5,17 39,19 34,19 34,5"/>
-  <polyline stroke="#eef1ff" stroke-width="2" points="48.5,19 48.5,5 54.5,5 57.5,7 57.5,10 54.5,12 48.5,12"/>
-  <polyline stroke="#eef1ff" stroke-width="2" points="53,12 57.5,19"/>
-  <polyline stroke="#eef1ff" stroke-width="2" points="65,5 69,5 72,8 72,16 69,19 65,19 62,16 62,8 65,5"/>
-  <polyline stroke="#eef1ff" stroke-width="2" points="76.5,19 76.5,5 82.5,5 85.5,7 85.5,11 82.5,13 76.5,13"/>
-  <polyline stroke="#eef1ff" stroke-width="2" points="90,19 95,5 100,19"/>
-  <polyline stroke="#eef1ff" stroke-width="2" points="92,14 98,14"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="109.5,5 109.5,19 117.5,19"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="122,5 122,19"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="126.5,19 126.5,5 132,13 137.5,5 137.5,19"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="142,5 142,19"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="146.5,5 156.5,5"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="151.5,5 151.5,19"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="169,5 161,5 161,19 169,19"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="161,12 167.5,12"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="173.5,19 173.5,5 179.5,5 182.5,7 182.5,10 179.5,12 173.5,12"/>
-  <polyline stroke="#9aa0c4" stroke-width="2" points="178,12 182.5,19"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 3 152 18" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <polyline stroke="#dedbd3" stroke-width="2" points="0,5 5,5 8.5,7 10,10 10,14 8.5,17 5,19 0,19 0,5"/>
+  <polyline stroke="#dedbd3" stroke-width="2" points="14.5,19 14.5,5 20.5,5 23.5,7 23.5,10 20.5,12 14.5,12"/>
+  <polyline stroke="#dedbd3" stroke-width="2" points="19,12 23.5,19"/>
+  <polyline stroke="#dedbd3" stroke-width="2" points="31,5 35,5 38,8 38,16 35,19 31,19 28,16 28,8 31,5"/>
+  <polyline stroke="#dedbd3" stroke-width="2" points="42.5,19 42.5,5 48.5,5 51.5,7 51.5,11 48.5,13 42.5,13"/>
+  <polyline stroke="#dedbd3" stroke-width="2" points="56,19 61,5 66,19"/>
+  <polyline stroke="#dedbd3" stroke-width="2" points="58,14 64,14"/>
+  <polyline stroke="#77756f" stroke-width="2" points="75.5,5 75.5,19 83.5,19"/>
+  <polyline stroke="#77756f" stroke-width="2" points="88,5 88,19"/>
+  <polyline stroke="#77756f" stroke-width="2" points="92.5,19 92.5,5 98,13 103.5,5 103.5,19"/>
+  <polyline stroke="#77756f" stroke-width="2" points="108,5 108,19"/>
+  <polyline stroke="#77756f" stroke-width="2" points="112.5,5 122.5,5"/>
+  <polyline stroke="#77756f" stroke-width="2" points="117.5,5 117.5,19"/>
+  <polyline stroke="#77756f" stroke-width="2" points="135,5 127,5 127,19 135,19"/>
+  <polyline stroke="#77756f" stroke-width="2" points="127,12 133.5,12"/>
+  <polyline stroke="#77756f" stroke-width="2" points="139.5,19 139.5,5 145.5,5 148.5,7 148.5,10 145.5,12 139.5,12"/>
+  <polyline stroke="#77756f" stroke-width="2" points="144,12 148.5,19"/>
 </svg>
