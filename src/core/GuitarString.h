@@ -10,7 +10,9 @@ public:
     static constexpr int kStrings = 6;
 
     // string は 0(6弦)〜5(1弦)。fret は開放弦からの半音の数。velocity は 0〜1
-    void start(int string, int fret, double velocity, double rate);
+    // style は guitar::Style のビット
+    void start(int string, int fret, double velocity, double rate, int style = 0);
+    void slide(int from) { slide_ = from; }  // from 半音ずれた所から滑り込む
     void stop() { if (fade_ == 0.0f) fade_ = fadeStep_; }  // 同じ弦の次の音や、音の終わりで止める
     float next(bool held);
     void bend(double semitones);  // 押し上げた高さ。鳴っている間に何度でも変えられる
@@ -23,7 +25,7 @@ private:
     struct Mode { float q = 0, p = 0, c = 0, s = 0, gain = 0; };
     std::array<Mode, kModes> modes_{};
     std::array<float, kModes> turn_{}, decay_{};  // 曲げる前の1サンプルの角度と減り方
-    int count_ = 0, age_ = 0, length_ = 0, technique_ = 0;
+    int count_ = 0, age_ = 0, length_ = 0, technique_ = 0, slide_ = 0;
     double rate_ = 48000.0;
     float level_ = 0.0f, fade_ = 0.0f, fadeStep_ = 0.0f;
     // ピックアップのコイルとケーブルの共振と、その先の高い側の落ち

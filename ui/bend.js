@@ -51,7 +51,7 @@ function showBendTools() {
   const tools = $("tech-tools");
   tools.hidden = !rollOpen() || !rollTrack()?.guitar;
   if (tools.hidden) return;
-  const picked = selectedNotes();
+  const picked = selectedNotes().filter((n) => bendable(n[0]));
   for (const button of bendButtons) {
     const key = Number(button.dataset.key);
     button.disabled = !picked.length;
@@ -61,7 +61,7 @@ function showBendTools() {
 
 for (const button of bendButtons) {
   button.addEventListener("click", () => {
-    const key = Number(button.dataset.key), picked = selectedNotes();
+    const key = Number(button.dataset.key), picked = selectedNotes().filter((n) => bendable(n[0]));
     const off = picked.every((n) => techniqueOn(n[5], key));
     for (const note of picked) {
       note[5] = key === 4 ? (off ? note[5] & 3 : note[5] | 4) : (note[5] & 4) | (off ? 0 : key);

@@ -177,8 +177,9 @@ TrackRenderer::Voice* TrackRenderer::startVoice(const PlayNote& note, int offset
         static constexpr int kOpen[6] = {40, 45, 50, 55, 59, 64};
         voice->isGuitar = true;
         voice->string = note.string;
-        voice->guitar.start(note.string, note.pitch - kOpen[note.string], note.velocity, sampleRate_);
+        voice->guitar.start(note.string, note.pitch - kOpen[note.string], note.velocity, sampleRate_, note.style);
         voice->guitar.technique(note.technique);
+        voice->guitar.slide(note.slide);
     }
     return voice;
 }

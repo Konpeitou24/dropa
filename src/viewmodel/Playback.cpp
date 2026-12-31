@@ -185,6 +185,12 @@ void MainViewModel::audition(const nlohmann::json& r) {
         } else if (track.guitar) {
             note.guitar = true;
             constexpr int open[6] = {40, 45, 50, 55, 59, 64};
+            if (note.pitch < 36) {  // 役目の段: 弦の段は開放弦で聞かせ、ほかは鳴らさない
+                constexpr int keys[6] = {24, 26, 28, 29, 31, 33};
+                const auto* found = std::find(std::begin(keys), std::end(keys), note.pitch);
+                if (found == std::end(keys)) return;
+                note.pitch = open[found - std::begin(keys)];
+            }
             while (note.pitch < open[0]) note.pitch += 12;
             while (note.pitch > open[5] + 22) note.pitch -= 12;
             for (int s = 0; s < 6; ++s) if (note.pitch >= open[s]) note.string = s;
