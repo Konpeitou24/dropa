@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 0 186 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <polyline stroke="#46f0e0" stroke-width="4" points="3,21 3,13"/>
+  <polyline stroke="#46f0e0" stroke-width="4" points="9,21 9,10"/>
+  <polyline stroke="#46f0e0" stroke-width="4" points="15,21 15,15"/>
+  <polyline stroke="#46f0e0" stroke-width="4" points="21,21 21,10"/>
+  <polyline stroke="#ff5f7e" stroke-width="4" points="9,5.5 9,3"/>
+  <polyline stroke="#ff5f7e" stroke-width="4" points="21,5.5 21,5"/>
+  <polyline stroke="#eef1ff" stroke-width="1.4" points="0,8 24,8"/>
+  <polyline stroke="#eef1ff" stroke-width="2" points="34,5 39,5 42.5,7 44,10 44,14 42.5,17 39,19 34,19 34,5"/>
+  <polyline stroke="#eef1ff" stroke-width="2" points="48.5,19 48.5,5 54.5,5 57.5,7 57.5,10 54.5,12 48.5,12"/>
+  <polyline stroke="#eef1ff" stroke-width="2" points="53,12 57.5,19"/>
+  <polyline stroke="#eef1ff" stroke-width="2" points="65,5 69,5 72,8 72,16 69,19 65,19 62,16 62,8 65,5"/>
+  <polyline stroke="#eef1ff" stroke-width="2" points="76.5,19 76.5,5 82.5,5 85.5,7 85.5,11 82.5,13 76.5,13"/>
+  <polyline stroke="#eef1ff" stroke-width="2" points="90,19 95,5 100,19"/>
+  <polyline stroke="#eef1ff" stroke-width="2" points="92,14 98,14"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="109.5,5 109.5,19 117.5,19"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="122,5 122,19"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="126.5,19 126.5,5 132,13 137.5,5 137.5,19"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="142,5 142,19"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="146.5,5 156.5,5"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="151.5,5 151.5,19"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="169,5 161,5 161,19 169,19"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="161,12 167.5,12"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="173.5,19 173.5,5 179.5,5 182.5,7 182.5,10 179.5,12 173.5,12"/>
+  <polyline stroke="#9aa0c4" stroke-width="2" points="178,12 182.5,19"/>
+</svg>

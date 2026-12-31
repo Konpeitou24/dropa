@@ -7,6 +7,7 @@
 #include <string>
 
 #include "LimiterParams.h"
+#include "Logo.h"
 
 namespace dropa::fx::limiter {
 namespace {
@@ -61,8 +62,7 @@ public:
         const bool bypass = effect_.value(kBypass) >= 0.5;
         c.clear(kBack);
         c.gradient(D2D1::RectF(0, 0, w, h), Color{0x161a2c}, kBack);
-        c.fill(D2D1::RectF(at.pad, h * 0.043f, at.pad + 4 * at.unit, h * 0.087f), bypass ? kDim : kAccent, 2 * at.unit);
-        c.text(L"LIMITER", D2D1::RectF(at.pad + 14 * at.unit, 0, w * 0.5f, h * 0.13f), 22.0f * at.unit, kText, Align::Left, true);
+        drawLogo(c, at.pad, h * 0.065f - 12.0f * at.unit * 1.15f, 1.15f * at.unit, bypass);
         drawButtons(c, at, bypass);
         drawGraph(c, at, bypass);
         drawMeters(c, at);
