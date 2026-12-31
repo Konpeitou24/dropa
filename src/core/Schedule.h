@@ -19,6 +19,7 @@ struct PlayNote {
     float velocity = kNormalVelocity;
     bool guitar = false;  // 内蔵のエレキギター
     int string = 0;      // ギターの弦。0(6弦)〜5(1弦)
+    int technique = 0;   // ギターの奏法(Note と同じ)
     bool pedal = false;  // 音ではなくペダル。start で踏み、end で離す(差し込み音源だけが使う)
     bool clip = false;   // 録音した音。大きさを変えず、途中からでも鳴らせる
 };

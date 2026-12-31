@@ -3,7 +3,7 @@
   "description": "Browser tests for the Dropa UI. C++ is replaced by a small stub.",
   "scripts": {
     "setup": "npm install && npx playwright install chromium",
-    "test": "node --test ui.test.js export.test.js focus.test.js transpose.test.js velocity.test.js fit.test.js drumpanel.test.js update.test.js driver.test.js startmenu.test.js regionmove.test.js notestep.test.js gridsize.test.js tracksize.test.js loop.test.js multitrack.test.js inspector.test.js vellane.test.js focusmove.test.js wording.test.js plugin.test.js record.test.js tune.test.js opening.test.js"
+    "test": "node --test ui.test.js export.test.js focus.test.js transpose.test.js velocity.test.js fit.test.js drumpanel.test.js update.test.js driver.test.js startmenu.test.js regionmove.test.js notestep.test.js gridsize.test.js tracksize.test.js loop.test.js multitrack.test.js inspector.test.js vellane.test.js focusmove.test.js wording.test.js plugin.test.js record.test.js tune.test.js opening.test.js bend.test.js"
   },
   "devDependencies": {
     "playwright": "1.63.0"

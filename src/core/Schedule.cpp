@@ -45,6 +45,7 @@ std::vector<PlayNote> schedule(const Project& project) {
             }
             else play.pitch = std::clamp(note.pitch + project.transposeAt(note.start), 0, 127);  // ドラムは移調しない
             play.bass808 = !track.drum && track.bass808;
+            if (track.guitar) play.technique = note.technique;
             play.knobs808 = track.knobs808;
             (track.guitar ? strings : result).push_back(std::move(play));
         }

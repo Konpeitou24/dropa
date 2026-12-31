@@ -1,7 +1,7 @@
 "use strict";
 
 // 選んだノートへの操作: 削除 / コピー / 切り取り / 貼り付け / 複製 / 和音の予想の対象、と右ボタンの操作
-let clipboard = [];  // [pitch, 先頭からの拍, length, chord, velocity]
+let clipboard = [];  // [pitch, 先頭からの拍, length, chord, velocity, 奏法]
 
 const keyOf = (note) => `${note[0]}:${focus.from + note[1]}`;  // 並び順が変わっても同じ音を指せる名前
 const selectedNotes = () => notes.filter((n) => selection.has(keyOf(n)));
@@ -44,8 +44,8 @@ function insertNotes(added) {
     openRoll();
   }
   selection = new Set();
-  for (const [p, s, l, c, v] of added) {
-    const note = [p, s - focus.from, l, c, velOf(v)];
+  for (const [p, s, l, c, v, x] of added) {
+    const note = [p, s - focus.from, l, c, velOf(v), ...(x ? [x] : [])];
     const same = notes.findIndex((n) => n[0] === p && n[1] === note[1]);
     if (same >= 0) notes.splice(same, 1, note);
     else notes.push(note);
