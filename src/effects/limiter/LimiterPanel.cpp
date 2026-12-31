@@ -12,10 +12,11 @@ namespace dropa::fx::limiter {
 namespace {
 
 constexpr float kTopDb = 6.0f, kBottomDb = -36.0f, kReductionRange = 24.0f;  // Range はメーターの幅
-constexpr unsigned kShown = 480;  // 5ms × 480 = 2.4 秒
+constexpr unsigned kBars = 96, kPerBar = 5;  // 棒1本が 25ms、全体で 2.4 秒
+constexpr float kWaveScale = 0.84f;          // 波形が使う高さ(上は下げ量の場所)
 
-const Color kBack{0x101116}, kCard{0x181a22}, kGrid{0xffffff, 0.06f}, kText{0xe8eaf2}, kDim{0x8a8fa3};
-const Color kAccent{0x5ee6d0}, kReduce{0xff8a4c}, kTrack{0x2a2d39};
+const Color kBack{0x07080d}, kCard{0x161926}, kGrid{0xffffff, 0.05f}, kText{0xeef1ff}, kDim{0x737a99};
+const Color kAccent{0x46f0e0}, kViolet{0x8b6cff}, kReduce{0xff5f7e}, kTrack{0x1d2030};
 
 struct Layout {
     float unit, pad;
@@ -46,6 +47,11 @@ float levelY(const D2D1_RECT_F& r, float db) {
     const float t = (kTopDb - (std::max)(kBottomDb, (std::min)(kTopDb, db))) / (kTopDb - kBottomDb);
     return r.top + t * (r.bottom - r.top);
 }
+// 波形の中心から、その大きさまでの長さ
+float waveHeight(const D2D1_RECT_F& r, float db) {
+    const float t = ((std::min)(kTopDb, db) - kBottomDb) / (kTopDb - kBottomDb);
+    return (std::max)(0.0f, t) * (r.bottom - r.top) * 0.5f * kWaveScale;
+}
 std::wstring number(double value, int digits, const wchar_t* unit) {
     wchar_t text[32];
     std::swprintf(text, 32, L"%.*f %ls", digits, value == 0.0 ? 0.0 : value, unit);
@@ -60,7 +66,9 @@ public:
         const Layout at(w, h);
         const bool bypass = effect_.value(kBypass) >= 0.5;
         c.clear(kBack);
-        c.text(L"LIMITER", D2D1::RectF(at.pad, 0, w * 0.5f, h * 0.13f), 22.0f * at.unit, kText, Align::Left, true);
+        c.gradient(D2D1::RectF(0, 0, w, h), Color{0x161a2c}, kBack);
+        c.fill(D2D1::RectF(at.pad, h * 0.043f, at.pad + 4 * at.unit, h * 0.087f), bypass ? kDim : kAccent, 2 * at.unit);
+        c.text(L"LIMITER", D2D1::RectF(at.pad + 14 * at.unit, 0, w * 0.5f, h * 0.13f), 22.0f * at.unit, kText, Align::Left, true);
         drawButtons(c, at, bypass);
         drawGraph(c, at, bypass);
         drawMeters(c, at);
@@ -78,6 +86,8 @@ public:
         if (id == kRelease) manualRelease();  // つまみを触ったら手動に戻る
         active_ = id;
         lastY_ = y;
+        // 下側の天井の線は、上下が逆に映っている
+        direction_ = onGraph_ && y > (at.graph.top + at.graph.bottom) / 2 ? -1.0f : 1.0f;
         effect_.beginEdit(id);
     }
 
@@ -85,10 +95,9 @@ public:
         if (active_ < 0) return;
         const Layout at(w, h);
         // つまみは上へ引くと増える。天井の線は、指した高さのとおりに動く
-        const float span = active_ == kCeiling && onGraph_
-                               ? (at.graph.bottom - at.graph.top) * 24.0f / (kTopDb - kBottomDb)
-                               : h * 0.5f;
-        const double step = (lastY_ - y) / span * (fine ? 0.2 : 1.0);
+        const bool onLine = active_ == kCeiling && onGraph_;
+        const float span = onLine ? waveHeight(at.graph, kTopDb) * 24.0f / (kTopDb - kBottomDb) : h * 0.5f;
+        const double step = (lastY_ - y) / span * (fine ? 0.2 : 1.0) * (onLine ? direction_ : 1.0f);
         lastY_ = y;
         effect_.performEdit(active_, effect_.value(active_) + step);
     }
@@ -161,41 +170,60 @@ private:
 
     void drawGraph(Canvas& c, const Layout& at, bool bypass) {
         const D2D1_RECT_F& r = at.graph;
-        c.gradient(r, Color{0x1c1f29}, Color{0x14161d}, 10.0f * at.unit);
-        for (int db = 0; db >= -30; db -= 6) {
-            const float y = levelY(r, static_cast<float>(db));
-            c.line(r.left + 8 * at.unit, y, r.right - 8 * at.unit, y, kGrid, 1.0f);
-            wchar_t label[8];
-            std::swprintf(label, 8, L"%d", db);
-            c.text(label, D2D1::RectF(r.left + 8 * at.unit, y - 14 * at.unit, r.left + 40 * at.unit, y), 10.0f * at.unit, kDim, Align::Left);
+        const float u = at.unit, middle = (r.top + r.bottom) / 2;
+        c.gradient(r, Color{0x0d0f19}, Color{0x0a0b12}, 14 * u);
+        c.stroke(r, Color{0x8b6cff, 0.22f}, 1.0f, 14 * u);
+        for (int i = 1; i < 12; ++i) {
+            const float x = r.left + (r.right - r.left) * static_cast<float>(i) / 12.0f;
+            c.line(x, r.top + 6 * u, x, r.bottom - 6 * u, kGrid, 1.0f);
         }
-
-        const unsigned count = effect_.history().count();
-        const unsigned shown = (std::min)(count, kShown);
-        std::vector<D2D1_POINT_2F> in, out, reduction;
-        const float step = (r.right - r.left) / static_cast<float>(kShown - 1);
-        for (unsigned i = 0; i < shown; ++i) {
-            const Frame f = effect_.history().at(count - shown + i);
-            const float x = r.right - step * static_cast<float>(shown - 1 - i);
-            in.push_back(D2D1::Point2F(x, levelY(r, toDb(f.in))));
-            out.push_back(D2D1::Point2F(x, levelY(r, toDb(f.out))));
-            // 下げ量は目盛りと同じ幅で上から垂らし、音の形を隠しすぎないようにする
-            const float down = (std::min)(kReductionRange, (std::max)(0.0f, -toDb(f.gain)));
-            reduction.push_back(D2D1::Point2F(x, r.top + down / (kTopDb - kBottomDb) * (r.bottom - r.top)));
-        }
-        c.area(in, r.bottom, Color{0x8a8fa3, 0.20f});
-        c.area(out, r.bottom, Color{kAccent.rgb, 0.28f});
-        c.curve(out, kAccent, 1.5f * at.unit);
-        c.area(reduction, r.top, Color{kReduce.rgb, 0.45f});
-        c.curve(reduction, kReduce, 1.5f * at.unit);
+        c.line(r.left + 8 * u, middle, r.right - 8 * u, middle, Color{0x46f0e0, 0.25f}, 1.0f);
 
         const double ceiling = ceilingDb(effect_.value(kCeiling));
-        const float y = levelY(r, static_cast<float>(ceiling));
+        const float limit = waveHeight(r, static_cast<float>(ceiling));
+        const unsigned count = effect_.history().count();
+        const unsigned end = count - count % kPerBar;  // 区切りを固定して、棒がちらつかないようにする
+        const float step = (r.right - r.left - 16 * u) / static_cast<float>(kBars);
+        const float width = step * 0.62f;
+        for (unsigned bar = 0; bar < kBars; ++bar) {
+            const unsigned back = (kBars - bar) * kPerBar;
+            if (back > end) continue;
+            float in = 0.0f, out = 0.0f, gain = 1.0f;
+            for (unsigned i = 0; i < kPerBar; ++i) {
+                const Frame f = effect_.history().at(end - back + i);
+                in = (std::max)(in, f.in);
+                out = (std::max)(out, f.out);
+                gain = (std::min)(gain, f.gain);
+            }
+            const float x = r.left + 8 * u + step * static_cast<float>(bar);
+            // 古いほど薄くして、流れていく感じを出す
+            const float fade = 0.3f + 0.7f * static_cast<float>(bar) / static_cast<float>(kBars - 1);
+            const auto capsule = [&](float top, float bottom) { return D2D1::RectF(x, top, x + width, bottom); };
+            const float inside = waveHeight(r, toDb(out)), outside = waveHeight(r, toDb(in));
+            if (outside > inside + 1.0f)  // 削られた分
+                c.fill(capsule(middle - outside, middle + outside), Color{kReduce.rgb, 0.38f * fade}, width / 2);
+            if (inside > 0.5f) {
+                const Color tip{kViolet.rgb, fade}, core{kAccent.rgb, fade};
+                c.fill(D2D1::RectF(x - width * 0.3f, middle - inside, x + width * 1.3f, middle + inside),
+                       Color{kAccent.rgb, 0.07f * fade}, width * 0.8f);  // にじむ光
+                c.gradient(capsule(middle - inside, middle), tip, core);
+                c.gradient(capsule(middle, middle + inside), core, tip);
+            }
+            const float down = (std::min)(kReductionRange, (std::max)(0.0f, -toDb(gain)));
+            if (down > 0.1f)
+                c.gradient(capsule(r.top, r.top + down / kReductionRange * (r.bottom - r.top) * 0.2f),
+                           Color{kReduce.rgb, fade}, Color{0xffb15c, fade}, width / 2);
+        }
+
         const Color line = bypass ? kDim : kText;
-        c.line(r.left, y, r.right, y, line, 1.5f * at.unit);
-        const D2D1_RECT_F tag = D2D1::RectF(r.right - 74 * at.unit, y - 9 * at.unit, r.right - 4 * at.unit, y + 9 * at.unit);
-        c.fill(tag, line, 9 * at.unit);
-        c.text(number(ceiling, 1, L"dB").c_str(), tag, 11.0f * at.unit, kBack, Align::Center, true);
+        for (float y : {middle - limit, middle + limit}) {
+            c.line(r.left, y, r.right, y, Color{line.rgb, 0.12f}, 7 * u);
+            c.line(r.left, y, r.right, y, Color{line.rgb, 0.85f}, 1.2f * u);
+        }
+        const float y = middle - limit;
+        const D2D1_RECT_F tag = D2D1::RectF(r.right - 76 * u, y - 10 * u, r.right - 6 * u, y + 10 * u);
+        c.fill(tag, line, 10 * u);
+        c.text(number(ceiling, 1, L"dB").c_str(), tag, 11.0f * u, kBack, Align::Center, true);
     }
 
     void drawMeters(Canvas& c, const Layout& at) {
@@ -213,18 +241,17 @@ private:
             held_ = down;
             heldAt_ = now;
         }
-        const float radius = 5.0f * at.unit;
-        c.fill(at.gr, kTrack, radius);
-        c.fill(at.out, kTrack, radius);
-        if (down > 0.05f) {
-            D2D1_RECT_F bar = at.gr;
-            bar.bottom = bar.top + (std::min)(1.0f, down / kReductionRange) * (at.gr.bottom - at.gr.top);
-            c.fill(bar, kReduce, radius);
-        }
-        if (toDb(out) > kBottomDb) {
-            D2D1_RECT_F bar = at.out;
-            bar.top = levelY(at.out, toDb(out));
-            c.fill(bar, kAccent, radius);
+        // 光る目盛りを積んだメーター。下げ量は上から、出力は下から点く
+        const float reduced = (std::min)(1.0f, down / kReductionRange);
+        const float level = (std::max)(0.0f, ((std::min)(kTopDb, toDb(out)) - kBottomDb) / (kTopDb - kBottomDb));
+        constexpr int kSegments = 28;
+        const float pitch = (at.gr.bottom - at.gr.top) / kSegments;
+        for (int i = 0; i < kSegments; ++i) {
+            const float t = (static_cast<float>(i) + 0.5f) / kSegments;  // 上から 0〜1
+            const float y = at.gr.top + pitch * static_cast<float>(i);
+            const auto cell = [&](const D2D1_RECT_F& r) { return D2D1::RectF(r.left + 4 * at.unit, y, r.right - 4 * at.unit, y + pitch * 0.66f); };
+            c.fill(cell(at.gr), t < reduced ? kReduce : kTrack, 2 * at.unit);
+            c.fill(cell(at.out), 1.0f - t < level ? (t < 0.25f ? kViolet : kAccent) : kTrack, 2 * at.unit);
         }
         const float text = 11.0f * at.unit, wide = 8.0f * at.unit, tall = 20.0f * at.unit;
         const auto above = [&](const D2D1_RECT_F& r) { return D2D1::RectF(r.left - wide, r.top - tall, r.right + wide, r.top - 2); };
@@ -245,9 +272,14 @@ private:
         // 自動の時の Release は使われないので、沈めて値を出さない
         const bool idle = id == kRelease && effect_.value(kAutoRelease) >= 0.5;
         const Color color = bypass || idle ? kDim : kAccent;
-        c.circle(x, y, r * 0.82f, active_ == id ? Color{0x2c303d} : Color{0x222531});
+        const float body = r * 0.84f;
+        c.gradient(D2D1::RectF(x - body, y - body, x + body, y + body), active_ == id ? Color{0x3b4160} : Color{0x2b3048},
+                   Color{0x11131e}, body);
         c.arc(x, y, r * 1.1f, 135.0f, 405.0f, kTrack, 4.0f * at.unit);
-        c.arc(x, y, r * 1.1f, 135.0f, 135.0f + 270.0f * v, color, 4.0f * at.unit);
+        const float to = 135.0f + 270.0f * v;
+        c.arc(x, y, r * 1.1f, 135.0f, to, Color{color.rgb, 0.12f}, 12.0f * at.unit);  // にじむ光
+        c.arc(x, y, r * 1.1f, 135.0f, to, Color{color.rgb, 0.25f}, 7.0f * at.unit);
+        c.arc(x, y, r * 1.1f, 135.0f, to, color, 3.0f * at.unit);
         const float a = (135.0f + 270.0f * v) * 3.14159265f / 180.0f;
         c.line(x + std::cos(a) * r * 0.35f, y + std::sin(a) * r * 0.35f, x + std::cos(a) * r * 0.7f, y + std::sin(a) * r * 0.7f,
                kText, 3.0f * at.unit);
@@ -261,7 +293,7 @@ private:
     Effect& effect_;
     int active_ = -1;
     bool onGraph_ = false;
-    float lastY_ = 0.0f, held_ = 0.0f;
+    float lastY_ = 0.0f, held_ = 0.0f, direction_ = 1.0f;
     ULONGLONG heldAt_ = 0;
 };
 
