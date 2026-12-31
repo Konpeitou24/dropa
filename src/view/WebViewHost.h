@@ -30,6 +30,7 @@ private:
     void fail(const wchar_t* message);
 
     IErrorLog& log_;
+    int reloads_ = 0;  // 画面の部品が落ちて読み直した回数
     HWND window_ = nullptr;
     CommandHandler onCommand_;
     Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_;

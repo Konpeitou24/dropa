@@ -91,6 +91,7 @@ void MainViewModel::publishState() {
                             {"tracks", tracks},
                             {"dirty", dirty_},
                             {"saveFailed", saveFailed_}};
+        if (const auto peek = store_.peek()) state["project"]["peek"] = *peek;
     }
     view_.send(state.dump());
 }

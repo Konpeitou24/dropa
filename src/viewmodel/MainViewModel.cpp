@@ -32,6 +32,7 @@ void MainViewModel::openProject(const fs::path& file) {
     publishState();
     loadAudio();
     if (!project_) publishError("open");
+    else if (store_.lostSound()) publishError("lost");
 }
 
 void MainViewModel::createFolder(const std::string& name) {
@@ -140,6 +141,7 @@ void MainViewModel::discardProject() {
     syncPlugins();
     remembered_.clear();
     audio_.setMonitoring(false);
+    audio_.unload();
     store_.close();
 }
 

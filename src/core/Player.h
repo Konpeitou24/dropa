@@ -48,6 +48,8 @@ public:
     const Metronome& metronome() const { return metronome_; }
 
     void start(double sampleRate, double from = 0.0);
+    // 曲を閉じた時に、トラックと音と先読みを手放す。音声のスレッドが render を呼んでいない時だけ呼ぶ
+    void unload();
     // 次の start の後、曲を進めずにクリックだけを beats 拍鳴らしてから始める
     void countIn(int beats) { countNext_ = beats; }
     double countRemaining() const { return countLeft_.load(); }  // 残りの拍。数えていなければ 0
@@ -80,6 +82,7 @@ public:
     // 差し込み音源のトラック。音源を貸していない間(停止中)でも、内蔵の音で先読みしないように教える
     void setExternalTracks(std::set<int> tracks) { externalTracks_ = std::move(tracks); }
     Levels takeLevels();                          // 画面側のスレッドから
+    std::string takeError() { return lookahead_.takeError(); }  // 先読みの失敗
     void audition(const PlayNote& note, double seconds);  // 試し聞き。曲の位置と関係なく、すぐに鳴らす
     void render(float* interleaved, int frames, int channels);
 
@@ -104,7 +107,7 @@ private:
         std::shared_ptr<CachedTrack> pendingCache, next, cache, old;
         int fade = kFade;
     };
-    static constexpr std::size_t kMeters = 64;
+    static constexpr std::size_t kMeters = 256;
 
     Lane& lane(int id);  // mutex_ を取ってから。無ければ作る
     void takePending();

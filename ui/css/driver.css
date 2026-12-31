@@ -36,7 +36,7 @@
 .driver-rates button { padding: 0.15rem 0.6rem; border-radius: 1rem; background: var(--bg); font-variant-numeric: tabular-nums; }
 .driver-rates [aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .driver-buffer { display: flex; align-items: flex-end; gap: 0.8rem; }
-#driver-latency { min-width: 6.5rem; font-size: 2rem; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#driver-latency { min-width: 6.5rem; font-size: var(--fs-xl); line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #driver-latency small { margin-left: 0.2rem; font-size: var(--fs-s); opacity: 0.6; }
 #driver-sizes { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 0.25rem; height: 5.2rem; }
 #driver-sizes button { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 0.2rem; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
@@ -44,6 +44,6 @@
 #driver-sizes button:hover i { background: color-mix(in srgb, var(--accent) 50%, transparent); }
 #driver-sizes [aria-pressed="true"] i { background: var(--accent); }
 #driver.waiting .driver-sides { opacity: 0.5; }
-@media (max-width: 40rem) { .driver-sides { grid-template-columns: minmax(0, 1fr); } #driver-latency { min-width: 5rem; font-size: 1.5rem; } }
+@media (max-width: 40rem) { .driver-sides { grid-template-columns: minmax(0, 1fr); } #driver-latency { min-width: 5rem; } }
 /* 環境のページが3つになったので、上の帯では開いているページだけ名前を出す(再生の操作に重ならないように) */
 body[data-area="env"] #nav-pages [aria-selected="false"] span { display: none; }

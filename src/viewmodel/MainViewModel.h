@@ -87,6 +87,7 @@ private:
     void setDrum(const nlohmann::json& request);
     void setBass808(const nlohmann::json& request);
     void setTranspose(const nlohmann::json& request);
+    void setPeek(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);
     void setPadMix(const nlohmann::json& request);

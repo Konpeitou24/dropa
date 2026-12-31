@@ -78,7 +78,12 @@ test("playback that leaves the focus scrolls the song under a ghosted view, and 
     await play(true, 5);
     assert.equal(await page.locator("#follow-notes").count(), 0);
     await play(true, 20);
-    await page.waitForTimeout(400);
+    // 曲は描画の回数だけ少しずつ流れるので、バーが入るまで待つ
+    await page.waitForFunction(() => {
+      const head = document.querySelector("#follow-notes .follow-head")?.getBoundingClientRect().x;
+      const box = $("follow-notes")?.getBoundingClientRect();
+      return box && head >= box.x && head < box.x + box.width;
+    }, null, { timeout: 8000 }).catch(() => {});  // 入らなければ、下の確認で値を出して落ちる
     assert.ok(await page.locator("#follow-notes .follow-head").isVisible());
     assert.ok(await page.locator("#follow-notes .follow-dim").count() > 0);
     const [head, box] = await page.evaluate(() => [$("follow-notes").querySelector(".follow-head").getBoundingClientRect().x,
@@ -87,7 +92,8 @@ test("playback that leaves the focus scrolls the song under a ghosted view, and 
     assert.equal(await page.evaluate(() => $("roll-scroll").scrollWidth - $("roll-scroll").clientWidth), 0);
     if (size.width === 1280) await page.screenshot({ path: "/tmp/follow.png" });
     await play(false, 20);
-    await page.waitForTimeout(400);
+    // 戻る動きは描画の回数に左右されるので、消えるまで待つ
+    await page.locator("#follow-ruler").waitFor({ state: "detached", timeout: 5000 });
     assert.equal(await page.locator("#follow-notes, #follow-ruler").count(), 0);
     assert.ok(!(await page.evaluate(() => $("roll").classList.contains("following"))));
     assert.deepEqual(page.errors, []);
@@ -172,5 +178,100 @@ test("the roll zooms out past the focus width, showing the bars around as ghosts
   assert.ok(grid < view / 4, `${grid} of ${view}`);
   assert.ok(ghosts > 0);
   assert.equal(overflow, 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("middle-dragging keeps the sides visible, and moving by hand while following stops following", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  const box = await page.locator("#roll-scroll").boundingBox();
+  const drag = async (dx, dy, during) => {
+    await page.mouse.move(box.x + box.width / 2, box.y + 100);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + 100 + dy, { steps: 4 });
+    await during?.();
+    await page.mouse.up({ button: "middle" });
+  };
+  await drag(-60, 0, async () => {
+    // 引いている間も、横の薄い所は切り落とされない
+    assert.match(await page.evaluate(() => getComputedStyle($("grid")).clipPath), /inset\(0px -\d/);
+  });
+  const follow = () => page.locator("#follow").getAttribute("aria-pressed");
+  const play = (beat) => page.evaluate((at) => renderTransport({ type: "transport", playing: true, metronome: false, beat: at }), beat);
+  await play(20);
+  await page.locator("#follow-notes").waitFor();
+  await drag(0, 40);
+  assert.equal(await follow(), "true");
+  await drag(-40, 0);
+  assert.equal(await follow(), "false");
+  assert.equal(await page.locator("#follow-notes").count(), 0);
+  await play(28);
+  assert.equal(await page.locator("#follow-notes").count(), 0);
+  assert.ok(await page.evaluate(() => focus.from > 8));
+  assert.deepEqual(page.errors, []);
+});
+
+test("a right-drag selection can start outside the focus and only picks notes inside it", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  const [side, grid] = await page.evaluate(() => [$("aside-before").getBoundingClientRect().toJSON(), $("grid").getBoundingClientRect().toJSON()]);
+  const view = await page.locator("#roll-scroll").boundingBox();
+  await page.mouse.move(side.x + 20, view.y + 10);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(grid.right - 10, view.y + view.height - 10, { steps: 5 });
+  await page.mouse.up({ button: "right" });
+  assert.ok(await page.evaluate(() => selection.size > 0 && [...selection].every((key) => notes.some((note) => keyOf(note) === key))));
+  assert.equal(await page.evaluate(() => focus.from), 8);
+  assert.deepEqual(page.errors, []);
+});
+
+test("middle-drag moves the piano roll at the chosen speed", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  const box = await page.locator("#roll-scroll").boundingBox();
+  const drag = async () => {
+    await page.evaluate(() => { $("roll-scroll").scrollTop = 200; });
+    await page.mouse.move(box.x + box.width / 2, box.y + 150);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 2, box.y + 50, { steps: 4 });
+    await page.mouse.up({ button: "middle" });
+    return page.evaluate(() => $("roll-scroll").scrollTop - 200);
+  };
+  assert.equal(await drag(), 50);
+  await page.evaluate(() => { const range = $("pan-speed"); range.value = 100; range.dispatchEvent(new Event("input")); });
+  assert.equal(await drag(), 100);
+  assert.deepEqual(page.errors, []);
+});
+
+test("how far to pull before moving to the next bars can be chosen", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { setFocus(project.tracks[1].id, 8, 12); openRoll(); });
+  await page.waitForTimeout(350);
+  const box = await page.locator("#roll-scroll").boundingBox();
+  const drag = async () => {
+    await page.mouse.move(box.x + box.width / 2, box.y + 100);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 2 - 120, box.y + 100, { steps: 6 });
+    await page.mouse.up({ button: "middle" });
+    await page.waitForTimeout(400);
+    return page.evaluate(() => focus.from);
+  };
+  assert.equal(await drag(), 8);
+  await page.evaluate(() => { $("pan-pull").value = 100; $("pan-pull").dispatchEvent(new Event("input")); });
+  assert.equal(await drag(), 12);
+  assert.deepEqual(page.errors, []);
+});
+
+test("the overlay choice is kept in the song", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { window.sent.length = 0; togglePeek(project.tracks[1].id); });
+  const id = await page.evaluate(() => project.tracks[1].id);
+  assert.ok((await page.evaluate(() => window.sent)).includes(JSON.stringify({ type: "setPeek", ids: [id] })));
+  assert.deepEqual(await page.evaluate(() => [...peeked()]), [id]);
+  await page.evaluate(() => { project.peek = []; });
+  assert.deepEqual(await page.evaluate(() => [...peeked()]), []);
   assert.deepEqual(page.errors, []);
 });

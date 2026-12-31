@@ -108,7 +108,7 @@ function openNoteMenu(x, y, beat) {
 function rightPress(event) {
   const grid = $("grid");
   const pressed = event.target.closest(".note:not(.carried)");
-  const beat = focus.from + pointOnGrid(event).beat;
+  const beat = focus.from + Math.max(0, Math.min(rollLength(), pointOnGrid(event).beat));
   const start = grid.getBoundingClientRect();
   const anchor = { x: event.clientX - start.x, y: event.clientY - start.y };  // スクロールしてもずれないように、盤の中の位置で覚える
   let box = null, moved = false, at = event;
@@ -161,4 +161,9 @@ function rightPress(event) {
   grid.addEventListener("pointermove", move);
   grid.addEventListener("pointerup", end);
   grid.addEventListener("pointercancel", end);
+}
+
+function clearSelection() {
+  selection.clear();
+  renderNotes();
 }

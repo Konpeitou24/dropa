@@ -6,14 +6,15 @@
 let previewOn = load("preview", true);
 
 // pitch は盤の上の高さ(= 実際に鳴る高さ)
-function preview(pitch) {
-  audition(pitch, rollTrack());
+function preview(pitch, velocity) {
+  audition(pitch, rollTrack(), velocity);
 }
 
-function audition(pitch, track) {
+// velocity(1〜127)を渡さない時は、ふつうの強さ
+function audition(pitch, track, velocity) {
   if (!previewOn) return;
   if (track?.bass808 && !track.drum) flashBass(track.id);
-  send({ type: "audition", id: track?.id ?? 0, pitch });
+  send({ type: "audition", id: track?.id ?? 0, pitch, velocity });
 }
 
 function showPreviewButton() {

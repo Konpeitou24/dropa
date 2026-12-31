@@ -5,6 +5,34 @@
 // フォーカスの中を再生している間は、普段の盤のまま(打ち込める)
 let following = null;  // { key, home, at, lead, width, seen, chunk, layer, ruler, returning }
 
+let followOn = load("follow", true);  // 追いかける / 画面はそのまま
+
+function setFollow(on) {
+  followOn = on;
+  store("follow", on);
+  $("follow").setAttribute("aria-pressed", String(on));
+}
+$("follow").addEventListener("click", () => {
+  setFollow(!followOn);
+  if (!followOn) returnFollow();
+});
+$("follow").setAttribute("aria-pressed", String(followOn));
+
+// 流している最中に手で横へ動かした: 追いかけるのをやめて、今見えている小節に残る
+function holdView() {
+  if (!following) return;
+  const at = barStart(following.at);
+  setFollow(false);
+  endFollow();
+  setFocus(focus.track, at, at + focus.to - focus.from);
+  openRoll();
+}
+// Shift+ホイールやタッチパッドの横の動きも、手で動かしたことにする。縦は関係ない
+$("roll").addEventListener("wheel", (event) => {
+  if (event.ctrlKey || !following) return;
+  if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) holdView();
+}, { passive: true, capture: true });
+
 const followKey = () => `${focus.track}:${focus.from}:${focus.to}`;
 
 // 盤の寸法。width = 1拍の幅、seen = 見えている幅、home = 左端の拍
@@ -57,6 +85,7 @@ function followPlayback(beat) {
     returnFollow();
     return null;
   }
+  if (!followOn) return null;
   if (beat === undefined || holding) return null;
   if (!following) startFollow(beat);
   if (!following) return null;

@@ -102,10 +102,20 @@ function movePlayhead() {
   frame = transport.playing ? requestAnimationFrame(movePlayhead) : 0;
 }
 
+// 線と札は、操作盤の位置と幅に合わせて下に付ける。数字は画面の中央のまま
+function placeCount(box) {
+  const style = document.documentElement.dataset.count, at = $("island").getBoundingClientRect();
+  const attached = style === "lines" || style === "tab";
+  box.style.left = attached ? `${at.x + at.width / 2}px` : "";
+  box.style.top = attached ? `${at.bottom + (style === "lines" ? 1 : -1)}px` : "";
+  box.style.width = style === "lines" ? `${at.width}px` : "";
+}
+
 // 録音の前の数え: 今の数字を赤く、済んだ数字は明るく
 function showCount(left) {
   const box = $("count-in"), numbers = [...box.querySelectorAll("b")], now = numbers.length - left;
   box.hidden = !left;
+  if (left) placeCount(box);
   numbers.forEach((b, i) => {
     b.classList.toggle("on", left > 0 && i === now);
     b.classList.toggle("done", left > 0 && i < now);

@@ -92,6 +92,11 @@ private:
     std::array<Edit, kEdits> edits_{};
     std::atomic<std::size_t> written_{0}, read_{0};
 
+    // 支度や保存と重なって渡せなかった「離す」とペダル。次の回で渡す(音が鳴りっぱなしにならないように)。音声側だけが使う
+    static constexpr std::size_t kHeldBack = 256;
+    std::array<NoteEvent, kHeldBack> later_{};
+    std::size_t laterCount_ = 0;
+
     Events events_;
     ParameterChanges changes_;
     Steinberg::Vst::ProcessContext context_{};

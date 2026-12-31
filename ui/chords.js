@@ -1,7 +1,12 @@
 "use strict";
 
 // 和音名の予想。表示中のトラックと、薄く重ねたトラックの音から判断する
-const kNoteNames = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+// 音名はキーに合わせて書く。♭系のキーは♭、♯系は♯。C のキーは、よく使われる方を混ぜる
+const kSharpNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const kFlatNames = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+const kPlainNames = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+// key は主音(0 = C 〜 11 = B)
+const noteNames = (key) => (key === 0 ? kPlainNames : [1, 3, 5, 8, 10].includes(key) ? kFlatNames : kSharpNames);
 // [名前, 根音からの半音, 括弧で足せるテンション]。上にあるほど、同じ点数の時に優先する
 const kChords = [["", [0, 4, 7]], ["m", [0, 3, 7]], ["7", [0, 4, 7, 10], [1, 2, 3, 6, 8, 9]], ["M7", [0, 4, 7, 11], [2, 6, 9]],
   ["m7", [0, 3, 7, 10], [2, 5, 9]], ["sus4", [0, 5, 7]], ["dim", [0, 3, 6]], ["m7-5", [0, 3, 6, 10], [2, 5, 8]],
@@ -10,11 +15,11 @@ const kChords = [["", [0, 4, 7]], ["m", [0, 3, 7]], ["7", [0, 4, 7, 10], [1, 2, 
   ["augM7", [0, 4, 8, 11], [2, 6]], ["9", [0, 2, 4, 7, 10], [6, 8, 9]], ["M9", [0, 2, 4, 7, 11], [6, 9]],
   ["m9", [0, 2, 3, 7, 10], [5, 9]], ["69", [0, 2, 4, 7, 9], [6]], ["dim7", [0, 3, 6, 9]], ["mM7", [0, 3, 7, 11], [2]],
   ["5", [0, 7]]];
-const kTensionNames = { 1: "b9", 2: "9", 3: "#9", 5: "11", 6: "#11", 8: "b13", 9: "13" };
+const kTensionNames = { 1: "♭9", 2: "9", 3: "♯9", 5: "11", 6: "♯11", 8: "♭13", 9: "13" };
 const kSevenths = { 9: "7", M9: "M7", m9: "m7" };
 
 // 一番もっともらしい読み。spare は、和音にもテンションにも入らない音(経過音)を許す数
-function readChord(classes, bass, spare) {
+function readChord(classes, bass, spare, names) {
   let best = null;
   for (const root of classes) {
     kChords.forEach(([suffix, tones, allowed = []], order) => {
@@ -30,37 +35,38 @@ function readChord(classes, bass, spare) {
       let name = suffix;
       if (tensions.length && kSevenths[suffix]) { name = kSevenths[suffix]; tensions = [2, ...tensions]; }
       if (tensions.length) name += `(${tensions.map((i) => kTensionNames[i]).join(",")})`;
-      best = { points, root, suffix, complete: !missing.length, name: kNoteNames[root] + name, inversion: tones.includes((bass - root + 12) % 12) };
+      best = { points, root, suffix, complete: !missing.length, name: names[root] + name, inversion: tones.includes((bass - root + 12) % 12) };
     });
   }
   return best;
 }
 
 // 高さの並びから和音名。分からなければ ""
-function chordName(pitches, low = null) {
+function chordName(pitches, low = null, key = 0) {
+  const names = noteNames(key);
   const classes = new Set(pitches.map((p) => p % 12));
   if (classes.size < 2) return "";
   const bass = (low ?? Math.min(...pitches)) % 12;
-  const over = (chord) => `${chord.name}/${kNoteNames[bass]}`;
+  const over = (chord) => `${chord.name}/${names[bass]}`;
   const slash = (chord) => (chord.root === bass ? chord.name : over(chord));
   // ベースを除いた上の音だけでの読み
   const rest = new Set([...classes].filter((c) => c !== bass));
-  const upper = rest.size >= 3 ? readChord(rest, bass, 0) : null;
+  const upper = rest.size >= 3 ? readChord(rest, bass, 0, names) : null;
   // 分数aug。ベースの全音上か半音上を根音にして呼ぶ。全音上がブラックアダーコード(イキスギコード)
   if (upper?.suffix === "aug") {
     const above = (upper.root - bass + 12) % 4;  // augは長3度ずつなので、どの構成音も根音になれる
-    if (above === 1 || above === 2) return `${kNoteNames[(bass + above) % 12]}aug/${kNoteNames[bass]}`;
+    if (above === 1 || above === 2) return `${names[(bass + above) % 12]}aug/${names[bass]}`;
   }
   // 定番の分数コード(F/G、FM7/G、Dm7/G)は、テンションより先にこう読む
   if (upper?.complete) {
     const above = (upper.root - bass + 12) % 12;
     if ((above === 10 && ["", "M7"].includes(upper.suffix)) || (above === 7 && upper.suffix === "m7")) return over(upper);
   }
-  const whole = readChord(classes, bass, 0);
+  const whole = readChord(classes, bass, 0, names);
   // ベースがテンションでしかない読みより、上の和音+ベースを選ぶ
   if (whole && (whole.root === bass || whole.inversion)) return slash(whole);
   if (upper) return over(upper);
-  const loose = whole || readChord(classes, bass, 1);
+  const loose = whole || readChord(classes, bass, 1, names);
   return loose ? slash(loose) : "";
 }
 
@@ -90,7 +96,7 @@ function bassLine(lists) {
 }
 
 // 範囲を拍ごとに区切って和音名を付ける。同じ名前が続く所はまとめる
-function estimateChords(sources, from, to) {
+function estimateChords(sources, from, to, keyAt = () => 0) {
   const lists = sources.map((list) => {
     const out = excludedNotes(list);
     return list.filter((_, i) => !out.has(i));
@@ -129,7 +135,7 @@ function estimateChords(sources, from, to) {
     let pitches = chordAt(beat);
     const bass = low && pitches.length ? bassAt(beat) : null;
     if (bass !== null) pitches = [...pitches, bass];
-    const name = chordName(pitches, bass) || (classesOf(pitches).size >= 3 ? "？" : "");
+    const name = chordName(pitches, bass, keyAt(beat)) || (classesOf(pitches).size >= 3 ? "？" : "");
     const last = spans[spans.length - 1];
     if (last && last.name === name) last.to = beat + 1;
     else spans.push({ name, from: beat, to: beat + 1 });
@@ -142,7 +148,7 @@ function renderChords() {
   const current = notes.map(([p, s, l, c]) => [p, focus.from + s, l, c])
     .concat(rollNotes(rollTrack()).filter((n) => n[1] < focus.from));
   const sources = [current, ...peekTracks().map(rollNotes)];
-  $("chords").replaceChildren(...estimateChords(sources, focus.from, focus.to).map((span) => {
+  $("chords").replaceChildren(...estimateChords(sources, focus.from, focus.to, (beat) => mod12(shiftAt(beat))).map((span) => {
     const node = element("span", "chord", span.name);
     node.style.left = `${((span.from - focus.from) / rollLength()) * 100}%`;
     node.style.width = `${((span.to - span.from) / rollLength()) * 100}%`;

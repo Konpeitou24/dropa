@@ -8,6 +8,7 @@ const kLowPitch = 0, kHighPitch = 127, kStep = 0.25;
 const kFine = 1 / 32;  // 区切りに合わせない時の、いちばん短い長さ(拍)  // MIDI の全音域(C-1〜G9)
 let notes = [];     // 表示中の範囲で始まるノート [pitch, start(範囲の先頭から), length]
 let selection = new Set();  // 選んだノート(edit.js の keyOf)
+let drawnKey = "";  // 今描いたばかりの音。これだけが選ばれている時は、続けて描ける
 let shown = "";     // 今表示している範囲(変わった時だけ選択を外す)
 let drawnShifts = "";
 let holding = false;  // ノートを引いている間。ノートの一覧は差し替えない
@@ -235,7 +236,7 @@ function renderNotes() {
       placeNote(node, value);
     }
     node.value = [...value];
-    node.dataset.name = drumRoll ? "" : `${kNoteNames[value[0] % 12]}${Math.floor(value[0] / 12) - 1}`;
+    node.dataset.name = drumRoll ? "" : `${noteNames(mod12(shiftAt(focus.from + value[1])))[value[0] % 12]}${Math.floor(value[0] / 12) - 1}`;
     node.classList.toggle("hit", drumRoll);
     node.classList.toggle("cymbal", drumRoll && !!drumPad(value[0])?.cymbal);
     node.classList.toggle("stopped", drumRoll && value[3] === 1);
@@ -267,6 +268,8 @@ function onGridPointer(event) {
   const adding = event.ctrlKey || event.shiftKey;  // 押している間は、選んだ音を外さない
   if (!node && adding) return;
   const created = !node;
+  // 選んである時に何も無い所を押して離したら、選ぶのをやめるだけ(引いた時は描く)
+  const clearing = created && selection.size > 0 && !(selection.size === 1 && selection.has(drawnKey));
   let index, toggled = null;  // toggled: Ctrl で押した時の、押す前の選択
   if (created) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
@@ -300,7 +303,7 @@ function onGridPointer(event) {
   const bound = (pick, low, high) => (delta) => within(delta, low - Math.min(...origin.map(pick)), high - Math.max(...origin.map(pick)));
   const rows = bound((n) => rowOf(n[0]), 0, rowCount() - 1), beatsWithin = bound((n) => n[1], 0, length - kStep);
   let changed = created;
-  preview(pitch);
+  preview(pitch, notes[index][4]);
   let heard = pitch;
   const cutting = drumRoll && resizing;  // シンバルを止める位置を決めている
   let sideways = false;  // 横に動かすまでは、長さを変えない
@@ -357,7 +360,7 @@ function onGridPointer(event) {
       placeNote(ghosts[k], notes[i]);
     });
     selection = new Set(group.map((i) => keyOf(notes[i])));
-    if (notes[index][0] !== heard) preview(heard = notes[index][0]);  // 高さが変わるたびに鳴らす
+    if (notes[index][0] !== heard) preview(heard = notes[index][0], notes[index][4]);  // 高さが変わるたびに鳴らす
     changed = true;
   }, (moved) => {
     holding = false;
@@ -367,6 +370,13 @@ function onGridPointer(event) {
       placeNote(nodes[k], notes[i]);
       nodes[k].value = [...notes[i]];
     });
+    if (!moved && clearing) {
+      notes.splice(index, 1);
+      selection.clear();
+      renderRoll();
+      return;
+    }
+    if (created) drawnKey = keyOf(notes[index]);
     if (!moved && toggled) {
       const key = keyOf(notes[index]);
       if (!toggled.delete(key)) toggled.add(key);

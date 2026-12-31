@@ -168,6 +168,7 @@ void MainViewModel::publishTransport() {
 void MainViewModel::audition(const nlohmann::json& r) {
     const int id = r.value("id", 0);
     PlayNote note{0.0, 0.0, std::clamp(r.at("pitch").get<int>(), 0, 127), id};
+    note.velocity = std::clamp(r.value("velocity", 100), 1, 127) / 127.0f;
     double seconds = 0.25;
     Mix mix;
     mix.master = static_cast<float>(project_->master);

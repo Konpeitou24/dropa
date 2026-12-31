@@ -16,6 +16,24 @@ void raise(std::atomic<float>& peak, float value) {
 
 }  // namespace
 
+void Player::unload() {
+    lookahead_.clear();
+    std::lock_guard<std::mutex> lock(mutex_);
+    tracks_.clear();
+    pendingTracks_.clear();
+    tracksChanged_ = false;
+    pendingAuditions_.clear();
+    auditions_.clear();
+    registry_.clear();
+    retained_.clear();
+    kept_.clear();
+    sent_.clear();
+    readers_.clear();
+    lacking_ = nullptr;
+    pending_ = false;
+    loading_ = -1;
+}
+
 void Player::start(double sampleRate, double from) {
     sampleRate_ = sampleRate;
     metronome_.start(sampleRate, from);

@@ -21,8 +21,8 @@ constexpr const char* kList = "https://api.github.com/repos/Konpeitou24/dropa/re
 constexpr std::size_t kMaxAnswer = 4 * 1024 * 1024;
 
 fs::path exePath() {
-    wchar_t path[MAX_PATH]{};
-    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring path(32768, L'\0');  // 深い場所でも切れない長さ
+    path.resize(GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())));
     return path;
 }
 
@@ -202,14 +202,16 @@ bool Updater::apply() {
 void finishUpdate(const wchar_t* commandLine) {
     const std::wstring line = commandLine ? commandLine : L"";
     const std::size_t at = line.find(L"--after ");
-    if (at != std::wstring::npos) {
+    if (at == std::wstring::npos) return;  // 更新の直後だけ片付ける
+    {
         const DWORD id = static_cast<DWORD>(_wtol(line.c_str() + at + 8));
         if (const HANDLE previous = OpenProcess(SYNCHRONIZE, FALSE, id)) {
             WaitForSingleObject(previous, 30000);
             CloseHandle(previous);
         }
     }
-    install::removeOld(exePath().parent_path());
+    const std::filesystem::path exe = exePath();
+    install::removeOld(exe.parent_path(), toUtf8(exe.filename()));
 }
 
 }  // namespace dropa::platform

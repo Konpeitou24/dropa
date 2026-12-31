@@ -119,7 +119,7 @@ function syncInspector() {
 document.addEventListener("pointerdown", (event) => {
   if (!inspector || !(event.target instanceof Element) || inspector.contains(event.target) || event.target.closest(".more")) return;
   const item = event.target.closest(".track");
-  if (item) openInspector(Number(item.dataset.id));
+  if (item && Number(item.dataset.id) !== inspected) openInspector(Number(item.dataset.id));
   else closeInspector();
 }, true);
 document.addEventListener("keydown", (event) => {

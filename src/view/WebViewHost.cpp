@@ -101,10 +101,17 @@ void WebViewHost::onControllerCreated(ICoreWebView2Controller* controller) {
     // 画面の部品が落ちた時も記録する
     webview_->add_ProcessFailed(
         Callback<ICoreWebView2ProcessFailedEventHandler>(
-            [this](ICoreWebView2*, ICoreWebView2ProcessFailedEventArgs* args) -> HRESULT {
+            [this](ICoreWebView2* sender, ICoreWebView2ProcessFailedEventArgs* args) -> HRESULT {
                 COREWEBVIEW2_PROCESS_FAILED_KIND kind{};
                 args->get_ProcessFailedKind(&kind);
                 log_.write("webview", "process failed, kind " + std::to_string(static_cast<int>(kind)));
+                // 曲は C++ 側にあるので、画面を読み直せば続けられる。何度も落ちる時や本体ごと落ちた時は知らせる
+                if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED && ++reloads_ <= 3) {
+                    sender->Reload();
+                } else if (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED ||
+                           kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED) {
+                    fail(L"画面の部品が止まりました。Dropa を開き直してください");
+                }
                 return S_OK;
             })
             .Get(),

@@ -101,6 +101,11 @@ public:
                          const Readers& readers = {});
     void resume(double fromBeat);  // 作りかけを、fromBeat の小節から続ける
     void cancel();                 // 作るのをやめる(出来た小節は残る)
+    void clear() {                 // 曲を閉じる: やめて、作った分も手放す
+        cancel();
+        latest_.clear();
+    }
+    std::string takeError();       // 作るのに失敗した理由。無ければ空
     void wait();                   // 作り終えるまで待つ(テスト用)
     const Tracks& latest() const { return latest_; }
 
@@ -109,6 +114,9 @@ private:
     Tracks latest_;
     std::thread worker_;
     std::atomic<bool> quit_{false};
+    void fail(const char* what);
+    std::mutex errorMutex_;
+    std::string error_;
     std::mutex sleepMutex_;
     std::condition_variable sleep_;  // 書き出し前の待ちを、すぐ打ち切れるように
     DiskCache* store_ = nullptr;

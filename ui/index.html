@@ -41,6 +41,7 @@
     <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9.500"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/></symbol>
     <symbol id="i-metronome" viewBox="0 0 24 24"><path d="M9 3h6l3 18H6zM12 16L18.500 6M7.500 16h9"/></symbol>
+    <symbol id="i-follow" viewBox="0 0 24 24"><path d="M7 4v16M4.500 4h5M12 12h9M17.500 8l3.500 4l-3.500 4"/></symbol>
     <symbol id="i-speaker" viewBox="0 0 16 16"><path d="M2 6h2.5L8 3v10L4.5 10H2z" stroke-width="1.4"/><path d="M10.5 5.5q2 2.5 0 5M12.5 4q3 4 0 8" stroke-width="1.4"/></symbol>
     <symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M5.5 5.5h8v8h-8zM3 10.5h-.5v-8h8V3" stroke-width="1.4"/></symbol>
     <symbol id="i-cut" viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="4" cy="12" r="2" stroke-width="1.4"/><circle cx="12" cy="12" r="2" stroke-width="1.4"/><path d="M5.3 10.5L12 2M10.7 10.5L4 2" stroke-width="1.4"/></symbol>
@@ -134,6 +135,7 @@
       <button id="play" class="icon"><svg class="icon-play"><use href="#i-play"/></svg><svg class="icon-stop"><use href="#i-stop"/></svg></button>
       <button id="record" class="icon" data-i18n-label="transport.record" aria-pressed="false"><svg><use href="#i-record"/></svg></button>
       <button id="metronome" class="icon" data-i18n-title="transport.metronome" aria-pressed="true"><svg><use href="#i-metronome"/></svg></button>
+      <button id="follow" class="icon" data-i18n-title="transport.follow" aria-pressed="true"><svg><use href="#i-follow"/></svg></button>
       <span class="cell"><span id="position">1.1</span><small data-i18n="label.position"></small></span>
       <label class="bpm cell"><span data-i18n="label.bpm"></span><input id="bpm" type="number" min="20" max="999" step="1"><small data-i18n="label.bpm"></small></label>
       </div>
@@ -233,6 +235,12 @@
         <button class="row" data-size-name="medium"><span data-i18n="size.medium"></span></button>
         <button class="row" data-size-name="large"><span data-i18n="size.large"></span></button>
     </div>
+    <div role="group" data-section="look" data-i18n-label="count.group">
+      <h3 data-i18n="count.group"></h3>
+        <button class="row" data-count-name="box"><svg viewBox="0 0 36 16" aria-hidden="true"><rect x=".5" y="1.5" width="35" height="13" rx="2" fill="none" stroke="currentColor" stroke-opacity=".4"/><circle cx="6" cy="8" r="2.2" fill="#ff5a67"/><path d="M13 6v4M19 6v4M31 6v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M25 5v4" stroke="#ff5a67" stroke-width="1.6" stroke-linecap="round"/><path d="M22.5 12.5h5" stroke="#ff5a67" stroke-width="1.4" stroke-linecap="round"/></svg><span data-i18n="count.box"></span></button>
+        <button class="row" data-count-name="lines"><svg viewBox="0 0 36 16" aria-hidden="true"><g fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M2 8h6M11 8h6" stroke="#ff5a67"/><path d="M20 8h6M29 8h5" stroke="currentColor" stroke-opacity=".35"/></g></svg><span data-i18n="count.lines"></span></button>
+        <button class="row" data-count-name="tab"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="M2.5 1.5v10q0 3 3 3h25q3 0 3-3v-10" fill="none" stroke="currentColor" stroke-opacity=".4"/><path d="M8 4v4M22 4v4M28 4v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M15 4v4M13 11.5h4" stroke="#ff5a67" stroke-width="1.6" stroke-linecap="round"/><path d="M6.5 11.5h3.5M20 11.5h4M26.5 11.5h3" stroke="currentColor" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="count.tab"></span></button>
+    </div>
     <div id="meter-colors" role="group" data-section="look" data-i18n-label="meter.group">
       <h3 data-i18n="meter.group"></h3>
         <div id="meter-preview">
@@ -267,9 +275,9 @@
     </div>
     <div role="group" data-section="roll" data-i18n-label="keystyle.group">
       <h3 data-i18n="keystyle.group"></h3>
-        <button class="row" data-key-style="major">C</button>
-        <button class="row" data-key-style="both">C|Am</button>
-        <button class="row" data-key-style="minor">Am</button>
+        <button class="row" data-key-style="major"><span data-i18n="keystyle.major"></span><small>C</small></button>
+        <button class="row" data-key-style="both"><span data-i18n="keystyle.both"></span><small>C|Am</small></button>
+        <button class="row" data-key-style="minor"><span data-i18n="keystyle.minor"></span><small>Am</small></button>
     </div>
     <div role="group" data-section="roll" data-i18n-label="tonic.group">
       <h3 data-i18n="tonic.group"></h3>
@@ -277,6 +285,11 @@
         <label class="tonic-row"><span data-i18n="tonic.hue"></span><input type="range" id="tonic-hue" min="0" max="359"></label>
         <label class="tonic-row"><span data-i18n="tonic.sat"></span><input type="range" id="tonic-sat" min="0" max="100"></label>
         <button type="button" class="row" id="tonic-reset" data-i18n="tonic.reset"></button>
+    </div>
+    <div role="group" data-section="roll" data-i18n-label="pan.group">
+      <h3 data-i18n="pan.group"></h3>
+        <label class="tonic-row"><span data-i18n="pan.speed"></span><input type="range" id="pan-speed" min="20" max="100" step="5" data-i18n-label="pan.speed"></label>
+        <label class="tonic-row"><span data-i18n="pan.pull"></span><input type="range" id="pan-pull" min="20" max="100" step="5" data-i18n-label="pan.pull"></label>
     </div>
     <div role="group" data-section="cache" data-i18n-label="cache.keep">
       <h3 data-i18n="cache.keep"></h3>
@@ -535,5 +548,6 @@
   <script src="inspector.js"></script>
   <script src="tune.js"></script>
   <script src="boot.js"></script>
+  <div id="opening" role="progressbar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 9 9"/></svg></div>
 </body>
 </html>

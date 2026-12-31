@@ -1,5 +1,7 @@
 #include "Lookahead.h"
 
+#include <functional>
+#include <utility>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -209,13 +211,16 @@ using Work = std::vector<std::shared_ptr<CachedTrack>>;
 // トラックを手分けして処理する。1つのトラックを同時に2つのスレッドが触ることはない。
 // 画面と音声のために、CPU を2つ分は空けておく
 template <class Job>
-void inParallel(const Work& work, const Job& job) {
+void inParallel(const Work& work, const Job& job, const std::function<void(const char*)>& failed) {
     std::atomic<std::size_t> next{0};
     const auto run = [&] {
         for (std::size_t i = next++; i < work.size(); i = next++) {
             try {
                 job(*work[i]);
+            } catch (const std::exception& e) {
+                failed(e.what());
             } catch (...) {
+                failed("unknown exception");
                 // メモリ不足など。出来なかった小節は残り、再生側が待ちきれずに止まって知らせる
             }
         }
@@ -229,6 +234,16 @@ void inParallel(const Work& work, const Job& job) {
 }
 
 }  // namespace
+
+void Lookahead::fail(const char* what) {
+    std::lock_guard<std::mutex> lock(errorMutex_);
+    error_ = what;
+}
+
+std::string Lookahead::takeError() {
+    std::lock_guard<std::mutex> lock(errorMutex_);
+    return std::exchange(error_, {});
+}
 
 const Lookahead::Tracks& Lookahead::update(std::map<int, std::vector<PlayNote>> notes, double bpm, double rate,
                                            double fromBeat, const Readers& readers) {
@@ -270,12 +285,13 @@ void Lookahead::start(double fromBeat) {
     quit_ = false;
     worker_ = std::thread([this, work = std::move(work), fromBeat] {
         if (store_) {  // 前に作って残した分があれば、読み込む
+            const auto failed = [this](const char* what) { fail(what); };
             inParallel(work, [this](CachedTrack& cache) {
                 if (cache.saved()) return;
                 if (cache.key().empty()) cache.setKey(store_->key(cache));
                 const bool had = cache.complete();
                 if (!had) store_->load(cache.key(), cache, quit_);
-            });
+            }, failed);
         }
         // 先に、どのトラックも再生位置の近くをそろえてから、残りを作る
         for (const int limit : {kFirstBars, INT_MAX}) {
@@ -283,7 +299,7 @@ void Lookahead::start(double fromBeat) {
                 if (cache.complete()) return;
                 const int from = (std::max)(0, cache.barOf(cache.frameAt(fromBeat))) % cache.bars();
                 build(cache, from, limit, quit_);
-            });
+            }, [this](const char* what) { fail(what); });
         }
         if (!store_) return;
         std::unique_lock<std::mutex> lock(sleepMutex_);  // 手が空いてから書き出す

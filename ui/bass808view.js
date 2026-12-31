@@ -159,6 +159,21 @@ function createBassView(host) {
     bassPanel.print.width = 1440;
     bassPanel.print.height = 600;
     bassPanel.renderer = createBassRenderer(canvas, bassPanel.print);
+    // GPU の立て直しやスリープで描画の土台が消えた時は、線の表示にして、戻ったら描き直す
+    canvas.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      cancelAnimationFrame(bassPanel.frame);
+      Object.assign(bassPanel, { renderer: null, frame: 0, regions: [] });
+      node.classList.add("flat");
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      bassPanel.renderer = createBassRenderer(canvas, bassPanel.print);
+      node.classList.toggle("flat", !bassPanel.renderer);
+      if (!bassPanel.renderer) return;
+      printBassFace();
+      bassPanel.renderer.upload();
+      drawBass();
+    });
     node.classList.toggle("flat", !bassPanel.renderer);  // WebGL が無い時は、当たり判定を線で見せる
 
     const picture = svg("svg", { viewBox: "-360 -150 720 300", role: "group", "aria-label": "DR-808 BASS" });

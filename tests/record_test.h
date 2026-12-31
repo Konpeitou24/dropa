@@ -1,6 +1,7 @@
 #pragma once
 // 録音: 位置そろえ、重なりの削り方、途中からの再生、保存、命令
 #include "../src/core/Player.h"
+#include "../src/core/ProjectArchive.h"
 #include "../src/core/ProjectStore.h"
 #include "../src/core/Recorder.h"
 #include "../src/core/SampleFormat.h"
@@ -207,6 +208,52 @@ void testRecording(const Check& check) {
     const auto opened = store.open(folder / "take.dropa");
     check(opened && opened->tracks()[0].audio && opened->tracks()[0].clips.size() == 4 &&
               opened->tracks()[0].clips[3].sample->data.size() == 720000, "takes come back");
+    store.close();
+
+    // 後ろに重ねるトラックは曲の中に残り、名前を変えても付いてくる
+    {
+        ProjectStore view(folder / "view");
+        const auto first = view.open(folder / "take.dropa");
+        check(first && !view.peek(), "no overlay is chosen yet");
+        view.setPeek({id});
+        check(view.save(*first), "overlay choice is saved");
+        view.close();
+        std::filesystem::copy_file(folder / "take.dropa", folder / "renamed.dropa");
+        check(view.open(folder / "renamed.dropa") && view.peek() == std::vector<int>{id}, "the overlay follows the file");
+        view.close();
+    }
+
+    // 曲を閉じたら、プレイヤーは音を手放す
+    {
+        const auto kept = sound("kept", 1, 0.5f);
+        dropa::Player player;
+        player.setNotes({PlayNote{0.0, 1.0, 60, 1, kept}});
+        player.audition(PlayNote{0.0, 1.0, 60, 1, kept}, 0.1);
+        player.start(8000);
+        check(kept.use_count() > 1, "the player holds the sound while the song is open");
+        player.unload();
+        check(kept.use_count() == 1, "and lets it go when the song closes");
+        float out[64]{};
+        player.start(8000);
+        player.render(out, 32, 2);
+    }
+
+    // 読めない音があっても、保存で曲から消さない
+    const auto broken = folder / "unpacked";
+    check(archive::unpack(folder / "take.dropa", broken), "unpack takes");
+    int kept = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(broken / "samples")) {
+        if (!kept++) std::filesystem::resize_file(entry.path(), 0);
+    }
+    check(archive::pack(broken, folder / "take.dropa"), "pack a broken take");
+    const auto damaged = store.open(folder / "take.dropa");
+    check(damaged && store.lostSound() && damaged->tracks()[0].clips.size() < 4 && store.save(*damaged), "open with a lost take");
+    store.close();
+    std::filesystem::remove_all(broken);
+    check(archive::unpack(folder / "take.dropa", broken), "unpack again");
+    int after = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(broken / "samples")) after += entry.is_regular_file();
+    check(after == kept && store.open(folder / "take.dropa").has_value() && store.lostSound(), "the lost take stays in the file");
     store.close();
     std::filesystem::remove_all(folder);
 

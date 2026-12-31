@@ -1,6 +1,12 @@
 # Dropa
 
-**Drop A Wave** — a compact DAW for Windows, built with C++ and WebView2. Work in progress.
+**Drop A Wave** — a free, open-source DAW (digital audio workstation) for Windows, built with C++ and WebView2. Work in progress.
+
+Dropa は、Windows 向けの無料でオープンソースの DAW(作曲ソフト)です。開発中です。
+
+**[Download / ダウンロード](https://github.com/Konpeitou24/dropa/releases)**
+
+![Dropa: timeline and piano roll](https://raw.githubusercontent.com/Konpeitou24/dropa/issue-assets/readme-screenshot.png)
 
 日本語の設計メモは [設計メモ.md](設計メモ.md) にあります。
 
@@ -18,7 +24,6 @@ build.bat
 ```
 
 The first run downloads the libraries into `third_party/`, runs the C++ tests, builds `bin\Dropa.exe` and starts it.
-`watch.bat` rebuilds whenever a file named `build.request` appears.
 
 ## Tests
 | What | How |
@@ -36,7 +41,9 @@ The last two need Node.js 22 or later. The UI tests replace the C++ side with a 
 | `src/viewmodel` | Handles commands from the UI (`Commands.cpp` lists them all) |
 | `src/audio` | Interface to the audio output |
 | `src/view` | Window and WebView2 |
-| `src/platform` | Windows-specific code (WASAPI, folders, logging) |
+| `src/platform` | Windows integrations (WASAPI and ASIO audio, folders, logging, plugin hosting and updates) |
+| `src/plugin` | VST3 instrument implementation |
+| `packaging` | MSIX manifest, assets and packaging script |
 | `ui` | The interface (plain HTML, CSS and JavaScript, no framework) |
 | `tests` | Tests for core, viewmodel and chord estimation |
 

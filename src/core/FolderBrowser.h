@@ -18,6 +18,9 @@ struct FolderListing {
 
 FolderListing listFolder(const std::filesystem::path& folder);
 
+// 曲のファイルか、名前だけで見る。拡張子の大文字小文字は問わない
+bool hasProjectExtension(const std::filesystem::path& file);
+
 // ファイル名に使えない名前を弾く(Windows の規則)
 bool isValidFileName(const std::string& name);
 

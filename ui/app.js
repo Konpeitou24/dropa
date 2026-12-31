@@ -61,6 +61,10 @@ $("bpm").addEventListener("change", () => {
   if (bpm) send({ type: "setBpm", bpm });
 });
 $("name").addEventListener("input", checkName);
+$("folder-name").addEventListener("input", () => {
+  const name = $("folder-name").value;
+  $("folder-name").classList.toggle("bad", !!name && badFileName(name));
+});
 $("create-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!$("create").disabled) {
@@ -69,10 +73,11 @@ $("create-form").addEventListener("submit", (event) => {
 });
 $("folder-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  if ($("folder-name").value) send({ type: "newFolder", name: $("folder-name").value });
+  const folderName = $("folder-name").value;
+  if (folderName && !badFileName(folderName)) send({ type: "newFolder", name: $("folder-name").value });
 });
 host?.addEventListener("message", ({ data }) => {
-  if (data.type === "state") renderState(data.project);
+  if (data.type === "state") { renderState(data.project); openDone(); }
   if (data.type === "transport") renderTransport(data);
   if (data.type === "panel") receivePanel(data);
   if (data.type === "transport" || data.type === "padWave") drumMessage(data);

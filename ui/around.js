@@ -46,6 +46,7 @@ for (const id of ["aside-before", "aside-after"]) {
     if (event.button === 1) return;
     event.stopPropagation();
     event.preventDefault();
+    if (event.button === 2) return rightPress(event);  // 範囲選択は、フォーカスの外から引き始められる
     if (event.button !== 0) return;
     const box = $("grid").getBoundingClientRect();
     reachFocus(barStart(focus.from + ((event.clientX - box.x) / box.width) * rollLength()));

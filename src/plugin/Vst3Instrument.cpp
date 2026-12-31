@@ -246,7 +246,15 @@ void Instrument::run(int frames) noexcept {
 
 void Instrument::process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept {
     std::unique_lock<std::mutex> guard(lock_, std::try_to_lock);
-    if (!guard.owns_lock() || failed_ || !active_ || frames > maxFrames_) return;
+    if (!guard.owns_lock()) {
+        for (std::size_t i = 0; i < count && laterCount_ < kHeldBack; ++i) {
+            if (events[i].on && !events[i].pedal) continue;  // 遅れて鳴る音は出さない
+            later_[laterCount_] = events[i];
+            later_[laterCount_++].offset = 0;
+        }
+        return;
+    }
+    if (failed_ || !active_ || frames > maxFrames_) return;
     events_.clear();
     changes_.clear();
     const auto change = [this](Vst::ParamID id, double value) {
@@ -254,8 +262,10 @@ void Instrument::process(const NoteEvent* events, std::size_t count, float* left
         if (Vst::IParamValueQueue* queue = changes_.addParameterData(id, index)) queue->addPoint(0, value, point);
     };
     for (std::size_t at = read_; at != written_; read_ = ++at) change(edits_[at % kEdits].id, edits_[at % kEdits].value);
-    for (std::size_t i = 0; i < count; ++i) {
-        const NoteEvent& note = events[i];
+    const std::size_t held = laterCount_;
+    laterCount_ = 0;
+    for (std::size_t i = 0; i < held + count; ++i) {
+        const NoteEvent& note = i < held ? later_[i] : events[i - held];
         if (note.pedal) {
             if (pedal_ != Vst::kNoParamId) change(pedal_, note.on ? 1.0 : 0.0);
             continue;
