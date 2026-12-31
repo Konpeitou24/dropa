@@ -1,0 +1,70 @@
+#include <algorithm>
+#include <cmath>
+
+#include "Limiter.h"
+#include "LimiterParams.h"
+
+namespace dropa::fx::limiter {
+namespace {
+
+float dbToAmp(double db) { return static_cast<float>(std::pow(10.0, db / 20.0)); }
+
+class LimiterDsp : public Dsp {
+public:
+    void prepare(double sampleRate, int) override {
+        limiter_.prepare(sampleRate);
+        smooth_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.01 * sampleRate)));  // つまみの段差を 10ms でならす
+        frameLength_ = (std::max)(1, static_cast<int>(sampleRate / 200.0));        // 画面へは 5ms ごと
+        reset();
+    }
+    void reset() override {
+        limiter_.reset();
+        gain_ = ceiling_ = -1.0f;
+        frame_ = {};
+        filled_ = 0;
+    }
+    int latency() const override { return limiter_.latency(); }
+
+    void process(const float* const* in, float* const* out, int channels, int samples, const double* values,
+                 History& history) override {
+        const float gain = dbToAmp(gainDb(values[kGain]));
+        const float ceiling = dbToAmp(ceilingDb(values[kCeiling]));
+        if (gain_ < 0.0f) {
+            gain_ = gain;
+            ceiling_ = ceiling;
+        }
+        const double release = releaseMs(values[kRelease]);
+        const bool truePeak = values[kTruePeak] >= 0.5, bypass = values[kBypass] >= 0.5;
+        for (int i = 0; i < samples; ++i) {
+            gain_ += (gain - gain_) * smooth_;
+            ceiling_ += (ceiling - ceiling_) * smooth_;
+            float x[2] = {};
+            for (int c = 0; c < channels; ++c) {
+                x[c] = in[c][i] * (bypass ? 1.0f : gain_);
+                if (std::isfinite(x[c])) frame_.in = (std::max)(frame_.in, std::abs(x[c]));
+            }
+            frame_.gain = (std::min)(frame_.gain, limiter_.process(x, channels, ceiling_, release, truePeak, bypass));
+            for (int c = 0; c < channels; ++c) {
+                out[c][i] = x[c];
+                frame_.out = (std::max)(frame_.out, std::abs(x[c]));
+            }
+            if (++filled_ >= frameLength_) {
+                history.push(frame_);
+                frame_ = {};
+                filled_ = 0;
+            }
+        }
+    }
+
+private:
+    Limiter limiter_;
+    Frame frame_;
+    float smooth_ = 0.0f, gain_ = -1.0f, ceiling_ = -1.0f;
+    int frameLength_ = 240, filled_ = 0;
+};
+
+}  // namespace
+
+std::unique_ptr<Dsp> makeDsp() { return std::make_unique<LimiterDsp>(); }
+
+}  // namespace dropa::fx::limiter

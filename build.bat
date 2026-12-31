@@ -150,6 +150,21 @@ call :compile 80 src\platform\PluginEditor.cpp || exit /b 1
 link /nologo /OUT:"bin\vst3_test.exe" obj\vst3_test.obj %VSTOBJ% obj\PluginHost.obj obj\PluginEditor.obj %CORE% user32.lib gdi32.lib ole32.lib shell32.lib dwmapi.lib || exit /b 1
 bin\vst3_test.exe obj\FakeSynth.vst3 || exit /b 1
 del bin\vst3_test.exe
+rem Built-in effects, each one a VST3 that also works in other DAWs
+call :progress 80 "Building effects"
+if not exist obj\fx mkdir obj\fx
+if not exist bin\effects\DropaLimiter.vst3\Contents\x86_64-win mkdir bin\effects\DropaLimiter.vst3\Contents\x86_64-win
+if not exist bin\effects-preview mkdir bin\effects-preview
+for %%f in (common\Effect common\Factory common\Iids common\Canvas common\Editor limiter\LimiterDsp limiter\LimiterPanel limiter\LimiterPlugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
+cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\limiter_test.cpp || exit /b 1
+cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\effect_test.cpp || exit /b 1
+set "FXLIBS=user32.lib gdi32.lib ole32.lib d2d1.lib dwrite.lib windowscodecs.lib"
+set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\LimiterDsp.obj obj\funknown.obj obj\coreiids.obj"
+link /nologo /OUT:"obj\fx\limiter_test.exe" obj\fx\limiter_test.obj obj\fx\Factory.obj %FXCORE% || exit /b 1
+obj\fx\limiter_test.exe || exit /b 1
+link /nologo /DLL /IMPLIB:"obj\fx\DropaLimiter.lib" /OUT:"bin\effects\DropaLimiter.vst3\Contents\x86_64-win\DropaLimiter.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\LimiterPanel.obj obj\fx\LimiterPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /OUT:"obj\fx\effect_test.exe" obj\fx\effect_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\LimiterPanel.obj %FXCORE% %FXLIBS% || exit /b 1
+obj\fx\effect_test.exe bin\effects\DropaLimiter.vst3\Contents\x86_64-win\DropaLimiter.vst3 bin\effects-preview || exit /b 1
 call :compile 81 src\platform\Trash.cpp || exit /b 1
 call :compile 82 src\platform\Http.cpp || exit /b 1
 call :compile 83 src\platform\Updater.cpp || exit /b 1
