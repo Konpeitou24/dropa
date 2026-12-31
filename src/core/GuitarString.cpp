@@ -68,11 +68,30 @@ void GuitarString::start(int string, int fret, double velocity, double rate) {
         modes_[count_++] = {static_cast<float>(shape), 0.0f, static_cast<float>(decay * std::cos(omega / rate)),
                             static_cast<float>(decay * std::sin(omega / rate)), static_cast<float>(-omega * heard * kOut)};
     }
+    rate_ = rate;
     pickup_.set(4000, 2.0, rate);
     speaker_.set(6000, 0.7, rate);  // アンプのスピーカーの高い側の落ち(仮)
     level_ = 1.0f;
     fadeStep_ = static_cast<float>(1.0 / (0.012 * rate));
     length_ = static_cast<int>(12 * rate);
+}
+
+// GuitarSet で測った形(Guitar検証.md): 64ms 後に上げ始め、半音なら 139ms で上がりきる(半分は 37% の所)。
+// 少し行き過ぎて戻る。ビブラートは 5Hz・±22 セントで、戻す向きに揺れながら深くなる
+double GuitarString::curve(int technique, double t) {
+    const int kind = technique & 3;
+    const double width = kind == 1 ? 1.0 : kind ? 2.0 : 0.0;
+    const double time = kind == 1 ? 0.139 : 0.17;
+    const double from = kind == 3 ? 0.4 : 0.064;  // 戻しは、上げた音を聴かせてから
+    const double x = std::clamp((t - from) / time, 0.0, 1.0), y = std::pow(x, 0.7), moved = y * y * (3 - 2 * y);
+    double semitones = kind == 3 ? width * (1 - moved) : width * moved;
+    if (kind == 1 || kind == 2) semitones += 0.06 * std::exp(-std::pow((t - from - time - 0.02) / 0.05, 2));
+    const double wave = kind ? from + time + 0.2 : 0.25;
+    if ((technique & 4) && t > wave) {
+        const double depth = 0.22 * std::min(1.0, (t - wave) / 0.4) * (1 - std::cos(2 * kPi * 5.0 * (t - wave)));
+        semitones += kind == 1 || kind == 2 ? -depth : depth;  // 曲げていない弦は、上にしか揺らせない
+    }
+    return semitones;
 }
 
 void GuitarString::bend(double semitones) {
@@ -85,6 +104,7 @@ void GuitarString::bend(double semitones) {
 
 float GuitarString::next(bool held) {
     if (!held) stop();
+    if (technique_ && age_ % 32 == 0) bend(curve(technique_, age_ / rate_));
     float sum = 0.0f;
     for (int i = 0; i < count_; ++i) {
         Mode& m = modes_[i];

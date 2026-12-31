@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/overlays.css">
   <link rel="stylesheet" href="css/tracks.css">
   <link rel="stylesheet" href="css/drums.css">
+  <link rel="stylesheet" href="css/bend.css">
   <link rel="stylesheet" href="css/plugins.css">
   <link rel="stylesheet" href="css/driver.css">
   <link rel="stylesheet" href="css/update.css">
@@ -416,6 +417,12 @@
         <span id="roll-name"></span>
         <button id="split" data-i18n-title="drum.split.tip"><svg><use href="#i-split"/></svg><span data-i18n="drum.split"></span></button>
         <span id="sound-bar"></span>
+        <span id="tech-tools" hidden>
+          <button type="button" data-key="1" data-i18n-title="bend.half" data-i18n-label="bend.half" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 12h2c3 0 4-3 4-5h6"/></svg><span data-i18n="bend.half"></span></button>
+          <button type="button" data-key="2" data-i18n-title="bend.whole" data-i18n-label="bend.whole" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 13h2c3 0 4-5 4-10h6"/></svg><span data-i18n="bend.whole"></span></button>
+          <button type="button" data-key="3" data-i18n-title="bend.release" data-i18n-label="bend.release" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 3h4c2 0 2 10 5 10h3"/></svg><span data-i18n="bend.release"></span></button>
+          <button type="button" data-key="4" data-i18n-title="bend.vibrato" data-i18n-label="bend.vibrato" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M1 8q1.75-5 3.500 0t3.500 0 3.500 0 3.500 0"/></svg><span data-i18n="bend.vibrato"></span></button>
+        </span>
         <input id="sample-file" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" multiple hidden>
         <label id="swing-cell" data-i18n-title="swing.tip" hidden><span>SWING</span><input id="swing" type="number" min="0" max="100" step="1" data-i18n-label="swing.tip"><small>%</small></label>
         <button id="groove-toggle" class="icon" aria-pressed="false" data-i18n-title="groove.open" data-i18n-label="groove.open"><svg><use href="#i-groove"/></svg></button>
@@ -512,6 +519,7 @@
   <script src="vellane.js"></script>
   <script src="gridsize.js"></script>
   <script src="pianoroll.js"></script>
+  <script src="bend.js"></script>
   <script src="follow.js"></script>
   <script src="levels.js"></script>
   <script src="tooltip.js"></script>

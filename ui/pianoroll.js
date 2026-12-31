@@ -96,7 +96,7 @@ function renderRoll() {
   const shifts = JSON.stringify(shiftList());
   if (shifts !== drawnShifts) { drawnShifts = shifts; selection.clear(); }  // 高さが変わると、選んだ音を指せなくなる
   const inRange = rollNotes(track).filter((n) => n[1] >= focus.from && n[1] < focus.to)
-    .map(([p, s, l, c, v]) => [p, s - focus.from, l, c ?? 0, velOf(v)]);
+    .map(([p, s, l, c, v, x]) => [p, s - focus.from, l, c ?? 0, velOf(v), ...(x ? [x] : [])]);
   notes = inRange.filter((n) => rowOf(n[0]) >= 0);
   unplayed = inRange.filter((n) => rowOf(n[0]) < 0);
   const firstBar = focus.from / 4 + 1, lastBar = focus.to / 4;
@@ -243,6 +243,7 @@ function renderNotes() {
     node.dataset.index = i;
     node.classList.toggle("selected", selection.has(keyOf(value)));
     node.classList.toggle("off-chord", excluded.has(i));
+    drawBend(node, rollTrack()?.guitar ? value[5] : 0);
   });
   for (const node of rest) popOut(node);
   renderChords();

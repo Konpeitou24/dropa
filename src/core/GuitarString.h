@@ -14,6 +14,8 @@ public:
     void stop() { if (fade_ == 0.0f) fade_ = fadeStep_; }  // 同じ弦の次の音や、音の終わりで止める
     float next(bool held);
     void bend(double semitones);  // 押し上げた高さ。鳴っている間に何度でも変えられる
+    void technique(int technique) { technique_ = technique; }  // 奏法(Note::technique)。next が時間に沿って曲げる
+    static double curve(int technique, double seconds);        // その奏法の、弾いてからの高さ(半音)
     bool done() const { return level_ <= 0.0f || age_ > length_; }
 
 private:
@@ -21,7 +23,8 @@ private:
     struct Mode { float q = 0, p = 0, c = 0, s = 0, gain = 0; };
     std::array<Mode, kModes> modes_{};
     std::array<float, kModes> turn_{}, decay_{};  // 曲げる前の1サンプルの角度と減り方
-    int count_ = 0, age_ = 0, length_ = 0;
+    int count_ = 0, age_ = 0, length_ = 0, technique_ = 0;
+    double rate_ = 48000.0;
     float level_ = 0.0f, fade_ = 0.0f, fadeStep_ = 0.0f;
     // ピックアップのコイルとケーブルの共振と、その先の高い側の落ち
     struct Lowpass {

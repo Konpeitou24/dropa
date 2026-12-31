@@ -147,7 +147,7 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
                                      {"tune", tunes}});
         }
         json notes = json::array();
-        for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity});
+        for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity, note.technique});
         item["notes"] = std::move(notes);
         const ChannelStrip& s = track.strip;
         item["mix"] = {{"volume", s.volume}, {"pan", s.pan},       {"mute", s.mute},
@@ -179,7 +179,8 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             const auto add = [&track](const json& n, double offset) {
                 track.notes.push_back({n.at(0).get<int>(), offset + n.at(1).get<double>(), n.at(2).get<double>(),
                                        n.size() > 3 ? n.at(3).get<int>() : 0,  // 以前の曲には無い
-                                       std::clamp(n.size() > 4 ? n.at(4).get<int>() : kDefaultVelocity, 1, 127)});
+                                       std::clamp(n.size() > 4 ? n.at(4).get<int>() : kDefaultVelocity, 1, 127),
+                                       std::clamp(n.size() > 5 ? n.at(5).get<int>() : 0, 0, 7)});
             };
             for (const json& n : item.value("notes", json::array())) add(n, 0.0);
             for (const json& clip : item.value("clips", json::array())) {  // 区画方式で保存した曲を引き継ぐ

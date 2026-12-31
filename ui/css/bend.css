@@ -1,0 +1,12 @@
+/* ギターの奏法のボタン。小さな曲線の絵と短い名前 */
+#tech-tools { display: flex; gap: 0.15rem; margin-right: 0.6rem; }
+#tech-tools[hidden] { display: none; }
+#tech-tools button { display: flex; align-items: center; gap: 0.2rem; padding: 0.1rem 0.4rem; background: none; border: 0; border-radius: 0.25rem; color: inherit; font: inherit; font-size: var(--fs-s); white-space: nowrap; cursor: pointer; transition: background-color 0.1s, color 0.1s, opacity 0.1s; }
+#tech-tools button:hover:enabled { background: color-mix(in srgb, var(--text) 12%, transparent); }
+#tech-tools button[aria-pressed="true"] { color: var(--tc, var(--accent)); background: color-mix(in srgb, var(--tc, var(--accent)) 22%, transparent); }
+#tech-tools button:disabled { opacity: 0.35; cursor: default; }
+#tech-tools svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 70rem) { #tech-tools span { display: none; } #tech-tools button { padding-inline: 0.25rem; } }
+/* 音の上に重ねる、高さの動きの線。下端は音の段の中央に合わせる */
+.note .bend { position: absolute; left: 0; bottom: 0; width: 100%; height: calc((var(--rows) + 1) * var(--row-h)); overflow: visible; pointer-events: none; }
+.note .bend path { fill: none; stroke: var(--text); stroke-width: 2px; stroke-linecap: round; vector-effect: non-scaling-stroke; }

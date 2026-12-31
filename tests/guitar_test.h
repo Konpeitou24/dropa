@@ -7,4 +7,8 @@ static void testGuitar() {
     const auto a = dropa::schedule(project), b = dropa::schedule(project);
     assert(a.size() == 4 && a[0].guitar && a[0].start == 0.0 && a[3].start > a[0].start && a[3].start == b[3].start);
     for (int i = 1; i < 4; ++i) assert(a[i].string > a[i - 1].string && a[i].pitch > a[i - 1].pitch);
+    // 奏法: 全音のチョーキングは上がって終わり、戻しは上がった所から下りる
+    assert(project.setNotes(id, 0.0, 4.0, {{64, 0.0, 1.0, 0, 100, 2}}) && dropa::schedule(project).front().technique == 2);
+    assert(std::abs(dropa::GuitarString::curve(2, 0.0)) < 0.001 && std::abs(dropa::GuitarString::curve(2, 1.0) - 2.0) < 0.01);
+    assert(dropa::GuitarString::curve(3, 0.0) == 2.0 && dropa::GuitarString::curve(3, 1.0) == 0.0);
 }
