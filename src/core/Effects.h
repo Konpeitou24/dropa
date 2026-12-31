@@ -19,7 +19,4 @@ public:
 
 std::unique_ptr<EffectUnit> makeEffect(const std::string& type, double sampleRate);
 
-// 音が止んでから、聞こえなくなるまでの秒数
-double effectTail(const Effect& effect, double bpm);
-
 }  // namespace dropa

@@ -27,7 +27,7 @@ void MainViewModel::setEffect(const json& r) {
     mixChanged(commit);
 }
 
-// {"effect": 最初に差す種類, "track": そこから送り始めるトラック}
+// {"effect": 最初に差す種類(空なら何も差さない), "track": そこから送り始めるトラック}
 void MainViewModel::addSend(const json& r) {
     const int id = project_->addSend(r.at("effect").get<std::string>());
     if (!id) return;

@@ -36,16 +36,7 @@ double seconds(const Project& project) {
         }
         end = (std::max)(end, last);
     }
-    double effects = 0.0;
-    const auto add = [&](const std::vector<Effect>& list) {
-        double total = 0.0;
-        for (const Effect& e : list) total += effectTail(e, project.bpm);
-        return total;
-    };
-    for (const Track& track : project.tracks()) effects = (std::max)(effects, add(track.inserts));
-    double returns = 0.0;
-    for (const SendBus& s : project.sends) returns = (std::max)(returns, add(s.inserts));
-    return end + kTail + effects + returns + add(project.inserts);
+    return end + kTail;
 }
 
 }  // namespace

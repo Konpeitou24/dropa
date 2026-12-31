@@ -24,8 +24,6 @@ int Project::addEffect(int target, const std::string& type) {
     std::vector<Effect>* list = chain(target);
     Effect effect{nextEffect_, type, true, {}};
     if (!list || list->size() >= kMaxInserts || !effectDefaults(type, effect.values)) return 0;
-    // 送り先に差す残響は、響きだけを返す(元の音は本線にある)
-    if (target < 0 && (type == "delay" || type == "reverb")) effect.values[2] = 1.0;
     list->push_back(std::move(effect));
     return nextEffect_++;
 }
@@ -77,10 +75,10 @@ void Project::restoreInserts(int target, std::vector<Effect> effects) {
 
 int Project::addSend(const std::string& type) {
     std::array<double, 4> values;
-    if (sends.size() >= kMaxSends || !effectDefaults(type, values)) return 0;
+    if (sends.size() >= kMaxSends || (!type.empty() && !effectDefaults(type, values))) return 0;
     const int id = nextSend_++;
     sends.push_back({id, 1.0, {}});
-    addEffect(-id, type);
+    if (!type.empty()) addEffect(-id, type);
     return id;
 }
 
