@@ -60,3 +60,40 @@ test("bend buttons are only for guitar tracks and fit the bar at every width", a
     assert.deepEqual(out, [], `${width}`);
   }
 });
+
+// コードと弦の指示を持つギターの曲。押さえ方は C++ が送ってくるので、ここでは手で持たせる
+async function openSong(size) {
+  const page = await app.open(size);
+  await page.evaluate(() => {
+    const track = project.tracks[1];
+    track.guitar = true;
+    track.notes = [[48, 0, 4, 0, 100], [52, 0, 4, 0, 100], [55, 0, 4, 0, 100], [64, 0, 1, 0, 100], [33, 1, 0.5, 0, 100], [35, 2, 0.5, 0, 100], [32, 2, 0.25, 0, 100]];
+    track.frets = [[0, 4, 0, [[-1, 3, 2, 0, 1, 0], [-1, 3, 5, 5, 5, 3], [8, 7, 5, 5, 5, 8]]]];
+    setFocus(2, 0, 16);
+    openRoll();
+  });
+  await page.waitForTimeout(400);
+  return page;
+}
+
+test("the guitar roll has a sound side and a playing side, and picks a chord position", async () => {
+  for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800]]) {
+    const page = await openSong({ width, height });
+    assert.ok(await page.locator("#reach div").count() > 0);
+    await page.click("#chords .chord");
+    assert.equal(await page.locator("#positions button").count(), 4);
+    await page.locator("#positions button").nth(2).click();
+    assert.equal(await page.evaluate(() => JSON.parse(window.sent.filter((m) => m.includes('"setNotes"')).at(-1)).notes[0][5]), 2);
+    await page.evaluate(() => { const s = $("roll-scroll"); s.scrollTop = rowTop(52); });
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/sound-${width}.png` });
+    await page.click('#guitar-side [data-side="hand"]');
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator("#keys .key").count(), 19);
+    assert.equal(await page.locator("#notes .note").count(), 3);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/hand-${width}.png` });
+    const out = await page.evaluate(() => [...document.querySelectorAll("#roll-bar button")]
+      .filter((b) => b.offsetParent && b.getBoundingClientRect().right > innerWidth + 0.5).map((b) => b.id || b.dataset.key || b.dataset.side));
+    assert.deepEqual(out, [], `${width}`);
+    assert.deepEqual(page.errors, []);
+  }
+});

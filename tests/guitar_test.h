@@ -18,6 +18,8 @@ static void testGuitar() {
     const auto keys = dropa::schedule(project);
     assert(keys.size() == 2 && keys[0].string == 1 && keys[0].pitch == 48 && keys[1].string == 4 && keys[1].pitch == 60);
     assert(keys[0].style == 0 && keys[1].style == (dropa::guitar::Bridged | dropa::guitar::Slid) && keys[1].slide != 0);
+    // 下の段の指示は、重なる音を曲げる
+    assert(project.setNotes(id, 0.0, 4.0, {{64, 0.0, 1.0}, {16, 0.0, 1.0}, {12, 0.0, 1.0}}) && dropa::schedule(project).front().technique == 6);
     // ストラムは6弦からではなく、押さえた形の弦を鳴らす
     assert(project.setNotes(id, 0.0, 4.0, {{48, 0.0, 2.0}, {52, 0.0, 2.0}, {55, 0.0, 2.0}, {35, 0.0, 1.0}}));
     assert(dropa::schedule(project).size() == 5);

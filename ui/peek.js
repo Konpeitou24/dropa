@@ -56,7 +56,7 @@ function renderPeek() {
   if (!rollOpen() || !focus) return;
   const nodes = peekTracks().flatMap((track) => {
     const hue = project.tracks.indexOf(track) * 67 % 360;  // トラックごとに色を変える
-    return rollNotes(track).filter((n) => n[1] < focus.to && n[1] + n[2] > focus.from).map(([p, s, l]) => {
+    return rollNotes(track).filter((n) => n[1] < focus.to && n[1] + n[2] > focus.from && rowOf(n[0]) >= 0).map(([p, s, l]) => {
       const node = element("i", "shade");
       const start = Math.max(0, s - focus.from);
       placeNote(node, [p, start, s + l - focus.from - start]);

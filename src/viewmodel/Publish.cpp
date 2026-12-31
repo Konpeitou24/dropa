@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "../core/Drums.h"
+#include "../core/GuitarPlay.h"
 #include "../core/PathText.h"
 
 namespace fs = std::filesystem;
@@ -60,6 +61,8 @@ void MainViewModel::publishState() {
         for (const Track& track : project_->tracks()) {
             json notes = json::array();
             if (!track.audio) for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity, note.technique});
+            json frets = json::array();
+            if (track.guitar) for (const GuitarChord& c : guitarChords(*project_, track)) frets.push_back({c.start, c.end, c.pick, c.shapes});
             const ChannelStrip& s = track.strip;
             json pads = json::object();
             for (const auto& [pitch, sample] : track.pads) pads[std::to_string(pitch)] = {sample->id, sample->name};
@@ -84,7 +87,7 @@ void MainViewModel::publishState() {
                 plugin = {{"path", track.plugin->path}, {"classId", track.plugin->classId}, {"name", track.plugin->name},
                           {"missing", loaded == loaded_.end() || !loaded->second.ok}};
             }
-            tracks.push_back({{"audio", track.audio}, {"clips", clips}, {"plugin", plugin}, {"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"guitar", track.guitar}, {"knobsGuitar", track.knobsGuitar}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"padMix", mixes}, {"resonator", track.resonator}, {"swing", track.swing}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
+            tracks.push_back({{"audio", track.audio}, {"clips", clips}, {"plugin", plugin}, {"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"guitar", track.guitar}, {"knobsGuitar", track.knobsGuitar}, {"frets", frets}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"padMix", mixes}, {"resonator", track.resonator}, {"swing", track.swing}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
                               {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}, {"inserts", effects(track.inserts)}});
         }
         json transposes = json::array();

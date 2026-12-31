@@ -265,6 +265,9 @@ std::vector<PlayNote> guitarPlay(const Project& project, const Track& track) {
                 if (n.pitch == kSlide) play.style |= Slid;
                 if (n.pitch == kHammer) play.style |= Hammered;
                 if (n.pitch == kHarmonics) play.style |= Harmonic;
+                const int kind = n.pitch == kHalf ? 1 : n.pitch == kWhole ? 2 : n.pitch == kRelease ? 3 : 0;
+                if (kind) play.technique = (play.technique & 4) | kind;
+                if (n.pitch == kVibrato) play.technique |= 4;
             }
         }
         const int fret = play.pitch - kOpen[play.string];

@@ -11,6 +11,7 @@
 //   C1〜A1    6弦〜1弦を1本ずつ弾く。B1 はストラム
 //   C#1 指弾き / Eb1 ピック / F#1 ミュート / G#1 ブリッジミュート / Bb1 解放(置いた所から切り替わる)
 //   B0 スライド / A0 ハンマリング・プリング / G0 ハーモニクス(重なる音だけ)
+//   F0 半音 / E0 全音 / D0 戻し / C0 ビブラート(重なる音を曲げる)
 namespace dropa {
 
 namespace guitar {
@@ -21,6 +22,7 @@ inline constexpr int kStringKeys[6] = {24, 26, 28, 29, 31, 33};
 inline constexpr int kStrumKey = 35;
 inline constexpr int kFinger = 25, kPick = 27, kMute = 30, kBridge = 32, kRing = 34;
 inline constexpr int kSlide = 23, kHammer = 21, kHarmonics = 19;
+inline constexpr int kHalf = 17, kWhole = 16, kRelease = 14, kVibrato = 12;
 // PlayNote::style のビット
 enum Style { Finger = 1, Muted = 2, Bridged = 4, Slid = 8, Hammered = 16, Harmonic = 32 };
 }  // namespace guitar
