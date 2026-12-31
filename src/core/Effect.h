@@ -7,6 +7,7 @@
 namespace dropa {
 
 constexpr std::size_t kMaxInserts = 8;  // 1本の列に差せる数
+constexpr std::size_t kMaxSends = 4;    // 送り先の数
 
 // 差したエフェクト1つ。values はつまみの位置(0〜1)で、意味は種類ごとに違う
 //   eq:     低音, 中音, 高音, 中音の高さ
@@ -19,6 +20,13 @@ struct Effect {
     bool on = true;
     std::array<double, 4> values{};
     bool operator==(const Effect& o) const { return id == o.id && type == o.type && on == o.on && values == o.values; }
+};
+
+// 送り先。各トラックから分けた音をまとめてエフェクトにかけ、level の大きさで本線に返す
+struct SendBus {
+    int id = 0;
+    double level = 1.0;
+    std::vector<Effect> inserts{};
 };
 
 // 知らない種類なら false。values には差した時の値が入る

@@ -22,6 +22,7 @@ window.LANG = {
   "fx.low": "低音", "fx.mid": "中音", "fx.high": "高音", "fx.freq": "中音の高さ",
   "fx.threshold": "かかる音量", "fx.ratio": "圧縮", "fx.speed": "速さ", "fx.gain": "持ち上げ",
   "fx.time": "間隔", "fx.repeat": "くり返し", "fx.mix": "混ぜる量", "fx.size": "広さ", "fx.damp": "こもり",
+  "fx.send": "センド {0}", "fx.addSend": "センドを足す", "fx.removeSend": "このセンドを削除", "fx.return": "戻りの音量",
   "fx.mono": "モノラル", "fx.stereo": "ステレオ", "fx.bounce": "左右に跳ねる",
   "export.songFolder": "曲名のフォルダ",
   "export.choose": "書き出し先を選ぶ",

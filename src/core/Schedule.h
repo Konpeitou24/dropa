@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <vector>
 
 #include "Instrument.h"
@@ -32,13 +33,17 @@ struct ChannelGain {
     float left;
     float right;
     std::vector<Effect> inserts{};
+    std::array<float, kMaxSends> sends{};  // Mix::sends の並びに対する量
 };
 
 struct Mix {
     std::vector<ChannelGain> channels;  // 曲のトラックと同じ並び
     float master = 1.0f;
     std::vector<Effect> inserts{};  // 全体にかける
+    std::vector<SendBus> sends{};
 };
+
+std::array<float, kMaxSends> sendAmounts(const Project& project, const Track& track);
 
 Mix mixdown(const Project& project);
 

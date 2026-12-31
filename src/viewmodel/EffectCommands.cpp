@@ -27,4 +27,26 @@ void MainViewModel::setEffect(const json& r) {
     mixChanged(commit);
 }
 
+// {"effect": 最初に差す種類, "track": そこから送り始めるトラック}
+void MainViewModel::addSend(const json& r) {
+    const int id = project_->addSend(r.at("effect").get<std::string>());
+    if (!id) return;
+    project_->setSend(r.value("track", 0), id, 0.3);
+    changed();
+}
+
+void MainViewModel::removeSend(const json& r) {
+    if (project_->removeSend(r.at("id").get<int>())) changed();
+}
+
+// 量と戻りの大きさ。回している途中の扱いは setEffect と同じ
+void MainViewModel::setSend(const json& r) {
+    const bool moved = r.contains("amount") ? project_->setSend(r.at("track").get<int>(), r.at("id").get<int>(), r.at("amount").get<double>())
+                                            : project_->setSendLevel(r.at("id").get<int>(), r.at("level").get<double>());
+    const bool commit = r.value("commit", true);
+    live_ = live_ || (moved && !commit);
+    if (commit && !moved && !live_) return;
+    mixChanged(commit);
+}
+
 }  // namespace dropa

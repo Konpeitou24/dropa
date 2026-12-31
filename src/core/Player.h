@@ -95,6 +95,7 @@ private:
         float left = 1.0f, right = 1.0f;      // いまの音量
         float toLeft = 1.0f, toRight = 1.0f;  // 目標(急に変えるとノイズになるので、少しずつ近づける)
         int channel = -1;
+        std::array<float, kMaxSends> send{}, toSend{};  // 送る量
     };
     // かけるエフェクト1つ。unit の持ち主は units_
     struct Slot {
@@ -182,6 +183,13 @@ private:
     Mix mix_;  // 音声スレッドが使う
     std::map<std::pair<int, std::string>, std::unique_ptr<EffectUnit>> units_;  // {ID, 種類}。音声スレッドが動いている間は消さない
     std::vector<Slot> masterRack_, pendingMasterRack_;
+    struct Return {
+        std::vector<Slot> rack;
+        float level = 0.0f;
+    };
+    std::array<Return, kMaxSends> returns_, pendingReturns_;
+    std::array<std::array<float, kBlock>, kMaxSends * 2> sendBuffer_{};  // 送り先 * 2 + 左右
+    void runSends(float* left, float* right, int frames) noexcept;
     bool masterRackChanged_ = false;
     std::size_t channelCount_ = 0;  // 画面側が使う(メーターの数)
     float master_ = 1.0f;

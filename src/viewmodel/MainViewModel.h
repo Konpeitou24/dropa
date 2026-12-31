@@ -100,6 +100,9 @@ private:
     void removeEffect(const nlohmann::json& request);
     void moveEffect(const nlohmann::json& request);
     void setEffect(const nlohmann::json& request);
+    void addSend(const nlohmann::json& request);
+    void removeSend(const nlohmann::json& request);
+    void setSend(const nlohmann::json& request);
     void setTranspose(const nlohmann::json& request);
     void setPeek(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);

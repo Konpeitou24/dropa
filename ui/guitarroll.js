@@ -23,25 +23,14 @@ function buildHandKeys() {
     element("div", `pitch-row ${group}${kHandRows[i - 1]?.[2] !== group ? " head" : ""}${i % 2 ? " black" : ""}`)));
 }
 
-// 切り替えの音は、次の切り替えまで帯を伸ばす。ストラムは向きを矢印で出す
+// ストラムは向きを矢印で出す
 function decorateGuitarNotes(track) {
   if (!track?.guitar) return;
-  const all = track.notes;
   for (const node of noteNodes()) {
-    const [pitch, start, length] = node.value ?? [];
-    const group = kHandRows.find((row) => row[0] === pitch)?.[2];
-    const latch = group === "hand" || group === "mute";
-    let hold = node.querySelector(":scope > .hold");
-    if (!latch) hold?.remove();
-    else if (!hold) node.append(hold = element("span", "hold"));
+    const [pitch, start] = node.value ?? [];
     node.classList.toggle("strum", pitch === 35);
     if (pitch === 35) node.dataset.name = Math.round((focus.from + start) * 2) % 2 ? "↑" : "↓";
     else if (guitarSide === "hand") node.dataset.name = "";
-    if (!latch) continue;
-    const peers = kHandRows.filter((row) => row[2] === group).map((row) => row[0]);
-    const from = focus.from + start;
-    const next = Math.min(focus.to, ...all.filter((n) => peers.includes(n[0]) && n[1] > from + 1e-6).map((n) => n[1]));
-    hold.style.width = `${(Math.max(0, next - from - length) / length) * 100}%`;
   }
 }
 
@@ -58,7 +47,8 @@ function reachable(shape) {
 
 function drawReach(track) {
   const box = $("reach");
-  if (!track?.guitar || guitarSide !== "sound") return box.replaceChildren();
+  if (!track?.guitar) return box.replaceChildren();
+  if (guitarSide === "hand") return box.replaceChildren(...holds(track));
   const nodes = [];
   for (const [start, end, pick, shapes] of track.frets ?? []) {
     const from = Math.max(start, focus.from), to = Math.min(end, focus.to);
@@ -79,6 +69,27 @@ function drawReach(track) {
     }
   }
   box.replaceChildren(...nodes);
+}
+
+// 切り替えが効いている区間の帯。次の切り替えまで、無ければ右端まで。前の区間の切り替えは左端から続ける
+function holds(track) {
+  const nodes = [];
+  const percent = (beat) => (beat / rollLength()) * 100;
+  for (const group of ["hand", "mute"]) {
+    const peers = kHandRows.filter((row) => row[2] === group).map((row) => row[0]);
+    const list = track.notes.filter((n) => peers.includes(n[0])).sort((a, b) => a[1] - b[1]);
+    list.forEach((note, i) => {
+      const from = Math.max(0, note[1] - focus.from);
+      const to = Math.min(rollLength(), (list[i + 1]?.[1] ?? Infinity) - focus.from);
+      if (to <= from) return;
+      const node = element("div", "hold");
+      node.style.left = `${percent(from)}%`;
+      node.style.width = `${percent(to - from)}%`;
+      node.style.setProperty("--row", rowOf(note[0]));
+      nodes.push(node);
+    });
+  }
+  return nodes;
 }
 
 // 指板の絵。縦が弦(左が6弦)、横線がフレット

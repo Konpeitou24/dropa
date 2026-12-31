@@ -19,7 +19,12 @@ const effectKnobs = {
 let effectTarget = null;  // 開いている列(トラックの ID、0 は全体)
 const effectCards = new Map();  // effect id -> 部品
 
-const effectList = (target) => (target === 0 ? project.inserts : project.tracks.find((t) => t.id === target)?.inserts);
+// target はトラックの ID(0 は全体、負は送り先)
+const sendOf = (target) => (target < 0 ? (project.sends ?? []).find((s) => s.id === -target) : undefined);
+const effectList = (target) => (target === 0 ? project.inserts : target < 0 ? sendOf(target)?.inserts
+  : project.tracks.find((t) => t.id === target)?.inserts);
+// 送り先は、並びの順に A, B, C, D と呼ぶ
+const sendLetter = (id) => "ABCD"[project.sends.findIndex((s) => s.id === id)];
 
 function openEffects(target) {
   effectTarget = effectTarget === target ? null : target;
@@ -158,15 +163,82 @@ function dragEffect(card, id, event) {
   });
 }
 
+// ---- センド ----
+let sendRows = "";  // いま並べているもの(同じなら作り直さず、値だけ合わせる)
+let sendControls = [];
+
+function sendSlider(label, reset, toValue, message, show) {
+  const text = element("output");
+  const send_ = (v, commit) => {
+    text.textContent = show(v);
+    send({ type: "setSend", ...message(toValue(v)), commit });
+  };
+  const control = slider("pan param", label, { vertical: false, reset, onInput: (v) => send_(v, false), onCommit: (v) => send_(v, true) });
+  return { control, text, set: (v) => { control.show(v); text.textContent = show(v); } };
+}
+
+// トラックを開いている時は送る量、送り先を開いている時は戻りの大きさ
+function renderSends() {
+  const track = project.tracks.find((t_) => t_.id === effectTarget);
+  const bus = sendOf(effectTarget), sends = project.sends ?? [];
+  const box = $("effect-sends");
+  box.hidden = !track && !bus;
+  const shape = `${effectTarget}:${sends.map((s) => s.id)}`;
+  if (shape !== sendRows) {
+    sendRows = shape;
+    sendControls = [];
+    box.replaceChildren();
+    if (track) {
+      for (const s of sends) {
+        const row = element("div", "effect-knob");
+        const open = element("button", "send-name", sendLetter(s.id));
+        open.type = "button";
+        open.title = t("fx.send", sendLetter(s.id));
+        open.addEventListener("click", () => openEffects(-s.id));
+        const line = sendSlider(t("fx.send", sendLetter(s.id)), 0, (v) => v, (amount) => ({ track: track.id, id: s.id, amount }), percent);
+        row.append(open, line.control.node, line.text);
+        box.append(row);
+        sendControls.push({ ...line, value: (p) => p.tracks.find((t_) => t_.id === track.id).sends?.[s.id] ?? 0 });
+      }
+      if (sends.length < 4) {
+        box.append(effectButton("send-add", "plus", t("fx.addSend"), () => send({ type: "addSend", effect: "reverb", track: track.id })));
+        box.lastChild.append(element("small", "", t("fx.addSend")));
+      }
+    } else if (bus) {
+      const row = element("div", "effect-knob");
+      const line = sendSlider(t("fx.return"), fromGain(1), toGain, (level) => ({ id: bus.id, level }), (v) => gainText(toGain(v)));
+      row.append(element("span", "", t("fx.return")), line.control.node, line.text);
+      box.append(row, effectButton("send-remove", "trash", t("fx.removeSend"), () => send({ type: "removeSend", id: bus.id })));
+      sendControls.push({ ...line, value: (p) => fromGain(sendOf(effectTarget).level) });
+    }
+  }
+  for (const line of sendControls) line.set(line.value(project));
+}
+
+// マスターの列に、送り先を開くボタンを並べる
+function renderSendButtons() {
+  const sends = project?.sends ?? [];
+  $("send-open").replaceChildren(...sends.map((s) => {
+    const button = element("button", "toggle", sendLetter(s.id));
+    button.type = "button";
+    button.title = t("fx.send", sendLetter(s.id));
+    button.setAttribute("aria-pressed", String(effectTarget === -s.id));
+    button.addEventListener("click", () => openEffects(-s.id));
+    return button;
+  }));
+}
+
 function renderEffects() {
   const list = project && effectTarget !== null ? effectList(effectTarget) : undefined;
   if (!list) effectTarget = null;
   $("effects").hidden = !list;
   for (const strip of strips.values()) showEffectMark(strip.fx, strip.id);
   showEffectMark(masterStrip.fx, 0);
-  if (!list) return effectCards.clear(), $("effect-list").replaceChildren();
+  renderSendButtons();
+  if (!list) return effectCards.clear(), (sendRows = ""), $("effect-list").replaceChildren();
+  renderSends();
   const track = project.tracks.find((t_) => t_.id === effectTarget);
-  $("effects-name").textContent = track ? trackName(track) : t("mixer.master");
+  $("effects-name").textContent = track ? trackName(track) : effectTarget < 0 ? t("fx.send", sendLetter(-effectTarget)) : t("mixer.master");
   const alive = new Set(list.map((e) => e.id));
   for (const [id, card] of effectCards) {
     if (alive.has(id) && card.target === effectTarget) continue;
@@ -228,11 +300,15 @@ function buildEffects() {
     button.append(element("small", "", t(`fx.${type}`)));
     add.append(button);
   }
-  pane.append(head, list, add);
+  const sends = element("div");
+  sends.id = "effect-sends";
+  pane.append(head, list, add, sends);
   $("mixer").append(pane);
   masterStrip.fx = effectFxButton(0);
   const toggles = element("div", "toggles");
-  toggles.append(masterStrip.fx);
+  const sendOpen = element("span");
+  sendOpen.id = "send-open";
+  toggles.append(masterStrip.fx, sendOpen);
   $("master").insertBefore(toggles, $("master").children[1]);
 }
 buildEffects();

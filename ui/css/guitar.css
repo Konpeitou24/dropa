@@ -13,6 +13,7 @@
 #roll.hands #roll-scroll { container-type: size; }
 #roll.hands :is(#keys, #grid) { --row-h: max(0.62rem, calc(100cqh / 19)); }
 #roll.hands :is(#key-zones, #peek-notes, #hover) { display: none; }
+#reach div.hold { top: calc((var(--row) + 0.28) * var(--row-h)); height: calc(var(--row-h) * 0.44); background: color-mix(in srgb, #7bc8a4 45%, transparent); }
 #roll.hands .key.hand { justify-content: flex-start; padding-left: 0.5rem; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: min(var(--fs-s), calc(var(--row-h) * 0.78)); background: var(--panel); color: var(--text); border: 0; border-left: 0.2rem solid color-mix(in srgb, var(--row-color) 80%, transparent); }
 #roll.hands :is(.key.hand, .pitch-row).head { box-shadow: inset 0 1px color-mix(in srgb, var(--text) 40%, transparent); }
 #roll.hands :is(.key.hand, .pitch-row).string { --row-color: var(--tc, var(--accent)); }
@@ -23,7 +24,6 @@
 #roll.hands :is(.key.hand, .pitch-row).bend { --row-color: #f0c35b; }
 #roll.hands .pitch-row { background: color-mix(in srgb, var(--row-color) 7%, transparent); }
 #roll.hands .pitch-row.black { background: color-mix(in srgb, var(--row-color) 12%, transparent); }
-.note .hold { position: absolute; left: 100%; top: 28%; bottom: 28%; background: color-mix(in srgb, #7bc8a4 45%, transparent); border-radius: 0 0.2rem 0.2rem 0; pointer-events: none; }
 .note.strum::after { content: none; }
 .note.strum::before { content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: #101418; pointer-events: none; }
 

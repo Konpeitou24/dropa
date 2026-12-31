@@ -99,6 +99,7 @@ struct Track {
     bool audio = false;         // 録音した音を置くトラックか。音源を選ぶと、ノートのトラックに戻る
     std::vector<Clip> clips{};  // 始まる順。重ならない
     std::vector<Effect> inserts{};  // 音量の前に、上から順にかける
+    std::map<int, double> sends{};  // {送り先の ID, 量 0〜1}。音量と左右の後から分ける
 };
 
 // 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
@@ -119,7 +120,14 @@ public:
     double master = 1.0;  // 全体の音量(倍率)
     std::vector<Effect> inserts;  // 全体にかけるエフェクト
 
-    // target はトラックの ID(0 は全体)。addEffect は付けた ID、差せなければ 0
+    std::vector<SendBus> sends;  // 送り先
+    int addSend(const std::string& type);  // 付けた ID、足せなければ 0
+    bool removeSend(int id);
+    bool setSendLevel(int id, double level);
+    bool setSend(int track, int id, double amount);
+    void restoreSend(SendBus bus);  // 読み込み用
+
+    // target はトラックの ID(0 は全体、負は送り先)。addEffect は付けた ID、差せなければ 0
     int addEffect(int target, const std::string& type);
     bool removeEffect(int target, int effect);
     bool moveEffect(int target, int effect, int to);
@@ -180,12 +188,14 @@ public:
 private:
     Track* findTrack(int id);
     std::vector<Effect>* chain(int target);
+    SendBus* findSend(int id);
     void assignNumbers();  // 名前の無いトラックに、種類ごとの空いている一番小さい番号を振る
 
     std::vector<Track> tracks_;
     std::vector<Transpose> transposes_;
     int nextId_ = 1;  // 削除してもIDは使い回さない
     int nextEffect_ = 1;
+    int nextSend_ = 1;
 };
 
 }  // namespace dropa
