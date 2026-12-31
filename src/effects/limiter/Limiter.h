@@ -34,14 +34,14 @@ public:
         head_ = size_ = averageAt_ = delayAt_ = 0;
         time_ = 0;
         sum_ = static_cast<double>(window_);
-        envelope_ = 1.0f;
+        envelope_ = slow_ = 1.0f;
         last_ = 0.0f;
     }
 
     int latency() const { return window_ - 1 + kDetectorDelay; }
 
     // frame は channels 個の1サンプル(入力を入れると、遅れた出力に置き換わる)。戻り値は掛けた倍率
-    float process(float* frame, int channels, float ceiling, double releaseMs, bool useTruePeak, bool bypass) {
+    float process(float* frame, int channels, float ceiling, double releaseMs, bool useTruePeak, bool bypass, bool autoRelease = false) {
         float peak = 0.0f, between = 0.0f;
         for (int c = 0; c < channels; ++c) {
             if (!std::isfinite(frame[c])) frame[c] = 0.0f;
@@ -57,10 +57,12 @@ public:
 
         const float needed = peak > ceiling ? ceiling / peak : 1.0f;
         const float held = hold(needed);
-        const float release = static_cast<float>(1.0 - std::exp(-1.0 / ((std::max)(1.0, releaseMs) * 0.001 * rate_)));
-        envelope_ = held < envelope_ ? held : envelope_ + (held - envelope_) * release;
-        sum_ += static_cast<double>(envelope_) - average_[averageAt_];
-        average_[averageAt_] = envelope_;
+        // 自動: 速い戻り(60ms)と、下げが続いた時だけ効くゆっくりした戻りの、深い方を使う
+        envelope_ = held < envelope_ ? held : envelope_ + (held - envelope_) * step(autoRelease ? 60.0 : releaseMs);
+        slow_ += (held - slow_) * step(held < slow_ ? 400.0 : 1200.0);
+        const float level = autoRelease ? (std::min)(envelope_, slow_) : envelope_;
+        sum_ += static_cast<double>(level) - average_[averageAt_];
+        average_[averageAt_] = level;
         if (++averageAt_ == window_) {
             averageAt_ = 0;
             sum_ = 0.0;  // 足し引きの誤差をためない
@@ -80,6 +82,9 @@ public:
     }
 
 private:
+    // この時間で目標に近づく時の、1サンプルあたりの割合
+    float step(double ms) const { return static_cast<float>(1.0 - std::exp(-1.0 / ((std::max)(1.0, ms) * 0.001 * rate_))); }
+
     // 直近 span_ サンプルの最小値。小さくなる順の列を持つ
     float hold(float value) {
         while (size_ > 0 && holdValue_[(head_ + size_ - 1) % span_] >= value) --size_;
@@ -97,7 +102,7 @@ private:
     double rate_ = 48000.0, sum_ = 0.0;
     int window_ = 8, span_ = 8, head_ = 0, size_ = 0, averageAt_ = 0, delayAt_ = 0;
     long long time_ = 0;
-    float envelope_ = 1.0f, last_ = 0.0f;
+    float envelope_ = 1.0f, slow_ = 1.0f, last_ = 0.0f;
     std::vector<float> delay_[2], holdValue_, average_;
     std::vector<long long> holdTime_;
     PeakDetector truePeak_[2];

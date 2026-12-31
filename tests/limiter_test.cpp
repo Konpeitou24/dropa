@@ -57,7 +57,7 @@ static float measure(const std::vector<float>& x) {
 }
 
 // 極端な形の大きな音でも、サンプルの間を含めて天井を超えない
-static void truePeakStaysUnder() {
+static void truePeakStaysUnder(bool automatic) {
     for (int shape = 0; shape < 4; ++shape) {
         dropa::Brickwall limiter;
         limiter.prepare(48000.0);
@@ -70,7 +70,7 @@ static void truePeakStaysUnder() {
                                 : shape == 2 ? std::sin(2 * pi * 20000 * t)
                                              : std::sin(2 * pi * 55 * t) + 0.5 * std::sin(2 * pi * 7000 * t);
             float frame[1] = {static_cast<float>(wave) * burst};
-            limiter.process(frame, 1, 0.891f, 1.0, true, false);
+            limiter.process(frame, 1, 0.891f, 1.0, true, false, automatic);
             out.push_back(frame[0]);
         }
         const float top = measure(out);
@@ -80,20 +80,40 @@ static void truePeakStaysUnder() {
 }
 
 // 低い音を一番短い Release で抑えても、波の形が崩れない
-static void lowNotesStayClean(double hz) {
+static void lowNotesStayClean(double hz, bool automatic) {
     dropa::Brickwall limiter;
     limiter.prepare(48000.0);
     float low = 10.0f, high = 0.0f;
     for (int i = 0; i < 96000; ++i) {
         const float x = 3.0f * static_cast<float>(std::sin(2 * 3.141592653589793 * hz * i / 48000.0));
         float frame[1] = {x};
-        const float gain = limiter.process(frame, 1, 0.891f, 1.0, true, false);
-        if (i > 48000) {
+        const float gain = limiter.process(frame, 1, 0.891f, 1.0, true, false, automatic);
+        if (i > 90000) {
             low = (std::min)(low, gain);
             high = (std::max)(high, gain);
         }
     }
     CHECK(high - low < 0.001f);  // 音量が波に合わせて揺れない = 歪まない
+}
+
+// 大きな音を length サンプル入れた後、0.3 秒でどこまで音量が戻るか
+static float recovered(int length) {
+    dropa::Brickwall limiter;
+    limiter.prepare(48000.0);
+    float gain = 1.0f;
+    for (int i = 0; i < length + 14400; ++i) {
+        float frame[1] = {(i < length ? 3.0f : 0.1f) * static_cast<float>(std::sin(i * 0.13))};
+        gain = limiter.process(frame, 1, 0.891f, 100.0, false, false, true);
+    }
+    return gain;
+}
+
+// 自動の Release は、短い山の後はすぐ戻り、大きい音が続いた後はゆっくり戻る
+static void autoFollowsMaterial() {
+    const float afterHit = recovered(240), afterLoud = recovered(96000);
+    std::printf("auto release: hit %.3f loud %.3f\n", afterHit, afterLoud);
+    CHECK(afterHit > 0.95f);
+    CHECK(afterLoud < 0.8f);
 }
 
 // 大きな音でも天井を超えない。True Peak が有効なら、サンプルの間もほぼ超えない
@@ -211,8 +231,11 @@ static void plugin() {
 int main() {
     for (double rate : {44100.0, 48000.0, 192000.0})
         for (bool truePeak : {false, true}) neverExceeds(rate, truePeak);
-    truePeakStaysUnder();
-    for (double hz : {40.0, 55.0, 100.0}) lowNotesStayClean(hz);
+    for (bool automatic : {false, true}) {
+        truePeakStaysUnder(automatic);
+        for (double hz : {40.0, 55.0, 100.0}) lowNotesStayClean(hz, automatic);
+    }
+    autoFollowsMaterial();
     passesQuiet(false);
     passesQuiet(true);
     plugin();

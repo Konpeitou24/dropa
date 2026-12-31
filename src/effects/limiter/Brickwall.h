@@ -17,11 +17,11 @@ public:
     }
     int latency() const { return main_.latency() + guard_.latency(); }
 
-    float process(float* frame, int channels, float ceiling, double releaseMs, bool useTruePeak, bool bypass) {
+    float process(float* frame, int channels, float ceiling, double releaseMs, bool useTruePeak, bool bypass, bool autoRelease = false) {
         // True Peak の時は、測り方の違う機器のために少し(0.1dB)余裕を持つ
         const float limit = useTruePeak ? ceiling * 0.98855f : ceiling;
-        const float first = main_.process(frame, channels, limit, releaseMs, useTruePeak, bypass);
-        const float second = guard_.process(frame, channels, limit, releaseMs, useTruePeak, bypass);
+        const float first = main_.process(frame, channels, limit, releaseMs, useTruePeak, bypass, autoRelease);
+        const float second = guard_.process(frame, channels, limit, releaseMs, useTruePeak, bypass, autoRelease);
         return first * second;
     }
 

@@ -19,7 +19,7 @@ const Color kAccent{0x5ee6d0}, kReduce{0xff8a4c}, kTrack{0x2a2d39};
 
 struct Layout {
     float unit, pad;
-    D2D1_RECT_F graph, gr, out, truePeak, power;
+    D2D1_RECT_F graph, gr, out, truePeak, power, autoRelease;
     float knobX[3], knobY, knobRadius;
     Layout(float w, float h) {
         unit = (std::min)(w / 760.0f, h / 460.0f);
@@ -35,6 +35,8 @@ struct Layout {
         for (int i = 0; i < 3; ++i) knobX[i] = w * (0.22f + 0.28f * static_cast<float>(i));
         knobY = h * 0.845f;
         knobRadius = (std::min)(h * 0.068f, w * 0.06f);
+        const float left = knobX[2] + knobRadius * 1.5f;
+        autoRelease = D2D1::RectF(left, knobY - 12.0f * unit, left + 56.0f * unit, knobY + 12.0f * unit);
     }
 };
 
@@ -70,8 +72,10 @@ public:
         const Layout at(w, h);
         if (inside(at.power, x, y)) return toggle(kBypass);
         if (inside(at.truePeak, x, y)) return toggle(kTruePeak);
+        if (inside(at.autoRelease, x, y)) return toggle(kAutoRelease);
         const int id = hit(at, x, y);
         if (id < 0) return;
+        if (id == kRelease) manualRelease();  // つまみを触ったら手動に戻る
         active_ = id;
         lastY_ = y;
         effect_.beginEdit(id);
@@ -106,6 +110,7 @@ public:
         const Layout at(w, h);
         const int id = hit(at, x, y);
         if (id < 0 || active_ >= 0) return;
+        if (id == kRelease) manualRelease();
         // ゲインと天井は 1 目盛りで 0.5dB(Shift で 0.1dB)
         const double step = id == kRelease ? (fine ? 0.005 : 0.025) : (fine ? 0.1 : 0.5) / 24.0;
         set(id, effect_.value(id) + step * steps);
@@ -113,7 +118,7 @@ public:
 
     LPCWSTR cursor(float x, float y, float w, float h) const override {
         const Layout at(w, h);
-        if (inside(at.power, x, y) || inside(at.truePeak, x, y)) return IDC_HAND;
+        if (inside(at.power, x, y) || inside(at.truePeak, x, y) || inside(at.autoRelease, x, y)) return IDC_HAND;
         return knobAt(at, x, y) >= 0 || inside(at.graph, x, y) ? IDC_SIZENS : IDC_ARROW;
     }
 
@@ -132,6 +137,9 @@ private:
         effect_.performEdit(id, value);
         effect_.endEdit(id);
     }
+    void manualRelease() {
+        if (effect_.value(kAutoRelease) >= 0.5) set(kAutoRelease, 0.0);
+    }
     void toggle(int id) { set(id, effect_.value(id) >= 0.5 ? 0.0 : 1.0); }
 
     void drawButtons(Canvas& c, const Layout& at, bool bypass) {
@@ -139,6 +147,10 @@ private:
         const float radius = (at.truePeak.bottom - at.truePeak.top) / 2;
         c.fill(at.truePeak, truePeak ? Color{kAccent.rgb, 0.18f} : kCard, radius);
         c.text(L"TP", at.truePeak, 13.0f * at.unit, truePeak ? kAccent : kDim, Align::Center, true);
+        const bool automatic = effect_.value(kAutoRelease) >= 0.5;
+        const float round = (at.autoRelease.bottom - at.autoRelease.top) / 2;
+        c.fill(at.autoRelease, automatic ? Color{kAccent.rgb, 0.18f} : kCard, round);
+        c.text(L"AUTO", at.autoRelease, 11.0f * at.unit, automatic ? kAccent : kDim, Align::Center, true);
 
         const float x = (at.power.left + at.power.right) / 2, y = (at.power.top + at.power.bottom) / 2;
         c.circle(x, y, radius, bypass ? kCard : Color{kAccent.rgb, 0.18f});
@@ -230,7 +242,9 @@ private:
     void drawKnob(Canvas& c, const Layout& at, int id, const wchar_t* name, float h, bool bypass) {
         const float x = at.knobX[id], y = at.knobY, r = at.knobRadius;
         const float v = static_cast<float>(effect_.value(id));
-        const Color color = bypass ? kDim : kAccent;
+        // 自動の時の Release は使われないので、沈めて値を出さない
+        const bool idle = id == kRelease && effect_.value(kAutoRelease) >= 0.5;
+        const Color color = bypass || idle ? kDim : kAccent;
         c.circle(x, y, r * 0.82f, active_ == id ? Color{0x2c303d} : Color{0x222531});
         c.arc(x, y, r * 1.1f, 135.0f, 405.0f, kTrack, 4.0f * at.unit);
         c.arc(x, y, r * 1.1f, 135.0f, 135.0f + 270.0f * v, color, 4.0f * at.unit);
@@ -241,7 +255,7 @@ private:
         c.text(name, D2D1::RectF(x - wide, h * 0.74f - half, x + wide, h * 0.74f + half), 11.0f * at.unit, kDim, Align::Center, true);
         const double plain = effect_.info().params[id].plain(v);
         const std::wstring value = id == kRelease ? number(plain, 0, L"ms") : number(plain, 1, L"dB");
-        c.text(value.c_str(), D2D1::RectF(x - wide, h * 0.952f - half, x + wide, h * 0.952f + half), 13.0f * at.unit, kText);
+        c.text(idle ? L"AUTO" : value.c_str(), D2D1::RectF(x - wide, h * 0.952f - half, x + wide, h * 0.952f + half), 13.0f * at.unit, kText);
     }
 
     Effect& effect_;

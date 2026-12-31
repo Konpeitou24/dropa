@@ -6,7 +6,7 @@
 
 namespace dropa::fx::limiter {
 
-enum Id { kGain, kCeiling, kRelease, kTruePeak, kBypass, kCount };
+enum Id { kGain, kCeiling, kRelease, kTruePeak, kBypass, kAutoRelease, kCount };  // 番号は曲に保存されるので、足すのは後ろへ
 
 inline double gainDb(double v) { return v * 24.0; }
 inline double gainValue(double db) { return db / 24.0; }
@@ -22,6 +22,7 @@ inline const ParamSpec kParams[kCount] = {
     {u"Release", u"ms", 2.0 / 3.0, 0, false, releaseMs, releaseValue, 0},
     {u"True Peak", u"", 1.0, 1, false, asIs, asIs, 0},
     {u"Bypass", u"", 0.0, 1, true, asIs, asIs, 0},
+    {u"Auto Release", u"", 0.0, 1, false, asIs, asIs, 0},
 };
 
 std::unique_ptr<Dsp> makeDsp();
