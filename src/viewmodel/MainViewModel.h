@@ -7,6 +7,7 @@
 #include <nlohmann/json.hpp>
 
 #include "../audio/IAudioEngine.h"
+#include "../core/Exporter.h"
 #include "../core/FileOps.h"
 #include "../core/FolderBrowser.h"
 #include "../core/History.h"
@@ -33,6 +34,10 @@ public:
     void pluginEdited();  // 音源の画面で何か変えた: 保存を予約する
     void setUpdater(IUpdater& updater) { updater_ = &updater; }
     void setTrash(IFileTrash& trash) { trash_ = &trash; }
+    void setExport(std::filesystem::path folder, WriterFactory writers) {  // 書き出し先の既定と、ファイルの作り方
+        exportFolder_ = std::move(folder);
+        writers_ = std::move(writers);
+    }
     void publishPickedFolder(const std::filesystem::path& folder);  // フォルダ選択の窓で選ばれた
 
     void handle(const std::string& message);
@@ -41,7 +46,7 @@ public:
     void discardProject();
 
     bool busy() const {
-        return playing_ || audio_.wavesPending() || updating() || (plugins_ && plugins_->scanning());
+        return playing_ || export_ || audio_.wavesPending() || updating() || (plugins_ && plugins_->scanning());
     }  // tick を呼び続ける必要がある
 
     bool isPlaying() const { return playing_; }
@@ -54,6 +59,11 @@ private:
     void applyUpdate();
     void publishUpdate(bool always = false);
     bool updating() const;
+    void startExport(const nlohmann::json& request);
+    void stepExport();
+    void endExport();
+    void cancelExport();
+    void publishExport(const std::string& error = {}, const std::filesystem::path& done = {});
     void createProject(const nlohmann::json& message);
     void openProject(const std::filesystem::path& file);
     void createFolder(const std::string& name);
@@ -179,6 +189,12 @@ private:
     nlohmann::json pluginList_;  // 画面に出した一覧(調べが進んだら送り直す)
     IFileTrash* trash_ = nullptr;
     UpdateStatus sentUpdate_;
+    std::unique_ptr<ExportJob> export_;  // 書き出し中だけ
+    long long exportAfter_ = 0;          // これより前は始めない(音源の読み込み待ち)
+    std::filesystem::path exportFolder_;
+    WriterFactory writers_ = [](const std::filesystem::path& file, const std::string& format, int rate, double) {
+        return openWav(file, format, rate);
+    };
     std::optional<Project> project_;
     History history_;
     bool dirty_ = false;

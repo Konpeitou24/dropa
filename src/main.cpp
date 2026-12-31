@@ -2,6 +2,7 @@
 
 #include "core/ProjectStore.h"
 #include "platform/LangJa.h"
+#include "codec/OggWriter.h"
 #include "platform/AutoSaveTimer.h"
 #include "platform/CrashLog.h"
 #include "platform/FileLog.h"
@@ -146,6 +147,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
     dropa::MainViewModel viewModel(store, view, autoSaver, audio,
                                    dropa::platform::standardPlaces(),
                                    dropa::platform::defaultProjectFolder(), log);
+    viewModel.setExport(dropa::platform::exportFolder(), dropa::openAudioFile);
     viewModel.setStandardPluginFolders(dropa::platform::standardPluginFolders());
     dropa::platform::Updater updater(log, dropa::platform::appDataFolder() / L"update", DROPA_RELEASE_VERSION,
                                      dropa::platform::isPackaged());

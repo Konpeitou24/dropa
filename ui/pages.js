@@ -3,7 +3,7 @@
 // 画面の切り替え。大きな分類(タブ)の中を、ページで切り替える。
 // 一緒に使う画面は同じタブに置く。画面を足す時は areas に名前を足す。
 const areas = {
-  work: ["edit", "mixer"],    // 制作: 曲を作る時に行き来する画面
+  work: ["edit", "mixer", "export"],    // 制作: 曲を作る時に行き来する画面
   env: ["driver", "plugins", "look"],  // 環境: 曲ではなく道具の準備
 };
 const lastPage = { work: "edit", env: "plugins" };  // タブに戻った時は、前に見ていたページ
@@ -13,19 +13,22 @@ const areaOf = (page) => Object.keys(areas).find((area) => areas[area].includes(
 const inEnv = () => areaOf(currentPage) === "env";
 
 // 重ね方の順。後ろの画面へ進む時は右から重ね、戻る時は上の画面を右へ抜く
-const depth = ["edit", "mixer", "driver", "plugins", "look"];
+const depth = ["edit", "mixer", "export", "driver", "plugins", "look"];
+const overlays = ["export", ...areas.env];  // 制作の画面の上に重ねるページ
 let settleTurn = () => {};
 
 function showPage(page) {
-  // 「環境」は制作の画面の上に重ねるので、下の画面はそのままにしておく
-  if (!areas.env.includes(page)) showMixer(page === "mixer");
+  // 重ねるページの時は、下の画面はそのままにしておく
+  if (!overlays.includes(page)) showMixer(page === "mixer");
+  showExport(page === "export");
   showDriver(page === "driver");
   showPlugins(page === "plugins");
   showSettings(page === "look");
 }
 
 function openPage(page) {
-  if (page === "mixer" && !project) return;
+  if ((page === "mixer" || page === "export") && !project) return;
+  if (document.body.classList.contains("exporting")) return;
   settleTurn();
   const from = currentPage;
   currentPage = page;
@@ -37,13 +40,14 @@ function openPage(page) {
   // ミキサーの開閉は状態をすぐ切り替え、見た目だけ .turning の間残す
   const editor = $("editor");
   if (top === "mixer") editor.classList.add("turning");
-  if (!areas.env.includes(page)) showMixer(page === "mixer");
+  if (!overlays.includes(page)) showMixer(page === "mixer");
+  showExport(page === "export" || from === "export");
   // 移る先と今の画面を両方出して、上の方だけを動かす
   showDriver(page === "driver" || from === "driver");
   showPlugins(page === "plugins" || from === "plugins");
   showSettings(page === "look" || from === "look");
-  const node = $({ mixer: "mixer", driver: "driver", plugins: "plugins", look: "settings" }[top]);
-  node.style.zIndex = areas.env.includes(top) ? 10 : "";
+  const node = $({ mixer: "mixer", export: "export", driver: "driver", plugins: "plugins", look: "settings" }[top]);
+  node.style.zIndex = overlays.includes(top) ? 10 : "";
   node.classList.toggle("leaving", !forward);
   settleTurn = turn(node, forward, () => {
     node.style.zIndex = "";
@@ -56,7 +60,8 @@ function openPage(page) {
 const openArea = (area) => openPage(lastPage[area]);
 
 function nextPage() {
-  const pages = areas[areaOf(currentPage)];
+  // Tab は、行き来して使う画面だけ(書き出しは作り終えてから開く画面なので入れない)
+  const pages = areas[areaOf(currentPage)].filter((page) => page !== "export");
   openPage(pages[(pages.indexOf(currentPage) + 1) % pages.length]);
 }
 

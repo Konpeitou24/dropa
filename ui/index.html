@@ -21,7 +21,6 @@
   <link rel="stylesheet" href="css/overlays.css">
   <link rel="stylesheet" href="css/tracks.css">
   <link rel="stylesheet" href="css/drums.css">
-  <link rel="stylesheet" href="css/bend.css">
   <link rel="stylesheet" href="css/plugins.css">
   <link rel="stylesheet" href="css/driver.css">
   <link rel="stylesheet" href="css/update.css">
@@ -32,10 +31,19 @@
   <link rel="stylesheet" href="css/transpose.css">
   <link rel="stylesheet" href="css/record.css">
   <link rel="stylesheet" href="css/tune.css">
+  <link rel="stylesheet" href="css/export.css">
   <link rel="stylesheet" href="studio.css">
 </head>
 <body>
   <svg class="sprite" aria-hidden="true">
+    <symbol id="i-export" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V2M4.8 5.2 8 2l3.2 3.2M2.5 9.5v3.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V9.500"/></symbol>
+    <symbol id="i-one-file" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.500h5.500L12.500 4.500v10h-8.500zM9.500 1.500v3h3M6 10.500h1l1-2.500 1 4 .8-1.500h1"/></symbol>
+    <symbol id="i-stems" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.500h12M2 8h12M2 12.500h12M5 2v3M11 6.500v3M7 11v3"/></symbol>
+    <symbol id="i-loose" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h4.500v4.500H2zM9.500 3H14v4.500H9.500zM5.700 10h4.600v4H5.700z"/></symbol>
+    <symbol id="i-folder-line" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.500 4a1 1 0 0 1 1-1h3.500l1.500 2h6a1 1 0 0 1 1 1v6.500a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-zip" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.500h10v13H3zM8 2v2M9 4v2M8 6v2M7.200 9.500h1.600v2.500H7.200z"/></symbol>
+    <symbol id="i-center" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.500v13M1.500 8h4M3.800 6 5.800 8l-2 2M14.500 8h-4M12.200 6l-2 2 2 2"/></symbol>
+    <symbol id="i-wavefile" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7v2M4.500 4.500v7M7 2.500v11M9.500 5v6M12 3.500v9M14 7v2"/></symbol>
     <symbol id="i-updown" viewBox="0 0 12 20" fill="none" stroke="currentColor"><path d="M2.5 7L6 3.5 9.5 7M2.5 13L6 16.5 9.5 13" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500L19 12L8 18.500z"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol>
@@ -123,6 +131,7 @@
       <div id="nav-pages" role="tablist">
         <button role="tab" data-page="edit" data-i18n-label="page.edit"><svg><use href="#i-pencil"/></svg><span data-i18n="page.edit"></span></button>
         <button role="tab" data-page="mixer" data-i18n-label="page.mixer"><svg><use href="#i-mixer"/></svg><span data-i18n="page.mixer"></span></button>
+        <button role="tab" data-page="export" data-i18n-label="page.export"><svg><use href="#i-export"/></svg><span data-i18n="page.export"></span></button>
         <button role="tab" data-page="driver" data-i18n-title="page.driver.tip" data-i18n-label="page.driver"><svg><use href="#i-driver"/></svg><span data-i18n="page.driver"></span></button>
         <button role="tab" data-page="plugins" data-i18n-title="page.plugins.tip" data-i18n-label="page.plugins"><svg><use href="#i-plug"/></svg><span data-i18n="page.plugins"></span></button>
         <button role="tab" data-page="look" data-i18n-title="page.look.tip" data-i18n-label="page.look"><svg><use href="#i-desktop"/></svg><span data-i18n="page.look"></span></button>
@@ -183,6 +192,41 @@
         <ul id="driver-inputs" class="driver-list"></ul>
       </article>
     </div>
+  </section>
+
+  <section id="export" hidden>
+    <article id="export-settings">
+      <div data-option="format" role="group" data-i18n-label="export.format">
+          <button type="button" data-value="wav16"><b>WAV</b><span>16bit</span></button><button type="button" data-value="wav24"><b>WAV</b><span>24bit</span></button><button type="button" data-value="wav32f"><b>WAV</b><span>32bit float</span></button><button type="button" data-value="ogg"><b>OGG</b><span>Vorbis</span></button>
+        </div>
+      <label id="export-quality-row"><span data-i18n="export.quality"></span><input id="export-quality" type="range" min="0" max="10" step="1"></label>
+      <div data-option="split" role="group">
+          <button type="button" data-value="false"><svg><use href="#i-one-file"/></svg><span data-i18n="export.mix"></span></button><button type="button" data-value="true"><svg><use href="#i-stems"/></svg><span data-i18n="export.split"></span></button>
+        </div>
+      <div id="export-split-rows">
+        <div data-option="container" role="group">
+          <button type="button" data-value="none"><svg><use href="#i-loose"/></svg><span data-i18n="export.loose"></span></button><button type="button" data-value="folder"><svg><use href="#i-folder-line"/></svg><span data-i18n="export.folder"></span></button><button type="button" data-value="zip"><svg><use href="#i-zip"/></svg><span>ZIP</span></button>
+        </div>
+        <div data-option="pattern" role="group">
+          <button type="button" data-value="{song}_{track}"><span data-i18n="export.songTrack"></span></button><button type="button" data-value="{no}_{track}"><span data-i18n="export.noTrack"></span></button><button type="button" data-value="{track}"><span data-i18n="export.track"></span></button>
+        </div>
+      </div>
+      <div class="export-toggles">
+        <button type="button" id="export-center"><svg><use href="#i-center"/></svg><span data-i18n="export.center"></span></button><button type="button" id="export-songFolder"><svg><use href="#i-folder-line"/></svg><span data-i18n="export.songFolder"></span></button>
+      </div>
+    </article>
+    <article>
+      <div class="export-where">
+        <span id="export-path"></span><button type="button" id="export-reset" data-i18n-title="value.reset" data-i18n-label="value.reset"><svg><use href="#i-reset"/></svg></button><button type="button" id="export-folder" data-i18n-title="export.choose" data-i18n-label="export.choose"><svg><use href="#i-folder-line"/></svg></button>
+      </div>
+      <ul id="export-files"></ul>
+      <p id="export-none" data-i18n="export.none"></p>
+      <p id="export-result"><svg><use href="#i-check"/></svg><span id="export-result-text"></span></p>
+      <button type="button" id="export-run"><svg><use href="#i-export"/></svg><span data-i18n="export.run"></span></button>
+      <div id="export-progress">
+        <div id="export-meter"><i></i></div><output id="export-percent"></output><button type="button" id="export-cancel" data-i18n-title="export.cancel" data-i18n-label="export.cancel"><svg><use href="#i-cross"/></svg></button>
+      </div>
+    </article>
   </section>
 
   <section id="plugins" hidden>
@@ -416,13 +460,7 @@
       <div id="roll-bar">
         <span id="roll-name"></span>
         <button id="split" data-i18n-title="drum.split.tip"><svg><use href="#i-split"/></svg><span data-i18n="drum.split"></span></button>
-        <span id="sound-bar"></span>
-        <span id="tech-tools" hidden>
-          <button type="button" data-key="1" data-i18n-title="bend.half" data-i18n-label="bend.half" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 12h2c3 0 4-3 4-5h6"/></svg><span data-i18n="bend.half"></span></button>
-          <button type="button" data-key="2" data-i18n-title="bend.whole" data-i18n-label="bend.whole" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 13h2c3 0 4-5 4-10h6"/></svg><span data-i18n="bend.whole"></span></button>
-          <button type="button" data-key="3" data-i18n-title="bend.release" data-i18n-label="bend.release" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 3h4c2 0 2 10 5 10h3"/></svg><span data-i18n="bend.release"></span></button>
-          <button type="button" data-key="4" data-i18n-title="bend.vibrato" data-i18n-label="bend.vibrato" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M1 8q1.75-5 3.500 0t3.500 0 3.500 0 3.500 0"/></svg><span data-i18n="bend.vibrato"></span></button>
-        </span>
+        <span id="sound-bar"></span><span id="tech-tools" hidden></span>
         <input id="sample-file" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" multiple hidden>
         <label id="swing-cell" data-i18n-title="swing.tip" hidden><span>SWING</span><input id="swing" type="number" min="0" max="100" step="1" data-i18n-label="swing.tip"><small>%</small></label>
         <button id="groove-toggle" class="icon" aria-pressed="false" data-i18n-title="groove.open" data-i18n-label="groove.open"><svg><use href="#i-groove"/></svg></button>
@@ -518,8 +556,7 @@
   <script src="velocity.js"></script>
   <script src="vellane.js"></script>
   <script src="gridsize.js"></script>
-  <script src="pianoroll.js"></script>
-  <script src="bend.js"></script>
+  <script src="pianoroll.js"></script><script src="bend.js"></script>
   <script src="follow.js"></script>
   <script src="levels.js"></script>
   <script src="tooltip.js"></script>
@@ -536,6 +573,7 @@
   <script src="pan.js"></script>
   <script src="plugins.js"></script>
   <script src="driverpage.js"></script>
+  <script src="export.js"></script>
   <script src="pages.js"></script>
   <script src="tabs.js"></script>
   <script src="keymap.js"></script>

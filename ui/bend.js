@@ -1,7 +1,21 @@
 "use strict";
 // ギターの奏法。選んだ音に、半音・全音のチョーキング、戻し、ビブラートを付ける。
 // 値(ノートの6番目): 下2ビット 1=半音 2=全音 3=戻し、+4=ビブラート
-const bendButtons = () => [...document.querySelectorAll("#tech-tools button")];
+// ボタンは、曲線の絵と短い名前
+const bendButtons = [["half", "M2 12h2c3 0 4-3 4-5h6"], ["whole", "M2 13h2c3 0 4-5 4-10h6"], ["release", "M2 3h4c2 0 2 10 5 10h3"],
+  ["vibrato", "M1 8q1.75-5 3.5 0t3.5 0 3.5 0 3.5 0"]].map(([name, d], i) => {
+  const button = element("button");
+  const label = element("span", "", t(`bend.${name}`));
+  button.type = "button";
+  button.dataset.key = String(i + 1);
+  button.dataset.i18nTitle = button.dataset.i18nLabel = `bend.${name}`;
+  button.title = t(`bend.${name}`);
+  button.setAttribute("aria-label", t(`bend.${name}`));
+  button.innerHTML = `<svg viewBox="0 0 16 16"><path d="${d}"/></svg>`;
+  button.append(label);
+  $("tech-tools").append(button);
+  return button;
+});
 const techniqueOn = (value, key) => (key === 4 ? !!(value & 4) : (value & 3) === key);
 
 // 音の上に、弾いた高さの動きを線で描く。1段が半音
@@ -38,14 +52,14 @@ function showBendTools() {
   tools.hidden = !rollOpen() || !rollTrack()?.guitar;
   if (tools.hidden) return;
   const picked = selectedNotes();
-  for (const button of bendButtons()) {
+  for (const button of bendButtons) {
     const key = Number(button.dataset.key);
     button.disabled = !picked.length;
     button.setAttribute("aria-pressed", String(picked.length > 0 && picked.every((n) => techniqueOn(n[5], key))));
   }
 }
 
-for (const button of bendButtons()) {
+for (const button of bendButtons) {
   button.addEventListener("click", () => {
     const key = Number(button.dataset.key), picked = selectedNotes();
     const off = picked.every((n) => techniqueOn(n[5], key));

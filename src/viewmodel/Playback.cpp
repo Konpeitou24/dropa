@@ -133,6 +133,7 @@ void MainViewModel::stopPlayback() {
 }
 
 void MainViewModel::tick() {
+    if (export_) return stepExport();
     publishWaves();
     publishUpdate();
     if (plugins_ && plugins_->takeFound()) sendPluginList();
