@@ -80,6 +80,23 @@ SamplePtr readSample(const fs::path& folder, const json& item, std::uintmax_t li
     return std::make_shared<const Sample>(std::move(sample));
 }
 
+json effectsToJson(const std::vector<Effect>& effects) {
+    json list = json::array();
+    for (const Effect& e : effects) list.push_back({{"id", e.id}, {"type", e.type}, {"on", e.on}, {"values", e.values}});
+    return list;
+}
+
+std::vector<Effect> effectsFromJson(const json& list) {
+    std::vector<Effect> effects;
+    for (const json& item : list) {
+        Effect e{item.value("id", 0), item.value("type", ""), item.value("on", true), {}};
+        if (e.id <= 0 || !effectDefaults(e.type, e.values)) continue;  // 知らない種類は読み飛ばす
+        e.values = item.value("values", e.values);
+        effects.push_back(std::move(e));
+    }
+    return effects;
+}
+
 void writeInto(json& document, const Project& project, const std::set<std::string>& lost) {
     document["format"] = "dropa";
     document["version"] = kFormatVersion;
@@ -89,6 +106,7 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
     json transposes = json::array();
     for (const Transpose& t : project.transposes()) transposes.push_back({t.beat, t.semitones});
     document["transpose"] = std::move(transposes);
+    document["inserts"] = effectsToJson(project.inserts);
 
     // 既存トラックの未知の項目も引き継ぐ
     json tracks = json::array();
@@ -132,6 +150,7 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
         json mixes = json::object();
         for (const auto& [pitch, mix] : track.padMix) mixes[std::to_string(pitch)] = {mix.volume, mix.pan};
         item["padMix"] = std::move(mixes);
+        item["inserts"] = effectsToJson(track.inserts);
         item["resonator"] = track.resonator;
         item["swing"] = track.swing;
         const json before = item.value("audio", json::array());
@@ -173,6 +192,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             transposes.push_back({t.at(0).get<double>(), t.at(1).get<int>()});
         }
         project.setTransposes(std::move(transposes));
+        project.restoreInserts(0, effectsFromJson(document.value("inserts", json::array())));  // 以前の曲には無い
         for (const json& item : document.at("tracks")) {
             Track track{item.at("id").get<int>(), item.at("name").get<std::string>()};
             track.number = item.value("number", 0);  // 以前の曲には無い
@@ -255,7 +275,9 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                 if (auto sample = readSample(folder, pad.value())) track.pads[pitch] = std::move(sample);
                 else if (lost) lost->insert(pad.value().value("id", ""));
             }
+            const int restored = track.id;
             project.restoreTrack(std::move(track));
+            project.restoreInserts(restored, effectsFromJson(item.value("inserts", json::array())));
         }
         return project;
     } catch (const json::exception&) {

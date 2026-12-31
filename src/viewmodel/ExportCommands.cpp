@@ -27,6 +27,7 @@ void MainViewModel::startExport(const json& r) {
     options.container = r.value("container", "folder");
     options.pattern = r.value("pattern", "{song}_{track}");
     options.center = r.value("center", false);
+    options.dry = r.value("dry", false);
     options.songFolder = r.value("songFolder", true);
     const std::string folder = r.value("folder", "");
     options.folder = folder.empty() ? exportFolder_ : fromUtf8(folder);

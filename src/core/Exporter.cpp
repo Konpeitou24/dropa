@@ -36,7 +36,14 @@ double seconds(const Project& project) {
         }
         end = (std::max)(end, last);
     }
-    return end + kTail;
+    double effects = 0.0;
+    const auto add = [&](const std::vector<Effect>& list) {
+        double total = 0.0;
+        for (const Effect& e : list) total += effectTail(e, project.bpm);
+        return total;
+    };
+    for (const Track& track : project.tracks()) effects = (std::max)(effects, add(track.inserts));
+    return end + kTail + effects + add(project.inserts);
 }
 
 }  // namespace
@@ -93,6 +100,10 @@ ExportJob::ExportJob(const Project& project, ExportOptions options, Instruments 
             for (const auto& [pitch, mix] : track.padMix) project_.setPadMix(track.id, pitch, {mix.volume, 0.0});
         }
     }
+    if (options_.dry) {
+        project_.inserts.clear();
+        for (const Track& track : project.tracks()) project_.restoreInserts(track.id, {});
+    }
     files_ = planExport(project_, options_);
     if (files_.empty()) {
         fail("empty");
@@ -134,6 +145,7 @@ bool ExportJob::open() {
     if (result_.empty()) result_ = options_.split ? directory_ : path;
 
     Mix mix = mixdown(project_);
+    if (file.track) mix.inserts.clear();  // 全体のエフェクトは、分けた音にはかけない(足し直す人の手元で変わるため)
     for (ChannelGain& channel : mix.channels) {
         if (options_.center) channel.left = channel.right = (std::max)(channel.left, channel.right);
         if (file.track && channel.track != file.track) channel.left = channel.right = 0.0f;

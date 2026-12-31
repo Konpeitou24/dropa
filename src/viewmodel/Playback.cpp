@@ -173,6 +173,7 @@ void MainViewModel::audition(const nlohmann::json& r) {
     double seconds = 0.25;
     Mix mix;
     mix.master = static_cast<float>(project_->master);
+    mix.inserts = project_->inserts;
     for (const Track& track : project_->tracks()) {
         if (track.id != id) continue;
         if (track.drum) {
@@ -195,7 +196,7 @@ void MainViewModel::audition(const nlohmann::json& r) {
         }
         const ChannelStrip& s = track.strip;
         mix.channels.push_back({id, static_cast<float>(s.volume * std::min(1.0, 1.0 - s.pan)),
-                                static_cast<float>(s.volume * std::min(1.0, 1.0 + s.pan))});
+                                static_cast<float>(s.volume * std::min(1.0, 1.0 + s.pan)), track.inserts});
     }
     audio_.audition(note, seconds, std::move(mix));
 }

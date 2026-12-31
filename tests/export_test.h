@@ -101,5 +101,6 @@ void testExport(const Check& check) {
     project.setChannel(b, 1.0, 0.0, true, false);
     ExportJob silent(project, options, {}, writers);
     check(silent.done() && silent.error() == "empty", "nothing to export when every track is muted");
+    testEffects(check);
     fs::remove_all(folder);
 }
