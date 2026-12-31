@@ -15,9 +15,9 @@ namespace {
 constexpr float kTopDb = 6.0f, kBottomDb = -36.0f, kReductionRange = 24.0f;  // Range はメーターの幅
 constexpr unsigned kBars = 96, kPerBar = 5;  // 棒1本が 25ms、全体で 2.4 秒
 
-// つや消しの黒。光らせず、色は音の青と、削られた分の赤だけ
-const Color kBack{0x141414}, kWell{0x0d0d0d}, kCard{0x1f1f1f}, kOn{0x383734}, kText{0xdedbd3}, kDim{0x77756f};
-const Color kSignal{0x2f86eb}, kReduce{0xd6402f}, kTrack{0x242424};
+// Dropa 本体(ui/studio.css)と同じ色。光らせない
+const Color kBack{0x141518}, kWell{0x0e0f12}, kCard{0x1b1d21}, kOn{0x2b2e34}, kText{0xd9dce1}, kDim{0x7d828b};
+const Color kSignal{0x6fb7d6}, kReduce{0xe5484d}, kTrack{0x23252a};
 
 struct Layout {
     float unit, pad;
@@ -240,8 +240,8 @@ private:
         // 自動の時の Release は使われないので、沈めて値を出さない
         const bool idle = id == kRelease && effect_.value(kAutoRelease) >= 0.5;
         const Color color = bypass || idle ? kDim : kText;
-        c.circle(x, y, r * 0.86f, Color{0x0a0a0a});
-        c.circle(x, y, r * 0.8f, active_ == id ? kCard : Color{0x1a1a1a});
+        c.circle(x, y, r * 0.86f, kWell);
+        c.circle(x, y, r * 0.8f, active_ == id ? kCard : Color{0x1f2126});
         const float to = 135.0f + 270.0f * v;
         c.arc(x, y, r * 1.1f, 135.0f, 405.0f, kTrack, 2.5f * at.unit);
         c.arc(x, y, r * 1.1f, 135.0f, to, bypass || idle ? kDim : kSignal, 3.0f * at.unit);
