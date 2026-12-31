@@ -28,11 +28,13 @@ struct ChannelGain {
     int track;
     float left;
     float right;
+    std::vector<Effect> inserts{};
 };
 
 struct Mix {
     std::vector<ChannelGain> channels;  // 曲のトラックと同じ並び
     float master = 1.0f;
+    std::vector<Effect> inserts{};  // 全体にかける
 };
 
 Mix mixdown(const Project& project);

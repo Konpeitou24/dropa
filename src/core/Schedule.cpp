@@ -60,12 +60,13 @@ Mix mixdown(const Project& project) {
     const bool solo = std::any_of(tracks.begin(), tracks.end(), [](const Track& t) { return t.strip.solo; });
     Mix mix;
     mix.master = static_cast<float>(project.master);
+    mix.inserts = project.inserts;
     for (const Track& track : tracks) {
         const ChannelStrip& s = track.strip;
         const double gain = s.mute || (solo && !s.solo) ? 0.0 : s.volume;
         // 中央はそのまま、寄せた側の反対だけを下げる
         mix.channels.push_back({track.id, static_cast<float>(gain * std::min(1.0, 1.0 - s.pan)),
-                                static_cast<float>(gain * std::min(1.0, 1.0 + s.pan))});
+                                static_cast<float>(gain * std::min(1.0, 1.0 + s.pan)), track.inserts});
     }
     return mix;
 }

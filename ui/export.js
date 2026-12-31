@@ -2,7 +2,7 @@
 
 // 書き出しの画面: 形式と分け方を選ぶと、出来るファイルがそのまま並ぶ。作るのは C++ 側
 const exportOptions = { format: "wav24", quality: 0.6, split: false, container: "folder", pattern: "{song}_{track}",
-  center: false, songFolder: true, folder: "", ...load("export", {}) };
+  center: false, dry: false, songFolder: true, folder: "", ...load("export", {}) };
 let exportState = { running: false, progress: 0, error: "", done: "", folder: "" };
 
 function showExport(open) {
@@ -54,7 +54,7 @@ function renderExport() {
   for (const group of document.querySelectorAll("#export [data-option]")) {
     for (const button of group.children) button.setAttribute("aria-pressed", String(String(o[group.dataset.option]) === button.dataset.value));
   }
-  for (const id of ["center", "songFolder"]) $(`export-${id}`).setAttribute("aria-pressed", String(o[id]));
+  for (const id of ["dry", "center", "songFolder"]) $(`export-${id}`).setAttribute("aria-pressed", String(o[id]));
   $("export-quality-row").hidden = o.format !== "ogg";
   $("export-quality").value = Math.round(o.quality * 10);
   $("export-split-rows").hidden = !o.split;
@@ -107,7 +107,7 @@ for (const group of document.querySelectorAll("#export [data-option]")) {
     button.addEventListener("click", () => changeExport({ [group.dataset.option]: group.dataset.option === "split" ? value === "true" : value }));
   }
 }
-for (const id of ["center", "songFolder"]) {
+for (const id of ["dry", "center", "songFolder"]) {
   $(`export-${id}`).addEventListener("click", () => changeExport({ [id]: !exportOptions[id] }));
 }
 $("export-quality").addEventListener("input", (event) => changeExport({ quality: event.target.value / 10 }));

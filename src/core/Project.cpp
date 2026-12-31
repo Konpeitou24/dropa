@@ -316,6 +316,65 @@ bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::v
     return true;
 }
 
+std::vector<Effect>* Project::chain(int target) {
+    if (target == 0) return &inserts;
+    Track* track = findTrack(target);
+    return track ? &track->inserts : nullptr;
+}
+
+int Project::addEffect(int target, const std::string& type) {
+    std::vector<Effect>* list = chain(target);
+    Effect effect{nextEffect_, type, true, {}};
+    if (!list || list->size() >= kMaxInserts || !effectDefaults(type, effect.values)) return 0;
+    list->push_back(std::move(effect));
+    return nextEffect_++;
+}
+
+bool Project::removeEffect(int target, int effect) {
+    std::vector<Effect>* list = chain(target);
+    if (!list) return false;
+    const auto end = std::remove_if(list->begin(), list->end(), [effect](const Effect& e) { return e.id == effect; });
+    if (end == list->end()) return false;
+    list->erase(end, list->end());
+    return true;
+}
+
+bool Project::moveEffect(int target, int effect, int to) {
+    std::vector<Effect>* list = chain(target);
+    if (!list) return false;
+    const auto found = std::find_if(list->begin(), list->end(), [effect](const Effect& e) { return e.id == effect; });
+    if (found == list->end()) return false;
+    const int from = static_cast<int>(found - list->begin());
+    to = std::clamp(to, 0, static_cast<int>(list->size()) - 1);
+    if (to == from) return false;
+    Effect moved = std::move(*found);
+    list->erase(found);
+    list->insert(list->begin() + to, std::move(moved));
+    return true;
+}
+
+bool Project::setEffect(int target, int effect, bool on, std::array<double, 4> values) {
+    std::vector<Effect>* list = chain(target);
+    if (!list) return false;
+    for (double& v : values) v = v >= 0.0 ? (std::min)(v, 1.0) : 0.0;
+    for (Effect& e : *list) {
+        if (e.id != effect) continue;
+        if (e.on == on && e.values == values) return false;
+        e.on = on;
+        e.values = values;
+        return true;
+    }
+    return false;
+}
+
+void Project::restoreInserts(int target, std::vector<Effect> effects) {
+    std::vector<Effect>* list = chain(target);
+    if (!list) return;
+    if (effects.size() > kMaxInserts) effects.resize(kMaxInserts);
+    for (const Effect& e : effects) nextEffect_ = (std::max)(nextEffect_, e.id + 1);
+    *list = std::move(effects);
+}
+
 void Project::setMaster(double volume) {
     master = std::clamp(volume, 0.0, kMaxGain);
 }

@@ -18,6 +18,7 @@ struct ExportOptions {
     std::string container = "folder";   // split の時: "none" "folder" "zip"
     std::string pattern = "{song}_{track}";  // {song} {track} {no}
     bool center = false;                // 左右の振りを、すべて中央に
+    bool dry = false;                   // エフェクトをすべて外す
     bool songFolder = true;             // 曲名のフォルダを作る
     std::filesystem::path folder;       // 書き出し先
     std::string song;                   // UTF-8

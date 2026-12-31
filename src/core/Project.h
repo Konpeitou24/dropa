@@ -1,4 +1,5 @@
 #pragma once
+#include "Effect.h"
 #include "Bass808.h"
 #include <array>
 #include <map>
@@ -96,6 +97,7 @@ struct Track {
     std::optional<PluginRef> plugin{};  // 差し込み音源(ドラムでも 808 でもない時だけ)
     bool audio = false;         // 録音した音を置くトラックか。音源を選ぶと、ノートのトラックに戻る
     std::vector<Clip> clips{};  // 始まる順。重ならない
+    std::vector<Effect> inserts{};  // 音量の前に、上から順にかける
 };
 
 // 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
@@ -114,6 +116,14 @@ public:
     std::string name;
     double bpm = 120.0;
     double master = 1.0;  // 全体の音量(倍率)
+    std::vector<Effect> inserts;  // 全体にかけるエフェクト
+
+    // target はトラックの ID(0 は全体)。addEffect は付けた ID、差せなければ 0
+    int addEffect(int target, const std::string& type);
+    bool removeEffect(int target, int effect);
+    bool moveEffect(int target, int effect, int to);
+    bool setEffect(int target, int effect, bool on, std::array<double, 4> values);
+    void restoreInserts(int target, std::vector<Effect> effects);  // 読み込み用
 
     // 並びは拍の順。小節の頭に丸め、前と同じ値の切り替わりは捨てる。変わらなければ false
     bool setTransposes(std::vector<Transpose> list);
@@ -168,11 +178,13 @@ public:
 
 private:
     Track* findTrack(int id);
+    std::vector<Effect>* chain(int target);
     void assignNumbers();  // 名前の無いトラックに、種類ごとの空いている一番小さい番号を振る
 
     std::vector<Track> tracks_;
     std::vector<Transpose> transposes_;
     int nextId_ = 1;  // 削除してもIDは使い回さない
+    int nextEffect_ = 1;
 };
 
 }  // namespace dropa

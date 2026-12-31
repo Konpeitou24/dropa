@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "Effects.h"
 #include "Instrument.h"
 #include "Lookahead.h"
 #include "Metronome.h"
@@ -95,6 +96,11 @@ private:
         float toLeft = 1.0f, toRight = 1.0f;  // 目標(急に変えるとノイズになるので、少しずつ近づける)
         int channel = -1;
     };
+    // かけるエフェクト1つ。unit の持ち主は units_
+    struct Slot {
+        EffectUnit* unit;
+        std::array<double, 4> values;
+    };
     // 画面側で作って持ち続ける。音声スレッドは、待ちの中身を入れ替えるだけ
     struct Lane {
         explicit Lane(int id) : renderer(id) {}
@@ -102,6 +108,8 @@ private:
         Strip strip;
         std::vector<PlayNote> notes;  // 差し替え待ち。入れ替えた後の古い中身は、次の差し替えで解放する
         std::shared_ptr<IInstrument> instrument;  // 同上
+        std::vector<Slot> rack, pendingRack;       // インサート。rack は音声スレッドが使う
+        bool rackChanged = false;
         bool notesChanged = false, instrumentChanged = false;
         // 先読みした音。pendingCache は mutex_ で守り、残りは音声スレッドが使う
         std::shared_ptr<CachedTrack> pendingCache, next, cache, old;
@@ -110,6 +118,9 @@ private:
     static constexpr std::size_t kMeters = 256;
 
     Lane& lane(int id);  // mutex_ を取ってから。無ければ作る
+    std::vector<Slot> rack(const std::vector<Effect>& effects);
+    void setRacks(const Mix& mix);
+    void runRack(const std::vector<Slot>& slots, float* left, float* right, int frames) noexcept;
     void takePending();
     void aim(Lane& track) const;
     void mixTrack(Lane& track, const double* positions, int frames, float* left, float* right);
@@ -169,6 +180,9 @@ private:
     Mix pendingMix_;
     bool mixChanged_ = false;
     Mix mix_;  // 音声スレッドが使う
+    std::map<std::pair<int, std::string>, std::unique_ptr<EffectUnit>> units_;  // {ID, 種類}。音声スレッドが動いている間は消さない
+    std::vector<Slot> masterRack_, pendingMasterRack_;
+    bool masterRackChanged_ = false;
     std::size_t channelCount_ = 0;  // 画面側が使う(メーターの数)
     float master_ = 1.0f;
 

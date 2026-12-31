@@ -96,6 +96,10 @@ private:
     void setChannel(const nlohmann::json& request);
     void setDrum(const nlohmann::json& request);
     void setBass808(const nlohmann::json& request);
+    void addEffect(const nlohmann::json& request);
+    void removeEffect(const nlohmann::json& request);
+    void moveEffect(const nlohmann::json& request);
+    void setEffect(const nlohmann::json& request);
     void setTranspose(const nlohmann::json& request);
     void setPeek(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);

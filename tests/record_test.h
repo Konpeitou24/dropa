@@ -9,6 +9,7 @@
 #include "../src/audio/IAudioEngine.h"
 
 #include <array>
+#include "effect_test.h"
 #include "export_test.h"
 
 // 録音できる偽の音声出力の元
