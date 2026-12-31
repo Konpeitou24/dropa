@@ -13,12 +13,14 @@ public:
     void start(int string, int fret, double velocity, double rate);
     void stop() { if (fade_ == 0.0f) fade_ = fadeStep_; }  // 同じ弦の次の音や、音の終わりで止める
     float next(bool held);
+    void bend(double semitones);  // 押し上げた高さ。鳴っている間に何度でも変えられる
     bool done() const { return level_ <= 0.0f || age_ > length_; }
 
 private:
     static constexpr int kModes = 96;
     struct Mode { float q = 0, p = 0, c = 0, s = 0, gain = 0; };
     std::array<Mode, kModes> modes_{};
+    std::array<float, kModes> turn_{}, decay_{};  // 曲げる前の1サンプルの角度と減り方
     int count_ = 0, age_ = 0, length_ = 0;
     float level_ = 0.0f, fade_ = 0.0f, fadeStep_ = 0.0f;
     // ピックアップのコイルとケーブルの共振と、その先の高い側の落ち

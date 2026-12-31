@@ -63,6 +63,8 @@ void GuitarString::start(int string, int fret, double velocity, double rate) {
         const double bend = 4 * std::pow(kPi * hz, 3) * stiffness2 * kViscoelastic / std::pow(wave, 4);
         const double decay = std::exp(-(air + bend + kPi * hz * kThermal) / rate);
         // 変位 q = A cos(ωt)、出すのはその速さ
+        turn_[count_] = static_cast<float>(omega / rate);
+        decay_[count_] = static_cast<float>(decay);
         modes_[count_++] = {static_cast<float>(shape), 0.0f, static_cast<float>(decay * std::cos(omega / rate)),
                             static_cast<float>(decay * std::sin(omega / rate)), static_cast<float>(-omega * heard * kOut)};
     }
@@ -71,6 +73,14 @@ void GuitarString::start(int string, int fret, double velocity, double rate) {
     level_ = 1.0f;
     fadeStep_ = static_cast<float>(1.0 / (0.012 * rate));
     length_ = static_cast<int>(12 * rate);
+}
+
+void GuitarString::bend(double semitones) {
+    const float ratio = static_cast<float>(std::pow(2.0, semitones / 12.0));
+    for (int i = 0; i < count_; ++i) {
+        modes_[i].c = decay_[i] * std::cos(turn_[i] * ratio);
+        modes_[i].s = decay_[i] * std::sin(turn_[i] * ratio);
+    }
 }
 
 float GuitarString::next(bool held) {
