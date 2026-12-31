@@ -121,6 +121,13 @@ void MainViewModel::setTranspose(const json& request) {
     if (project_->setTransposes(std::move(list))) changed();
 }
 
+// {"ids": [トラック, ...]}。見え方だけなので、取り消しの履歴には入れない
+void MainViewModel::setPeek(const json& request) {
+    store_.setPeek(request.at("ids").get<std::vector<int>>());
+    dirty_ = true;
+    autoSaver_.schedule();
+}
+
 void MainViewModel::renameTrack(int id, const std::string& name) {
     if (project_->renameTrack(id, name)) changed();
 }

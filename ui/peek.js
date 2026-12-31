@@ -1,7 +1,12 @@
 "use strict";
 
 // 他のトラックを、ピアノロールの後ろに薄く重ねる(和音をなぞって打てる)。どれを重ねるかは曲ごとに覚える
-const peeked = () => new Set(load("peek", {})[project?.path] ?? []);
+// 曲の中に持つ。前の版はパスごとに画面側で覚えていたので、曲にまだ無ければそちらを使う
+const peeked = () => new Set(project?.peek ?? load("peek", {})[project?.path] ?? []);
+function savePeek(ids) {
+  project.peek = ids;
+  send({ type: "setPeek", ids });
+}
 const peekTracks = () => {
   const ids = peeked();
   // ドラムの音の高さは和音ではないので、重ねない(ドラムの画面にも重ねない)
@@ -19,7 +24,7 @@ function refreshRoll() {
 function togglePeek(id) {
   const ids = peeked();
   if (!ids.delete(id)) ids.add(id);
-  store("peek", { ...load("peek", {}), [project.path]: [...ids] });
+  savePeek([...ids]);
   showPeekButtons();
   refreshRoll();
 }
@@ -32,7 +37,7 @@ const allPeeked = () => {
 // 全部出ていれば全部消し、そうでなければ全部出す
 function toggleAllPeek() {
   const ids = allPeeked() ? [] : project.tracks.map((track) => track.id);
-  store("peek", { ...load("peek", {}), [project.path]: ids });
+  savePeek(ids);
   showPeekButtons();
   refreshRoll();
 }

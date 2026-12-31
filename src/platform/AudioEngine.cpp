@@ -103,6 +103,16 @@ void AudioEngine::stop() {
     }
 }
 
+void AudioEngine::unload() {
+    stop();
+    {
+        std::lock_guard<std::mutex> lock(mixMutex_);  // ここを抜けたら、音声のスレッドは preview_ に触らない
+        previewOn_ = false;
+    }
+    player_.unload();
+    preview_.unload();
+}
+
 void AudioEngine::audition(const PlayNote& note, double seconds, Mix mix) {
     if (!ensureOutput()) return;
     // 再生中の差し込み音源は、再生している側で鳴らす(1つの音源を2か所で動かさない)

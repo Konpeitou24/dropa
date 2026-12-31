@@ -101,6 +101,10 @@ public:
                          const Readers& readers = {});
     void resume(double fromBeat);  // 作りかけを、fromBeat の小節から続ける
     void cancel();                 // 作るのをやめる(出来た小節は残る)
+    void clear() {                 // 曲を閉じる: やめて、作った分も手放す
+        cancel();
+        latest_.clear();
+    }
     std::string takeError();       // 作るのに失敗した理由。無ければ空
     void wait();                   // 作り終えるまで待つ(テスト用)
     const Tracks& latest() const { return latest_; }

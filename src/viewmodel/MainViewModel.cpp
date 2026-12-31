@@ -141,6 +141,7 @@ void MainViewModel::discardProject() {
     syncPlugins();
     remembered_.clear();
     audio_.setMonitoring(false);
+    audio_.unload();
     store_.close();
 }
 

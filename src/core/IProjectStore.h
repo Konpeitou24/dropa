@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <vector>
 #include <string>
 
 #include "Project.h"
@@ -30,6 +31,9 @@ public:
     virtual void close() = 0;
     virtual bool lostSound() const { return false; }  // 開いた曲に読めない音があった  // 作業フォルダを片付ける
     virtual std::filesystem::path currentFile() const = 0;
+    // 曲と一緒に持つ画面の設定: 後ろに重ねるトラック。まだ選んでいなければ nullopt。次の save で残る
+    virtual std::optional<std::vector<int>> peek() const { return std::nullopt; }
+    virtual void setPeek(const std::vector<int>&) {}
 };
 
 }  // namespace dropa

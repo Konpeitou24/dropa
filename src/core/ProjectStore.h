@@ -19,6 +19,8 @@ public:
     std::optional<ProjectInfo> inspect(const std::filesystem::path& file) const override;
     void close() override;
     std::filesystem::path currentFile() const override { return file_; }
+    std::optional<std::vector<int>> peek() const override;
+    void setPeek(const std::vector<int>& tracks) override { document_["view"]["peek"] = tracks; }
 
 private:
     std::filesystem::path newWorkFolder() const;

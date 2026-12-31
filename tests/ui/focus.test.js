@@ -264,3 +264,14 @@ test("how far to pull before moving to the next bars can be chosen", async () =>
   assert.equal(await drag(), 12);
   assert.deepEqual(page.errors, []);
 });
+
+test("the overlay choice is kept in the song", async () => {
+  const page = await app.open({ width: 1400, height: 720 });
+  await page.evaluate(() => { window.sent.length = 0; togglePeek(project.tracks[1].id); });
+  const id = await page.evaluate(() => project.tracks[1].id);
+  assert.ok((await page.evaluate(() => window.sent)).includes(JSON.stringify({ type: "setPeek", ids: [id] })));
+  assert.deepEqual(await page.evaluate(() => [...peeked()]), [id]);
+  await page.evaluate(() => { project.peek = []; });
+  assert.deepEqual(await page.evaluate(() => [...peeked()]), []);
+  assert.deepEqual(page.errors, []);
+});

@@ -48,6 +48,8 @@ public:
     const Metronome& metronome() const { return metronome_; }
 
     void start(double sampleRate, double from = 0.0);
+    // 曲を閉じた時に、トラックと音と先読みを手放す。音声のスレッドが render を呼んでいない時だけ呼ぶ
+    void unload();
     // 次の start の後、曲を進めずにクリックだけを beats 拍鳴らしてから始める
     void countIn(int beats) { countNext_ = beats; }
     double countRemaining() const { return countLeft_.load(); }  // 残りの拍。数えていなければ 0

@@ -368,6 +368,18 @@ bool ProjectStore::save(const Project& project) {
     return archive::pack(workFolder_, file_);
 }
 
+std::optional<std::vector<int>> ProjectStore::peek() const {
+    const auto view = document_.find("view");
+    if (view == document_.end() || !view->is_object()) return std::nullopt;
+    const auto list = view->find("peek");
+    if (list == view->end() || !list->is_array()) return std::nullopt;
+    std::vector<int> tracks;
+    for (const json& id : *list) {
+        if (id.is_number_integer()) tracks.push_back(id.get<int>());
+    }
+    return tracks;
+}
+
 void ProjectStore::close() {
     std::error_code error;
     if (!workFolder_.empty()) fs::remove_all(workFolder_, error);
