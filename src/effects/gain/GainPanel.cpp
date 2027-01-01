@@ -26,7 +26,7 @@ struct Layout {
         unit = (std::min)(w / kViewWidth, h / kViewHeight);
         const float side = (std::max)(0.0f, (w - h * 0.95f) / 2);  // 横に広げても、中身は散らさない
         const float pad = side + 18.0f * unit, button = 30.0f * unit, meter = 14.0f * unit;
-        power = D2D1::RectF(w - pad - button, pad - 4 * unit, w - pad, pad - 4 * unit + button);
+        power = D2D1::RectF(w - pad - button, 14 * unit, w - pad, 14 * unit + button);
         const float top = 78.0f * unit, bottom = h - 96.0f * unit;
         in = D2D1::RectF(pad, top, pad + meter, bottom);
         out = D2D1::RectF(w - pad - meter, top, w - pad, bottom);
