@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cwchar>
+#include <cwctype>
 #include <string>
 
 #include "GainParams.h"
@@ -109,7 +110,7 @@ public:
         if (key == 27) editing_ = false;
         else if (key == L'\b') {
             if (!typed_.empty()) typed_.pop_back();
-        } else if (typed_.size() < 6 && (std::iswdigit(key) || key == L'.' || (typed_.empty() && (key == L'-' || key == L'+')))) {
+        } else if (typed_.size() < 6 && (iswdigit(key) || key == L'.' || (typed_.empty() && (key == L'-' || key == L'+')))) {
             typed_ += key;
         }
     }
