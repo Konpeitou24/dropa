@@ -25,6 +25,12 @@ void Player::unload() {
     pendingAuditions_.clear();
     auditions_.clear();
     registry_.clear();
+    masterRack_.clear();
+    pendingMasterRack_.clear();
+    masterRackChanged_ = false;
+    returns_ = {};
+    pendingReturns_ = {};
+    units_.clear();
     retained_.clear();
     kept_.clear();
     sent_.clear();
@@ -67,6 +73,10 @@ void Player::start(double sampleRate, double from) {
         // 音声スレッドが動く前なので、使い終わった音をここで手放せる
         std::lock_guard<std::mutex> lock(mutex_);
         retained_.clear();
+        for (auto& [id, plugin] : plugins_) plugin->prepare(sampleRate);
+        for (auto& [key, unit] : units_) {
+            if (unit) unit->prepare(sampleRate);  // 前の余韻を残さない。速さが変わっても合うように
+        }
         auditions_.reserve(kAuditions);
         pendingAuditions_.reserve(kAuditions);
         for (const Audition& audition : pendingAuditions_) {
@@ -87,7 +97,9 @@ void Player::start(double sampleRate, double from) {
             aim(*track);
             track->strip.left = track->strip.toLeft;
             track->strip.right = track->strip.toRight;
+            track->strip.send = track->strip.toSend;
         }
+        for (auto& line : sendBuffer_) line.fill(0.0f);
         lookahead_.resume(from);
         for (auto& [id, track] : registry_) {
             track->cache = track->next = track->pendingCache;
@@ -293,6 +305,7 @@ void Player::audition(const PlayNote& note, double seconds) {
 void Player::setMix(Mix mix) {
     std::lock_guard<std::mutex> lock(mutex_);
     channelCount_ = std::min(mix.channels.size(), kMeters);
+    setRacks(mix);
     pendingMix_ = std::move(mix);
     mixChanged_ = true;
 }
@@ -337,11 +350,13 @@ Levels Player::takeLevels() {
 void Player::aim(Lane& t) const {
     Strip& s = t.strip;
     s.channel = -1;
+    s.toSend = {};
     s.toLeft = s.toRight = mix_.channels.empty() ? 1.0f : 0.0f;  // 消したトラックの音は鳴らさない
     for (std::size_t i = 0; i < mix_.channels.size(); ++i) {
         if (mix_.channels[i].track != t.renderer.track()) continue;
         s.toLeft = mix_.channels[i].left;
         s.toRight = mix_.channels[i].right;
+        s.toSend = mix_.channels[i].sends;
         s.channel = static_cast<int>(i);
         break;
     }
@@ -362,7 +377,19 @@ void Player::takePending() {
         mix_.master = pendingMix_.master;
         mixChanged_ = false;
     }
+    if (masterRackChanged_) {
+        masterRack_.swap(pendingMasterRack_);
+        for (std::size_t n = 0; n < kMaxSends; ++n) {
+            returns_[n].rack.swap(pendingReturns_[n].rack);
+            returns_[n].level = pendingReturns_[n].level;
+        }
+        masterRackChanged_ = false;
+    }
     for (Lane* t : tracks_) {
+        if (t->rackChanged) {
+            t->rack.swap(t->pendingRack);
+            t->rackChanged = false;
+        }
         t->next = t->pendingCache;  // 持ち主は kept_ なので、ここでは解放されない
         const bool newInstrument = t->instrumentChanged;
         if (newInstrument) {
@@ -377,6 +404,7 @@ void Player::takePending() {
             if (newInstrument || fresh_ || (!cached && !t->renderer.sounding())) {
                 t->strip.left = t->strip.toLeft;
                 t->strip.right = t->strip.toRight;
+                t->strip.send = t->strip.toSend;
             }
         }
         if (t->notesChanged) {
@@ -415,6 +443,7 @@ void Player::mixTrack(Lane& t, const double* positions, int frames, float* left,
             dryRight[i] += r;
         }
     }
+    runRack(t.rack, dryLeft.data(), dryRight.data(), frames);
     Strip& s = t.strip;
     const float smooth = static_cast<float>(1.0 / (kSmooth * sampleRate_));
     float* bus = s.channel >= 0 && s.channel < static_cast<int>(kMeters)
@@ -429,6 +458,11 @@ void Player::mixTrack(Lane& t, const double* positions, int frames, float* left,
         if (bus) {
             bus[i] += l;
             bus[kBlock + i] += r;
+        }
+        for (std::size_t n = 0; n < kMaxSends; ++n) {  // 音量と左右の後から分ける
+            s.send[n] += (s.toSend[n] - s.send[n]) * smooth;
+            sendBuffer_[n * 2][i] += l * s.send[n];
+            sendBuffer_[n * 2 + 1][i] += r * s.send[n];
         }
     }
 }
@@ -508,6 +542,8 @@ void Player::render(float* interleaved, int frames, int channels) {
         }
         for (Lane* t : tracks_) mixTrack(*t, positions.data(), count, mixLeft.data(), mixRight.data());
         meterChannels(count);
+        runSends(mixLeft.data(), mixRight.data(), count);
+        runRack(masterRack_, mixLeft.data(), mixRight.data(), count);
         for (int i = 0; i < count; ++i) {
             float left = mixLeft[i], right = mixRight[i];
             // 壊れた値(NaN や無限大)は、耳とスピーカーを守るため無音にする

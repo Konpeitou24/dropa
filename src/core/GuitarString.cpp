@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "GuitarPlay.h"
+
 namespace dropa {
 namespace {
 constexpr double kPi = 3.141592653589793;
@@ -36,7 +38,7 @@ float GuitarString::Lowpass::next(float v) {
     return y;
 }
 
-void GuitarString::start(int string, int fret, double velocity, double rate) {
+void GuitarString::start(int string, int fret, double velocity, double rate, int style) {
     static const double openHz[kStrings] = {82.41, 110.0, 146.83, 196.0, 246.94, 329.63};
     static const double gauge[kStrings] = {0.046, 0.036, 0.026, 0.017, 0.013, 0.010};  // 10-46
     *this = GuitarString{};
@@ -48,8 +50,14 @@ void GuitarString::start(int string, int fret, double velocity, double rate) {
     const double wave = 2 * kScale * openHz[string];  // 押さえても波の速さは同じ
     const double length = kScale * std::pow(2.0, -fret / 12.0);
     const double stiffness2 = kYoung * kPi * std::pow(core, 4) / 64 / mass;  // κ^2
-    const double height = 0.002 * velocity;  // 弾く前に引っぱる量 m
-    const double beta = std::clamp(kPluckAt / length, 0.02, 0.5);
+    // 弾き方ごとの違い(指の腹の幅や抑える強さは仮の値。実物の音とはまだ比べていない)
+    const bool finger = style & guitar::Finger, hammer = style & guitar::Hammered;
+    const double pluckAt = finger ? 0.11 : kPluckAt, touch = finger ? 0.008 : hammer ? 0.02 : kPickWidth;
+    const double height = 0.002 * velocity * (hammer ? 0.6 : 1.0);  // 弾く前に引っぱる量 m
+    const double beta = std::clamp(pluckAt / length, 0.02, 0.5);
+    // 手で抑える分の減り方(1秒あたり)。ミュートはほぼ音程が残らず、ブリッジミュートは高い倍音から消える
+    const double held = style & guitar::Muted ? 60.0 : style & guitar::Bridged ? 9.0 : 0.0;
+    const double top = style & guitar::Muted ? 0.02 : style & guitar::Bridged ? 0.008 : 0.0;
 
     for (int k = 1; k <= kModes; ++k) {
         const double b = k * kPi / length;
@@ -57,11 +65,12 @@ void GuitarString::start(int string, int fret, double velocity, double rate) {
         const double hz = omega / (2 * kPi);
         if (hz >= std::min(12000.0, rate * 0.45)) break;
         const double shape = 2 * height * std::sin(k * kPi * beta) / (k * k * kPi * kPi * beta * (1 - beta)) *
-                             sinc(b * kPickWidth / 2);
+                             sinc(b * touch / 2);
         const double heard = std::sin(b * kPickup) * sinc(b * kAperture / 2);
         const double air = kPi / mass * (kAirViscosity + d * std::sqrt(kPi * kAirViscosity * kAirDensity * hz));
         const double bend = 4 * std::pow(kPi * hz, 3) * stiffness2 * kViscoelastic / std::pow(wave, 4);
-        const double decay = std::exp(-(air + bend + kPi * hz * kThermal) / rate);
+        if ((style & guitar::Harmonic) && k % 2) continue;  // 12フレットに触れると、偶数の倍音だけ残る
+        const double decay = std::exp(-(air + bend + kPi * hz * kThermal + held + top * hz) / rate);
         // 変位 q = A cos(ωt)、出すのはその速さ
         turn_[count_] = static_cast<float>(omega / rate);
         decay_[count_] = static_cast<float>(decay);
@@ -104,7 +113,10 @@ void GuitarString::bend(double semitones) {
 
 float GuitarString::next(bool held) {
     if (!held) stop();
-    if (technique_ && age_ % 32 == 0) bend(curve(technique_, age_ / rate_));
+    if ((technique_ || slide_) && age_ % 32 == 0) {
+        const double t = age_ / rate_;
+        bend(curve(technique_, t) + slide_ * (std::max)(0.0, 1.0 - t / 0.09));  // 90ms で滑り込む
+    }
     float sum = 0.0f;
     for (int i = 0; i < count_; ++i) {
         Mode& m = modes_[i];

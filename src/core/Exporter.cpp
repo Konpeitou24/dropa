@@ -86,12 +86,19 @@ std::vector<ExportFile> planExport(const Project& project, const ExportOptions& 
     return files;
 }
 
-ExportJob::ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers)
-    : project_(project), options_(std::move(options)), instruments_(std::move(instruments)), writers_(std::move(writers)) {
+ExportJob::ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers,
+                     EffectPlugins effects)
+    : project_(project), options_(std::move(options)), instruments_(std::move(instruments)), effects_(std::move(effects)),
+      writers_(std::move(writers)) {
     if (options_.center) {  // ドラムのパッドごとの振りも中央へ
         for (const Track& track : project.tracks()) {
             for (const auto& [pitch, mix] : track.padMix) project_.setPadMix(track.id, pitch, {mix.volume, 0.0});
         }
+    }
+    if (options_.dry) {
+        project_.inserts.clear();
+        for (const SendBus& s : project.sends) project_.removeSend(s.id);
+        for (const Track& track : project.tracks()) project_.restoreInserts(track.id, {});
     }
     files_ = planExport(project_, options_);
     if (files_.empty()) {
@@ -134,6 +141,7 @@ bool ExportJob::open() {
     if (result_.empty()) result_ = options_.split ? directory_ : path;
 
     Mix mix = mixdown(project_);
+    if (file.track) mix.inserts.clear();  // 全体のエフェクトは、分けた音にはかけない(足し直す人の手元で変わるため)
     for (ChannelGain& channel : mix.channels) {
         if (options_.center) channel.left = channel.right = (std::max)(channel.left, channel.right);
         if (file.track && channel.track != file.track) channel.left = channel.right = 0.0f;
@@ -152,6 +160,7 @@ bool ExportJob::open() {
     player_->metronome().setClickEnabled(false);
     player_->setBpm(project_.bpm);
     player_->setInstruments(instruments);
+    player_->setEffectPlugins(effects_);
     player_->setNotes(std::move(notes));
     player_->setMix(std::move(mix));
     player_->start(options_.rate);

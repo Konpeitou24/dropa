@@ -96,6 +96,13 @@ private:
     void setChannel(const nlohmann::json& request);
     void setDrum(const nlohmann::json& request);
     void setBass808(const nlohmann::json& request);
+    void addEffect(const nlohmann::json& request);
+    void removeEffect(const nlohmann::json& request);
+    void moveEffect(const nlohmann::json& request);
+    void setEffect(const nlohmann::json& request);
+    void addSend(const nlohmann::json& request);
+    void removeSend(const nlohmann::json& request);
+    void setSend(const nlohmann::json& request);
     void setTranspose(const nlohmann::json& request);
     void setPeek(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);
@@ -152,6 +159,13 @@ private:
     Readers readers() const;
     bool refreshReaders();  // 音源の設定が変わっていれば写し直す。作り直しが要れば true
     void syncPlugins();
+    // インサートの VST3(EffectPlugins.cpp)
+    void syncEffects();
+    void forgetEffect(int id, const Loaded& loaded);
+    void captureEffects();
+    bool exportEffects(EffectPlugins& out);
+    void openEffect(const nlohmann::json& r);
+    static std::string effectMemory(int id, const std::string& key);
     void forgetPlugin(int id, const Loaded& loaded);
     void capturePlugins();
     void setPlugin(const nlohmann::json& request);
@@ -185,6 +199,7 @@ private:
     IUpdater* updater_ = nullptr;
     IPluginHost* plugins_ = nullptr;
     std::map<int, Loaded> loaded_;  // トラックに読み込んだ音源
+    std::map<int, Loaded> effects_;  // インサートに読み込んだ VST3(差した ID ごと)
     std::map<std::string, std::pair<std::shared_ptr<const std::string>, std::shared_ptr<const std::string>>> remembered_;
     nlohmann::json pluginList_;  // 画面に出した一覧(調べが進んだら送り直す)
     IFileTrash* trash_ = nullptr;

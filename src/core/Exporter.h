@@ -18,6 +18,7 @@ struct ExportOptions {
     std::string container = "folder";   // split の時: "none" "folder" "zip"
     std::string pattern = "{song}_{track}";  // {song} {track} {no}
     bool center = false;                // 左右の振りを、すべて中央に
+    bool dry = false;                   // エフェクトをすべて外す
     bool songFolder = true;             // 曲名のフォルダを作る
     std::filesystem::path folder;       // 書き出し先
     std::string song;                   // UTF-8
@@ -39,7 +40,8 @@ std::vector<ExportFile> planExport(const Project& project, const ExportOptions& 
 // 再生と同じ Player で作るので、聞いている音と同じになる
 class ExportJob {
 public:
-    ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers);
+    ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers,
+              EffectPlugins effects = {});
     ~ExportJob() { cancel(); }
 
     void step(std::chrono::milliseconds budget);
@@ -57,6 +59,7 @@ private:
     Project project_;
     ExportOptions options_;
     Instruments instruments_;
+    EffectPlugins effects_;
     WriterFactory writers_;
     std::vector<ExportFile> files_;
     std::size_t index_ = 0;

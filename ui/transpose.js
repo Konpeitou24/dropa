@@ -13,8 +13,9 @@ const shiftList = () => shiftDraft ?? project?.transpose ?? [];
 const shiftAt = (beat, list = shiftList()) => list.reduce((value, [at, semi]) => (at <= beat ? semi : value), 0);
 const shiftOf = (track, beat) => (track?.drum ? 0 : shiftAt(beat));
 // 打ち込んだ高さから、盤に出して鳴らす高さまでの量
-const viewShift = (track, beat) => shiftOf(track, beat);
-const rollNotes = (track) => (track.drum || !shiftList().length ? track.notes
+// ギターは高さの帯に役目があるので、移調しても打ち込んだ高さのまま見せる
+const viewShift = (track, beat) => (track?.guitar ? 0 : shiftOf(track, beat));
+const rollNotes = (track) => (track.drum || track.guitar || !shiftList().length ? track.notes
   : track.notes.map(([p, ...rest]) => [p + shiftAt(rest[0]), ...rest]));
 
 

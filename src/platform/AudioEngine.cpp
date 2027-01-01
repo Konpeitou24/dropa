@@ -138,6 +138,11 @@ void AudioEngine::setInstruments(const Instruments& instruments) {
     lendInstruments(playing_);
 }
 
+void AudioEngine::setEffectPlugins(const EffectPlugins& plugins) {
+    effects_ = plugins;
+    lendInstruments(playing_);
+}
+
 void AudioEngine::setReaders(const Readers& readers) {
     // 支度は画面側のスレッドで済ませる。作っている最中に重なると、その分が無音になるので手を止める
     player_.cancelLookahead();
@@ -148,6 +153,8 @@ void AudioEngine::setReaders(const Readers& readers) {
 void AudioEngine::lendInstruments(bool toPlayer) {
     (toPlayer ? preview_ : player_).setInstruments({});
     (toPlayer ? player_ : preview_).setInstruments(instruments_);
+    (toPlayer ? preview_ : player_).setEffectPlugins({});  // 1つの VST3 を2か所で動かさない
+    (toPlayer ? player_ : preview_).setEffectPlugins(effects_);
 }
 
 void AudioEngine::setMonitoring(bool on) {

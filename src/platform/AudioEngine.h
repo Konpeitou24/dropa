@@ -49,6 +49,7 @@ public:
     void setLoop(double from, double to) override { player_.setLoop(from, to); }
     void setInstruments(const Instruments& instruments) override;
     void setReaders(const Readers& readers) override;
+    void setEffectPlugins(const EffectPlugins& plugins) override;
     void pauseReading() override { player_.cancelLookahead(); }
     void setMonitoring(bool on) override;
     void setClickEnabled(bool enabled) override { player_.metronome().setClickEnabled(enabled); }
@@ -98,6 +99,7 @@ private:
     Player player_;
     Player preview_;  // 試し聞き用(再生の動きを変えないため)
     Instruments instruments_;
+    EffectPlugins effects_;
     std::atomic<bool> monitor_{false};
 
     AudioConfig config_;  // 出力のスレッドが無い間だけ変える

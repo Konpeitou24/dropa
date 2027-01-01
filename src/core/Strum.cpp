@@ -6,8 +6,6 @@
 
 namespace dropa {
 namespace {
-constexpr int kOpen[6] = {40, 45, 50, 55, 59, 64};
-constexpr int kFrets = 22;
 constexpr double kDrift = 0.010, kJitter = 0.014;  // 秒。GuitarSet で測った人の揺れ(Guitar検証.md)
 
 // 種から決まる、平均 0・標準偏差 1 くらいの乱数
@@ -29,25 +27,6 @@ double gapSeconds(double speed) {
     return speed < 0.5 ? slow * std::pow(middle / slow, speed * 2) : middle * std::pow(fast / middle, speed * 2 - 1);
 }
 
-// 低い音から、弦を1本ずつ割り当てる
-void assign(PlayNote* chord, std::size_t count) {
-    int string = 0;
-    for (std::size_t i = 0; i < count; ++i) {
-        PlayNote& note = chord[i];
-        while (note.pitch < kOpen[0]) note.pitch += 12;
-        while (note.pitch > kOpen[5] + kFrets) note.pitch -= 12;
-        const int left = static_cast<int>(count - i - 1);
-        int best = (std::min)(string, 5);
-        // 残りの音の弦を残しつつ、押さえる場所が駒から遠い(開放に近い)弦を選ぶ
-        for (int s = best; s <= (std::max)(best, 5 - left); ++s) {
-            if (note.pitch >= kOpen[s] && note.pitch - kOpen[s] <= kFrets) best = s;
-        }
-        while (best > 0 && note.pitch < kOpen[best]) --best;
-        note.guitar = true;
-        note.string = best;
-        string = best + 1;
-    }
-}
 }  // namespace
 
 void strum(std::vector<PlayNote>& notes, const GuitarKnobs& knobs, double bpm) {
@@ -58,7 +37,6 @@ void strum(std::vector<PlayNote>& notes, const GuitarKnobs& knobs, double bpm) {
     for (std::size_t i = 0, next = 0; i < notes.size(); i = next) {
         const double beat = notes[i].start;
         for (next = i + 1; next < notes.size() && notes[next].start - beat < 1e-6;) ++next;
-        assign(&notes[i], next - i);
         // 8分の裏はアップ(高い音から)、ほかはダウン
         const bool up = static_cast<long long>(std::floor(beat * 2.0 + 0.5)) % 2 != 0;
         const std::uint64_t seed = static_cast<std::uint64_t>(std::llround(beat * 960.0)) * 1000003ull + notes[i].track;
@@ -74,7 +52,7 @@ void strum(std::vector<PlayNote>& notes, const GuitarKnobs& knobs, double bpm) {
             const double start = (std::max)(0.0, beat + (offset + spread * order) * perSecond);
             note.end = (std::max)(note.end, start + 0.05 * perSecond);
             note.start = start;
-            if (up) note.velocity *= 0.75f;
+            if (up && next - i > 1) note.velocity *= 0.75f;
         }
     }
 }

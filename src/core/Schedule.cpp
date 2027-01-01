@@ -5,6 +5,7 @@
 
 #include "Drums.h"
 #include "PadShape.h"
+#include "GuitarPlay.h"
 #include "Strum.h"
 
 namespace dropa {
@@ -31,8 +32,12 @@ std::vector<PlayNote> schedule(const Project& project) {
             play.clip = true;
             result.push_back(std::move(play));
         }
-        std::vector<PlayNote> strings;  // ギターは、弦に割り当ててから足す
-        if (!track.audio) for (const Note& note : track.notes) {
+        if (track.guitar) {  // ギターの MIDI は、役目ごとに読み替える
+            std::vector<PlayNote> strings = guitarPlay(project, track);
+            strum(strings, track.knobsGuitar, project.bpm);
+            result.insert(result.end(), strings.begin(), strings.end());
+        }
+        if (!track.audio && !track.guitar) for (const Note& note : track.notes) {
             PlayNote play{note.start, note.start + note.length, note.pitch, track.id};
             play.velocity = note.velocity / 127.0f;  // 曲は 1〜127、音源は 0〜1
             if (track.drum) {
@@ -45,15 +50,21 @@ std::vector<PlayNote> schedule(const Project& project) {
             }
             else play.pitch = std::clamp(note.pitch + project.transposeAt(note.start), 0, 127);  // ドラムは移調しない
             play.bass808 = !track.drum && track.bass808;
-            if (track.guitar) play.technique = note.technique;
             play.knobs808 = track.knobs808;
-            (track.guitar ? strings : result).push_back(std::move(play));
+            result.push_back(std::move(play));
         }
-        if (!strings.empty()) strum(strings, track.knobsGuitar, project.bpm);
-        result.insert(result.end(), strings.begin(), strings.end());
     }
     std::sort(result.begin(), result.end(), [](const PlayNote& a, const PlayNote& b) { return a.start < b.start; });
     return result;
+}
+
+std::array<float, kMaxSends> sendAmounts(const Project& project, const Track& track) {
+    std::array<float, kMaxSends> amounts{};
+    for (std::size_t i = 0; i < project.sends.size() && i < kMaxSends; ++i) {
+        const auto found = track.sends.find(project.sends[i].id);
+        if (found != track.sends.end()) amounts[i] = static_cast<float>(found->second);
+    }
+    return amounts;
 }
 
 Mix mixdown(const Project& project) {
@@ -61,12 +72,14 @@ Mix mixdown(const Project& project) {
     const bool solo = std::any_of(tracks.begin(), tracks.end(), [](const Track& t) { return t.strip.solo; });
     Mix mix;
     mix.master = static_cast<float>(project.master);
+    mix.inserts = project.inserts;
+    mix.sends = project.sends;
     for (const Track& track : tracks) {
         const ChannelStrip& s = track.strip;
         const double gain = s.mute || (solo && !s.solo) ? 0.0 : s.volume;
         // 中央はそのまま、寄せた側の反対だけを下げる
         mix.channels.push_back({track.id, static_cast<float>(gain * std::min(1.0, 1.0 - s.pan)),
-                                static_cast<float>(gain * std::min(1.0, 1.0 + s.pan))});
+                                static_cast<float>(gain * std::min(1.0, 1.0 + s.pan)), track.inserts, sendAmounts(project, track)});
     }
     return mix;
 }

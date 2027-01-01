@@ -173,6 +173,8 @@ void MainViewModel::audition(const nlohmann::json& r) {
     double seconds = 0.25;
     Mix mix;
     mix.master = static_cast<float>(project_->master);
+    mix.inserts = project_->inserts;
+    mix.sends = project_->sends;
     for (const Track& track : project_->tracks()) {
         if (track.id != id) continue;
         if (track.drum) {
@@ -184,6 +186,12 @@ void MainViewModel::audition(const nlohmann::json& r) {
         } else if (track.guitar) {
             note.guitar = true;
             constexpr int open[6] = {40, 45, 50, 55, 59, 64};
+            if (note.pitch < 36) {  // 役目の段: 弦の段は開放弦で聞かせ、ほかは鳴らさない
+                constexpr int keys[6] = {24, 26, 28, 29, 31, 33};
+                const auto* found = std::find(std::begin(keys), std::end(keys), note.pitch);
+                if (found == std::end(keys)) return;
+                note.pitch = open[found - std::begin(keys)];
+            }
             while (note.pitch < open[0]) note.pitch += 12;
             while (note.pitch > open[5] + 22) note.pitch -= 12;
             for (int s = 0; s < 6; ++s) if (note.pitch >= open[s]) note.string = s;
@@ -195,7 +203,7 @@ void MainViewModel::audition(const nlohmann::json& r) {
         }
         const ChannelStrip& s = track.strip;
         mix.channels.push_back({id, static_cast<float>(s.volume * std::min(1.0, 1.0 - s.pan)),
-                                static_cast<float>(s.volume * std::min(1.0, 1.0 + s.pan))});
+                                static_cast<float>(s.volume * std::min(1.0, 1.0 + s.pan)), track.inserts, sendAmounts(*project_, track)});
     }
     audio_.audition(note, seconds, std::move(mix));
 }

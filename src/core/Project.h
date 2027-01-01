@@ -1,4 +1,6 @@
 #pragma once
+#include "Effect.h"
+#include "PluginRef.h"
 #include "Bass808.h"
 #include <array>
 #include <map>
@@ -55,13 +57,6 @@ using Resonator = std::array<double, 3>;
 constexpr Resonator kFlatResonator{0.5, 0.5, 0.5};
 
 // 差し込みの音源(VST3)。state は音源が保存した中身(取り消しの履歴と共有する)
-struct PluginRef {
-    std::string path;     // .vst3 の場所(UTF-8)
-    std::string classId;  // 中の音源の ID(16進)
-    std::string name;
-    std::shared_ptr<const std::string> component, controller;
-};
-
 // 録音した音を置いた場所。長さは音そのもの(拍にすると、テンポで変わる)
 struct Clip {
     double start;  // 拍
@@ -97,6 +92,8 @@ struct Track {
     std::optional<PluginRef> plugin{};  // 差し込み音源(ドラムでも 808 でもない時だけ)
     bool audio = false;         // 録音した音を置くトラックか。音源を選ぶと、ノートのトラックに戻る
     std::vector<Clip> clips{};  // 始まる順。重ならない
+    std::vector<Effect> inserts{};  // 音量の前に、上から順にかける
+    std::map<int, double> sends{};  // {送り先の ID, 量 0〜1}。音量と左右の後から分ける
 };
 
 // 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
@@ -115,6 +112,23 @@ public:
     std::string name;
     double bpm = 120.0;
     double master = 1.0;  // 全体の音量(倍率)
+    std::vector<Effect> inserts;  // 全体にかけるエフェクト
+
+    std::vector<SendBus> sends;  // 送り先
+    int addSend(const std::string& type);  // 付けた ID、足せなければ 0
+    bool removeSend(int id);
+    bool setSendLevel(int id, double level);
+    bool setSend(int track, int id, double amount);
+    void restoreSend(SendBus bus);  // 読み込み用
+
+    // target はトラックの ID(0 は全体、負は送り先)。addEffect は付けた ID、差せなければ 0
+    int addEffect(int target, const std::string& type);
+    int addPluginEffect(int target, PluginRef plugin);  // VST3 を差す
+    bool setEffectState(int effect, const std::string& component, const std::string& controller);
+    bool removeEffect(int target, int effect);
+    bool moveEffect(int target, int effect, int to);
+    bool setEffect(int target, int effect, bool on, std::array<double, 4> values);
+    void restoreInserts(int target, std::vector<Effect> effects);  // 読み込み用
 
     // 並びは拍の順。小節の頭に丸め、前と同じ値の切り替わりは捨てる。変わらなければ false
     bool setTransposes(std::vector<Transpose> list);
@@ -169,11 +183,15 @@ public:
 
 private:
     Track* findTrack(int id);
+    std::vector<Effect>* chain(int target);
+    SendBus* findSend(int id);
     void assignNumbers();  // 名前の無いトラックに、種類ごとの空いている一番小さい番号を振る
 
     std::vector<Track> tracks_;
     std::vector<Transpose> transposes_;
     int nextId_ = 1;  // 削除してもIDは使い回さない
+    int nextEffect_ = 1;
+    int nextSend_ = 1;
 };
 
 }  // namespace dropa

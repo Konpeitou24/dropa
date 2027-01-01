@@ -300,7 +300,7 @@ int main() {
     viewModel.handle(command({{"type", "moveTracks"}, {"ids", {3, 4}}, {"to", 0}}));
     check(view.state["tracks"][0]["id"] == 3 && view.state["tracks"][1]["id"] == 4 && view.state["tracks"][2]["id"] == 2, "move tracks together");
     viewModel.handle(command({{"type", "removeTracks"}, {"ids", {3, 4}}}));
-    check(view.state["tracks"].size() == 1 && view.state["tracks"][0]["id"] == 2, "remove tracks together");
+    check(view.state["tracks"].size() == 1 && view.state["tracks"][0]["id"] == 2, "remove tracks together");  testEffectCommands(viewModel, view, command, check);
     check(saver.pending && view.state["dirty"] == true, "change schedules save");
     check(viewModel.save() && !saver.pending && view.state["dirty"] == false, "auto save");
 

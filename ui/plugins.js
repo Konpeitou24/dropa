@@ -23,6 +23,7 @@ function receivePlugins(data) {
   pluginScan = data;
   renderPlugins();
   window.renderSources?.();
+  if (project) renderEffects();
 }
 
 function addPluginFolder(path) {

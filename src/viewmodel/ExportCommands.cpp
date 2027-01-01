@@ -27,6 +27,7 @@ void MainViewModel::startExport(const json& r) {
     options.container = r.value("container", "folder");
     options.pattern = r.value("pattern", "{song}_{track}");
     options.center = r.value("center", false);
+    options.dry = r.value("dry", false);
     options.songFolder = r.value("songFolder", true);
     const std::string folder = r.value("folder", "");
     options.folder = folder.empty() ? exportFolder_ : fromUtf8(folder);
@@ -45,8 +46,10 @@ void MainViewModel::startExport(const json& r) {
         instruments[id] = loaded.reader ? loaded.reader : loaded.instrument;
         exportAfter_ = (std::max)(exportAfter_, loaded.readyAt);  // 音色を読み終えるまで待つ
     }
+    EffectPlugins effects;
+    if (!options.dry && !exportEffects(effects)) return publishExport("plugin");
     if (options.folder.empty()) return publishExport("write");
-    export_ = std::make_unique<ExportJob>(*project_, std::move(options), std::move(instruments), writers_);
+    export_ = std::make_unique<ExportJob>(*project_, std::move(options), std::move(instruments), writers_, std::move(effects));
     if (export_->done()) return endExport();
     publishExport();
 }

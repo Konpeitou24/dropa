@@ -156,7 +156,8 @@ function createStrip(id) {
   strip.mute = toggle("mute", t("mixer.mute"), "M");
   strip.solo = toggle("solo", t("mixer.solo"), "S");
   const toggles = element("div", "toggles");
-  toggles.append(strip.mute, strip.solo);
+  strip.fx = effectFxButton(id);
+  toggles.append(strip.mute, strip.solo, strip.fx);
   Object.assign(strip, createPair(""));
   const level = element("div", "level");
   level.append(strip.fader.node, ...strip.meters.map((meter) => meter.node), lampGroup(strip.lamps));
@@ -248,6 +249,7 @@ function renderMixer() {
   }
   for (const strip of strips.values()) showSettings_(strip);
   renderMaster();
+  renderEffects();
   $("row-count").textContent = t("mixer.rows", mixerRows);
 }
 

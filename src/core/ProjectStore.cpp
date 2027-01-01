@@ -80,6 +80,50 @@ SamplePtr readSample(const fs::path& folder, const json& item, std::uintmax_t li
     return std::make_shared<const Sample>(std::move(sample));
 }
 
+json pluginToJson(const PluginRef& p) {
+    const auto text = [](const std::shared_ptr<const std::string>& b) {
+        return b ? encodeBase64(reinterpret_cast<const unsigned char*>(b->data()), b->size()) : std::string();
+    };
+    return {{"path", p.path}, {"id", p.classId}, {"name", p.name}, {"component", text(p.component)},
+            {"controller", text(p.controller)}};
+}
+
+PluginRef pluginFromJson(const json& saved) {
+    const auto bytes = [&saved](const char* key) {
+        const std::vector<unsigned char> raw = decodeBase64(saved.value(key, ""));
+        return std::make_shared<const std::string>(raw.begin(), raw.end());
+    };
+    return {saved.value("path", ""), saved.value("id", ""), saved.value("name", ""), bytes("component"), bytes("controller")};
+}
+
+json effectsToJson(const std::vector<Effect>& effects) {
+    json list = json::array();
+    for (const Effect& e : effects) {
+        json item = {{"id", e.id}, {"type", e.type}, {"on", e.on}, {"values", e.values}};
+        if (e.plugin) item["plugin"] = pluginToJson(*e.plugin);
+        list.push_back(std::move(item));
+    }
+    return list;
+}
+
+std::vector<Effect> effectsFromJson(const json& list) {
+    std::vector<Effect> effects;
+    for (const json& item : list) {
+        Effect e{item.value("id", 0), item.value("type", ""), item.value("on", true), {}};
+        if (e.type == "vst3" && item.contains("plugin")) {
+            PluginRef plugin = pluginFromJson(item.at("plugin"));
+            plugin.effect = true;
+            e.plugin = std::make_shared<const PluginRef>(std::move(plugin));
+        } else if (!effectDefaults(e.type, e.values)) {
+            continue;  // 知らない種類は読み飛ばす
+        }
+        if (e.id <= 0) continue;
+        e.values = item.value("values", e.values);
+        effects.push_back(std::move(e));
+    }
+    return effects;
+}
+
 void writeInto(json& document, const Project& project, const std::set<std::string>& lost) {
     document["format"] = "dropa";
     document["version"] = kFormatVersion;
@@ -89,6 +133,10 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
     json transposes = json::array();
     for (const Transpose& t : project.transposes()) transposes.push_back({t.beat, t.semitones});
     document["transpose"] = std::move(transposes);
+    document["inserts"] = effectsToJson(project.inserts);
+    json buses = json::array();
+    for (const SendBus& s : project.sends) buses.push_back({{"id", s.id}, {"level", s.level}, {"inserts", effectsToJson(s.inserts)}});
+    document["sends"] = std::move(buses);
 
     // 既存トラックの未知の項目も引き継ぐ
     json tracks = json::array();
@@ -102,15 +150,7 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
         item["number"] = track.number;
         item["type"] = track.audio ? "audio" : track.drum ? "drum" : track.bass808 ? "808" : track.guitar ? "guitar" : track.plugin ? "vst3" : "placeholder";
         item.erase("plugin");
-        if (track.plugin) {
-            const PluginRef& p = *track.plugin;
-            const auto text = [](const std::string& b) {
-                return encodeBase64(reinterpret_cast<const unsigned char*>(b.data()), b.size());
-            };
-            item["plugin"] = {{"path", p.path}, {"id", p.classId}, {"name", p.name},
-                              {"component", p.component ? text(*p.component) : ""},
-                              {"controller", p.controller ? text(*p.controller) : ""}};
-        }
+        if (track.plugin) item["plugin"] = pluginToJson(*track.plugin);
         item["knobs808"] = track.knobs808;
         item["knobsGuitar"] = track.knobsGuitar;
         json pads = json::object();
@@ -118,7 +158,8 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
             pads[std::to_string(pitch)] = {{"id", sample->id}, {"name", sample->name},
                                            {"rate", sample->rate}, {"channels", sample->channels}};
         }
-        for (const auto& [pitch, old] : item.value("pads", json::object()).items()) {
+        const json had = item.value("pads", json::object());  // items() は元が生きている間だけ使える
+        for (const auto& [pitch, old] : had.items()) {
             if (lost.count(old.value("id", "")) && !pads.contains(pitch)) pads[pitch] = old;
         }
         item["pads"] = std::move(pads);
@@ -132,6 +173,10 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
         json mixes = json::object();
         for (const auto& [pitch, mix] : track.padMix) mixes[std::to_string(pitch)] = {mix.volume, mix.pan};
         item["padMix"] = std::move(mixes);
+        item["inserts"] = effectsToJson(track.inserts);
+        json amounts = json::object();
+        for (const auto& [id, amount] : track.sends) amounts[std::to_string(id)] = amount;
+        item["sends"] = std::move(amounts);
         item["resonator"] = track.resonator;
         item["swing"] = track.swing;
         const json before = item.value("audio", json::array());
@@ -173,6 +218,10 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             transposes.push_back({t.at(0).get<double>(), t.at(1).get<int>()});
         }
         project.setTransposes(std::move(transposes));
+        project.restoreInserts(0, effectsFromJson(document.value("inserts", json::array())));  // 以前の曲には無い
+        for (const json& s : document.value("sends", json::array())) {
+            project.restoreSend({s.value("id", 0), s.value("level", 1.0), effectsFromJson(s.value("inserts", json::array()))});
+        }
         for (const json& item : document.at("tracks")) {
             Track track{item.at("id").get<int>(), item.at("name").get<std::string>()};
             track.number = item.value("number", 0);  // 以前の曲には無い
@@ -215,12 +264,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                 }
             }
             if (const auto saved = item.find("plugin"); saved != item.end() && item.value("type", "") == "vst3") {
-                const auto bytes = [&saved](const char* key) {
-                    const std::vector<unsigned char> raw = decodeBase64(saved->value(key, ""));
-                    return std::make_shared<const std::string>(raw.begin(), raw.end());
-                };
-                track.plugin = PluginRef{saved->value("path", ""), saved->value("id", ""), saved->value("name", ""),
-                                         bytes("component"), bytes("controller")};
+                track.plugin = pluginFromJson(*saved);
             }
             if (const auto knobs = item.find("knobs808"); knobs != item.end()) {  // 以前の曲には無い
                 for (std::size_t i = 0; i < knobs->size() && i < track.knobs808.size(); ++i) {
@@ -255,7 +299,13 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                 if (auto sample = readSample(folder, pad.value())) track.pads[pitch] = std::move(sample);
                 else if (lost) lost->insert(pad.value().value("id", ""));
             }
+            const int restored = track.id;
             project.restoreTrack(std::move(track));
+            project.restoreInserts(restored, effectsFromJson(item.value("inserts", json::array())));
+            const json amounts = item.value("sends", json::object());
+            for (const auto& [id, amount] : amounts.items()) {
+                project.setSend(restored, std::stoi(id), amount.get<double>());  // 無い送り先は捨てる
+            }
         }
         return project;
     } catch (const json::exception&) {

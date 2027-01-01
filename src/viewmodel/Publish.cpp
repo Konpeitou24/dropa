@@ -1,4 +1,5 @@
 // 画面へ状態を送る
+#include <functional>
 #include "MainViewModel.h"
 
 #include <algorithm>
@@ -6,6 +7,7 @@
 #include <cmath>
 
 #include "../core/Drums.h"
+#include "../core/GuitarPlay.h"
 #include "../core/PathText.h"
 
 namespace fs = std::filesystem;
@@ -21,6 +23,19 @@ json entry(const fs::path& path) {
 }
 
 // パンくずリスト用に、上の階層から順に並べる
+json effects(const std::vector<Effect>& list, const std::function<bool(int)>& loaded) {
+    json out = json::array();
+    for (const Effect& e : list) {
+        json item = {{"id", e.id}, {"type", e.type}, {"on", e.on}, {"values", e.values}};
+        if (e.plugin) {
+            item["name"] = e.plugin->name;
+            item["missing"] = !loaded(e.id);
+        }
+        out.push_back(std::move(item));
+    }
+    return out;
+}
+
 json breadcrumbs(const fs::path& folder) {
     json parts = json::array();
     fs::path current = folder.root_path();
@@ -50,10 +65,16 @@ void MainViewModel::publishAll() {
 void MainViewModel::publishState() {
     json state = {{"type", "state"}, {"project", nullptr}};
     if (project_) {
+        const auto loaded = [this](int id) {
+            const auto found = effects_.find(id);
+            return found != effects_.end() && found->second.ok;
+        };
         json tracks = json::array();
         for (const Track& track : project_->tracks()) {
             json notes = json::array();
             if (!track.audio) for (const Note& note : track.notes) notes.push_back({note.pitch, note.start, note.length, note.chord, note.velocity, note.technique});
+            json frets = json::array();
+            if (track.guitar) for (const GuitarChord& c : guitarChords(*project_, track)) frets.push_back({c.start, c.end, c.pick, c.shapes});
             const ChannelStrip& s = track.strip;
             json pads = json::object();
             for (const auto& [pitch, sample] : track.pads) pads[std::to_string(pitch)] = {sample->id, sample->name};
@@ -78,15 +99,21 @@ void MainViewModel::publishState() {
                 plugin = {{"path", track.plugin->path}, {"classId", track.plugin->classId}, {"name", track.plugin->name},
                           {"missing", loaded == loaded_.end() || !loaded->second.ok}};
             }
-            tracks.push_back({{"audio", track.audio}, {"clips", clips}, {"plugin", plugin}, {"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"guitar", track.guitar}, {"knobsGuitar", track.knobsGuitar}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"padMix", mixes}, {"resonator", track.resonator}, {"swing", track.swing}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
-                              {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}});
+            json amounts = json::object();
+            for (const auto& [id, amount] : track.sends) amounts[std::to_string(id)] = amount;
+            tracks.push_back({{"audio", track.audio}, {"clips", clips}, {"plugin", plugin}, {"drum", track.drum}, {"bass808", track.bass808}, {"knobs808", track.knobs808}, {"guitar", track.guitar}, {"knobsGuitar", track.knobsGuitar}, {"frets", frets}, {"rows", track.rows}, {"padNames", names}, {"padKnobs", shapes}, {"padMix", mixes}, {"resonator", track.resonator}, {"swing", track.swing}, {"pads", pads}, {"ring", ring}, {"id", track.id}, {"name", track.name}, {"number", track.number}, {"notes", notes}, {"volume", s.volume},
+                              {"pan", s.pan}, {"mute", s.mute}, {"solo", s.solo}, {"column", s.column}, {"row", s.row}, {"inserts", effects(track.inserts, loaded)}, {"sends", amounts}});
         }
+        json buses = json::array();
+        for (const SendBus& s : project_->sends) buses.push_back({{"id", s.id}, {"level", s.level}, {"inserts", effects(s.inserts, loaded)}});
         json transposes = json::array();
         for (const Transpose& t : project_->transposes()) transposes.push_back({t.beat, t.semitones});
         state["project"] = {{"name", project_->name},
                             {"transpose", transposes},
                             {"bpm", project_->bpm},
                             {"master", project_->master},
+                            {"inserts", effects(project_->inserts, loaded)},
+                            {"sends", buses},
                             {"path", toUtf8(store_.currentFile())},
                             {"tracks", tracks},
                             {"dirty", dirty_},
