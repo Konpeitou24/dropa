@@ -138,15 +138,19 @@ void run(const std::filesystem::path& folder, Check check) {
     check(imported.has_value(), "cakewalk project is read");
     if (!imported) return;
     const auto& tracks = imported->project.tracks();
-    check(imported->project.bpm == 160.0 && tracks.size() == 3 && imported->project.name == "demo", "cakewalk tempo and tracks");
-    if (tracks.size() != 3) return;
+    check(imported->project.bpm == 160.0 && tracks.size() == 4 && imported->project.name == "demo", "cakewalk tempo and tracks");
+    if (tracks.size() != 4) return;
     const auto& piano = tracks[0].notes;
     check(piano.size() == 3 && piano[2].pitch == 67 && piano[2].start == 9.0 && piano[2].length == 1.0 && piano[0].start == 1.0 && piano[0].length == 1.0 && piano[0].velocity == 80 &&
               piano[1].start == 2.0 && piano[1].length == 3.0 && piano[1].velocity == 1,
           "cakewalk notes: trimmed, layered and offset");
-    const auto& drum = tracks[1];
+    const auto& spare = tracks[1];
+    check(spare.name == "piano_hidden" && spare.strip.mute && !tracks[0].strip.mute && spare.notes.size() == 3 && spare.notes[0].pitch == 64 &&
+              spare.notes[0].start == 0.0 && spare.notes[1].pitch == 65 && spare.notes[2].start == 8.0,
+          "cakewalk trimmed notes are kept on a muted track");
+    const auto& drum = tracks[2];
     check(drum.drum && drum.notes.size() == 2 && drum.notes[0].pitch == 42 && drum.notes[1].pitch == 49, "cakewalk drums use the pads");
-    const auto& vocal = tracks[2];
+    const auto& vocal = tracks[3];
     check(vocal.audio && vocal.name == "vocal" && vocal.clips.size() == 1 && vocal.clips[0].start == 2.0 &&
               vocal.clips[0].sample->data.size() == 4000 && vocal.clips[0].sample->data[0] == 0.5f && imported->lostSound,
           "cakewalk audio is placed and trimmed, a missing file is reported");
@@ -172,13 +176,13 @@ void run(const std::filesystem::path& folder, Check check) {
     check(view.folder["cakewalk"].size() == 1, "cakewalk projects are listed");
     const std::string path = view.folder["cakewalk"][0]["path"];
     model.handle(nlohmann::json{{"type", "open"}, {"path", path}}.dump());
-    check(view.state["tracks"].size() == 3 && std::filesystem::exists(folder / "demo.dropa") && view.error == "lostImport",
+    check(view.state["tracks"].size() == 4 && std::filesystem::exists(folder / "demo.dropa") && view.error == "lostImport",
           "opening a cakewalk project makes a dropa project");
     model.handle(nlohmann::json{{"type", "open"}, {"path", path}}.dump());
     check(std::filesystem::exists(folder / "demo_1.dropa") && std::filesystem::exists(folder / "demo.cwp"), "nothing is overwritten");
     model.handle(nlohmann::json{{"type", "home"}}.dump());
     const auto reopened = store.open(folder / "demo.dropa");
-    check(reopened && reopened->tracks().size() == 3 && reopened->tracks()[2].clips.size() == 1 && !store.lostSound(),
+    check(reopened && reopened->tracks().size() == 4 && reopened->tracks()[3].clips.size() == 1 && !store.lostSound(),
           "the imported audio is saved");
     store.close();
 }
