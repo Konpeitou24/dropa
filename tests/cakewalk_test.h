@@ -33,9 +33,10 @@ inline Bytes record(std::uint32_t id, const Bytes& body) {
 
 struct Note { std::int32_t time; int pitch, velocity; std::uint32_t length; };
 
-inline Bytes clip(std::uint32_t start, std::uint32_t length, const Bytes& extra) {
+inline Bytes clip(std::uint32_t start, std::uint32_t length, const Bytes& extra, std::int32_t trim = 0) {
     Bytes data(0x26, 0);
     std::memcpy(data.data() + 0x0a, &start, 4);
+    std::memcpy(data.data() + 0x16, &trim, 4);
     std::memcpy(data.data() + 0x22, &length, 4);
     join(data, extra);
     Bytes body(64, 0);
@@ -92,7 +93,9 @@ inline Bytes song() {
     // 前後にはみ出た音は、切り詰めで隠れた分
     join(out, record(0, {}));
     join(out, track("piano", -20, {clip(960, 3840, notes({{0, 60, 100, 960}, {960, 62, 10, 9600}, {-960, 64, 100, 100}, {3840, 65, 100, 100}})),
-                                   clip(960, 3840, notes({{0, 60, 100, 960}}))}));
+                                   clip(960, 3840, notes({{0, 60, 100, 960}})),
+                                   // 頭を 1 拍削ったクリップ
+                                   clip(7680, 960, notes({{0, 65, 100, 960}, {960, 67, 100, 4800}}), 960)}));
     join(out, track("MT-PowerDrumKit 1", 0, {clip(0, 960, notes({{0, 42, 100, 100}, {0, 62, 100, 100}, {480, 57, 100, 100}}))}));
     join(out, track("vocal", 0, {clip(1920, 0, audio("take 1", 0.5)), clip(9600, 0, audio("gone", 1.0))}));
     join(out, track("empty", 0, {}));
@@ -138,7 +141,7 @@ void run(const std::filesystem::path& folder, Check check) {
     check(imported->project.bpm == 160.0 && tracks.size() == 3 && imported->project.name == "demo", "cakewalk tempo and tracks");
     if (tracks.size() != 3) return;
     const auto& piano = tracks[0].notes;
-    check(piano.size() == 2 && piano[0].start == 1.0 && piano[0].length == 1.0 && piano[0].velocity == 80 &&
+    check(piano.size() == 3 && piano[2].pitch == 67 && piano[2].start == 9.0 && piano[2].length == 1.0 && piano[0].start == 1.0 && piano[0].length == 1.0 && piano[0].velocity == 80 &&
               piano[1].start == 2.0 && piano[1].length == 3.0 && piano[1].velocity == 1,
           "cakewalk notes: trimmed, layered and offset");
     const auto& drum = tracks[1];
