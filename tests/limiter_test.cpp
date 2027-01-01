@@ -242,7 +242,7 @@ static void overLamp() {
     for (bool truePeak : {false, true})
         for (bool bypass : {false, true})
             for (int choice : {0, 2, 5}) {
-                dropa::fx::limiter::Engine engine;
+                dropa::Engine engine;
                 engine.prepare(48000.0);
                 dropa::fx::limiter::OverCheck check;
                 check.prepare(engine.latency());
