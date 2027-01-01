@@ -22,7 +22,7 @@ const Color kScreen{0x090a0c}, kGrid{0x2b2e34};
 
 struct Layout {
     float unit, pad;
-    D2D1_RECT_F graph, gr, out, truePeak, oversampling, power, autoRelease, loudness[3], restart;
+    D2D1_RECT_F graph, gr, out, truePeak, oversampling, power, autoRelease, loudness[3], restart, over;
     float knobX[3], knobY, knobRadius;
     Layout(float w, float h) {
         unit = (std::min)(w / 760.0f, h / 460.0f);
@@ -41,6 +41,7 @@ struct Layout {
         for (int i = 0; i < 3; ++i)
             loudness[i] = D2D1::RectF(left3 + cell * i, middle - 20.0f * unit, left3 + cell * (i + 1), middle + 20.0f * unit);
         restart = D2D1::RectF(loudness[2].right + 2 * unit, middle - 12.0f * unit, loudness[2].right + 26 * unit, middle + 12.0f * unit);
+        over = D2D1::RectF(restart.right + 8 * unit, middle - 18.0f * unit, restart.right + 48 * unit, middle + 18.0f * unit);
         for (int i = 0; i < 3; ++i) knobX[i] = w * (0.22f + 0.28f * static_cast<float>(i));
         knobY = h * 0.845f;
         knobRadius = (std::min)(h * 0.068f, w * 0.06f);
@@ -72,6 +73,7 @@ public:
         drawLogo(c, at.pad, h * 0.065f - 12.0f * at.unit * 1.1f, 1.1f * at.unit);
         drawButtons(c, at, bypass);
         drawLoudness(c, at);
+        drawOver(c, at);
         drawGraph(c, at, bypass);
         drawMeters(c, at);
         static const wchar_t* names[3] = {L"GAIN", L"CEILING", L"RELEASE"};
@@ -181,6 +183,22 @@ private:
         const Color icon = bypass ? kDim : kText;
         c.arc(x, y, radius * 0.48f, -55.0f, 235.0f, icon, 2.0f * at.unit);
         c.line(x, y - radius * 0.62f, x, y - radius * 0.1f, icon, 2.0f * at.unit);
+    }
+
+    // 超えたら 3 秒点くランプ
+    void drawOver(Canvas& c, const Layout& at) {
+        const unsigned overs = effect_.history().overs();
+        const ULONGLONG now = GetTickCount64();
+        if (overs != overs_) {
+            overs_ = overs;
+            overAt_ = now;
+        }
+        const bool lit = overAt_ != 0 && now - overAt_ < 3000;
+        const float u = at.unit, x = (at.over.left + at.over.right) / 2, y = at.over.top + 12 * u;
+        if (lit) c.circle(x, y, 10 * u, Color{kReduce.rgb, 0.3f});
+        c.circle(x, y, 6.5f * u, lit ? kReduce : kTrack);
+        c.text(L"OVER", D2D1::RectF(at.over.left, at.over.bottom - 12 * u, at.over.right, at.over.bottom), 8.5f * u, lit ? kReduce : kDim,
+               Align::Center, true);
     }
 
     void drawLoudness(Canvas& c, const Layout& at) {
@@ -327,7 +345,8 @@ private:
     int active_ = -1;
     bool onGraph_ = false;
     float lastY_ = 0.0f, held_ = 0.0f;
-    ULONGLONG heldAt_ = 0;
+    ULONGLONG heldAt_ = 0, overAt_ = 0;
+    unsigned overs_ = effect_.history().overs();
 };
 
 }  // namespace

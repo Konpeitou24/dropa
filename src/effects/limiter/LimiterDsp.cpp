@@ -1,9 +1,11 @@
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "Engine.h"
 #include "LimiterParams.h"
 #include "Loudness.h"
+#include "OverCheck.h"
 
 namespace dropa::fx::limiter {
 namespace {
@@ -15,6 +17,7 @@ public:
     void prepare(double sampleRate, int) override {
         limiter_.prepare(sampleRate);
         loudness_.prepare(sampleRate);
+        over_.prepare(limiter_.latency());
         smooth_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.01 * sampleRate)));  // つまみの段差を 10ms でならす
         frameLength_ = (std::max)(1, static_cast<int>(sampleRate / 200.0));        // 画面へは 5ms ごと
         reset();
@@ -22,6 +25,8 @@ public:
     void reset() override {
         limiter_.reset();
         loudness_.reset();
+        over_.reset();
+        over_seen_ = false;
         gain_ = ceiling_ = -1.0f;
         frame_ = {};
         filled_ = 0;
@@ -58,10 +63,13 @@ public:
                 out[c][i] = x[c];
                 frame_.out = (std::max)(frame_.out, std::abs(x[c]));
             }
+            over_seen_ |= over_.push(x, channels, ceiling_, truePeak);
             if (loudness_.push(x, channels))
                 history.setLoudness({loudness_.momentary(), loudness_.shortTerm(), loudness_.integrated()});
             if (++filled_ >= frameLength_) {
                 history.push(frame_);
+                if (over_seen_) history.reportOver();
+                over_seen_ = false;
                 frame_ = {};
                 filled_ = 0;
             }
@@ -70,6 +78,8 @@ public:
 
 private:
     Engine limiter_;
+    OverCheck over_;  // 出ていく音が天井を超えていないか、処理とは別に確かめる
+    bool over_seen_ = false;
     dropa::LoudnessMeter loudness_;  // 出ていく音を測る
     unsigned restarts_ = 0;
     Frame frame_;

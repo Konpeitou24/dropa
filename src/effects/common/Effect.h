@@ -50,6 +50,9 @@ public:
         return {momentary_.load(std::memory_order_relaxed), shortTerm_.load(std::memory_order_relaxed),
                 integrated_.load(std::memory_order_relaxed)};
     }
+    // 天井を超えた回数。画面は増えたのを見てランプを点ける
+    void reportOver() { overs_.fetch_add(1, std::memory_order_relaxed); }
+    unsigned overs() const { return overs_.load(std::memory_order_relaxed); }
     // 画面が全体の測り直しを頼み、音声の側が受け取る
     void requestRestart() const { restarts_.fetch_add(1, std::memory_order_relaxed); }
     unsigned restarts() const { return restarts_.load(std::memory_order_relaxed); }
@@ -75,6 +78,7 @@ private:
     std::atomic<unsigned> count_{0};
     std::atomic<float> momentary_{-100.0f}, shortTerm_{-100.0f}, integrated_{-100.0f};
     mutable std::atomic<unsigned> restarts_{0};
+    std::atomic<unsigned> overs_{0};
 };
 
 class Dsp {

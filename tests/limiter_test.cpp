@@ -10,6 +10,7 @@
 #include "../src/effects/limiter/Engine.h"
 #include "../src/effects/limiter/LimiterParams.h"
 #include "../src/effects/limiter/Loudness.h"
+#include "../src/effects/limiter/OverCheck.h"
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/vst/vstspeaker.h"
 
@@ -236,6 +237,32 @@ static void loudness() {
     }
 }
 
+// ランプは、効いている間は点かず、素通しで超えると点く。天井を下げた直後も点かない
+static void overLamp() {
+    for (bool truePeak : {false, true})
+        for (bool bypass : {false, true})
+            for (int choice : {0, 2, 5}) {
+                dropa::fx::limiter::Engine engine;
+                engine.prepare(48000.0);
+                dropa::fx::limiter::OverCheck check;
+                check.prepare(engine.latency());
+                unsigned seed = 1;
+                int overs = 0;
+                for (int i = 0; i < 48000; ++i) {
+                    float frame[2];
+                    for (float& x : frame) {
+                        seed = seed * 1103515245u + 12345u;
+                        x = static_cast<float>((seed >> 16) & 0x7fff) / 8192.0f - 2.0f;
+                    }
+                    const float ceiling = i < 24000 ? 0.891f : 0.5f;
+                    engine.process(frame, 2, ceiling, 100.0, truePeak, bypass, false, choice);
+                    overs += check.push(frame, 2, ceiling, truePeak) ? 1 : 0;
+                }
+                if (overs && !bypass) std::printf("over: tp %d os %d count %d\n", truePeak, choice, overs);
+                CHECK(bypass ? overs > 0 : overs == 0);
+            }
+}
+
 static void plugin() {
     IPluginFactory* factory = GetPluginFactory();
     PClassInfo info;
@@ -305,6 +332,7 @@ int main() {
     passesQuiet(true);
     oversampled();
     loudness();
+    overLamp();
     plugin();
     std::printf("limiter_test OK\n");
 }
