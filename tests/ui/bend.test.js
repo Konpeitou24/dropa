@@ -76,7 +76,7 @@ async function openSong(size) {
   return page;
 }
 
-test("the guitar roll is one screen: chords above, strings and techniques pinned below", async () => {
+test("the guitar roll is one screen: chords above, strings and techniques below, all scrolling together", async () => {
   for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800]]) {
     const page = await openSong({ width, height });
     assert.ok(await page.locator("#reach div").count() > 0);
@@ -85,10 +85,11 @@ test("the guitar roll is one screen: chords above, strings and techniques pinned
     await page.locator("#positions button").nth(2).click();
     assert.equal(await page.evaluate(() => JSON.parse(window.sent.filter((m) => m.includes('"setNotes"')).at(-1)).notes[0][5]), 2);
     assert.equal(await page.locator("#hand-keys .key").count(), 19);
-    for (const top of [0, 99999]) {  // どこへスクロールしても、下の欄は下に残る
-      const gap = await page.evaluate((to) => { const s = $("roll-scroll"); s.scrollTop = to;
-        return s.getBoundingClientRect().bottom - $("hand-lane").getBoundingClientRect().bottom; }, top);
-      assert.ok(Math.abs(gap) < 2.5, `${width}: ${gap}`);
+    for (const top of [0, 300, 99999]) {  // どこへスクロールしても、鍵盤・名前と段がずれず、下の欄も一緒に動く
+      const gaps = await page.evaluate((to) => { $("roll-scroll").scrollTop = to;
+        const keys = [...$("keys").querySelectorAll(".key")], grid = $("grid").getBoundingClientRect(), row = grid.height / rowCount();
+        return keys.map((k, i) => Math.abs(k.getBoundingClientRect().top - (grid.top + i * row))).concat(Math.abs($("hand-lane").getBoundingClientRect().top - (grid.top + 53 * row))); }, top);
+      assert.ok(Math.max(...gaps) < 1.5, `${width} ${top}: ${Math.max(...gaps)}`);
     }
     await page.evaluate(() => { $("roll-scroll").scrollTop = guitarTop(); });
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/guitar-${width}.png` });
@@ -101,6 +102,7 @@ test("the guitar roll is one screen: chords above, strings and techniques pinned
 
 test("a technique is placed on the grid line at its left, and pressing next to it does not stack another", async () => {
   const page = await openSong({ width: 1280, height: 720 });
+  await page.evaluate(() => { $("roll-scroll").scrollTop = 99999; });
   const press = async (beat) => {
     const [x, y] = await page.evaluate((b) => { const grid = $("grid").getBoundingClientRect(), lane = $("hand-lane").getBoundingClientRect();
       return [grid.x + (b / 16) * grid.width, lane.y + ((rowOf(23) - 53 + 0.5) * grid.height) / rowCount()]; }, beat);
@@ -127,7 +129,7 @@ test("a switch band reaches the next switch or the end, also from an earlier ran
   assert.deepEqual(page.errors, []);
 });
 
-test("the pinned rows cover the faded area before and after the range", async () => {
+test("the lower rows cover the faded area before and after the range", async () => {
   const page = await openSong({ width: 1280, height: 720 });
   await page.evaluate(() => { project.tracks[1].notes.push([31, 7, 0.5, 0, 100]); setFocus(2, 8, 12); renderRoll(); });
   await page.waitForTimeout(500);

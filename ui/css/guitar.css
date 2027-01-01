@@ -2,12 +2,12 @@
 /* 段が多いので、大きさを自分で変えていなければ高めに開く */
 #roll.guitar { height: var(--guitar-h, 80%); }
 
-/* 上がメロディとコード、下に弦と奏法指示が貼り付く。両方が見えるように段を詰める */
+/* 上がメロディとコード、その下に弦と奏法指示が続く。全部いっしょに動く。コードと弦が一緒に見えるように段を詰める */
 #roll.guitar #roll-scroll { container-type: size; }
 #roll.guitar :is(#keys, #grid) { --row-h: max(0.62rem, calc(100cqh / 30)); }
 #roll.guitar :is(#key-zones, #peek-notes) { display: none; }
 #roll.guitar #rows { height: calc(53 * var(--row-h)); }
-#hand-lane, #hand-keys { position: sticky; bottom: 0; z-index: 3; }
+#hand-lane, #hand-keys { position: relative; z-index: 3; }
 #hand-lane { height: calc(19 * var(--row-h)); background: var(--bg); box-shadow: 0 -0.2rem 0 var(--panel); }
 #hand-keys { box-shadow: 0 -0.2rem 0 var(--panel); }
 #hand-lane { margin: 0 calc(-1 * var(--after, 0px)) 0 calc(-1 * var(--before, 0px)); }
@@ -22,8 +22,8 @@
 #hand-reach div.span { position: absolute; top: calc((var(--row) + 0.44) * var(--row-h)); height: calc(var(--row-h) * 0.12); background: color-mix(in srgb, #b795e8 55%, transparent); }
 #hand-reach div.span.bend { background: color-mix(in srgb, #e8b955 55%, transparent); }
 #hand-reach div.hold { position: absolute; top: calc((var(--row) + 0.16) * var(--row-h)); height: calc(var(--row-h) * 0.68); background: color-mix(in srgb, #6cc7a0 30%, transparent); --tip: calc(var(--row-h) * 0.34); clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); }
-#hand-keys .key.hand { justify-content: flex-start; padding-left: 0.5rem; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: min(var(--fs-s), calc(var(--row-h) * 0.85)); background: var(--panel); color: var(--text); border: 0; border-left: 0.2rem solid color-mix(in srgb, var(--row-color) 80%, transparent); }
-:is(.key.hand, #hand-rows .pitch-row).head { box-shadow: inset 0 1px color-mix(in srgb, var(--text) 40%, transparent); }
+#keys .key.part.hand { justify-content: flex-start; padding-left: 0.5rem; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: min(var(--fs-s), calc(var(--row-h) * 0.85)); background: var(--panel); color: var(--text); border: 0; border-left: 0.2rem solid color-mix(in srgb, var(--row-color) 80%, transparent); }
+#keys .key.hand.head, #hand-rows .pitch-row.head { box-shadow: inset 0 1px color-mix(in srgb, var(--text) 40%, transparent); }
 :is(.key.hand, #hand-rows .pitch-row).string { --row-color: var(--tc, var(--accent)); }
 :is(.key.hand, #hand-rows .pitch-row).strum { --row-color: var(--accent2); }
 .key.hand:is(.hand, .mute), #hand-rows .pitch-row:is(.hand, .mute) { --row-color: #7bc8a4; }
@@ -68,3 +68,6 @@
 /* 弦とストラムの間は、区切りの線ごと切ってすき間を空ける(段の位置は変えない) */
 #hand-reach div.gap { position: absolute; left: 0; width: 100%; top: calc(var(--row) * var(--row-h) - 0.15rem); height: 0.35rem; background: var(--panel); z-index: 2; }
 #hand-lane .note.strum::before { font-size: calc(var(--row-h) * 0.72); line-height: 0; }
+/* コードの欄(C2〜B3)の始まり。メロディとの間は、区切りの線ごと切ってすき間を空ける */
+#keys .key b { margin-right: auto; padding-left: 0.5rem; font-weight: 800; }
+#reach div.gap { left: 0; width: 100%; top: calc(var(--row) * var(--row-h) - 0.15rem); height: 0.35rem; background: var(--panel); z-index: 2; }

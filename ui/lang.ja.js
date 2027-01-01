@@ -333,6 +333,7 @@ window.LANG = {
   "drum.empty": "音なし",
   "error.padFull": "これ以上は楽器を足せません",
   "drum.split": "パラアウト",
+  "guitar.row.chord": "コード",
   "guitar.row.s1": "1弦",
   "guitar.row.s2": "2弦",
   "guitar.row.s3": "3弦",

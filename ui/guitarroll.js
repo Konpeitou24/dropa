@@ -1,7 +1,7 @@
 "use strict";
 // ギターのトラックのピアノロール。中身はただの MIDI で、高さの帯ごとに役目がある(src/core/GuitarPlay.h)。
 // 1つの画面で、上がコード(C2〜B3)とメロディ(C4〜。指が届かない高さは暗くする)。
-// 下に貼り付く欄が、弦・ストラム・切り替え・重ねる奏法・チョーキング(B1 より下)
+// その下に続く欄が、弦・ストラム・切り替え・重ねる奏法・チョーキング(B1 より下)
 const kOpenStrings = [40, 45, 50, 55, 59, 64];
 const kSoundRows = Array.from({ length: 88 - 36 + 1 }, (_, i) => 88 - i);
 // [高さ, 名前, 組]。上から。組の頭には区切り線を引く
@@ -11,19 +11,21 @@ const kHandRows = [[33, "s1", "string"], [31, "s2", "string"], [29, "s3", "strin
 let openChord = null;  // 押さえ方を選んでいるコードの始まり(拍)
 
 const guitarRows = () => [...kSoundRows, ...kHandRows.map((row) => row[0])];
-const kMainRows = kSoundRows.length;  // ここから下の段は、下に貼り付く欄
+const kMainRows = kSoundRows.length;  // ここから下の段は、弦と奏法の欄
 const handGroup = (pitch) => (rollTrack()?.guitar ? kHandRows.find((row) => row[0] === pitch)?.[2] ?? "" : "");
 // 曲げる指示を音そのものに付けられるのは、弦を弾く音とメロディだけ(コードの音の値は、押さえ方の番号)
 const bendable = (pitch) => pitch >= 60 || [24, 26, 28, 29, 31, 33, 35].includes(pitch);
 const harmonyNotes = (track, list) => (track?.guitar ? list.filter((n) => n[0] >= 36 && n[0] < 60) : list);
 
-// 下の欄の名前と段。欄はスクロールしても下に残る(位置は段の並びのまま)
+// 下の欄の名前と段。鍵盤の下にそのまま続き、いっしょに動く
 function buildGuitarKeys(shift) {
   buildKeyboard(shift, kSoundRows);
+  const chordTop = $("keys").children[rowOf(59)];  // コードの欄(C2〜B3)の始まり
+  chordTop.append(element("b", "", t("guitar.row.chord")));
   const keys = element("div", "hand-keys");
   keys.id = "hand-keys";
   keys.append(...kHandRows.map(([, name, group], i) =>
-    element("div", `key hand ${group}${kHandRows[i - 1]?.[2] !== group ? " head" : ""}`, t(`guitar.row.${name}`))));
+    element("div", `key part hand ${group}${kHandRows[i - 1]?.[2] !== group ? " head" : ""}`, t(`guitar.row.${name}`))));
   $("keys").append(keys);
   handLane();
 }
@@ -49,7 +51,7 @@ function handLane() {
   return lane;
 }
 
-// 画面の上下の位置から段の番号を求める。下の欄は、貼り付いている場所で数える
+// 画面の上下の位置から段の番号を求める
 function rowAt(clientY) {
   const grid = $("grid").getBoundingClientRect(), height = grid.height / rowCount();
   const lane = rollTrack()?.guitar ? $("hand-lane").getBoundingClientRect() : null;
@@ -130,7 +132,9 @@ function drawReach(track) {
   if (!track?.guitar) return box.replaceChildren();
   $("hand-reach").replaceChildren(...holds(track));
   $("hand-lines").replaceChildren(...[...$("grid-lines").querySelectorAll(".line:not(.leaving)")].map((line) => line.cloneNode()));
-  const nodes = [];
+  const between = element("div", "gap");  // メロディとコードの間
+  between.style.setProperty("--row", rowOf(59));
+  const nodes = [between];
   for (const [start, end, pick, shapes] of track.frets ?? []) {
     const from = Math.max(start, focus.from), to = Math.min(end, focus.to);
     if (to <= from) continue;
@@ -243,10 +247,9 @@ function drawGuitar() {
   drawPositions(track);
 }
 
-// コードの辺り(E3)が、下の欄を除いた見える所の真ん中に来るスクロール位置
+// 開いた時は、コードの欄(C2〜B3)の上の端から見せる。すぐ下が弦
 function guitarTop() {
-  const scroller = $("roll-scroll"), height = $("grid").offsetHeight / rowCount();
-  return (rowOf(52) + 0.5) * height - (scroller.clientHeight - kHandRows.length * height) / 2;
+  return (rowOf(59) - 1) * ($("grid").offsetHeight / rowCount());
 }
 $("chords").addEventListener("click", (event) => {
   const node = event.target.closest(".chord");
