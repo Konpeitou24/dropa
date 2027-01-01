@@ -4,7 +4,8 @@
 //   右ボタンを引く: 小節単位・トラックをまたいで選ぶ / 単押し: その小節を選ぶ / 選んだ所を単押し: メニュー
 //   トラック名の列の右クリック: そのトラックのメニュー
 let region = null;       // { tracks: [id], from, to }  from と to は拍
-let laneClipboard = null;  // { span, rows: [[pitch, 範囲の先頭からの拍, length, chord]] }
+let laneClipboard = null;  // { span, rows: [[pitch, 範囲の先頭からの拍, length, chord]], sounding }
+// sounding: MIDI ファイルから来た音。高さは鳴る高さなので、貼る先の移調を引く
 
 const trackOf = (id) => project?.tracks.find((t) => t.id === id);
 const rangeNotes = (track, from, to) => track.notes.filter((n) => n[1] >= from && n[1] < to);
@@ -58,7 +59,8 @@ function pasteRegion(trackId, beat) {
   const from = beat, to = beat + laneClipboard.span;
   const targets = project.tracks.slice(top, top + laneClipboard.rows.length);
   const ranges = targets.map((track, k) => {
-    const added = laneClipboard.rows[k].map(([p, s, ...rest]) => [p, from + s, ...rest]);
+    const added = laneClipboard.rows[k].map(([p, s, ...rest]) =>
+      [p - (laneClipboard.sounding ? viewShift(track, from + s) : 0), from + s, ...rest]);
     const kept = rangeNotes(track, from, to).filter((n) => !added.some((a) => a[0] === n[0] && a[1] === n[1]));
     return { track: track.id, from, to, notes: [...kept, ...added] };
   });
@@ -75,11 +77,32 @@ function duplicateRegion() {
   laneClipboard = saved;  // 複製では、コピーしてあった中身を変えない
 }
 
+// MIDI ファイルがコピーされた: 範囲にもピアノロールにも貼れるようにする(後からコピーした方が残る)
+function receiveMidiClipboard({ span, rows }) {
+  laneClipboard = { span, rows, sounding: true };
+  clipboard = rows.flat().sort((a, b) => a[1] - b[1]);
+  clipboardSounding = true;
+}
+
+// トラックの音を、曲の頭から最後の小節まで全部選ぶ
+function selectEvents(ids) {
+  const ends = ids.flatMap((id) => trackOf(id).notes.map((n) => n[1] + n[2]));
+  if (!ends.length) return;
+  region = { tracks: ids, from: 0, to: Math.ceil(Math.max(...ends) / 4 - 1e-6) * 4 };
+  showRegion();
+}
+
+const eventsItem = (ids) => ({ label: t("menu.selectEvents"), icon: "select-all",
+  disabled: !ids.some((id) => trackOf(id).notes.length), run: () => selectEvents(ids) });
+
+const copyMidi = () => region && send({ type: "copyMidi", tracks: region.tracks, from: region.from, to: region.to });
+
 function openRegionMenu(x, y, trackId, beat) {
   openMenu(x, y, [
     { label: t("menu.copy"), icon: "copy", hint: shortcutText("edit.copy"), run: copyRegion },
     { label: t("menu.cut"), icon: "cut", hint: shortcutText("edit.cut"), run: cutRegion },
     { label: t("menu.paste"), icon: "paste", hint: shortcutText("edit.paste"), disabled: !laneClipboard, run: () => pasteRegion(trackId, beat) },
+    { label: t("menu.copyMidi"), icon: "midi-file", run: copyMidi },
     "-",
     { label: t("menu.dupAfter"), icon: "dup-after", hint: shortcutText("edit.duplicate"), run: duplicateRegion },
     "-",
@@ -213,6 +236,7 @@ function openTracksMenu(x, y) {
     { label: t(muted ? "menu.unmute" : "mixer.mute"), icon: "mute", run: () => switchAll("mute", !muted) },
     { label: t(soloed ? "menu.unsolo" : "mixer.solo"), icon: "solo", run: () => switchAll("solo", !soloed) },
     "-",
+    eventsItem(chosen.map((track) => track.id)),
     { label: t("menu.removeTracks", chosen.length), icon: "trash", run: () => send({ type: "removeTracks", ids: chosen.map((track) => track.id) }) },
   ]);
 }
@@ -225,6 +249,7 @@ function openTrackMenu(x, y, item) {
   openMenu(x, y, [
     ...kSounds.map((sound) => ({ label: t(`sound.${sound.key}`), icon: sound.icon, disabled: sound.is(track), run: () => chooseSound(id, sound.key) })),
     "-",
+    eventsItem([id]),
     { label: t("menu.rename"), icon: "pencil", run: () => item.querySelector(".name")?.dispatchEvent(new MouseEvent("dblclick")) },
     { label: t(track.mute ? "menu.unmute" : "mixer.mute"), icon: "mute", run: () => item.querySelector(".ms.mute").click() },
     { label: t(track.solo ? "menu.unsolo" : "mixer.solo"), icon: "solo", run: () => item.querySelector(".ms.solo").click() },

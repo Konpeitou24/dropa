@@ -14,7 +14,7 @@ void MainViewModel::handle(const std::string& message) {
 
     // いつでも使える命令
     static const std::unordered_map<std::string, Handler> appCommands{
-        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); self.resendWaves(); self.publishUpdate(true); }},
+        {"ready", [](MainViewModel& self, const json&) { self.publishAll(); self.resendWaves(); self.publishUpdate(true); self.publishClipboardMidi(); }},
         {"browse", [](MainViewModel& self, const json& r) { self.browse(fromUtf8(r.at("path").get<std::string>())); }},
         {"newFolder", [](MainViewModel& self, const json& r) { self.createFolder(r.at("name").get<std::string>()); }},
         {"dropFolders", [](MainViewModel& self, const json& r) { if (!self.project_) self.dropFolders(r.value("paths", std::vector<std::string>{})); }},
@@ -55,6 +55,7 @@ void MainViewModel::handle(const std::string& message) {
         {"removeTracks", [](MainViewModel& self, const json& r) { self.removeTracks(r.at("ids").get<std::vector<int>>()); }},
         {"removeTrack", [](MainViewModel& self, const json& r) { self.removeTrack(r.at("id").get<int>()); }},
         {"setNotes", [](MainViewModel& self, const json& r) { self.setNotes(r); }},
+        {"copyMidi", [](MainViewModel& self, const json& r) { self.copyMidi(r); }},
         {"setRanges", [](MainViewModel& self, const json& r) { self.setRanges(r); }},
         {"setPlugin", [](MainViewModel& self, const json& r) { self.setPlugin(r); }},
         {"openPlugin", [](MainViewModel& self, const json& r) { self.openPlugin(r); }},

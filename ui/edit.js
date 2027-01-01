@@ -2,6 +2,7 @@
 
 // 選んだノートへの操作: 削除 / コピー / 切り取り / 貼り付け / 複製 / 和音の予想の対象、と右ボタンの操作
 let clipboard = [];  // [pitch, 先頭からの拍, length, chord, velocity, 奏法]
+let clipboardSounding = false;  // MIDI ファイルから来た音(高さは鳴る高さ)
 
 const keyOf = (note) => `${note[0]}:${focus.from + note[1]}`;  // 並び順が変わっても同じ音を指せる名前
 const selectedNotes = () => notes.filter((n) => selection.has(keyOf(n)));
@@ -24,6 +25,7 @@ function copySelection() {
   if (!picked.length) return;
   const base = Math.min(...picked.map((n) => n[1]));
   clipboard = written(picked).map(([p, s, ...rest]) => [p, s - base, ...rest]);
+  clipboardSounding = false;
 }
 
 function cutSelection() {
@@ -55,7 +57,8 @@ function insertNotes(added) {
   sendNotes();
 }
 
-const pasteAt = (beat) => insertNotes(clipboard.map(([p, s, ...rest]) => [p, beat + s, ...rest]));
+const pasteAt = (beat) => insertNotes(clipboard.map(([p, s, ...rest]) =>
+  [p - (clipboardSounding ? viewShift(rollTrack(), beat + s) : 0), beat + s, ...rest]));
 
 // bar: 次の小節の同じ位置へ / after: 選んだ音のすぐ後ろへ
 function duplicate(kind) {
