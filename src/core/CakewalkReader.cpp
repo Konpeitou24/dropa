@@ -145,7 +145,7 @@ Track readTrack(Bytes bytes) {
         if (data.empty()) continue;
         const long long start = at<std::uint32_t>(data.front(), 0x0a);
         if (readAudio(data.front(), start, track)) continue;
-        const long long trim = at<std::int32_t>(data.front(), 0x16);  // 頭を削った分
+        const long long trim = at<std::int32_t>(data.front(), 0x16);  // 頭を削った長さ
         readNotes(data.front(), start, trim, at<std::uint32_t>(data.front(), 0x22), velocity, track);
     }
     tidy(track.notes);
