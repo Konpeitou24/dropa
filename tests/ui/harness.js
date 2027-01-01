@@ -51,7 +51,8 @@ async function start() {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const browser = await chromium.launch();
-  const plugins = { standard: ["C:\\VST3"], missing: [],
+  const plugins = { standard: ["C:\\VST3"], missing: [], instruments: [],
+    effects: [{ path: "C:/b.vst3", classId: "B", name: "Bright", vendor: "Maker" }, { path: "C:/a.vst3", classId: "A", name: "Air", vendor: "A very long maker name" }],
     plugins: ["Amp", "Synth"].map((name) => ({ name, path: `C:\\VST3\\${name}.vst3` })) };
 
   return {

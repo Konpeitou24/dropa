@@ -5,8 +5,19 @@ using nlohmann::json;
 
 namespace dropa {
 
+// {"target", "effect": "gain"(同梱) か "vst3"(path, classId, name)}
 void MainViewModel::addEffect(const json& r) {
-    if (project_->addEffect(r.at("target").get<int>(), r.at("effect").get<std::string>())) changed();
+    const int target = r.at("target").get<int>();
+    PluginRef plugin;
+    if (r.at("effect").get<std::string>() == "gain") {
+        plugin = gainPlugin();
+    } else {
+        plugin.path = r.at("path").get<std::string>();
+        plugin.classId = r.at("classId").get<std::string>();
+        plugin.name = r.value("name", "");
+    }
+    if (plugins_) plugins_->unblock(plugin.path);
+    if (project_->addPluginEffect(target, std::move(plugin))) changed();
 }
 
 void MainViewModel::removeEffect(const json& r) {
@@ -17,19 +28,14 @@ void MainViewModel::moveEffect(const json& r) {
     if (project_->moveEffect(r.at("target").get<int>(), r.at("id").get<int>(), r.at("to").get<int>())) changed();
 }
 
-// {"target", "id", "on", "values": [4つ], "commit"}。回している途中は音だけ追い、離した時に確定する
+// {"target", "id", "on"}
 void MainViewModel::setEffect(const json& r) {
-    const bool changedNow = project_->setEffect(r.at("target").get<int>(), r.at("id").get<int>(), r.at("on").get<bool>(),
-                                                r.at("values").get<std::array<double, 4>>());
-    const bool commit = r.value("commit", true);
-    live_ = live_ || (changedNow && !commit);
-    if (commit && !changedNow && !live_) return;
-    mixChanged(commit);
+    if (project_->setEffect(r.at("target").get<int>(), r.at("id").get<int>(), r.at("on").get<bool>())) changed();
 }
 
-// {"effect": 最初に差す種類, "track": そこから送り始めるトラック}
+// {"track": そこから送り始めるトラック}
 void MainViewModel::addSend(const json& r) {
-    const int id = project_->addSend(r.at("effect").get<std::string>());
+    const int id = project_->addSend();
     if (!id) return;
     project_->setSend(r.value("track", 0), id, 0.3);
     changed();

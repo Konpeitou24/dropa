@@ -1,23 +1,11 @@
 "use strict";
 
-// エフェクトのペイン。ミキサーの列の FX で開き、右に並ぶ。上から順にかかる
-const kEffectTypes = ["eq", "comp", "delay", "reverb"];
-const kDelaySteps = ["1/16", "1/8", "1/8.", "1/4", "1/4.", "1/2"];
-const effectDefaults = { eq: [0.5, 0.5, 0.5, 0.5], comp: [0.65, 0.4, 0.3, 0.2], delay: [0.6, 0.35, 0.25, 1], reverb: [0.55, 0.5, 0.25, 1] };
+// エフェクトの一覧のペイン。ミキサーの列の FX で開く。上から順にかかる。
+// ここに並ぶのは名前だけで、押すとプラグインの画面が開く
 const percent = (v) => `${Math.round(v * 100)}%`;
-const boost = (v) => `${v > 0.5 ? "+" : ""}${((v - 0.5) * 30).toFixed(1)}`;
-const hertz = (v) => { const hz = 200 * 40 ** v; return hz < 1000 ? `${Math.round(hz)} Hz` : `${(hz / 1000).toFixed(1)} kHz`; };
-// つまみ: [名前, 表示]。4つめが切り替えのものは switch に書く
-const effectKnobs = {
-  eq: { knobs: [["low", boost], ["mid", boost], ["high", boost], ["freq", hertz]] },
-  comp: { knobs: [["threshold", (v) => `${Math.round(v * 48 - 48)} dB`], ["ratio", (v) => `${(1 + v * v * 19).toFixed(1)}:1`],
-    ["speed", percent], ["gain", (v) => `+${(v * 24).toFixed(1)}`]] },
-  delay: { knobs: [["time", (v) => kDelaySteps[Math.round(v * 5)]], ["repeat", percent], ["mix", percent]], switch: ["mono", "bounce"] },
-  reverb: { knobs: [["size", percent], ["damp", percent], ["mix", percent]], switch: ["mono", "stereo"] },
-};
 
 let effectTarget = null;  // 開いている列(トラックの ID、0 は全体)
-const effectCards = new Map();  // effect id -> 部品
+const effectRows = new Map();  // effect id -> 行
 
 // target はトラックの ID(0 は全体、負は送り先)
 const sendOf = (target) => (target < 0 ? (project.sends ?? []).find((s) => s.id === -target) : undefined);
@@ -25,46 +13,14 @@ const effectList = (target) => (target === 0 ? project.inserts : target < 0 ? se
   : project.tracks.find((t) => t.id === target)?.inserts);
 // 送り先は、並びの順に A, B, C, D と呼ぶ
 const sendLetter = (id) => "ABCD"[project.sends.findIndex((s) => s.id === id)];
+function targetName(target) {
+  const track = project.tracks.find((t_) => t_.id === target);
+  return track ? trackName(track) : target < 0 ? t("fx.send", sendLetter(-target)) : t("mixer.master");
+}
 
 function openEffects(target) {
   effectTarget = effectTarget === target ? null : target;
   renderMixer();
-}
-
-// ---- 効き方の絵。値が変わるたびに描き直す ----
-function effectPath(type, [a, b, c, d]) {
-  const line = (points) => `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L")}`;
-  const steps = Array.from({ length: 61 }, (_, i) => i / 60);
-  if (type === "eq") {
-    const centre = Math.log10(200 * 40 ** d);
-    return line(steps.map((x) => {
-      const f = Math.log10(30) + x * Math.log10(16000 / 30);
-      const low = (a - 0.5) / (1 + 10 ** ((f - Math.log10(120)) * 4)), high = (c - 0.5) / (1 + 10 ** ((Math.log10(6000) - f) * 4));
-      const mid = (b - 0.5) * Math.exp(-(((f - centre) / 0.28) ** 2));
-      return [x * 100, 20 - (low + mid + high) * 34];
-    }));
-  }
-  if (type === "comp") {
-    const threshold = a * 48 - 48, ratio = 1 + b * b * 19;
-    return line(steps.map((x) => {
-      const input = x * 48 - 48, out = input > threshold ? threshold + (input - threshold) / ratio : input;
-      return [x * 100, Math.max(2, 38 - ((out + d * 24 + 48) / 60) * 36)];
-    }));
-  }
-  if (type === "delay") {
-    let path = "", level = 1;
-    const gap = 7 + a * 18;
-    for (let x = 4, n = 0; x < 98 && level > 0.06; x += gap, n++) {
-      const height = level * (n ? 8 + c * 26 : 34), bounce = d >= 0.5 && n;
-      const y = bounce ? (n % 2 ? 20 - height / 2 - 4 : 20 + height / 2 + 4) : 20;
-      path += `M${x.toFixed(1)} ${(y - height / 2).toFixed(1)} v${height.toFixed(1)}`;
-      if (n) level *= b * 0.9;
-    }
-    return path;
-  }
-  const length = 0.12 + a * 0.6;
-  const top = steps.map((x) => [x * 100, 20 - 17 * Math.exp(-x / length) * (0.35 + c * 0.65) * (1 - b * 0.35 * Math.min(1, x * 3))]);
-  return `${line(top)} L${[...top].reverse().map(([x, y]) => `${x.toFixed(1)} ${(40 - y).toFixed(1)}`).join(" L")}Z`;
 }
 
 function effectButton(className, iconName, label, onClick) {
@@ -77,89 +33,56 @@ function effectButton(className, iconName, label, onClick) {
   return button;
 }
 
-function createEffectCard(effect, target) {
-  const { type, id } = effect, spec = effectKnobs[type];
-  const node = element("article", `effect effect-${type}`);
-  const head = element("header");
-  const card = { node, target, data: { ...effect, values: [...effect.values] }, sliders: [] };
-  const push = (commit) => {
-    send({ type: "setEffect", target, id, on: card.data.on, values: card.data.values, commit });
-    showEffectCard(card);
-  };
-  const change = (index, value, commit) => { card.data.values[index] = value; push(commit); };
-  const power = effectButton("power", "power", t("fx.power"), () => { card.data.on = !card.data.on; push(true); });
-  head.append(icon(type), element("span", "", t(`fx.${type}`)), power,
-    effectButton("remove", "cross", t("fx.remove"), () => send({ type: "removeEffect", target, id })));
-  head.addEventListener("pointerdown", (event) => dragEffect(card, id, event));
-  const graph = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  graph.setAttribute("viewBox", "0 0 100 40");
-  graph.setAttribute("preserveAspectRatio", "none");
-  graph.setAttribute("class", "effect-graph");
-  card.path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  graph.append(card.path);
-  node.append(head, graph);
-  spec.knobs.forEach(([key, format], index) => {
-    const steps = type === "delay" && index === 0 ? 5 : 0;
-    const snap = (v) => (steps ? Math.round(v * steps) / steps : v);
-    const row = element("div", "effect-knob");
-    const text = element("output");
-    const control = slider("pan param", t(`fx.${key}`), {
-      vertical: false, reset: effectDefaults[type][index],
-      onInput: (v) => change(index, snap(v), false),
-      onCommit: (v) => change(index, snap(v), true),
-    });
-    row.append(element("span", "", t(`fx.${key}`)), control.node, text);
-    node.append(row);
-    card.sliders.push({ control, text, format, index });
+function createEffectRow(effect, target) {
+  const { type, id } = effect;
+  const node = element("article", "effect");
+  const row = { node, target, data: effect };
+  const power = effectButton("power", "power", t("fx.power"), () => {
+    row.data.on = !row.data.on;
+    showEffectRow(row);
+    send({ type: "setEffect", target, id, on: row.data.on });
   });
-  if (spec.switch) {
-    const group = element("div", "effect-switch");
-    card.choices = spec.switch.map((name, value) => {
-      const button = effectButton("", name, t(`fx.${name}`), () => change(3, value, true));
-      group.append(button);
-      return button;
-    });
-    node.append(group);
-  }
-  return card;
+  const open = element("button", "effect-open");
+  open.type = "button";
+  open.append(icon(type), element("span", "", effect.name));
+  node.append(power, open, effectButton("remove", "cross", t("fx.remove"), () => send({ type: "removeEffect", target, id })));
+  // 引けば順の入れ替え、押しただけなら画面を開く
+  let carried = false;
+  open.addEventListener("pointerdown", (event) => { carried = false; dragEffect(row, id, event, () => { carried = true; }); });
+  open.addEventListener("click", () => { if (!carried) send({ type: "openEffect", id }); });
+  return row;
 }
 
-function showEffectCard(card) {
-  const { values, on, type } = card.data;
-  card.node.classList.toggle("off", !on);
-  card.node.querySelector(".power").setAttribute("aria-pressed", String(on));
-  card.path.setAttribute("d", effectPath(type, values));
-  for (const { control, text, format, index } of card.sliders) {
-    control.show(values[index]);
-    text.textContent = format(values[index]);
-  }
-  card.choices?.forEach((button, value) => button.setAttribute("aria-pressed", String((values[3] >= 0.5) === (value === 1))));
+function showEffectRow(row) {
+  const { on } = row.data;
+  row.node.classList.toggle("off", !on);
+  row.node.classList.toggle("missing", !!row.data.missing);
+  row.node.querySelector(".power").setAttribute("aria-pressed", String(on));
 }
 
-// 見出しを引いて、かける順を入れ替える
-function dragEffect(card, id, event) {
-  if (event.button !== 0 || event.target.closest("button")) return;
-  event.preventDefault();
-  const cards = [...$("effect-list").children];
-  const from = cards.indexOf(card.node);
-  const middles = cards.map((node) => node.offsetTop + node.offsetHeight / 2);
+function dragEffect(row, id, event, onCarry) {
+  if (event.button !== 0) return;
+  const rows = [...$("effect-list").children];
+  const from = rows.indexOf(row.node);
+  const middles = rows.map((node) => node.offsetTop + node.offsetHeight / 2);
   let to = from;
-  card.node.classList.add("carried");
   drag(event.currentTarget, event, (dx, dy) => {
-    card.node.style.translate = `0 ${dy}px`;
+    onCarry();
+    row.node.classList.add("carried");
+    row.node.style.translate = `0 ${dy}px`;
     const at = middles[from] + dy;
     to = middles.filter((middle, i) => i !== from && middle < at).length;
-    cards.forEach((node, i) => {
-      if (node === card.node) return;
+    rows.forEach((node, i) => {
+      if (node === row.node) return;
       const shift = i > from && i <= to ? -1 : i < from && i >= to ? 1 : 0;
-      node.style.translate = shift ? `0 ${shift * (card.node.offsetHeight + 6)}px` : "";
+      node.style.translate = shift ? `0 ${shift * (row.node.offsetHeight + 4)}px` : "";
     });
   }, () => {
-    for (const node of cards) node.style.translate = "";
-    card.node.classList.remove("carried");
+    for (const node of rows) node.style.translate = "";
+    row.node.classList.remove("carried");
     if (to === from) return;
-    $("effect-list").insertBefore(card.node, to > from ? cards[to].nextSibling : cards[to]);
-    send({ type: "moveEffect", target: card.target, id, to });
+    $("effect-list").insertBefore(row.node, to > from ? rows[to].nextSibling : rows[to]);
+    send({ type: "moveEffect", target: row.target, id, to });
   });
 }
 
@@ -201,7 +124,7 @@ function renderSends() {
         sendControls.push({ ...line, value: (p) => p.tracks.find((t_) => t_.id === track.id).sends?.[s.id] ?? 0 });
       }
       if (sends.length < 4) {
-        box.append(effectButton("send-add", "plus", t("fx.addSend"), () => send({ type: "addSend", effect: "reverb", track: track.id })));
+        box.append(effectButton("send-add", "plus", t("fx.addSend"), () => send({ type: "addSend", track: track.id })));
         box.lastChild.append(element("small", "", t("fx.addSend")));
       }
     } else if (bus) {
@@ -209,7 +132,7 @@ function renderSends() {
       const line = sendSlider(t("fx.return"), fromGain(1), toGain, (level) => ({ id: bus.id, level }), (v) => gainText(toGain(v)));
       row.append(element("span", "", t("fx.return")), line.control.node, line.text);
       box.append(row, effectButton("send-remove", "trash", t("fx.removeSend"), () => send({ type: "removeSend", id: bus.id })));
-      sendControls.push({ ...line, value: (p) => fromGain(sendOf(effectTarget).level) });
+      sendControls.push({ ...line, value: () => fromGain(sendOf(effectTarget).level) });
     }
   }
   for (const line of sendControls) line.set(line.value(project));
@@ -235,27 +158,52 @@ function renderEffects() {
   for (const strip of strips.values()) showEffectMark(strip.fx, strip.id);
   showEffectMark(masterStrip.fx, 0);
   renderSendButtons();
-  if (!list) return effectCards.clear(), (sendRows = ""), $("effect-list").replaceChildren();
+  if (!list) return effectRows.clear(), (sendRows = ""), $("effect-list").replaceChildren();
   renderSends();
-  const track = project.tracks.find((t_) => t_.id === effectTarget);
-  $("effects-name").textContent = track ? trackName(track) : effectTarget < 0 ? t("fx.send", sendLetter(-effectTarget)) : t("mixer.master");
+  $("effects-name").textContent = targetName(effectTarget);
   const alive = new Set(list.map((e) => e.id));
-  for (const [id, card] of effectCards) {
-    if (alive.has(id) && card.target === effectTarget) continue;
-    effectCards.delete(id);
-    card.node.remove();
+  for (const [id, row] of effectRows) {
+    if (alive.has(id) && row.target === effectTarget) continue;
+    effectRows.delete(id);
+    row.node.remove();
   }
   list.forEach((effect, i) => {
-    let card = effectCards.get(effect.id);
-    if (!card) {
-      card = createEffectCard(effect, effectTarget);
-      effectCards.set(effect.id, card);
+    let row = effectRows.get(effect.id);
+    if (!row) {
+      row = createEffectRow(effect, effectTarget);
+      effectRows.set(effect.id, row);
     }
-    card.data = { ...effect, values: [...effect.values] };
-    if ($("effect-list").children[i] !== card.node) $("effect-list").insertBefore(card.node, $("effect-list").children[i] ?? null);
-    showEffectCard(card);
+    row.data = { ...effect };
+    if ($("effect-list").children[i] !== row.node) $("effect-list").insertBefore(row.node, $("effect-list").children[i] ?? null);
+    showEffectRow(row);
   });
   for (const button of $("effect-add").children) button.disabled = list.length >= 8;
+  renderEffectPlugins(list.length >= 8);
+}
+
+// ---- VST3 を差す。一覧はペインの中に開く ----
+let choosing = false;
+
+function renderEffectPlugins(full) {
+  const box = $("effect-plugins");
+  box.hidden = !choosing || full;
+  $("effect-vst3").setAttribute("aria-expanded", String(!box.hidden));
+  if (box.hidden) return box.replaceChildren();
+  const found = (pluginScan?.effects ?? []).filter((p) => !pluginHidden.has(p.path))
+    .sort((a, b) => pluginFavorites.has(b.path) - pluginFavorites.has(a.path) || a.name.localeCompare(b.name));
+  box.classList.toggle("scanning", !pluginScan || !!pluginScan.scanning);
+  box.replaceChildren(...found.map((p) => {
+    const button = element("button");
+    button.type = "button";
+    button.title = p.vendor;
+    button.append(element("span", "", p.name), element("small", "", p.vendor));
+    button.addEventListener("click", () => {
+      choosing = false;
+      send({ type: "addEffect", target: effectTarget, effect: "vst3", path: p.path, classId: p.classId, name: p.name });
+      renderEffects();
+    });
+    return button;
+  }));
 }
 
 function showEffectMark(button, target) {
@@ -270,14 +218,9 @@ const effectFxButton = (target) => effectButton("toggle fx", "fx", t("fx.open"),
 function buildEffects() {
   const shapes = {
     fx: '<path d="M3 6h9M3 6v12M3 12h6M13 10l8 8M21 10l-8 8"/>',
-    eq: '<path d="M5 3v18M12 3v18M19 3v18"/><path d="M2.5 15h5M9.5 8h5M16.5 13h5"/>',
-    comp: '<path d="M3 12h18M12 2v6M9 5.500l3 3 3-3M12 22v-6M9 18.500l3-3 3 3"/>',
-    delay: '<path d="M4 4v16M10 7v10M15.500 9.500v5M20.500 11v2"/>',
-    reverb: '<circle cx="5" cy="12" r="1.800"/><path d="M9.500 8a6 6 0 0 1 0 8M13.500 5a10.500 10.500 0 0 1 0 14M17.500 2.500a14.500 14.500 0 0 1 0 19"/>',
+    vst3: '<path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+    gain: '<circle cx="12" cy="13" r="7"/><path d="M12 13l3.500-3.500M3.500 4.500h5M6 2v5M15.500 4.500h5"/>',
     power: '<path d="M12 3v9M7 6a8.500 8.500 0 1 0 10 0"/>',
-    mono: '<circle cx="12" cy="12" r="7"/>',
-    stereo: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
-    bounce: '<circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><path d="M6 10q6-9 12 0M18 14q-6 9-12 0"/>',
   };
   const sprite = document.createElement("div");
   sprite.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" hidden>${Object.entries(shapes).map(([name, shape]) =>
@@ -294,15 +237,24 @@ function buildEffects() {
   list.id = "effect-list";
   const add = element("div");
   add.id = "effect-add";
-  for (const type of kEffectTypes) {
-    const button = effectButton("", type, t(`fx.${type}`), () => send({ type: "addEffect", target: effectTarget, effect: type }));
-    button.dataset.type = type;
-    button.append(element("small", "", t(`fx.${type}`)));
-    add.append(button);
-  }
+  const gain = effectButton("", "plus", "Gain", () => send({ type: "addEffect", target: effectTarget, effect: "gain" }));
+  gain.dataset.type = "gain";
+  gain.append(element("small", "", "Gain"));
+  add.append(gain);
+  const vst3 = effectButton("", "vst3", t("fx.vst3"), () => {
+    choosing = !choosing;
+    if (choosing && !pluginScan) send({ type: "scanPlugins", folders: pluginFolders });
+    renderEffects();
+  });
+  vst3.id = "effect-vst3";
+  vst3.append(element("small", "", t("fx.vst3")));
+  add.append(vst3);
+  const plugins = element("div");
+  plugins.id = "effect-plugins";
+  plugins.hidden = true;
   const sends = element("div");
   sends.id = "effect-sends";
-  pane.append(head, list, add, sends);
+  pane.append(head, list, add, plugins, sends);
   $("mixer").append(pane);
   masterStrip.fx = effectFxButton(0);
   const toggles = element("div", "toggles");

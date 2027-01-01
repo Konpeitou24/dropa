@@ -87,7 +87,7 @@ if "%MODE%"=="release" set "RELEASE=%DROPA_VERSION%"
 >obj\version.h echo #define DROPA_RELEASE_VERSION "%RELEASE%"
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"third_party\ogg\include" /I"third_party\vorbis\include" /I"obj" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4 /D_CRT_SECURE_NO_WARNINGS"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarPlay.obj obj\GuitarString.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\Effects.obj obj\PlayerEffects.obj obj\ProjectEffects.obj obj\EffectCommands.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarPlay.obj obj\GuitarString.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\PlayerEffects.obj obj\ProjectEffects.obj obj\EffectCommands.obj obj\EffectPlugins.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
@@ -123,7 +123,6 @@ call :compile 55 src\viewmodel\Playback.cpp || exit /b 1
 call :compile 55 src\viewmodel\Recording.cpp || exit /b 1
 call :compile 55 src\viewmodel\ExportCommands.cpp || exit /b 1
 call :compile 55 src\core\Exporter.cpp || exit /b 1
-call :compile 55 src\core\Effects.cpp || exit /b 1
 call :compile 55 src\core\PlayerEffects.cpp || exit /b 1
 call :compile 55 src\core\ProjectEffects.cpp || exit /b 1
 call :compile 55 src\viewmodel\EffectCommands.cpp || exit /b 1
@@ -131,6 +130,7 @@ call :compile 55 src\core\WavWriter.cpp || exit /b 1
 call :compile 55 src\codec\OggWriter.cpp || exit /b 1
 call :compile 56 src\viewmodel\UpdateCommands.cpp || exit /b 1
 call :compile 56 src\viewmodel\PluginCommands.cpp || exit /b 1
+call :compile 56 src\viewmodel\EffectPlugins.cpp || exit /b 1
 call :compile 57 src\core\Release.cpp || exit /b 1
 call :compile 58 src\core\Install.cpp || exit /b 1
 call :compile 60 tests\viewmodel_test.cpp || exit /b 1
@@ -155,6 +155,20 @@ call :compile 80 src\platform\PluginEditor.cpp || exit /b 1
 link /nologo /OUT:"bin\vst3_test.exe" obj\vst3_test.obj %VSTOBJ% obj\PluginHost.obj obj\PluginEditor.obj %CORE% user32.lib gdi32.lib ole32.lib shell32.lib dwmapi.lib || exit /b 1
 bin\vst3_test.exe obj\FakeSynth.vst3 || exit /b 1
 del bin\vst3_test.exe
+rem Built-in effects, each one a VST3 that also works in other DAWs
+call :progress 80 "Building effects"
+if not exist obj\fx mkdir obj\fx
+if not exist bin\effects\DropaGain.vst3\Contents\x86_64-win mkdir bin\effects\DropaGain.vst3\Contents\x86_64-win
+if not exist bin\effects-preview mkdir bin\effects-preview
+for %%f in (common\Effect common\Factory common\Iids common\Canvas common\Editor gain\GainDsp gain\GainPanel gain\GainPlugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
+for %%f in (gain_test gain_view_test) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\%%f.cpp || exit /b 1
+set "FXLIBS=user32.lib gdi32.lib ole32.lib d2d1.lib dwrite.lib windowscodecs.lib"
+set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\GainDsp.obj obj\funknown.obj obj\coreiids.obj"
+link /nologo /OUT:"obj\fx\gain_test.exe" obj\fx\gain_test.obj %FXCORE% ole32.lib || exit /b 1
+obj\fx\gain_test.exe || exit /b 1
+link /nologo /DLL /IMPLIB:"obj\fx\DropaGain.lib" /OUT:"bin\effects\DropaGain.vst3\Contents\x86_64-win\DropaGain.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\GainPanel.obj obj\fx\GainPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /OUT:"obj\fx\gain_view_test.exe" obj\fx\gain_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\GainPanel.obj %FXCORE% %FXLIBS% || exit /b 1
+obj\fx\gain_view_test.exe bin\effects\DropaGain.vst3\Contents\x86_64-win\DropaGain.vst3 bin\effects-preview || exit /b 1
 call :compile 81 src\platform\Trash.cpp || exit /b 1
 call :compile 82 src\platform\Http.cpp || exit /b 1
 call :compile 83 src\platform\Updater.cpp || exit /b 1

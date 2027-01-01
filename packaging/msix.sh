@@ -7,7 +7,7 @@ IFS=. read -r major minor patch <<< "${version%%-*}"
 store="$((major + 1)).$minor.$patch.0"
 rm -rf obj/msix
 mkdir -p obj/msix/Assets
-cp -r bin/Dropa.exe bin/ui bin/LICENSE.txt bin/LICENSE-EXCEPTION.txt bin/THIRD-PARTY-LICENSES.txt obj/msix/
+cp -r bin/Dropa.exe bin/ui bin/effects bin/LICENSE.txt bin/LICENSE-EXCEPTION.txt bin/THIRD-PARTY-LICENSES.txt obj/msix/
 cp packaging/assets/*.png obj/msix/Assets/
 sed "s/{VERSION}/$store/" packaging/AppxManifest.xml > obj/msix/AppxManifest.xml
 makeappx=$(ls "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/makeappx.exe | sort -V | tail -1)

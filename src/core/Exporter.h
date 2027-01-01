@@ -40,7 +40,8 @@ std::vector<ExportFile> planExport(const Project& project, const ExportOptions& 
 // 再生と同じ Player で作るので、聞いている音と同じになる
 class ExportJob {
 public:
-    ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers);
+    ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers,
+              EffectPlugins effects = {});
     ~ExportJob() { cancel(); }
 
     void step(std::chrono::milliseconds budget);
@@ -58,6 +59,7 @@ private:
     Project project_;
     ExportOptions options_;
     Instruments instruments_;
+    EffectPlugins effects_;
     WriterFactory writers_;
     std::vector<ExportFile> files_;
     std::size_t index_ = 0;

@@ -43,21 +43,22 @@ void MainViewModel::publishPlugins(const json& r) {
 void MainViewModel::sendPluginList() {
     if (pluginList_.is_null()) return;
     json message = pluginList_;
-    json instruments = json::array();
+    json instruments = json::array(), effects = json::array();
     if (plugins_) {
         for (const FoundPlugin& p : plugins_->found()) {
-            if (!p.instrument) continue;
-            instruments.push_back({{"path", p.path}, {"classId", p.classId}, {"name", p.name}, {"vendor", p.vendor},
+            (p.instrument ? instruments : effects).push_back({{"path", p.path}, {"classId", p.classId}, {"name", p.name}, {"vendor", p.vendor},
                                    {"category", p.category}});
         }
     }
     message["instruments"] = std::move(instruments);
+    message["effects"] = std::move(effects);
     message["scanning"] = plugins_ && plugins_->scanning();
     view_.send(message.dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
 // 曲の指定に合わせて、読み込む・外す。音の側には、変わった時だけ渡す
 void MainViewModel::syncPlugins() {
+    syncEffects();
     std::map<int, Loaded> next;
     if (project_) {
         for (const Track& track : project_->tracks()) {
@@ -156,6 +157,7 @@ void MainViewModel::forgetPlugin(int id, const Loaded& loaded) {
 }
 
 void MainViewModel::capturePlugins() {
+    captureEffects();
     if (!project_ || !plugins_) return;
     for (const auto& [id, loaded] : loaded_) {
         if (!loaded.ok) continue;

@@ -15,6 +15,7 @@
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
+#include "../core/Effects.h"
 #include "../core/Instrument.h"
 #include "Vst3Objects.h"
 
@@ -36,17 +37,20 @@ struct State {
     std::string controller;
 };
 
-// VST3 の音源を IInstrument にする。作る・消す・状態・画面は画面側のスレッドから、process は音声スレッドから
-class Instrument : public IInstrument, private Object<Steinberg::Vst::IComponentHandler> {
+// VST3 を、音源(IInstrument)かエフェクト(EffectUnit)にする。作る・消す・状態・画面は画面側のスレッドから、process は音声スレッドから
+class Instrument : public IInstrument, public EffectUnit, private Object<Steinberg::Vst::IComponentHandler> {
 public:
     // module は、部品を読み込んだままにしておく持ち手。作れなければ nullptr
     static std::shared_ptr<Instrument> create(Steinberg::IPluginFactory& factory, const std::string& classId,
-                                              std::shared_ptr<void> module);
+                                              std::shared_ptr<void> module, bool effect = false);
     ~Instrument() override;
 
     void prepare(double sampleRate, int maxFrames) override;
     void reset() override;
     void process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override;
+    // エフェクトとして: left と right をその場で差し替える
+    void prepare(double sampleRate) override;
+    void process(double bpm, float* left, float* right, int frames) noexcept override;
 
     void setTempo(double bpm) override { tempo_ = bpm; }
     void setOffline(bool offline) override { mode_ = offline ? Steinberg::Vst::kOffline : Steinberg::Vst::kRealtime; }
@@ -60,7 +64,10 @@ private:
     Instrument() = default;
     bool setup(Steinberg::IPluginFactory& factory, const Steinberg::TUID classId);
     void activate(bool on);
+    void clear(int frames) noexcept;   // 全部のバスを無音にする
+    void takeEdits() noexcept;         // 画面で回したつまみを、処理へ渡す分に移す
     void run(int frames) noexcept;
+    void change(Steinberg::Vst::ParamID id, double value) noexcept;
 
     Steinberg::tresult PLUGIN_API beginEdit(Steinberg::Vst::ParamID) override { return Steinberg::kResultOk; }
     Steinberg::tresult PLUGIN_API performEdit(Steinberg::Vst::ParamID id, Steinberg::Vst::ParamValue value) override;
@@ -105,6 +112,7 @@ private:
     std::vector<std::vector<float>> buffers_;   // 全部のバスの全チャンネル
     std::vector<std::vector<float*>> pointers_;  // バスごと
     int mainOutput_ = -1;
+    bool effect_ = false;
     Steinberg::Vst::ParamID pedal_ = Steinberg::Vst::kNoParamId;  // ダンパーペダルのつまみ
 };
 

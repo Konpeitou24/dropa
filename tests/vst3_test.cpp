@@ -47,7 +47,7 @@ float play(IInstrument& instrument, std::vector<NoteEvent> events) {
 
 void instrument() {
     const auto classes = vst3::listClasses(factory);
-    CHECK(classes.size() == 1 && classes[0].instrument && classes[0].id == fake::kSynthHex && classes[0].name == "Fake Synth");
+    CHECK(classes.size() == 2 && !classes[1].instrument && classes[0].instrument && classes[0].id == fake::kSynthHex && classes[0].name == "Fake Synth");
     CHECK(!vst3::Instrument::create(factory, "00", nullptr));
     auto synth = make();
     CHECK(synth);
@@ -97,6 +97,8 @@ struct Saver : IAutoSaver {
 };
 struct Audio : IAudioEngine {
     Instruments instruments;
+    EffectPlugins effects;
+    void setEffectPlugins(const EffectPlugins& next) override { effects = next; }
     bool play(double) override { return true; }
     void stop() override {}
     bool isPlaying() const override { return false; }
@@ -114,7 +116,7 @@ struct Audio : IAudioEngine {
 struct Host : IPluginHost {
     std::shared_ptr<IInstrument> load(const PluginRef& plugin) override {
         if (plugin.path != "synth") return nullptr;
-        auto synth = make();
+        auto synth = vst3::Instrument::create(factory, plugin.classId, nullptr, plugin.effect);
         synth->setState({plugin.component ? *plugin.component : "", ""});
         return synth;
     }
@@ -181,6 +183,58 @@ void project(const fs::path& work) {
     CHECK(closeTo(play(*audio.instruments[1], {{0, 60, true, 1.0f}}), 0.0f));
 }
 
+float through(EffectUnit& unit, float input) {
+    float left[256], right[256];
+    for (int i = 0; i < 256; ++i) left[i] = right[i] = input;
+    unit.process(120, left, right, 256);
+    CHECK(closeTo(left[255], right[255]));
+    return left[255];
+}
+
+// インサートに差して、鳴らして、保存して、開き直す
+void effect(const fs::path& work) {
+    ProjectStore store(work / "work");
+    View view;
+    Saver saver;
+    Audio audio;
+    Host host;
+    MainViewModel model(store, view, saver, audio, {}, work);
+    model.setPluginHost(host);
+    model.handle(R"({"type":"create","name":"fx","bpm":120})");
+    model.handle(nlohmann::json{{"type", "addEffect"}, {"target", 0}, {"effect", "vst3"}, {"path", "synth"},
+                                {"classId", fake::kEffectHex}, {"name", "Fake Effect"}}.dump());
+    CHECK(audio.effects.size() == 1 && view.errors == 0);
+    const int id = audio.effects.begin()->first;
+    auto unit = audio.effects.begin()->second;
+    unit->prepare(48000);
+    CHECK(closeTo(through(*unit, 0.8f), 0.4f));
+    // 鳴らす側の列にも効く
+    Player player;
+    player.metronome().setClickEnabled(false);
+    player.setEffectPlugins(audio.effects);
+    player.setMix(mixdown(*store.open(store.currentFile())));
+    // 画面で変えた状態が曲に残る
+    const float quarter = 0.25f;
+    std::dynamic_pointer_cast<vst3::Instrument>(unit)
+        ->setState({std::string(reinterpret_cast<const char*>(&quarter), sizeof(quarter)), ""});
+    model.pluginEdited();
+    model.save();
+    model.handle(R"({"type":"home"})");
+    CHECK(audio.effects.empty());
+    model.handle(nlohmann::json{{"type", "open"}, {"path", toUtf8(work / "fx.dropa")}}.dump());
+    CHECK(audio.effects.count(id) == 1 && view.errors == 0);
+    audio.effects[id]->prepare(48000);
+    CHECK(closeTo(through(*audio.effects[id], 0.8f), 0.2f));
+    CHECK(view.state.find("Fake Effect") != std::string::npos);
+    // 外して取り消すと、同じ状態で戻る
+    model.handle(nlohmann::json{{"type", "removeEffect"}, {"target", 0}, {"id", id}}.dump());
+    CHECK(audio.effects.empty());
+    model.handle(R"({"type":"undo"})");
+    CHECK(audio.effects.count(id) == 1);
+    audio.effects[id]->prepare(48000);
+    CHECK(closeTo(through(*audio.effects[id], 0.8f), 0.2f));
+}
+
 #ifdef _WIN32
 // 本物と同じ道筋: 別のプロセスで調べて、DLL を読み込んで鳴らす
 void real(const fs::path& plugin, const fs::path& work) {
@@ -189,7 +243,7 @@ void real(const fs::path& plugin, const fs::path& work) {
     host.scan({path});
     for (int i = 0; i < 600 && host.found().empty(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     const auto found = host.found();
-    CHECK(found.size() == 1 && found[0].instrument && found[0].category == "synth" && found[0].classId == fake::kSynthHex);
+    CHECK(found.size() == 2 && !found[1].instrument && found[0].instrument && found[0].category == "synth" && found[0].classId == fake::kSynthHex);
     const auto synth = host.load({path, fake::kSynthHex, "Fake Synth"});
     CHECK(synth);
     synth->prepare(48000, 256);
@@ -212,6 +266,7 @@ int main(int argc, char** argv) {
     instrument();
     player();
     project(work);
+    effect(work);
 #ifdef _WIN32
     if (argc > 1) real(argv[1], work);
 #else

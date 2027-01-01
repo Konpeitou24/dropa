@@ -81,11 +81,12 @@ std::vector<ClassEntry> listClasses(IPluginFactory& factory) {
 }
 
 std::shared_ptr<Instrument> Instrument::create(IPluginFactory& factory, const std::string& classId,
-                                               std::shared_ptr<void> module) {
+                                               std::shared_ptr<void> module, bool effect) {
     TUID id{};
     if (!fromHex(classId, id)) return nullptr;
     std::shared_ptr<Instrument> instrument(new Instrument);
     instrument->module_ = std::move(module);
+    instrument->effect_ = effect;
     if (!instrument->setup(factory, id)) return nullptr;
     return instrument;
 }
@@ -134,8 +135,12 @@ bool Instrument::setup(IPluginFactory& factory, const TUID classId) {
             midi->release();
         }
     }
-    if (component_->getBusCount(Vst::kEvent, Vst::kInput) < 1) return false;  // ノートを受けない物は音源にできない
-    component_->activateBus(Vst::kEvent, Vst::kInput, 0, true);
+    if (component_->getBusCount(Vst::kEvent, Vst::kInput) > 0) {
+        component_->activateBus(Vst::kEvent, Vst::kInput, 0, true);
+    } else if (!effect_) {
+        return false;  // ノートを受けない物は音源にできない
+    }
+    if (effect_ && component_->getBusCount(Vst::kAudio, Vst::kInput) < 1) return false;
 
     // 音の出口: 全部のバスに場所を用意して、最初の1つを聞く
     for (const Vst::BusDirection direction : {Vst::kInput, Vst::kOutput}) {
@@ -150,9 +155,9 @@ bool Instrument::setup(IPluginFactory& factory, const TUID classId) {
             bus.numChannels = channels;
             buses.push_back(bus);
             pointers_.emplace_back(channels, nullptr);
-            const bool main = direction == Vst::kOutput && i == 0;
+            const bool main = i == 0 && (direction == Vst::kOutput || effect_);
             component_->activateBus(Vst::kAudio, direction, i, main);
-            if (main && channels > 0) mainOutput_ = 0;
+            if (main && direction == Vst::kOutput && channels > 0) mainOutput_ = 0;
         }
     }
     return mainOutput_ == 0;
@@ -233,12 +238,52 @@ void Instrument::reset() {
     activate(true);
 }
 
+void Instrument::clear(int frames) noexcept {
+    for (auto& buffer : buffers_) std::memset(buffer.data(), 0, sizeof(float) * frames);
+}
+
+void Instrument::change(Vst::ParamID id, double value) noexcept {
+    int32 index = 0, point = 0;
+    if (Vst::IParamValueQueue* queue = changes_.addParameterData(id, index)) queue->addPoint(0, value, point);
+}
+
+void Instrument::takeEdits() noexcept {
+    events_.clear();
+    changes_.clear();
+    for (std::size_t at = read_; at != written_; read_ = ++at) change(edits_[at % kEdits].id, edits_[at % kEdits].value);
+}
+
+void Instrument::prepare(double sampleRate) {
+    prepare(sampleRate, kEffectBlock);
+    reset();  // 前の余韻を残さない
+}
+
+void Instrument::process(double bpm, float* left, float* right, int frames) noexcept {
+    std::unique_lock<std::mutex> guard(lock_, std::try_to_lock);
+    if (!guard.owns_lock() || failed_ || !active_ || frames > maxFrames_ || inputs_.empty()) return;  // 素通し
+    tempo_ = bpm;
+    takeEdits();
+    clear(frames);
+    Vst::AudioBusBuffers& in = inputs_[0];
+    in.silenceFlags = 0;
+    if (in.numChannels > 1) {
+        std::memcpy(in.channelBuffers32[0], left, sizeof(float) * frames);
+        std::memcpy(in.channelBuffers32[1], right, sizeof(float) * frames);
+    } else if (in.numChannels == 1) {
+        for (int i = 0; i < frames; ++i) in.channelBuffers32[0][i] = (left[i] + right[i]) * 0.5f;
+    }
+    run(frames);
+    if (failed_) return;
+    const Vst::AudioBusBuffers& out = outputs_[0];
+    std::memcpy(left, out.channelBuffers32[0], sizeof(float) * frames);
+    std::memcpy(right, out.channelBuffers32[out.numChannels > 1 ? 1 : 0], sizeof(float) * frames);
+}
+
 void Instrument::run(int frames) noexcept {
     data_.numSamples = frames;
     context_.state = Vst::ProcessContext::kPlaying | Vst::ProcessContext::kTempoValid | Vst::ProcessContext::kTimeSigValid;
     context_.tempo = tempo_;
     context_.timeSigNumerator = context_.timeSigDenominator = 4;
-    for (auto& buffer : buffers_) std::memset(buffer.data(), 0, sizeof(float) * frames);
     for (Vst::AudioBusBuffers& bus : outputs_) bus.silenceFlags = 0;
     if (!guardedProcess(processor_, data_)) failed_ = true;
     context_.projectTimeSamples += frames;
@@ -255,13 +300,8 @@ void Instrument::process(const NoteEvent* events, std::size_t count, float* left
         return;
     }
     if (failed_ || !active_ || frames > maxFrames_) return;
-    events_.clear();
-    changes_.clear();
-    const auto change = [this](Vst::ParamID id, double value) {
-        int32 index = 0, point = 0;
-        if (Vst::IParamValueQueue* queue = changes_.addParameterData(id, index)) queue->addPoint(0, value, point);
-    };
-    for (std::size_t at = read_; at != written_; read_ = ++at) change(edits_[at % kEdits].id, edits_[at % kEdits].value);
+    takeEdits();
+    clear(frames);
     const std::size_t held = laterCount_;
     laterCount_ = 0;
     for (std::size_t i = 0; i < held + count; ++i) {

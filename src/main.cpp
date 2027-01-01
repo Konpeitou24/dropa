@@ -152,7 +152,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
     dropa::platform::Updater updater(log, dropa::platform::appDataFolder() / L"update", DROPA_RELEASE_VERSION,
                                      dropa::platform::isPackaged());
     viewModel.setUpdater(updater);
-    dropa::platform::PluginHost plugins(log, dropa::platform::appDataFolder() / L"plugins", window);
+    dropa::platform::PluginHost plugins(log, dropa::platform::appDataFolder() / L"plugins", window,
+                                        dropa::platform::bundledEffectFolder());
     viewModel.setPluginHost(plugins);
     dropa::platform::Trash trash;
     viewModel.setTrash(trash);

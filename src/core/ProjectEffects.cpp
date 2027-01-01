@@ -20,14 +20,33 @@ SendBus* Project::findSend(int id) {
     return found == sends.end() ? nullptr : &*found;
 }
 
-int Project::addEffect(int target, const std::string& type) {
+int Project::addPluginEffect(int target, PluginRef plugin) {
     std::vector<Effect>* list = chain(target);
-    Effect effect{nextEffect_, type, true, {}};
-    if (!list || list->size() >= kMaxInserts || !effectDefaults(type, effect.values)) return 0;
-    // 送り先に差す残響は、響きだけを返す(元の音は本線にある)
-    if (target < 0 && (type == "delay" || type == "reverb")) effect.values[2] = 1.0;
-    list->push_back(std::move(effect));
+    if (!list || list->size() >= kMaxInserts || plugin.path.empty() || plugin.classId.empty()) return 0;
+    plugin.effect = true;
+    list->push_back({nextEffect_, true, std::make_shared<const PluginRef>(std::move(plugin))});
     return nextEffect_++;
+}
+
+bool Project::setEffectState(int effect, const std::string& component, const std::string& controller) {
+    std::vector<std::vector<Effect>*> lists{&inserts};
+    for (SendBus& bus : sends) lists.push_back(&bus.inserts);
+    for (Track& track : tracks_) lists.push_back(&track.inserts);
+    const auto same = [](const std::shared_ptr<const std::string>& a, const std::string& b) {
+        return a ? *a == b : b.empty();
+    };
+    for (std::vector<Effect>* list : lists) {
+        for (Effect& e : *list) {
+            if (e.id != effect || !e.plugin) continue;
+            if (same(e.plugin->component, component) && same(e.plugin->controller, controller)) return false;
+            PluginRef next = *e.plugin;  // 取り消し用の写しと中身を分ける
+            next.component = std::make_shared<const std::string>(component);
+            next.controller = std::make_shared<const std::string>(controller);
+            e.plugin = std::make_shared<const PluginRef>(std::move(next));
+            return true;
+        }
+    }
+    return false;
 }
 
 bool Project::removeEffect(int target, int effect) {
@@ -53,15 +72,13 @@ bool Project::moveEffect(int target, int effect, int to) {
     return true;
 }
 
-bool Project::setEffect(int target, int effect, bool on, std::array<double, 4> values) {
+bool Project::setEffect(int target, int effect, bool on) {
     std::vector<Effect>* list = chain(target);
     if (!list) return false;
-    for (double& v : values) v = v >= 0.0 ? (std::min)(v, 1.0) : 0.0;
     for (Effect& e : *list) {
         if (e.id != effect) continue;
-        if (e.on == on && e.values == values) return false;
+        if (e.on == on) return false;
         e.on = on;
-        e.values = values;
         return true;
     }
     return false;
@@ -75,12 +92,10 @@ void Project::restoreInserts(int target, std::vector<Effect> effects) {
     *list = std::move(effects);
 }
 
-int Project::addSend(const std::string& type) {
-    std::array<double, 4> values;
-    if (sends.size() >= kMaxSends || !effectDefaults(type, values)) return 0;
+int Project::addSend() {
+    if (sends.size() >= kMaxSends) return 0;
     const int id = nextSend_++;
     sends.push_back({id, 1.0, {}});
-    addEffect(-id, type);
     return id;
 }
 

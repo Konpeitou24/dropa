@@ -1,47 +1,50 @@
-/* ---- エフェクトのペイン ---- */
+/* ---- 列の FX と、エフェクトの一覧 ---- */
 .toggle.fx { position: relative; display: grid; place-items: center; height: 1.25rem; padding: 0; }
 .toggle.fx svg { width: 0.95rem; height: 0.95rem; }
 .toggle.fx[data-count]:not([data-count=""]) { background: color-mix(in srgb, var(--accent2) 30%, var(--bg)); }
 .toggle.fx[data-count]:not([data-count=""])::after { content: attr(data-count); position: absolute; top: -0.35rem; right: -0.3rem; min-width: 0.85rem; border-radius: 1rem; background: var(--accent2); color: var(--bg); font-size: var(--fs-s); line-height: 0.85rem; }
 .toggle.fx[aria-pressed="true"] { background: var(--accent2); color: var(--bg); }
-#effects { width: min(17rem, 55%); flex-shrink: 0; display: flex; flex-direction: column; gap: 0.3rem; min-height: 0; animation: effects-in 0.14s var(--ease); }
+#editor.mixing > #mixer { position: relative; }
+#effects { width: min(14rem, 45%); flex-shrink: 0; display: flex; flex-direction: column; gap: 0.3rem; min-height: 0; animation: effects-in 0.14s var(--ease); }
 #effects[hidden] { display: none; }
 @keyframes effects-in { from { opacity: 0; translate: 1rem 0; } }
 #effects header { height: auto; flex-shrink: 0; app-region: no-drag; }
 #effects > header { display: flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.5rem; border-radius: 0.3rem; border-top: 2px solid var(--accent2); background: color-mix(in srgb, var(--accent2) 18%, var(--panel)); font-weight: 600; min-width: 0; }
 #effects header span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #effects svg { width: 1rem; height: 1rem; flex-shrink: 0; }
-#effects header button { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; padding: 0; border: 0; border-radius: 0.25rem; background: none; color: inherit; cursor: pointer; }
-#effects header button:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
-#effect-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 6px; }
-.effect { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.2rem; padding: 0.3rem 0.4rem 0.45rem; border-radius: 0.4rem; background: var(--panel); transition: translate 0.12s var(--ease), box-shadow 0.08s; }
+#effects header button, .effect > button { display: grid; place-items: center; height: 1.5rem; min-width: 1.4rem; padding: 0; border: 0; border-radius: 0.25rem; background: none; color: inherit; cursor: pointer; }
+#effects header button:hover, .effect > button:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+#effect-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 4px; }
+.effect { flex-shrink: 0; display: flex; align-items: center; gap: 0.2rem; padding: 0.15rem 0.25rem; border-radius: 0.35rem; background: var(--panel); transition: translate 0.12s var(--ease), box-shadow 0.08s; }
 .effect.carried { position: relative; z-index: 2; transition: box-shadow 0.08s; box-shadow: 0 0.6rem 1.4rem #000a; }
-.effect > header { display: flex; align-items: center; gap: 0.35rem; padding: 0; border: 0; box-shadow: none; background: none; font-weight: 600; cursor: grab; touch-action: none; }
-.effect > header > svg { color: var(--accent2); }
-#effects .effect .power[aria-pressed="true"] { color: var(--accent2); }
-#effects svg.effect-graph { width: 100%; height: 3rem; border-radius: 0.25rem; background: var(--bg); }
-.effect-graph path { fill: none; stroke: var(--accent2); stroke-width: 1.6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.effect-reverb .effect-graph path { fill: color-mix(in srgb, var(--accent2) 30%, transparent); }
-.effect-delay .effect-graph path { stroke-width: 3; }
-.effect.off .effect-graph, .effect.off .effect-knob, .effect.off .effect-switch { opacity: 0.4; }
-.effect-knob { display: grid; grid-template-columns: 4.6rem 1fr 3.6rem; align-items: center; gap: 0.2rem; font-size: var(--fs-s); }
+.effect > .effect-open { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 0.35rem; padding: 0 0.3rem; touch-action: none; }
+.effect-open > span { flex: 1; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.effect .power[aria-pressed="true"] { color: var(--accent2); }
+.effect.off .effect-open { opacity: 0.4; }
+#effect-add { display: flex; flex-wrap: wrap; gap: 0.3rem; flex-shrink: 0; }
+#effect-add button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.3rem; height: 1.7rem; padding: 0 0.3rem; border: 1px dashed color-mix(in srgb, var(--text) 25%, transparent); border-radius: 0.35rem; background: none; color: inherit; cursor: pointer; min-width: 0; font-size: var(--fs-s); }
+#effect-add button:hover:not(:disabled) { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, transparent); }
+#effect-add button:disabled { opacity: 0.35; cursor: default; }
+
+.effect.missing .effect-open { opacity: 0.4; text-decoration: line-through; }
+#effect-plugins { flex: 1; min-height: 4rem; max-height: 50%; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; padding: 0.2rem; border-radius: 0.35rem; background: var(--bg); animation: list-in 0.14s var(--ease); }
+@keyframes list-in { from { opacity: 0; } }
+#effect-plugins[hidden] { display: none; }
+#effect-plugins button { display: flex; flex-shrink: 0; align-items: baseline; gap: 0.4rem; padding: 0.25rem 0.4rem; border: 0; border-radius: 0.25rem; background: none; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+#effect-plugins button:hover { background: color-mix(in srgb, var(--accent2) 22%, transparent); }
+#effect-plugins span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#effect-plugins small { font-size: var(--fs-s); opacity: 0.5; white-space: nowrap; }
+#effect-plugins.scanning::after { content: ""; flex-shrink: 0; align-self: center; width: 1rem; height: 1rem; margin: 0.4rem; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 18%, transparent); border-top-color: var(--accent2); animation: fx-spin 0.7s linear infinite; }
+@keyframes fx-spin { to { rotate: 1turn; } }
+
+/* ---- センド ---- */
+#effect-sends { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.25rem; padding: 0.35rem 0.4rem; border-radius: 0.4rem; border-top: 2px solid var(--accent); background: var(--panel); }
+#effect-sends[hidden] { display: none; }
+.effect-knob { display: grid; grid-template-columns: 3.4rem 1fr 3.4rem; align-items: center; gap: 0.2rem; font-size: var(--fs-s); }
 .effect-knob > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.75; }
 .effect-knob output { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .effect-knob .param { margin-inline: 0.5rem 0.9rem; }
 .param::after { display: none; }
-.effect-eq .effect-knob:nth-of-type(-n + 3) .param::after { display: block; }
-.effect-switch { display: flex; justify-content: center; gap: 0.3rem; }
-.effect-switch button { display: grid; place-items: center; width: 2.6rem; height: 1.4rem; padding: 0; border: 0; border-radius: 0.25rem; background: var(--bg); color: inherit; cursor: pointer; }
-.effect-switch button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
-#effect-add { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; flex-shrink: 0; }
-#effect-add button { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.3rem 0.1rem; border: 1px dashed color-mix(in srgb, var(--text) 25%, transparent); border-radius: 0.35rem; background: none; color: inherit; cursor: pointer; min-width: 0; }
-#effect-add button:hover:not(:disabled) { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, transparent); }
-#effect-add button:disabled { opacity: 0.35; cursor: default; }
-#effect-add small { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-s); }
-/* ---- センド ---- */
-#effect-sends { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.25rem; padding: 0.35rem 0.4rem; border-radius: 0.4rem; border-top: 2px solid var(--accent); background: var(--panel); }
-#effect-sends[hidden] { display: none; }
-#effect-sends .effect-knob { grid-template-columns: 4.6rem 1fr 3.6rem; }
 #effect-sends button:not(.undo) { display: flex; align-items: center; justify-content: center; gap: 0.3rem; border: 0; border-radius: 0.25rem; background: var(--bg); color: inherit; cursor: pointer; }
 #effect-sends .send-name { justify-self: start; width: 1.8rem; height: 1.25rem; font-weight: 700; }
 #effect-sends .send-name:hover, #effect-sends .send-add:hover { background: color-mix(in srgb, var(--accent) 35%, var(--bg)); }
@@ -51,3 +54,4 @@
 #send-open { display: contents; }
 #master .toggles { flex-wrap: wrap; }
 #send-open .toggle[aria-pressed="true"] { background: var(--accent2); color: var(--bg); }
+#effect-add small, #effect-sends small { font-size: inherit; }

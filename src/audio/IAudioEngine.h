@@ -26,6 +26,7 @@ public:
     virtual void setNotes(std::vector<PlayNote> notes) = 0;  // 鳴らす音。再生中でも差し替えられる
     virtual void setMix(Mix mix) = 0;                      // 音量など。再生中でも差し替えられる
     virtual void setInstruments(const Instruments&) {}      // トラックに差し込む音源
+    virtual void setEffectPlugins(const EffectPlugins&) {}  // インサートに差す VST3
     virtual void setReaders(const Readers&) {}              // 差し込み音源を先読みする相手。次の setNotes から効く
     virtual void pauseReading() {}                          // 先読みの音源を触る前に手を止める
     virtual void setMonitoring(bool) {}  // 止まっていても出力を開けて、差し込み音源を動かし続ける

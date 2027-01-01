@@ -36,16 +36,7 @@ double seconds(const Project& project) {
         }
         end = (std::max)(end, last);
     }
-    double effects = 0.0;
-    const auto add = [&](const std::vector<Effect>& list) {
-        double total = 0.0;
-        for (const Effect& e : list) total += effectTail(e, project.bpm);
-        return total;
-    };
-    for (const Track& track : project.tracks()) effects = (std::max)(effects, add(track.inserts));
-    double returns = 0.0;
-    for (const SendBus& s : project.sends) returns = (std::max)(returns, add(s.inserts));
-    return end + kTail + effects + returns + add(project.inserts);
+    return end + kTail;
 }
 
 }  // namespace
@@ -95,8 +86,10 @@ std::vector<ExportFile> planExport(const Project& project, const ExportOptions& 
     return files;
 }
 
-ExportJob::ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers)
-    : project_(project), options_(std::move(options)), instruments_(std::move(instruments)), writers_(std::move(writers)) {
+ExportJob::ExportJob(const Project& project, ExportOptions options, Instruments instruments, WriterFactory writers,
+                     EffectPlugins effects)
+    : project_(project), options_(std::move(options)), instruments_(std::move(instruments)), effects_(std::move(effects)),
+      writers_(std::move(writers)) {
     if (options_.center) {  // ドラムのパッドごとの振りも中央へ
         for (const Track& track : project.tracks()) {
             for (const auto& [pitch, mix] : track.padMix) project_.setPadMix(track.id, pitch, {mix.volume, 0.0});
@@ -167,6 +160,7 @@ bool ExportJob::open() {
     player_->metronome().setClickEnabled(false);
     player_->setBpm(project_.bpm);
     player_->setInstruments(instruments);
+    player_->setEffectPlugins(effects_);
     player_->setNotes(std::move(notes));
     player_->setMix(std::move(mix));
     player_->start(options_.rate);

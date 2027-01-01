@@ -41,6 +41,7 @@ struct TrackWave {
 
 // トラックに差し込む音源。無いトラックは仮音源で鳴る
 using Instruments = std::map<int, std::shared_ptr<IInstrument>>;
+using EffectPlugins = std::map<int, std::shared_ptr<EffectUnit>>;  // {差したエフェクトの ID, 読み込んだ VST3}
 
 // 再生中の音を作る。トラックごとの音(TrackRenderer)に音量と左右を掛けて混ぜ、メトロノームを足す。OS に依存しないのでそのままテストできる。
 class Player {
@@ -80,6 +81,7 @@ public:
     void setNotes(std::vector<PlayNote> notes);  // 画面側のスレッドから。再生中でも差し替えられる
     void setMix(Mix mix);                        // 同上
     void setInstruments(const Instruments& instruments);  // 同上
+    void setEffectPlugins(const EffectPlugins& plugins);  // 同上
     // 差し込み音源のトラック。音源を貸していない間(停止中)でも、内蔵の音で先読みしないように教える
     void setExternalTracks(std::set<int> tracks) { externalTracks_ = std::move(tracks); }
     Levels takeLevels();                          // 画面側のスレッドから
@@ -97,11 +99,8 @@ private:
         int channel = -1;
         std::array<float, kMaxSends> send{}, toSend{};  // 送る量
     };
-    // かけるエフェクト1つ。unit の持ち主は units_
-    struct Slot {
-        EffectUnit* unit;
-        std::array<double, 4> values;
-    };
+    // かける順に並べたエフェクト。鳴らし終わるまで持っておく
+    using Rack = std::vector<std::shared_ptr<EffectUnit>>;
     // 画面側で作って持ち続ける。音声スレッドは、待ちの中身を入れ替えるだけ
     struct Lane {
         explicit Lane(int id) : renderer(id) {}
@@ -109,7 +108,7 @@ private:
         Strip strip;
         std::vector<PlayNote> notes;  // 差し替え待ち。入れ替えた後の古い中身は、次の差し替えで解放する
         std::shared_ptr<IInstrument> instrument;  // 同上
-        std::vector<Slot> rack, pendingRack;       // インサート。rack は音声スレッドが使う
+        Rack rack, pendingRack;       // インサート。rack は音声スレッドが使う
         bool rackChanged = false;
         bool notesChanged = false, instrumentChanged = false;
         // 先読みした音。pendingCache は mutex_ で守り、残りは音声スレッドが使う
@@ -119,9 +118,9 @@ private:
     static constexpr std::size_t kMeters = 256;
 
     Lane& lane(int id);  // mutex_ を取ってから。無ければ作る
-    std::vector<Slot> rack(const std::vector<Effect>& effects);
+    Rack rack(const std::vector<Effect>& effects) const;
     void setRacks(const Mix& mix);
-    void runRack(const std::vector<Slot>& slots, float* left, float* right, int frames) noexcept;
+    void runRack(const Rack& units, float* left, float* right, int frames) noexcept;
     void takePending();
     void aim(Lane& track) const;
     void mixTrack(Lane& track, const double* positions, int frames, float* left, float* right);
@@ -181,10 +180,11 @@ private:
     Mix pendingMix_;
     bool mixChanged_ = false;
     Mix mix_;  // 音声スレッドが使う
-    std::map<std::pair<int, std::string>, std::unique_ptr<EffectUnit>> units_;  // {ID, 種類}。音声スレッドが動いている間は消さない
-    std::vector<Slot> masterRack_, pendingMasterRack_;
+    EffectPlugins plugins_;  // 画面側が使う
+    Mix rackMix_;            // 同上。VST3 が読み込み直されたら、並べ直す
+    Rack masterRack_, pendingMasterRack_;
     struct Return {
-        std::vector<Slot> rack;
+        Rack rack;
         float level = 0.0f;
     };
     std::array<Return, kMaxSends> returns_, pendingReturns_;
