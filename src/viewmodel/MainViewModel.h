@@ -66,6 +66,8 @@ private:
     void publishExport(const std::string& error = {}, const std::filesystem::path& done = {});
     void createProject(const nlohmann::json& message);
     void openProject(const std::filesystem::path& file);
+    void importCakewalk(const std::filesystem::path& file);  // 隣に .dropa を作って開く
+    void publishCakewalkInfo(const std::filesystem::path& file);
     void createFolder(const std::string& name);
     void pasteProject(const std::filesystem::path& file, bool move);  // 表示中のフォルダへ
     void trashProject(const std::filesystem::path& file);
