@@ -71,6 +71,7 @@ window.LANG = {
   "error.save": "保存できませんでした",
   "error.create": "作成できませんでした",
   "error.open": "開けませんでした",
+  "error.drop": "コピーできるのはフォルダーです",
   "error.lostImport": "読み込めない録音がありました",
   "error.lost": "読み込めない音がありました。元のファイルは残しています",
   "error.folder": "フォルダを開けません",

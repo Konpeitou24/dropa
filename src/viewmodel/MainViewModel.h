@@ -67,6 +67,7 @@ private:
     void createProject(const nlohmann::json& message);
     void openProject(const std::filesystem::path& file);
     void importCakewalk(const std::filesystem::path& file);  // 隣に .dropa を作って開く
+    void dropFolders(const std::vector<std::string>& paths);  // 表示中のフォルダへ写す
     void publishCakewalkInfo(const std::filesystem::path& file);
     void createFolder(const std::string& name);
     void pasteProject(const std::filesystem::path& file, bool move);  // 表示中のフォルダへ
