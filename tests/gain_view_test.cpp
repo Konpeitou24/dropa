@@ -115,7 +115,15 @@ static bool picture(const std::wstring& path, UINT width, UINT height, int liste
     if (listen > 0) {  // AUTO を押して、listen 回ぶん(0.1 秒ずつ)聞かせる
         panel->press(w / 2 + 65 * unit, h - 45 * unit, w, h);
         panel->release();
-        for (int i = 0; i < listen; ++i) effect->process(data);
+        const std::vector<float> tone = [] {
+            std::vector<float> v(4800);
+            for (int i = 0; i < 4800; ++i) v[i] = 0.35f * static_cast<float>(std::sin(i * 0.031));
+            return v;
+        }();
+        for (int i = 0; i < listen; ++i) {
+            left = right = tone;  // その場で書き換わるので、毎回入れ直す
+            effect->process(data);
+        }
     }
     for (int i = 0; i < 60; ++i) {  // 聞き終えていれば、つまみが動き切る
         target->BeginDraw();
