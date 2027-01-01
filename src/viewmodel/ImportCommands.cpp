@@ -43,4 +43,17 @@ void MainViewModel::publishCakewalkInfo(const fs::path& file) {
     view_.send(message.dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
+void MainViewModel::dropFolders(const std::vector<std::string>& paths) {
+    json made = json::array();
+    bool failed = paths.empty();
+    for (const std::string& path : paths) {
+        const fs::path target = copyFolder(fromUtf8(path), folder_);
+        if (target.empty()) failed = true;
+        else made.push_back(toUtf8(target));
+    }
+    publishFolder();
+    view_.send(json{{"type", "copied"}, {"paths", made}}.dump(-1, ' ', false, json::error_handler_t::replace));
+    if (failed) publishError("drop");
+}
+
 }  // namespace dropa

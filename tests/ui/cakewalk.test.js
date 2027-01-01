@@ -28,3 +28,30 @@ test("cakewalk projects are listed, shown and opened", async () => {
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("folders dropped on the project screen are sent for copying", async () => {
+  const page = await app.open({ width: 1366, height: 768 });
+  const result = await page.evaluate(() => {
+    renderState(null);
+    folder = { path: "C:\\songs", parts: [], folders: [{ name: "song", path: "C:\\songs\\song" }], projects: [] };
+    renderFolder();
+    const posted = [];
+    window.chrome.webview.postMessageWithAdditionalObjects = (text, files) => posted.push([JSON.parse(text).type, files.length]);
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "song"));
+    const fire = (type) => {
+      const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data });
+      document.querySelector("#entries").dispatchEvent(event);
+      return event;
+    };
+    const over = fire("dragover");
+    const lit = document.querySelector(".browser").classList.contains("dropping");
+    fire("drop");
+    const busy = !$("opening").hidden;
+    showCopied(["C:\\songs\\song"]);
+    return { posted, lit, busy, allowed: over.defaultPrevented, done: $("opening").hidden,
+      arrived: document.querySelectorAll("#entries .row.arrived").length };
+  });
+  assert.deepEqual(result, { posted: [["dropFolders", 1]], lit: true, busy: true, allowed: true, done: true, arrived: 1 });
+  assert.deepEqual(page.errors, []);
+});
