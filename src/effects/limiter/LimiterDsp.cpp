@@ -3,6 +3,7 @@
 
 #include "Engine.h"
 #include "LimiterParams.h"
+#include "Loudness.h"
 
 namespace dropa::fx::limiter {
 namespace {
@@ -13,12 +14,14 @@ class LimiterDsp : public Dsp {
 public:
     void prepare(double sampleRate, int) override {
         limiter_.prepare(sampleRate);
+        loudness_.prepare(sampleRate);
         smooth_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.01 * sampleRate)));  // つまみの段差を 10ms でならす
         frameLength_ = (std::max)(1, static_cast<int>(sampleRate / 200.0));        // 画面へは 5ms ごと
         reset();
     }
     void reset() override {
         limiter_.reset();
+        loudness_.reset();
         gain_ = ceiling_ = -1.0f;
         frame_ = {};
         filled_ = 0;
@@ -37,6 +40,11 @@ public:
         const bool truePeak = values[kTruePeak] >= 0.5, bypass = values[kBypass] >= 0.5;
         const bool autoRelease = values[kAutoRelease] >= 0.5;
         const int oversampling = oversamplingChoice(values[kOversampling]);
+        if (history.restarts() != restarts_) {
+            restarts_ = history.restarts();
+            loudness_.restart();
+            history.setLoudness({loudness_.momentary(), loudness_.shortTerm(), loudness_.integrated()});
+        }
         for (int i = 0; i < samples; ++i) {
             gain_ += (gain - gain_) * smooth_;
             ceiling_ += (ceiling - ceiling_) * smooth_;
@@ -50,6 +58,8 @@ public:
                 out[c][i] = x[c];
                 frame_.out = (std::max)(frame_.out, std::abs(x[c]));
             }
+            if (loudness_.push(x, channels))
+                history.setLoudness({loudness_.momentary(), loudness_.shortTerm(), loudness_.integrated()});
             if (++filled_ >= frameLength_) {
                 history.push(frame_);
                 frame_ = {};
@@ -60,6 +70,8 @@ public:
 
 private:
     Engine limiter_;
+    dropa::LoudnessMeter loudness_;  // 出ていく音を測る
+    unsigned restarts_ = 0;
     Frame frame_;
     float smooth_ = 0.0f, gain_ = -1.0f, ceiling_ = -1.0f;
     int frameLength_ = 240, filled_ = 0;

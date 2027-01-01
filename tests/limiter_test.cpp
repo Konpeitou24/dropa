@@ -9,6 +9,7 @@
 #include "../src/core/TruePeak.h"
 #include "../src/effects/limiter/Engine.h"
 #include "../src/effects/limiter/LimiterParams.h"
+#include "../src/effects/limiter/Loudness.h"
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/vst/vstspeaker.h"
 
@@ -208,6 +209,33 @@ static void oversampled() {
     }
 }
 
+// 997Hz を両側に -23dBFS で入れると -23 LUFS。静かな所は全体の値に入れない
+static void loudness() {
+    for (double rate : {44100.0, 48000.0, 96000.0}) {
+        dropa::LoudnessMeter meter;
+        meter.prepare(rate);
+        const auto play = [&](double seconds, double amp, int sides) {
+            for (int i = 0; i < static_cast<int>(rate * seconds); ++i) {
+                const float x = static_cast<float>(std::sin(i * 2 * 3.141592653589793 * 997.0 / rate) * amp);
+                const float frame[2] = {x, sides == 2 ? x : 0.0f};
+                meter.push(frame, 2);
+            }
+        };
+        play(5.0, std::pow(10.0, -23.0 / 20.0), 2);
+        std::printf("loudness %.0f: %.2f %.2f %.2f\n", rate, meter.momentary(), meter.shortTerm(), meter.integrated());
+        CHECK(std::abs(meter.momentary() + 23.0f) < 0.1f);
+        CHECK(std::abs(meter.shortTerm() + 23.0f) < 0.1f);
+        CHECK(std::abs(meter.integrated() + 23.0f) < 0.1f);
+        play(5.0, 0.0, 2);
+        CHECK(meter.momentary() <= -99.0f);
+        CHECK(std::abs(meter.integrated() + 23.0f) < 0.2f);
+        meter.reset();
+        CHECK(meter.integrated() <= -99.0f);
+        play(5.0, 1.0, 1);
+        CHECK(std::abs(meter.integrated() + 3.01f) < 0.05f);
+    }
+}
+
 static void plugin() {
     IPluginFactory* factory = GetPluginFactory();
     PClassInfo info;
@@ -276,6 +304,7 @@ int main() {
     passesQuiet(false);
     passesQuiet(true);
     oversampled();
+    loudness();
     plugin();
     std::printf("limiter_test OK\n");
 }

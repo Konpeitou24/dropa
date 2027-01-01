@@ -22,7 +22,7 @@ const Color kScreen{0x090a0c}, kGrid{0x2b2e34};
 
 struct Layout {
     float unit, pad;
-    D2D1_RECT_F graph, gr, out, truePeak, oversampling, power, autoRelease;
+    D2D1_RECT_F graph, gr, out, truePeak, oversampling, power, autoRelease, loudness[3], restart;
     float knobX[3], knobY, knobRadius;
     Layout(float w, float h) {
         unit = (std::min)(w / 760.0f, h / 460.0f);
@@ -36,6 +36,11 @@ struct Layout {
         power = D2D1::RectF(w - pad - button, middle - button / 2, w - pad, middle + button / 2);
         truePeak = D2D1::RectF(power.left - gap - button * 1.6f, power.top, power.left - gap, power.bottom);
         oversampling = D2D1::RectF(truePeak.left - gap - button * 1.6f, power.top, truePeak.left - gap, power.bottom);
+        // ロゴと右のボタンの間に、LUFS の3つの値と測り直しのボタン
+        const float left3 = pad + 222.0f * unit, cell = 88.0f * unit;
+        for (int i = 0; i < 3; ++i)
+            loudness[i] = D2D1::RectF(left3 + cell * i, middle - 20.0f * unit, left3 + cell * (i + 1), middle + 20.0f * unit);
+        restart = D2D1::RectF(loudness[2].right + 2 * unit, middle - 12.0f * unit, loudness[2].right + 26 * unit, middle + 12.0f * unit);
         for (int i = 0; i < 3; ++i) knobX[i] = w * (0.22f + 0.28f * static_cast<float>(i));
         knobY = h * 0.845f;
         knobRadius = (std::min)(h * 0.068f, w * 0.06f);
@@ -66,6 +71,7 @@ public:
         c.clear(kBack);
         drawLogo(c, at.pad, h * 0.065f - 12.0f * at.unit * 1.1f, 1.1f * at.unit);
         drawButtons(c, at, bypass);
+        drawLoudness(c, at);
         drawGraph(c, at, bypass);
         drawMeters(c, at);
         static const wchar_t* names[3] = {L"GAIN", L"CEILING", L"RELEASE"};
@@ -75,6 +81,7 @@ public:
     void press(float x, float y, float w, float h) override {
         const Layout at(w, h);
         if (inside(at.power, x, y)) return toggle(kBypass);
+        if (inside(at.restart, x, y)) return effect_.history().requestRestart();
         if (inside(at.truePeak, x, y)) return toggle(kTruePeak);
         if (inside(at.autoRelease, x, y)) return toggle(kAutoRelease);
         if (inside(at.oversampling, x, y)) return nextOversampling(oversamplingChoice(effect_.value(kOversampling)) == 5 ? -5 : 1);
@@ -124,7 +131,8 @@ public:
 
     LPCWSTR cursor(float x, float y, float w, float h) const override {
         const Layout at(w, h);
-        if (inside(at.power, x, y) || inside(at.truePeak, x, y) || inside(at.autoRelease, x, y) || inside(at.oversampling, x, y))
+        if (inside(at.power, x, y) || inside(at.truePeak, x, y) || inside(at.autoRelease, x, y) || inside(at.oversampling, x, y) ||
+            inside(at.restart, x, y))
             return IDC_HAND;
         return knobAt(at, x, y) >= 0 || inside(at.graph, x, y) ? IDC_SIZENS : IDC_ARROW;
     }
@@ -173,6 +181,29 @@ private:
         const Color icon = bypass ? kDim : kText;
         c.arc(x, y, radius * 0.48f, -55.0f, 235.0f, icon, 2.0f * at.unit);
         c.line(x, y - radius * 0.62f, x, y - radius * 0.1f, icon, 2.0f * at.unit);
+    }
+
+    void drawLoudness(Canvas& c, const Layout& at) {
+        const Loudness now = effect_.history().loudness();
+        const float values[3] = {now.momentary, now.shortTerm, now.integrated};
+        static const wchar_t* names[3] = {L"MOMENTARY", L"SHORT TERM", L"INTEGRATED"};
+        const float u = at.unit;
+        for (int i = 0; i < 3; ++i) {
+            const D2D1_RECT_F& r = at.loudness[i];
+            c.fill(D2D1::RectF(r.left + 2 * u, r.top, r.right - 2 * u, r.bottom), i == 2 ? kCard : kWell, 4 * u);
+            c.text(names[i], D2D1::RectF(r.left, r.top + 3 * u, r.right, r.top + 15 * u), 8.5f * u, kDim, Align::Center, true);
+            wchar_t value[16];
+            if (values[i] > -99.0f) std::swprintf(value, 16, L"%.1f", values[i]);
+            else std::swprintf(value, 16, L"-");
+            c.text(value, D2D1::RectF(r.left, r.top + 15 * u, r.right, r.bottom - 2 * u), 17.0f * u, i == 2 ? kSignal : kText, Align::Center,
+                   true);
+        }
+        // 全体の値の測り直し。一周する矢印
+        const float x = (at.restart.left + at.restart.right) / 2, y = (at.restart.top + at.restart.bottom) / 2, radius = 6.5f * u;
+        c.arc(x, y, radius, -30.0f, 250.0f, kDim, 1.8f * u);
+        const float a = 250.0f * 3.14159265f / 180.0f, tipX = x + std::cos(a) * radius, tipY = y + std::sin(a) * radius;
+        c.line(tipX, tipY, tipX - 4.5f * u, tipY - 0.5f * u, kDim, 1.8f * u);
+        c.line(tipX, tipY, tipX - 1.0f * u, tipY + 4.0f * u, kDim, 1.8f * u);
     }
 
     // 音を映すモニター。枠の中の画面に目盛りを引き、波を左へ流す
