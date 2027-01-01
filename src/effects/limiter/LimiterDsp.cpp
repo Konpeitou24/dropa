@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "Brickwall.h"
+#include "Engine.h"
 #include "LimiterParams.h"
 
 namespace dropa::fx::limiter {
@@ -36,6 +36,7 @@ public:
         const double release = releaseMs(values[kRelease]);
         const bool truePeak = values[kTruePeak] >= 0.5, bypass = values[kBypass] >= 0.5;
         const bool autoRelease = values[kAutoRelease] >= 0.5;
+        const int oversampling = oversamplingChoice(values[kOversampling]);
         for (int i = 0; i < samples; ++i) {
             gain_ += (gain - gain_) * smooth_;
             ceiling_ += (ceiling - ceiling_) * smooth_;
@@ -44,7 +45,7 @@ public:
                 x[c] = in[c][i] * (bypass ? 1.0f : gain_);
                 if (std::isfinite(x[c])) frame_.in = (std::max)(frame_.in, std::abs(x[c]));
             }
-            frame_.gain = (std::min)(frame_.gain, limiter_.process(x, channels, ceiling_, release, truePeak, bypass, autoRelease));
+            frame_.gain = (std::min)(frame_.gain, limiter_.process(x, channels, ceiling_, release, truePeak, bypass, autoRelease, oversampling));
             for (int c = 0; c < channels; ++c) {
                 out[c][i] = x[c];
                 frame_.out = (std::max)(frame_.out, std::abs(x[c]));
@@ -58,7 +59,7 @@ public:
     }
 
 private:
-    Brickwall limiter_;
+    Engine limiter_;
     Frame frame_;
     float smooth_ = 0.0f, gain_ = -1.0f, ceiling_ = -1.0f;
     int frameLength_ = 240, filled_ = 0;

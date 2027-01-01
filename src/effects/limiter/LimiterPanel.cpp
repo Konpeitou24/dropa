@@ -22,7 +22,7 @@ const Color kScreen{0x090a0c}, kGrid{0x2b2e34};
 
 struct Layout {
     float unit, pad;
-    D2D1_RECT_F graph, gr, out, truePeak, power, autoRelease;
+    D2D1_RECT_F graph, gr, out, truePeak, oversampling, power, autoRelease;
     float knobX[3], knobY, knobRadius;
     Layout(float w, float h) {
         unit = (std::min)(w / 760.0f, h / 460.0f);
@@ -35,6 +35,7 @@ struct Layout {
         const float button = 30.0f * unit, middle = h * 0.065f;
         power = D2D1::RectF(w - pad - button, middle - button / 2, w - pad, middle + button / 2);
         truePeak = D2D1::RectF(power.left - gap - button * 1.6f, power.top, power.left - gap, power.bottom);
+        oversampling = D2D1::RectF(truePeak.left - gap - button * 1.6f, power.top, truePeak.left - gap, power.bottom);
         for (int i = 0; i < 3; ++i) knobX[i] = w * (0.22f + 0.28f * static_cast<float>(i));
         knobY = h * 0.845f;
         knobRadius = (std::min)(h * 0.068f, w * 0.06f);
@@ -76,6 +77,7 @@ public:
         if (inside(at.power, x, y)) return toggle(kBypass);
         if (inside(at.truePeak, x, y)) return toggle(kTruePeak);
         if (inside(at.autoRelease, x, y)) return toggle(kAutoRelease);
+        if (inside(at.oversampling, x, y)) return nextOversampling(oversamplingChoice(effect_.value(kOversampling)) == 5 ? -5 : 1);
         const int id = hit(at, x, y);
         if (id < 0) return;
         if (id == kRelease) manualRelease();  // つまみを触ったら手動に戻る
@@ -111,6 +113,7 @@ public:
 
     void wheel(float x, float y, float w, float h, float steps, bool fine) override {
         const Layout at(w, h);
+        if (inside(at.oversampling, x, y)) return nextOversampling(steps > 0 ? 1 : -1);
         const int id = hit(at, x, y);
         if (id < 0 || active_ >= 0) return;
         if (id == kRelease) manualRelease();
@@ -121,7 +124,8 @@ public:
 
     LPCWSTR cursor(float x, float y, float w, float h) const override {
         const Layout at(w, h);
-        if (inside(at.power, x, y) || inside(at.truePeak, x, y) || inside(at.autoRelease, x, y)) return IDC_HAND;
+        if (inside(at.power, x, y) || inside(at.truePeak, x, y) || inside(at.autoRelease, x, y) || inside(at.oversampling, x, y))
+            return IDC_HAND;
         return knobAt(at, x, y) >= 0 || inside(at.graph, x, y) ? IDC_SIZENS : IDC_ARROW;
     }
 
@@ -140,6 +144,10 @@ private:
         effect_.performEdit(id, value);
         effect_.endEdit(id);
     }
+    void nextOversampling(int by) {
+        const int choice = (std::max)(0, (std::min)(5, oversamplingChoice(effect_.value(kOversampling)) + by));
+        set(kOversampling, choice / 5.0);
+    }
     void manualRelease() {
         if (effect_.value(kAutoRelease) >= 0.5) set(kAutoRelease, 0.0);
     }
@@ -150,6 +158,11 @@ private:
         const float radius = (at.truePeak.bottom - at.truePeak.top) / 2;
         c.fill(at.truePeak, truePeak ? kOn : kCard, radius);
         c.text(L"TP", at.truePeak, 13.0f * at.unit, truePeak ? kText : kDim, Align::Center, true);
+        const double value = effect_.value(kOversampling);
+        const bool over = oversamplingChoice(value) > 0;
+        c.fill(at.oversampling, over ? kOn : kCard, radius);
+        const std::wstring times = over ? std::to_wstring(static_cast<int>(oversamplingTimes(value))) + L"\u00d7" : L"OS";
+        c.text(times.c_str(), at.oversampling, 13.0f * at.unit, over ? kText : kDim, Align::Center, true);
         const bool automatic = effect_.value(kAutoRelease) >= 0.5;
         const float round = (at.autoRelease.bottom - at.autoRelease.top) / 2;
         c.fill(at.autoRelease, automatic ? kOn : kCard, round);

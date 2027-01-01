@@ -45,7 +45,7 @@ public:
         float peak = 0.0f, between = 0.0f;
         for (int c = 0; c < channels; ++c) {
             if (!std::isfinite(frame[c])) frame[c] = 0.0f;
-            between = (std::max)(between, truePeak_[c].push(frame[c]));
+            between = (std::max)(between, truePeak_[c].push(frame[c], useTruePeak));
         }
         const int size = static_cast<int>(delay_[0].size());
         for (int c = 0; c < channels; ++c) delay_[c][delayAt_] = frame[c];

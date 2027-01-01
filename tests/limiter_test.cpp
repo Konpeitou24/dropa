@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "../src/core/TruePeak.h"
-#include "../src/effects/limiter/Brickwall.h"
+#include "../src/effects/limiter/Engine.h"
 #include "../src/effects/limiter/LimiterParams.h"
 #include "pluginterfaces/base/ipluginbase.h"
 #include "pluginterfaces/vst/vstspeaker.h"
@@ -177,6 +177,37 @@ public:
     tresult PLUGIN_API tell(int64*) override { return kNotImplemented; }
 };
 
+// どの倍率でも天井を超えず、遅れは同じで、小さい音は変わらない
+static void oversampled() {
+    for (int choice = 0; choice < dropa::Engine::kChoices; ++choice) {
+        dropa::Engine engine;
+        engine.prepare(48000.0);
+        unsigned seed = 11;
+        std::vector<float> out;
+        for (int i = 0; i < 12000; ++i) {
+            const float burst = (i / 3000) % 2 == 0 ? 6.0f : 0.2f;
+            float frame[1] = {noise(seed) * burst};
+            engine.process(frame, 1, 0.891f, 50.0, true, false, false, choice);
+            out.push_back(frame[0]);
+        }
+        const float top = measure(out);
+        std::printf("oversampling %d true peak %.4f\n", 1 << choice, top);
+        CHECK(top <= 0.891f);
+        CHECK(top > 0.7f);
+
+        engine.reset();
+        std::vector<float> in, quiet;
+        for (int i = 0; i < 3000; ++i) {
+            const float x = static_cast<float>(std::sin(i * 0.05)) * 0.25f;
+            float frame[1] = {x};
+            engine.process(frame, 1, 0.9f, 100.0, true, false, false, choice);
+            in.push_back(x);
+            quiet.push_back(frame[0]);
+        }
+        for (int i = 600; i < 3000; ++i) CHECK(std::abs(quiet[i] - in[i - engine.latency()]) < 0.002f);
+    }
+}
+
 static void plugin() {
     IPluginFactory* factory = GetPluginFactory();
     PClassInfo info;
@@ -193,7 +224,7 @@ static void plugin() {
     Vst::ProcessSetup setup{Vst::kRealtime, Vst::kSample32, 512, 96000.0};
     CHECK(processor->setupProcessing(setup) == kResultOk);
     CHECK(component->setActive(true) == kResultOk);
-    CHECK(processor->getLatencySamples() == (288 - 1 + 64) + (96 - 1 + 64));
+    CHECK(processor->getLatencySamples() == 2 * 32 + 288 + 32 + (96 - 1 + 64));
 
     // 同じ場所に書き戻すホストでも動く
     std::vector<float> left(512, 2.0f), right(512, -2.0f);
@@ -206,6 +237,10 @@ static void plugin() {
     data.numInputs = data.numOutputs = 1;
     data.inputs = &in;
     data.outputs = &out;
+    CHECK(processor->process(data) == kResultOk);
+    // 遅れが 1 ブロックより長いので、もう 1 ブロック流して出てきた音を見る
+    std::fill(left.begin(), left.end(), 2.0f);
+    std::fill(right.begin(), right.end(), -2.0f);
     CHECK(processor->process(data) == kResultOk);
     for (float v : left) CHECK(std::abs(v) <= 0.8913f);
     CHECK(std::abs(left[511]) > 0.7f);  // 立ち上がりの山の分だけ少し下がる
@@ -240,6 +275,7 @@ int main() {
     autoFollowsMaterial();
     passesQuiet(false);
     passesQuiet(true);
+    oversampled();
     plugin();
     std::printf("limiter_test OK\n");
 }
