@@ -20,6 +20,7 @@
 #include "padmix_test.h"
 #include "loop_test.h"
 #include "record_test.h"
+#include "cakewalk_test.h"
 namespace fs = std::filesystem;
 using nlohmann::json;
 namespace {
@@ -115,7 +116,6 @@ void test808() {
     }
     assert(project.setDrum(id, true) && project.setBass808(id, false) && !project.tracks().front().drum);
 }
-
 int main() {
     test808();
     testUpdate();
@@ -131,7 +131,7 @@ int main() {
     viewModel.handle(command({{"type", "ready"}}));
     check(view.state.is_null(), "no project at start");
 
-    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check);
+    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check), cakewalk_test::run<FakeView, FakeSaver, FakeAudio>(root / "cakewalk", check);
     viewModel.handle(command({{"type", "newFolder"}, {"name", "日本語 フォルダ"}}));
     const fs::path folder = root / "songs" / dropa::fromUtf8("日本語 フォルダ");
     check(fs::is_directory(folder), "new folder");

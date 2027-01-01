@@ -14,6 +14,17 @@ function projectRow(name, path) {
   return button;
 }
 
+// Cakewalk の曲。開くと隣に Dropa の曲を作る
+function cakewalkRow(name, path) {
+  const button = row("import", name, (event) => {
+    if (event.detail === 0) return openFile(path);
+    selectProject(path, button);
+  }, "cakewalk");
+  button.addEventListener("dblclick", () => openFile(path));
+  button.dataset.path = path;
+  return button;
+}
+
 // 開いている間は全部の操作を受け止める。連打が次の画面のボタン(トラックを消すなど)に届かないようにする
 let opening = null;  // { timer } 読み込みが終わり、連打が止むのを待っている
 
@@ -46,7 +57,7 @@ for (const type of ["pointerdown", "pointerup", "click", "dblclick", "contextmen
 }
 
 function selectProject(path, button) {
-  for (const other of document.querySelectorAll(".row.song.current")) other.classList.remove("current");
+  for (const other of document.querySelectorAll(".row.song.current, .row.cakewalk.current")) other.classList.remove("current");
   button?.classList.add("current");
   selected = path;
   if (path) send({ type: "inspect", path });
@@ -65,13 +76,14 @@ function renderInfo(info) {
     $("info").replaceChildren(element("p", "hint", t(info ? "info.failed" : "info.hint")));
     return;
   }
-  const date = (seconds) => seconds
+  const date = (seconds) => seconds === undefined ? null : seconds
     ? new Date(seconds * 1000).toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" })
     : t("info.unknown");
   const size = info.size < 1048576 ? `${Math.max(1, Math.round(info.size / 1024))} KB` : `${(info.size / 1048576).toFixed(1)} MB`;
   const list = element("dl");
   for (const [key, value] of [["info.created", date(info.createdAt)], ["info.modified", date(info.modifiedAt)],
     ["label.bpm", info.bpm], ["info.tracks", info.tracks], ["info.size", size]]) {
+    if (value === null) continue;  // 記録の無い項目は出さない
     const pair = element("div");
     pair.append(element("dt", "", t(key)), element("dd", "", String(value)));
     list.append(pair);
@@ -104,6 +116,7 @@ function renderFolder() {
   }));
   $("entries").replaceChildren(
     ...folder.projects.map((p) => listItem(projectRow(p.name, p.path))),
+    ...(folder.cakewalk ?? []).map((p) => listItem(cakewalkRow(p.name, p.path))),
     ...folder.folders.map((f) => {
       const button = row("folder", f.name, () => send({ type: "browse", path: f.path }));
       button.dataset.path = f.path;

@@ -14,6 +14,7 @@ struct Place {
 struct FolderListing {
     std::vector<std::filesystem::path> folders;
     std::vector<std::filesystem::path> projects;  // .dropa ファイル
+    std::vector<std::filesystem::path> cakewalk;  // 開くと取り込める Cakewalk の曲(.cwp)
 };
 
 FolderListing listFolder(const std::filesystem::path& folder);
