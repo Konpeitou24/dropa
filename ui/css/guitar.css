@@ -1,29 +1,43 @@
 /* ギターのピアノロール。「音」と「弾き方」を切り替える */
-#guitar-side { display: flex; margin-right: 0.6rem; border-radius: 0.3rem; background: color-mix(in srgb, var(--text) 8%, transparent); }
-#guitar-side[hidden] { display: none; }
-#guitar-side button { display: flex; align-items: center; padding: 0.15rem 0.5rem; background: none; border: 0; border-radius: 0.3rem; color: inherit; cursor: pointer; opacity: 0.6; transition: background-color 0.1s, opacity 0.1s; }
-#guitar-side button:hover { opacity: 1; }
-#guitar-side button[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--tc, var(--accent)) 30%, transparent); }
-#guitar-side svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-
 /* 段が多いので、大きさを自分で変えていなければ高めに開く */
 #roll.guitar { height: var(--guitar-h, 80%); }
 
-/* 弾き方: 19 段を欄の高さいっぱいに使う */
-#roll.hands #roll-scroll { container-type: size; }
-#roll.hands :is(#keys, #grid) { --row-h: max(0.62rem, calc(100cqh / 19)); }
-#roll.hands :is(#key-zones, #peek-notes, #hover) { display: none; }
-#reach div.hold { top: calc((var(--row) + 0.28) * var(--row-h)); height: calc(var(--row-h) * 0.44); background: color-mix(in srgb, #7bc8a4 45%, transparent); }
-#roll.hands .key.hand { justify-content: flex-start; padding-left: 0.5rem; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: min(var(--fs-s), calc(var(--row-h) * 0.78)); background: var(--panel); color: var(--text); border: 0; border-left: 0.2rem solid color-mix(in srgb, var(--row-color) 80%, transparent); }
-#roll.hands :is(.key.hand, .pitch-row).head { box-shadow: inset 0 1px color-mix(in srgb, var(--text) 40%, transparent); }
-#roll.hands :is(.key.hand, .pitch-row).string { --row-color: var(--tc, var(--accent)); }
-#roll.hands :is(.key.hand, .pitch-row).strum { --row-color: var(--accent2); }
-#roll.hands :is(.key.hand, .pitch-row):is(.hand:not(.key), .mute) { --row-color: #7bc8a4; }
-#roll.hands .key.hand.hand { --row-color: #7bc8a4; }
-#roll.hands :is(.key.hand, .pitch-row).one { --row-color: #c59bf0; }
-#roll.hands :is(.key.hand, .pitch-row).bend { --row-color: #f0c35b; }
-#roll.hands .pitch-row { background: color-mix(in srgb, var(--row-color) 7%, transparent); }
-#roll.hands .pitch-row.black { background: color-mix(in srgb, var(--row-color) 12%, transparent); }
+/* 上がメロディとコード、下に弦と奏法指示が貼り付く。両方が見えるように段を詰める */
+#roll.guitar #roll-scroll { container-type: size; }
+#roll.guitar :is(#keys, #grid) { --row-h: max(0.62rem, calc(100cqh / 30)); }
+#roll.guitar :is(#key-zones, #peek-notes) { display: none; }
+#roll.guitar #rows { height: calc(53 * var(--row-h)); }
+#hand-lane, #hand-keys { position: sticky; bottom: 0; z-index: 3; }
+#hand-lane { height: calc(19 * var(--row-h)); background: var(--bg); box-shadow: 0 -0.2rem 0 var(--panel); }
+#hand-keys { box-shadow: 0 -0.2rem 0 var(--panel); }
+#hand-reach, #hand-lines, #hand-notes, #hand-flow { position: absolute; inset: 0; pointer-events: none; }
+#hand-notes, #hand-flow { z-index: 3; }
+#roll.following #hand-notes, #roll.following #hand-reach { visibility: hidden; }
+#roll.guitar #roll-head { z-index: 4; }
+#roll.guitar .select-box { z-index: 5; }
+#hand-reach div.span { position: absolute; top: calc((var(--row) + 0.44) * var(--row-h)); height: calc(var(--row-h) * 0.12); background: color-mix(in srgb, #b795e8 55%, transparent); }
+#hand-reach div.span.bend { background: color-mix(in srgb, #e8b955 55%, transparent); }
+#hand-reach div.hold { position: absolute; top: calc((var(--row) + 0.16) * var(--row-h)); height: calc(var(--row-h) * 0.68); background: color-mix(in srgb, #6cc7a0 30%, transparent); --tip: calc(var(--row-h) * 0.34); clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); }
+#hand-keys .key.hand { justify-content: flex-start; padding-left: 0.5rem; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: min(var(--fs-s), calc(var(--row-h) * 0.85)); background: var(--panel); color: var(--text); border: 0; border-left: 0.2rem solid color-mix(in srgb, var(--row-color) 80%, transparent); }
+:is(.key.hand, #hand-rows .pitch-row).head { box-shadow: inset 0 1px color-mix(in srgb, var(--text) 40%, transparent); }
+:is(.key.hand, #hand-rows .pitch-row).string { --row-color: var(--tc, var(--accent)); }
+:is(.key.hand, #hand-rows .pitch-row).strum { --row-color: var(--accent2); }
+.key.hand:is(.hand, .mute), #hand-rows .pitch-row:is(.hand, .mute) { --row-color: #7bc8a4; }
+:is(.key.hand, #hand-rows .pitch-row).one { --row-color: #c59bf0; }
+:is(.key.hand, #hand-rows .pitch-row).bend { --row-color: #f0c35b; }
+#hand-rows .pitch-row { background: transparent; }
+#hand-rows .pitch-row.black { background: color-mix(in srgb, var(--text) 3%, transparent); }
+#hand-rows .pitch-row.head { background-color: color-mix(in srgb, var(--row-color) 6%, transparent); }
+
+/* 弦とストラムは段の色で、ふつうのノートと同じ角。奏法指示は、区切りの線に置くひし形 */
+#hand-lane .note { --part: var(--tc, var(--accent)); top: calc((var(--row) + 0.16) * var(--row-h)); height: calc(var(--row-h) * 0.68); border-radius: 0.2rem; }
+#hand-lane .note:is([data-group="hand"], [data-group="mute"]) { --part: #6cc7a0; }
+#hand-lane .note[data-group="one"] { --part: #b795e8; }
+#hand-lane .note[data-group="bend"] { --part: #e8b955; }
+#hand-lane .note:not(.ghost):not(.selected) { background: var(--part); border-color: transparent; }
+#hand-lane .note.mark { --size: calc(var(--row-h) * 0.9); top: calc((var(--row) + 0.05) * var(--row-h)); width: var(--size) !important; height: var(--size); margin-left: calc(var(--size) / -2); border: 0; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+#hand-lane .note.mark.ghost { background: color-mix(in srgb, var(--accent2) 45%, transparent); }
+#hand-lane .note.mark .grip, #hand-lane .note.mark .tail { display: none; }
 .note.strum::after { content: none; }
 .note.strum::before { content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: #101418; pointer-events: none; }
 
@@ -47,3 +61,6 @@
 #positions circle { fill: var(--text); }
 #positions circle.open { fill: none; stroke: var(--text); stroke-width: 1.2; }
 #positions text { fill: var(--text); font-size: 9px; text-anchor: end; }
+/* 弦とストラムの間は、区切りの線ごと切ってすき間を空ける(段の位置は変えない) */
+#hand-reach div.gap { position: absolute; left: 0; width: 100%; top: calc(var(--row) * var(--row-h) - 0.15rem); height: 0.35rem; background: var(--panel); z-index: 2; }
+#hand-lane .note.strum::before { font-size: calc(var(--row-h) * 0.72); line-height: 0; }

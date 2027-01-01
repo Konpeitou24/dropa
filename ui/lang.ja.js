@@ -350,8 +350,6 @@ window.LANG = {
   "guitar.row.whole": "全音",
   "guitar.row.release": "戻し",
   "guitar.row.vibrato": "ビブラート",
-  "guitar.sound": "コードとメロディ",
-  "guitar.hand": "弾き方",
   "guitar.auto": "自動",
   "bend.half": "半音",
   "bend.whole": "全音",
