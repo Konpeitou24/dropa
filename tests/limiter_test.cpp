@@ -224,7 +224,7 @@ static void plugin() {
     Vst::ProcessSetup setup{Vst::kRealtime, Vst::kSample32, 512, 96000.0};
     CHECK(processor->setupProcessing(setup) == kResultOk);
     CHECK(component->setActive(true) == kResultOk);
-    CHECK(processor->getLatencySamples() == 2 * 32 + 288 + 32 + (96 - 1 + 64));
+    CHECK(processor->getLatencySamples() == 79 + 288 + (96 - 1 + 64));  // 32倍の遅れが一番長い
 
     // 同じ場所に書き戻すホストでも動く
     std::vector<float> left(512, 2.0f), right(512, -2.0f);

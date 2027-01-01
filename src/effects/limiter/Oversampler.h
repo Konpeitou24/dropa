@@ -1,5 +1,6 @@
 #pragma once
-// 音の点の数を factor 倍に増やす・元に戻すための直線位相フィルター(行きと帰りで kDelay ずつ遅れる)
+// 音の点の数を2倍に増やす・元に戻すための直線位相フィルター。32倍は、これを5段重ねる。
+// 係数の半分が 0 になる形(ハーフバンド)なので、計算するのは残りの半分だけでよい
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -11,64 +12,62 @@ namespace dropa {
 
 class Oversampler {
 public:
-    static constexpr int kTaps = 64;           // 元の1サンプルあたりの長さ
-    static constexpr int kDelay = kTaps / 2;  // 片道の遅れ(元のサンプル数)
-
-    void prepare(int factor) {
-        factor_ = factor;
-        const int length = factor * kTaps + 1, middle = factor * kDelay;
+    // taps は掛け算する係数の数(8 の倍数)。片道の遅れは、少ない側で taps / 2 サンプル
+    void prepare(int taps) {
+        taps_ = static_cast<std::size_t>(taps);
         constexpr double pi = 3.141592653589793;
-        std::vector<double> h(static_cast<std::size_t>(length));
+        coefficients_.assign(taps_, 0.0f);
+        std::vector<double> h(taps_);
         double total = 0.0;
-        for (int i = 0; i < length; ++i) {
-            const double x = static_cast<double>(i - middle) / factor, r = static_cast<double>(i - middle) / (middle + 1);
-            const double sinc = x == 0.0 ? 1.0 : std::sin(pi * x) / (pi * x);
-            h[i] = sinc * PeakDetector::bessel(8.0 * std::sqrt((std::max)(0.0, 1.0 - r * r))) / PeakDetector::bessel(8.0);
-            total += h[i];
+        for (std::size_t k = 0; k < taps_; ++k) {
+            const double from = 2.0 * k + 1.0 - taps, x = from / 2.0, r = from / (taps + 1);
+            h[k] = std::sin(pi * x) / (pi * x) * PeakDetector::bessel(8.0 * std::sqrt((std::max)(0.0, 1.0 - r * r))) /
+                   PeakDetector::bessel(8.0);
+            total += h[k];
         }
-        down_.assign(static_cast<std::size_t>(length + 7) / 8 * 8, 0.0f);
-        const std::size_t head = down_.size() - static_cast<std::size_t>(length);  // 余りは古い側に置く(遅れが増えないように)
-        for (int i = 0; i < length; ++i) down_[head + i] = static_cast<float>(h[i] / total);
-        // 増やす側は、位相ごとに分けて持つ(長さは 8 の倍数にそろえる)
-        up_.assign(static_cast<std::size_t>(factor) * kUp, 0.0f);
-        for (int i = 0; i < length; ++i)
-            up_[static_cast<std::size_t>(i % factor) * kUp + (kUp - 1 - static_cast<std::size_t>(i / factor))] =
-                static_cast<float>(h[i] / total * factor);
-        low_.assign(kUp * 2, 0.0f);
-        high_.assign(down_.size() * 2, 0.0f);
+        for (std::size_t k = 0; k < taps_; ++k) coefficients_[k] = static_cast<float>(h[k] / total);
+        for (Line* line : {&low_, &odd_, &even_}) line->values.assign(taps_ * 2, 0.0f);
         reset();
     }
 
     void reset() {
-        std::fill(low_.begin(), low_.end(), 0.0f);
-        std::fill(high_.begin(), high_.end(), 0.0f);
-        lowAt_ = highAt_ = 0;
-    }
-
-    // 1サンプルを factor 個にする
-    void up(float sample, float* out) {
-        low_[lowAt_] = low_[lowAt_ + kUp] = sample;
-        lowAt_ = (lowAt_ + 1) % kUp;
-        for (int p = 0; p < factor_; ++p) out[p] = PeakDetector::dot(up_.data() + static_cast<std::size_t>(p) * kUp, low_.data() + lowAt_, kUp);
-    }
-
-    // factor 個を1サンプルに戻す。最初の点の位置の値を返す
-    float down(const float* in) {
-        const std::size_t size = down_.size();
-        float result = 0.0f;
-        for (int p = 0; p < factor_; ++p) {
-            high_[highAt_] = high_[highAt_ + size] = in[p];
-            highAt_ = (highAt_ + 1) % size;
-            if (p == 0) result = PeakDetector::dot(down_.data(), high_.data() + highAt_, size);  // 左右対称なので向きは問わない
+        for (Line* line : {&low_, &odd_, &even_}) {
+            std::fill(line->values.begin(), line->values.end(), 0.0f);
+            line->at = 0;
         }
+    }
+
+    // 1サンプルを2個にする。片方は元の値そのもの
+    void up(float sample, float* out) {
+        low_.push(sample, taps_);
+        const float* oldest = low_.values.data() + low_.at;
+        out[0] = oldest[taps_ / 2 - 1];
+        out[1] = PeakDetector::dot(coefficients_.data(), oldest, taps_);
+    }
+
+    // 2個を1サンプルに戻す。最初の点の位置の値を返す
+    float down(const float* in) {
+        even_.push(in[0], taps_);
+        const float result = 0.5f * (even_.values[even_.at + taps_ / 2 - 1] +
+                                     PeakDetector::dot(coefficients_.data(), odd_.values.data() + odd_.at, taps_));
+        odd_.push(in[1], taps_);
         return result;
     }
 
 private:
-    static constexpr std::size_t kUp = kTaps + 8;  // kTaps + 1 を 8 の倍数に
-    int factor_ = 1;
-    std::size_t lowAt_ = 0, highAt_ = 0;
-    std::vector<float> up_, down_, low_, high_;
+    // 直近 length 個を、いつも続いた場所で読める輪(values + at が一番古い)
+    struct Line {
+        void push(float value, std::size_t length) {
+            values[at] = values[at + length] = value;
+            if (++at == length) at = 0;
+        }
+        std::vector<float> values;
+        std::size_t at = 0;
+    };
+
+    std::size_t taps_ = 8;
+    std::vector<float> coefficients_;
+    Line low_, odd_, even_;
 };
 
 }  // namespace dropa

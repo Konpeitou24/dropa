@@ -17,16 +17,12 @@ public:
         plain_.prepare(sampleRate);
         guard_.prepare(sampleRate, 0.001);
         const int window = (std::max)(8, static_cast<int>(std::lround(sampleRate * 0.003)));
+        latency_ = plain_.latency();
         for (int i = 0; i < kChoices - 1; ++i) {
-            const int factor = 2 << i;
-            High& high = high_[i];
-            high.factor = factor;
-            high.limiter.prepare(sampleRate * factor, window / sampleRate);
-            for (auto& s : high.samplers) s.prepare(factor);
-            // 高い側の遅れが元の1サンプルの整数倍になるよう、1点足す
-            high.latency = 2 * Oversampler::kDelay + (high.limiter.latency() + 1) / factor + guard_.latency();
+            high_[i].prepare(i + 1, sampleRate, window);
+            high_[i].latency += guard_.latency();
+            latency_ = (std::max)(latency_, high_[i].latency);
         }
-        latency_ = (std::max)(plain_.latency(), high_[0].latency);  // 2倍が一番長い
         for (auto& line : dry_) line.assign(static_cast<std::size_t>(latency_) + 1, 0.0f);
         for (auto& line : pad_) line.assign(static_cast<std::size_t>(latency_) + 1, 0.0f);
         choice_ = 0;
@@ -74,39 +70,82 @@ public:
         }
         for (int c = 0; c < channels; ++c) {
             pad_[c][at_] = frame[c];
-            frame[c] = bypass ? dry_[c][(at_ + size - latency_) % size] : pad_[c][(at_ + size - (latency_ - used)) % size];
+            frame[c] = bypass ? dry_[c][wrap(at_ - latency_, size)] : pad_[c][wrap(at_ - (latency_ - used), size)];
         }
-        at_ = (at_ + 1) % size;
+        if (++at_ == size) at_ = 0;
         return bypass ? 1.0f : gain;
     }
 
 private:
+    static int wrap(int index, int size) { return index < 0 ? index + size : index; }
+
+    // 2倍ずつ段を重ねて増やす。1段目だけ急なフィルターで、後の段は元の音から遠いので短くてよい。
+    // 下げ幅は増やした点の一番大きい値から元の速さで決め、点ごとになめらかにつないで掛ける
     struct High {
+        static constexpr int kMaxStages = 5;
+
+        void prepare(int count, double sampleRate, int window) {
+            stages = count;
+            factor = 1 << count;
+            computer.prepare(sampleRate, window / sampleRate);
+            int delay = 0;  // フィルターの遅れを、増やした側の点の数で数える
+            for (int k = 0; k < stages; ++k) {
+                const int taps = k == 0 ? 64 : 16;
+                for (auto& channel : up) channel[k].prepare(taps);
+                for (auto& channel : down) channel[k].prepare(taps);
+                delay += taps * (factor >> k);  // 行きと帰りで taps / 2 ずつ
+            }
+            const int pad = (factor - delay % factor) % factor;  // 元の1サンプルの整数倍にそろえる
+            for (auto& line : held) line.assign(static_cast<std::size_t>(factor * computer.window() + pad), 0.0f);
+            latency = (delay + pad) / factor + computer.window();
+            reset();
+        }
         void reset() {
-            limiter.reset();
-            for (auto& s : samplers) s.reset();
-            carry[0] = carry[1] = 0.0f;
+            computer.reset();
+            for (auto* side : {&up, &down})
+                for (auto& channel : *side)
+                    for (int k = 0; k < stages; ++k) channel[k].reset();
+            for (auto& line : held) std::fill(line.begin(), line.end(), 0.0f);
+            at = 0;
+            last = 1.0f;
         }
         float process(float* frame, int channels, float limit, double releaseMs, bool autoRelease) {
-            float points[2][32] = {}, done[2][32] = {};
-            for (int c = 0; c < channels; ++c) samplers[c].up(frame[c], points[c]);
-            float deepest = 1.0f;
-            for (int p = 0; p < factor; ++p) {
-                float one[2] = {points[0][p], points[1][p]};
-                deepest = (std::min)(deepest, limiter.process(one, channels, limit, releaseMs, false, false, autoRelease));
-                for (int c = 0; c < channels; ++c) {
-                    done[c][p] = carry[c];
-                    carry[c] = one[c];
+            float points[2][32] = {}, next[32];
+            float peak = 0.0f;
+            for (int c = 0; c < channels; ++c) {
+                points[c][0] = frame[c];
+                for (int k = 0; k < stages; ++k) {
+                    for (int i = 0; i < (1 << k); ++i) up[c][k].up(points[c][i], next + i * 2);
+                    std::copy(next, next + (2 << k), points[c]);
                 }
+                for (int p = 0; p < factor; ++p) peak = (std::max)(peak, std::abs(points[c][p]));
             }
-            for (int c = 0; c < channels; ++c) frame[c] = samplers[c].down(done[c]);
-            return deepest;
+            const float gain = computer.follow(peak, limit, releaseMs, autoRelease);
+            const float slope = (gain - last) / static_cast<float>(factor);
+            for (int p = 0; p < factor; ++p) {
+                const float now = last + slope * static_cast<float>(p + 1);
+                for (int c = 0; c < channels; ++c) {
+                    float value = points[c][p];
+                    std::swap(value, held[c][at]);
+                    points[c][p] = (std::max)(-limit, (std::min)(limit, value * now));
+                }
+                if (++at == held[0].size()) at = 0;
+            }
+            last = gain;
+            for (int c = 0; c < channels; ++c) {
+                for (int k = stages - 1; k >= 0; --k)
+                    for (int i = 0; i < (1 << k); ++i) points[c][i] = down[c][k].down(points[c] + i * 2);
+                frame[c] = points[c][0];
+            }
+            return gain;
         }
 
-        Limiter limiter;
-        Oversampler samplers[2];
-        float carry[2] = {};
-        int factor = 2, latency = 0;
+        Limiter computer;
+        Oversampler up[2][kMaxStages], down[2][kMaxStages];
+        std::vector<float> held[2];
+        std::size_t at = 0;
+        float last = 1.0f;
+        int factor = 2, stages = 1, latency = 0;
     };
 
     Brickwall plain_;
