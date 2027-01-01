@@ -17,4 +17,7 @@ struct PluginScan {
 
 PluginScan scanPlugins(const std::vector<std::filesystem::path>& folders);
 
+// 曲に残した場所から、読み込むファイルを決める。bundled は同梱のエフェクトのフォルダ
+std::filesystem::path locatePlugin(const std::filesystem::path& saved, const std::filesystem::path& bundled);
+
 }  // namespace dropa

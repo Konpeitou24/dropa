@@ -49,8 +49,13 @@ std::vector<Place> standardPlaces() {
     return places;
 }
 
+fs::path bundledEffectFolder() {
+    wchar_t self[32768];
+    return GetModuleFileNameW(nullptr, self, 32768) ? fs::path(self).parent_path() / L"effects" : fs::path();
+}
+
 std::vector<fs::path> standardPluginFolders() {
-    std::vector<fs::path> folders;
+    std::vector<fs::path> folders{bundledEffectFolder()};
     for (const auto& base : {knownFolder(FOLDERID_ProgramFilesCommon), knownFolder(FOLDERID_UserProgramFilesCommon)}) {
         if (!base.empty()) folders.push_back(base / L"VST3");
     }

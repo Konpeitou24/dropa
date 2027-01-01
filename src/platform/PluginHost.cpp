@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "../core/PathText.h"
+#include "../core/PluginCatalog.h"
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -102,7 +103,9 @@ bool runPluginScanProcess() {
     return wanted;
 }
 
-PluginHost::PluginHost(IErrorLog& log, fs::path folder, HWND owner) : log_(log), folder_(std::move(folder)), owner_(owner) {
+PluginHost::PluginHost(IErrorLog& log, fs::path folder, HWND owner, fs::path bundled)
+    : log_(log), folder_(std::move(folder)), owner_(owner) {
+    bundled_ = std::move(bundled);
     std::error_code error;
     fs::create_directories(folder_, error);
     const json saved = json::parse(readText(folder_ / L"plugins.json"), nullptr, false);
@@ -155,7 +158,14 @@ void PluginHost::unblock(const std::string& path) {
     for (const std::string& mark : blocked_) out << mark << '\n';
 }
 
-std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& plugin) {
+PluginRef PluginHost::located(const PluginRef& plugin) const {
+    PluginRef found = plugin;
+    found.path = toUtf8(locatePlugin(fromUtf8(plugin.path), bundled_));
+    return found;
+}
+
+std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& saved) {
+    const PluginRef plugin = located(saved);
     const std::string mark = plugin.path + "|" + std::to_string(stampOf(plugin.path));
     if (blocked_.count(mark)) return nullptr;
     std::ofstream(folder_ / L"loading.txt", std::ios::binary) << mark;

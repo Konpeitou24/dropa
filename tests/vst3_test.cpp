@@ -186,7 +186,7 @@ void project(const fs::path& work) {
 float through(EffectUnit& unit, float input) {
     float left[256], right[256];
     for (int i = 0; i < 256; ++i) left[i] = right[i] = input;
-    unit.process({}, 120, left, right, 256);
+    unit.process(120, left, right, 256);
     CHECK(closeTo(left[255], right[255]));
     return left[255];
 }

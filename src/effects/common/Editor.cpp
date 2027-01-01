@@ -165,9 +165,12 @@ private:
             case WM_ERASEBKGND: return 1;
             case WM_TIMER: InvalidateRect(window_, nullptr, FALSE); return 0;
             case WM_LBUTTONDOWN:
+                SetFocus(window_);  // 数字を打ち込めるように
                 SetCapture(window_);
                 panel_->press(x, y, w, h);
                 return 0;
+            case WM_CHAR: panel_->type(static_cast<wchar_t>(wp)); return 0;
+            case WM_GETDLGCODE: return DLGC_WANTALLKEYS;
             case WM_LBUTTONDBLCLK: panel_->doubleClick(x, y, w, h); return 0;
             case WM_MOUSEMOVE:
                 if (GetCapture() == window_) panel_->drag(x, y, w, h, fine);

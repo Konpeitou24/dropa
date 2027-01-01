@@ -23,7 +23,7 @@ bool runPluginScanProcess();
 // VST3 を実際に読み込む側。中身の調査は別のプロセスで行う(落ちても本体は無事)
 class PluginHost : public IPluginHost {
 public:
-    PluginHost(IErrorLog& log, std::filesystem::path folder, HWND owner);
+    PluginHost(IErrorLog& log, std::filesystem::path folder, HWND owner, std::filesystem::path bundled = {});
     ~PluginHost() override;
 
     std::shared_ptr<IInstrument> load(const PluginRef& plugin) override;
@@ -40,6 +40,8 @@ public:
     bool takeFound() override { return fresh_.exchange(false); }
 
 private:
+    PluginRef located(const PluginRef& plugin) const;  // 読み込む場所を決めた指定
+
     struct Known {
         long long stamp = 0;  // 調べた時の更新日時。変わったら調べ直す
         std::vector<FoundPlugin> parts;
@@ -50,6 +52,7 @@ private:
 
     IErrorLog& log_;
     std::filesystem::path folder_;
+    std::filesystem::path bundled_;  // 同梱のエフェクト
     HWND owner_;
     std::function<void()> edited_;
     std::vector<std::unique_ptr<PluginEditor>> editors_;

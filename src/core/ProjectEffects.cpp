@@ -20,19 +20,11 @@ SendBus* Project::findSend(int id) {
     return found == sends.end() ? nullptr : &*found;
 }
 
-int Project::addEffect(int target, const std::string& type) {
-    std::vector<Effect>* list = chain(target);
-    Effect effect{nextEffect_, type, true, {}};
-    if (!list || list->size() >= kMaxInserts || !effectDefaults(type, effect.values)) return 0;
-    list->push_back(std::move(effect));
-    return nextEffect_++;
-}
-
 int Project::addPluginEffect(int target, PluginRef plugin) {
     std::vector<Effect>* list = chain(target);
     if (!list || list->size() >= kMaxInserts || plugin.path.empty() || plugin.classId.empty()) return 0;
     plugin.effect = true;
-    list->push_back({nextEffect_, "vst3", true, {}, std::make_shared<const PluginRef>(std::move(plugin))});
+    list->push_back({nextEffect_, true, std::make_shared<const PluginRef>(std::move(plugin))});
     return nextEffect_++;
 }
 
@@ -80,15 +72,13 @@ bool Project::moveEffect(int target, int effect, int to) {
     return true;
 }
 
-bool Project::setEffect(int target, int effect, bool on, std::array<double, 4> values) {
+bool Project::setEffect(int target, int effect, bool on) {
     std::vector<Effect>* list = chain(target);
     if (!list) return false;
-    for (double& v : values) v = v >= 0.0 ? (std::min)(v, 1.0) : 0.0;
     for (Effect& e : *list) {
         if (e.id != effect) continue;
-        if (e.on == on && e.values == values) return false;
+        if (e.on == on) return false;
         e.on = on;
-        e.values = values;
         return true;
     }
     return false;
@@ -102,12 +92,10 @@ void Project::restoreInserts(int target, std::vector<Effect> effects) {
     *list = std::move(effects);
 }
 
-int Project::addSend(const std::string& type) {
-    std::array<double, 4> values;
-    if (sends.size() >= kMaxSends || (!type.empty() && !effectDefaults(type, values))) return 0;
+int Project::addSend() {
+    if (sends.size() >= kMaxSends) return 0;
     const int id = nextSend_++;
     sends.push_back({id, 1.0, {}});
-    if (!type.empty()) addEffect(-id, type);
     return id;
 }
 

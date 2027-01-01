@@ -56,14 +56,20 @@ inline void testUpdate() {
     write(root / "app" / "ui" / "gone.js", "old");
     write(root / "new" / "Dropa.exe", "new");
     write(root / "new" / "ui" / "index.html", "new");
+    fs::create_directories(root / "new" / "effects" / "A.vst3");
+    write(root / "new" / "effects" / "A.vst3" / "dll", "new");
+    fs::create_directories(root / "app" / "effects" / "A.vst3");
+    write(root / "app" / "effects" / "A.vst3" / "dll", "old");
     // 名前を変えて使っている exe も、その名前のまま入れ替える
     assert(dropa::install::swapIn(root / "new", root / "app", "MyDropa.exe"));
     assert(read(root / "app" / "MyDropa.exe") == "new" && read(root / "app" / "ui" / "index.html") == "new");
     assert(!fs::exists(root / "app" / "ui" / "gone.js") && fs::exists(root / "app" / "MyDropa.exe.old"));
+    assert(read(root / "app" / "effects" / "A.vst3" / "dll") == "new");
     write(root / "app" / "mine.old", "keep");
     dropa::install::removeOld(root / "app", "MyDropa.exe");
     assert(fs::exists(root / "app" / "mine.old"));
     assert(!fs::exists(root / "app" / "MyDropa.exe.old") && !fs::exists(root / "app" / "ui.old"));
+    assert(!fs::exists(root / "app" / "effects" / "A.vst3" / "dll.old"));
     assert(!dropa::install::swapIn(root / "none", root / "app", "MyDropa.exe"));
     assert(read(root / "app" / "MyDropa.exe") == "new");
     fs::remove_all(root);

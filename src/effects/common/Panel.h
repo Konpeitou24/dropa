@@ -19,6 +19,7 @@ public:
     virtual void doubleClick(float x, float y, float width, float height) = 0;
     virtual void wheel(float x, float y, float width, float height, float steps, bool fine) = 0;
     virtual LPCWSTR cursor(float x, float y, float width, float height) const = 0;
+    virtual void type(wchar_t) {}  // 文字を打つ欄がある画面だけが受ける
 };
 
 // プラグインの画面を作る(窓は共通、中身は Panel)

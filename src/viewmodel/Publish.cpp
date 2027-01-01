@@ -26,12 +26,9 @@ json entry(const fs::path& path) {
 json effects(const std::vector<Effect>& list, const std::function<bool(int)>& loaded) {
     json out = json::array();
     for (const Effect& e : list) {
-        json item = {{"id", e.id}, {"type", e.type}, {"on", e.on}, {"values", e.values}};
-        if (e.plugin) {
-            item["name"] = e.plugin->name;
-            item["missing"] = !loaded(e.id);
-        }
-        out.push_back(std::move(item));
+        const json item = {{"id", e.id}, {"type", e.plugin->classId == kGainClassId ? "gain" : "vst3"}, {"on", e.on},
+                           {"name", e.plugin->name}, {"missing", !loaded(e.id)}};
+        out.push_back(item);
     }
     return out;
 }

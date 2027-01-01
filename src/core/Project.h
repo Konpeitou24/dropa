@@ -115,19 +115,18 @@ public:
     std::vector<Effect> inserts;  // 全体にかけるエフェクト
 
     std::vector<SendBus> sends;  // 送り先
-    int addSend(const std::string& type);  // 付けた ID、足せなければ 0
+    int addSend();  // 付けた ID、足せなければ 0
     bool removeSend(int id);
     bool setSendLevel(int id, double level);
     bool setSend(int track, int id, double amount);
     void restoreSend(SendBus bus);  // 読み込み用
 
     // target はトラックの ID(0 は全体、負は送り先)。addEffect は付けた ID、差せなければ 0
-    int addEffect(int target, const std::string& type);
     int addPluginEffect(int target, PluginRef plugin);  // VST3 を差す
     bool setEffectState(int effect, const std::string& component, const std::string& controller);
     bool removeEffect(int target, int effect);
     bool moveEffect(int target, int effect, int to);
-    bool setEffect(int target, int effect, bool on, std::array<double, 4> values);
+    bool setEffect(int target, int effect, bool on);
     void restoreInserts(int target, std::vector<Effect> effects);  // 読み込み用
 
     // 並びは拍の順。小節の頭に丸め、前と同じ値の切り替わりは捨てる。変わらなければ false

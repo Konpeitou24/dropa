@@ -258,7 +258,7 @@ void Instrument::prepare(double sampleRate) {
     reset();  // 前の余韻を残さない
 }
 
-void Instrument::process(const std::array<double, 4>&, double bpm, float* left, float* right, int frames) noexcept {
+void Instrument::process(double bpm, float* left, float* right, int frames) noexcept {
     std::unique_lock<std::mutex> guard(lock_, std::try_to_lock);
     if (!guard.owns_lock() || failed_ || !active_ || frames > maxFrames_ || inputs_.empty()) return;  // 素通し
     tempo_ = bpm;

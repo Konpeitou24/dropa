@@ -21,6 +21,15 @@ std::wstring lower(std::wstring text) {
 
 }  // namespace
 
+// 相対の指定は同梱の物。場所が変わって無くなった物も、同じ名前が同梱にあればそれを使う
+fs::path locatePlugin(const fs::path& saved, const fs::path& bundled) {
+    if (bundled.empty()) return saved;
+    if (saved.is_relative()) return bundled / saved;
+    std::error_code error;
+    const fs::path moved = bundled / saved.filename();
+    return !fs::exists(saved, error) && fs::exists(moved, error) ? moved : saved;
+}
+
 PluginScan scanPlugins(const std::vector<fs::path>& folders) {
     PluginScan scan;
     std::set<std::wstring> seen;
