@@ -6,6 +6,7 @@
 
 #include <cmath>
 
+#include "../core/CakewalkImport.h"
 #include "../core/Drums.h"
 #include "../core/GuitarPlay.h"
 #include "../core/PathText.h"
@@ -26,12 +27,9 @@ json entry(const fs::path& path) {
 json effects(const std::vector<Effect>& list, const std::function<bool(int)>& loaded) {
     json out = json::array();
     for (const Effect& e : list) {
-        json item = {{"id", e.id}, {"type", e.type}, {"on", e.on}, {"values", e.values}};
-        if (e.plugin) {
-            item["name"] = e.plugin->name;
-            item["missing"] = !loaded(e.id);
-        }
-        out.push_back(std::move(item));
+        const json item = {{"id", e.id}, {"type", e.plugin->classId == kGainClassId ? "gain" : "vst3"}, {"on", e.on},
+                           {"name", e.plugin->name}, {"missing", !loaded(e.id)}};
+        out.push_back(item);
     }
     return out;
 }
@@ -125,14 +123,16 @@ void MainViewModel::publishState() {
 
 void MainViewModel::publishFolder() {
     const FolderListing listing = listFolder(folder_);
-    json folders = json::array(), projects = json::array();
+    json folders = json::array(), projects = json::array(), cakewalk = json::array();
     for (const fs::path& path : listing.folders) folders.push_back(entry(path));
     for (const fs::path& path : listing.projects) projects.push_back(entry(path));
+    for (const fs::path& path : listing.cakewalk) cakewalk.push_back(entry(path));
     view_.send(json{{"type", "folder"},
                     {"path", toUtf8(folder_)},
                     {"parts", breadcrumbs(folder_)},
                     {"folders", folders},
-                    {"projects", projects}}
+                    {"projects", projects},
+                    {"cakewalk", cakewalk}}
                    .dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
@@ -147,6 +147,7 @@ void MainViewModel::publishPlaces() {
 }
 
 void MainViewModel::publishInfo(const fs::path& file) {
+    if (cakewalk::isProjectFile(file)) return publishCakewalkInfo(file);
     json message = {{"type", "info"}, {"path", toUtf8(file)}, {"ok", false}};
     if (const auto info = store_.inspect(file)) {
         message["ok"] = true;

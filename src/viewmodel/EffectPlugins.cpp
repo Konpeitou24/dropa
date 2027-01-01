@@ -26,7 +26,6 @@ void MainViewModel::syncEffects() {
     std::map<int, Loaded> next;
     if (project_) {
         for (const Effect* effect : allEffects(*project_)) {
-            if (!effect->plugin) continue;
             const std::string key = keyOf(*effect->plugin);
             const auto old = effects_.find(effect->id);
             if (old != effects_.end() && old->second.key == key) {
@@ -97,7 +96,7 @@ void MainViewModel::captureEffects() {
 bool MainViewModel::exportEffects(EffectPlugins& out) {
     captureEffects();
     for (const Effect* effect : allEffects(*project_)) {
-        if (!effect->plugin || !effect->on) continue;
+        if (!effect->on) continue;
         auto plugin = plugins_ ? plugins_->load(*effect->plugin) : nullptr;
         if (plugin) plugin->setOffline(true);
         auto unit = std::dynamic_pointer_cast<EffectUnit>(plugin);
@@ -112,7 +111,7 @@ void MainViewModel::openEffect(const nlohmann::json& r) {
     const auto found = effects_.find(r.at("id").get<int>());
     if (found == effects_.end() || !found->second.ok || !plugins_) return;
     for (const Effect* effect : allEffects(*project_)) {
-        if (effect->id != found->first || !effect->plugin) continue;
+        if (effect->id != found->first) continue;
         if (!plugins_->openEditor(found->second.instrument, effect->plugin->name)) publishError("pluginScreen");
     }
     audio_.setMix(mixdown(*project_));

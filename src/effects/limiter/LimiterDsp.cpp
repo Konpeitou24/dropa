@@ -35,7 +35,8 @@ public:
 
     void process(const float* const* in, float* const* out, int channels, int samples, const double* values,
                  History& history) override {
-        const float gain = dbToAmp(gainDb(values[kGain]));
+        // Threshold を超えた分が抑えられ、そこが Ceiling の大きさになるまで持ち上がる
+        const float gain = dbToAmp(ceilingDb(values[kCeiling]) - ceilingDb(values[kThreshold]));
         const float ceiling = dbToAmp(ceilingDb(values[kCeiling]));
         if (gain_ < 0.0f) {
             gain_ = gain;

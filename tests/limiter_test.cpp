@@ -300,18 +300,28 @@ static void plugin() {
     for (float v : left) CHECK(std::abs(v) <= 0.8913f);
     CHECK(std::abs(left[511]) > 0.7f);  // 立ち上がりの山の分だけ少し下がる
 
+    // Threshold を 6dB 下げると、小さい音は 6dB 大きく出る
+    controller->setParamNormalized(fx::limiter::kThreshold, 17.0 / 24.0);
+    CHECK(component->setActive(true) == kResultOk);
+    for (int block = 0; block < 3; ++block) {
+        std::fill(left.begin(), left.end(), 0.1f);
+        std::fill(right.begin(), right.end(), 0.1f);
+        CHECK(processor->process(data) == kResultOk);
+    }
+    CHECK(std::abs(left[511] - 0.1f * std::pow(10.0f, 6.0f / 20.0f)) < 0.002f);
+
     CHECK(controller->getParameterCount() == fx::limiter::kCount);
     CHECK(std::abs(controller->normalizedParamToPlain(fx::limiter::kCeiling, controller->getParamNormalized(fx::limiter::kCeiling)) + 1.0) < 1e-9);
-    controller->setParamNormalized(fx::limiter::kGain, 0.5);
+    controller->setParamNormalized(fx::limiter::kThreshold, 0.5);
     Stream saved;
     CHECK(component->getState(&saved) == kResultOk);
-    controller->setParamNormalized(fx::limiter::kGain, 0.0);
+    controller->setParamNormalized(fx::limiter::kThreshold, 0.0);
     CHECK(component->setState(&saved) == kResultOk);
-    CHECK(controller->getParamNormalized(fx::limiter::kGain) == 0.5);
+    CHECK(controller->getParamNormalized(fx::limiter::kThreshold) == 0.5);
     Stream broken;
     broken.bytes = "nonsense";
     CHECK(component->setState(&broken) == kResultFalse);
-    CHECK(controller->getParamNormalized(fx::limiter::kGain) == 0.5);
+    CHECK(controller->getParamNormalized(fx::limiter::kThreshold) == 0.5);
     CHECK(controller->createView(Vst::ViewType::kEditor) == nullptr);
     component->setActive(false);
     component->terminate();

@@ -104,7 +104,7 @@ static bool picture(const std::wstring& path, UINT width, UINT height) {
     CHECK(SUCCEEDED(d2d->CreateWicBitmapRenderTarget(bitmap.Get(), props, target.GetAddressOf())));
 
     fx::Effect* effect = new fx::Effect(fx::effectInfo());
-    effect->setParamNormalized(fx::limiter::kGain, 0.25);
+    effect->setParamNormalized(fx::limiter::kThreshold, 17.0 / 24.0);
     Vst::ProcessSetup setup{Vst::kRealtime, Vst::kSample32, 480, 48000.0};
     effect->setupProcessing(setup);
     feed(*effect);

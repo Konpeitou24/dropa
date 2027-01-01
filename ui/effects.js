@@ -1,9 +1,7 @@
 "use strict";
 
 // エフェクトの一覧のペイン。ミキサーの列の FX で開く。上から順にかかる。
-// ここに並ぶのは名前だけで、押すと画面が窓で開く(fxwindow.js)
-const kEffectTypes = ["gain"];
-const effectDefaults = { gain: [0.5, 0, 0, 0] };
+// ここに並ぶのは名前だけで、押すとプラグインの画面が開く
 const percent = (v) => `${Math.round(v * 100)}%`;
 
 let effectTarget = null;  // 開いている列(トラックの ID、0 は全体)
@@ -35,9 +33,6 @@ function effectButton(className, iconName, label, onClick) {
   return button;
 }
 
-const sendEffect = (target, data, commit) =>
-  send({ type: "setEffect", target, id: data.id, on: data.on, values: data.values, commit });
-
 function createEffectRow(effect, target) {
   const { type, id } = effect;
   const node = element("article", "effect");
@@ -45,31 +40,24 @@ function createEffectRow(effect, target) {
   const power = effectButton("power", "power", t("fx.power"), () => {
     row.data.on = !row.data.on;
     showEffectRow(row);
-    sendEffect(target, row.data, true);
+    send({ type: "setEffect", target, id, on: row.data.on });
   });
   const open = element("button", "effect-open");
   open.type = "button";
-  row.value = element("output");
-  open.append(icon(type), element("span", "", type === "vst3" ? effect.name : t(`fx.${type}`)), row.value);
+  open.append(icon(type), element("span", "", effect.name));
   node.append(power, open, effectButton("remove", "cross", t("fx.remove"), () => send({ type: "removeEffect", target, id })));
   // 引けば順の入れ替え、押しただけなら画面を開く
   let carried = false;
   open.addEventListener("pointerdown", (event) => { carried = false; dragEffect(row, id, event, () => { carried = true; }); });
-  open.addEventListener("click", () => {
-    if (carried) return;
-    if (type === "vst3") send({ type: "openEffect", id });  // 画面はプラグインのもの
-    else toggleEffectWindow(target, id);
-  });
+  open.addEventListener("click", () => { if (!carried) send({ type: "openEffect", id }); });
   return row;
 }
 
 function showEffectRow(row) {
-  const { on, type, values, id } = row.data;
+  const { on } = row.data;
   row.node.classList.toggle("off", !on);
   row.node.classList.toggle("missing", !!row.data.missing);
   row.node.querySelector(".power").setAttribute("aria-pressed", String(on));
-  row.node.querySelector(".effect-open").setAttribute("aria-pressed", String(effectWindows.has(id)));
-  row.value.textContent = effectSummary(type, values);
 }
 
 function dragEffect(row, id, event, onCarry) {
@@ -136,7 +124,7 @@ function renderSends() {
         sendControls.push({ ...line, value: (p) => p.tracks.find((t_) => t_.id === track.id).sends?.[s.id] ?? 0 });
       }
       if (sends.length < 4) {
-        box.append(effectButton("send-add", "plus", t("fx.addSend"), () => send({ type: "addSend", effect: "", track: track.id })));
+        box.append(effectButton("send-add", "plus", t("fx.addSend"), () => send({ type: "addSend", track: track.id })));
         box.lastChild.append(element("small", "", t("fx.addSend")));
       }
     } else if (bus) {
@@ -170,7 +158,6 @@ function renderEffects() {
   for (const strip of strips.values()) showEffectMark(strip.fx, strip.id);
   showEffectMark(masterStrip.fx, 0);
   renderSendButtons();
-  renderEffectWindows();
   if (!list) return effectRows.clear(), (sendRows = ""), $("effect-list").replaceChildren();
   renderSends();
   $("effects-name").textContent = targetName(effectTarget);
@@ -186,7 +173,7 @@ function renderEffects() {
       row = createEffectRow(effect, effectTarget);
       effectRows.set(effect.id, row);
     }
-    row.data = { ...effect, values: [...effect.values] };
+    row.data = { ...effect };
     if ($("effect-list").children[i] !== row.node) $("effect-list").insertBefore(row.node, $("effect-list").children[i] ?? null);
     showEffectRow(row);
   });
@@ -250,12 +237,10 @@ function buildEffects() {
   list.id = "effect-list";
   const add = element("div");
   add.id = "effect-add";
-  for (const type of kEffectTypes) {
-    const button = effectButton("", "plus", t(`fx.${type}`), () => send({ type: "addEffect", target: effectTarget, effect: type }));
-    button.dataset.type = type;
-    button.append(element("small", "", t(`fx.${type}`)));
-    add.append(button);
-  }
+  const gain = effectButton("", "plus", "Gain", () => send({ type: "addEffect", target: effectTarget, effect: "gain" }));
+  gain.dataset.type = "gain";
+  gain.append(element("small", "", "Gain"));
+  add.append(gain);
   const vst3 = effectButton("", "vst3", t("fx.vst3"), () => {
     choosing = !choosing;
     if (choosing && !pluginScan) send({ type: "scanPlugins", folders: pluginFolders });

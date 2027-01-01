@@ -64,6 +64,7 @@ function startFollow(beat) {
 
 function endFollow() {
   if (!following) return;
+  flowHand(null);
   following.layer.remove();
   following.ruler.remove();
   following = null;
@@ -123,6 +124,7 @@ function drawFollow(at, head) {
     drawFollowChunk(...view.chunk);
   }
   for (const node of [view.layer.firstChild, view.ruler.firstChild]) node.style.transform = `translateX(${-at * view.width}px)`;
+  flowHand(view);
   const bar = view.layer.querySelector(".follow-head");
   bar.hidden = head === undefined;
   if (head !== undefined) bar.style.left = `${head * view.width}px`;

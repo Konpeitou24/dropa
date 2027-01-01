@@ -76,7 +76,7 @@ public:
         drawOver(c, at);
         drawGraph(c, at, bypass);
         drawMeters(c, at);
-        static const wchar_t* names[3] = {L"GAIN", L"CEILING", L"RELEASE"};
+        static const wchar_t* names[3] = {L"THRESHOLD", L"CEILING", L"RELEASE"};
         for (int i = 0; i < 3; ++i) drawKnob(c, at, i, names[i], h, bypass);
     }
 
@@ -126,7 +126,7 @@ public:
         const int id = hit(at, x, y);
         if (id < 0 || active_ >= 0) return;
         if (id == kRelease) manualRelease();
-        // ゲインと天井は 1 目盛りで 0.5dB(Shift で 0.1dB)
+        // しきい値と天井は 1 目盛りで 0.5dB(Shift で 0.1dB)
         const double step = id == kRelease ? (fine ? 0.005 : 0.025) : (fine ? 0.1 : 0.5) / 24.0;
         set(id, effect_.value(id) + step * steps);
     }
@@ -142,7 +142,7 @@ public:
 private:
     int knobAt(const Layout& at, float x, float y) const {
         for (int i = 0; i < 3; ++i)
-            if (std::hypot(x - at.knobX[i], y - at.knobY) <= at.knobRadius * 1.5f) return i;  // kGain, kCeiling, kRelease の順
+            if (std::hypot(x - at.knobX[i], y - at.knobY) <= at.knobRadius * 1.5f) return i;  // kThreshold, kCeiling, kRelease の順
         return -1;
     }
     int hit(const Layout& at, float x, float y) {

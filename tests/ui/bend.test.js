@@ -76,7 +76,7 @@ async function openSong(size) {
   return page;
 }
 
-test("the guitar roll has a sound side and a playing side, and picks a chord position", async () => {
+test("the guitar roll is one screen: chords above, strings and techniques pinned below", async () => {
   for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800]]) {
     const page = await openSong({ width, height });
     assert.ok(await page.locator("#reach div").count() > 0);
@@ -84,30 +84,45 @@ test("the guitar roll has a sound side and a playing side, and picks a chord pos
     assert.equal(await page.locator("#positions button").count(), 4);
     await page.locator("#positions button").nth(2).click();
     assert.equal(await page.evaluate(() => JSON.parse(window.sent.filter((m) => m.includes('"setNotes"')).at(-1)).notes[0][5]), 2);
-    await page.evaluate(() => { const s = $("roll-scroll"); s.scrollTop = rowTop(52); });
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/sound-${width}.png` });
-    await page.click('#guitar-side [data-side="hand"]');
-    await page.waitForTimeout(300);
-    assert.equal(await page.locator("#keys .key").count(), 19);
-    assert.equal(await page.locator("#notes .note").count(), 3);
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/hand-${width}.png` });
+    assert.equal(await page.locator("#hand-keys .key").count(), 19);
+    for (const top of [0, 99999]) {  // どこへスクロールしても、下の欄は下に残る
+      const gap = await page.evaluate((to) => { const s = $("roll-scroll"); s.scrollTop = to;
+        return s.getBoundingClientRect().bottom - $("hand-lane").getBoundingClientRect().bottom; }, top);
+      assert.ok(Math.abs(gap) < 2.5, `${width}: ${gap}`);
+    }
+    await page.evaluate(() => { $("roll-scroll").scrollTop = guitarTop(); });
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/guitar-${width}.png` });
     const out = await page.evaluate(() => [...document.querySelectorAll("#roll-bar button")]
-      .filter((b) => b.offsetParent && b.getBoundingClientRect().right > innerWidth + 0.5).map((b) => b.id || b.dataset.key || b.dataset.side));
+      .filter((b) => b.offsetParent && b.getBoundingClientRect().right > innerWidth + 0.5).map((b) => b.id || b.dataset.key));
     assert.deepEqual(out, [], `${width}`);
     assert.deepEqual(page.errors, []);
   }
 });
 
+test("a technique is placed on the grid line at its left, and pressing next to it does not stack another", async () => {
+  const page = await openSong({ width: 1280, height: 720 });
+  const press = async (beat) => {
+    const [x, y] = await page.evaluate((b) => { const grid = $("grid").getBoundingClientRect(), lane = $("hand-lane").getBoundingClientRect();
+      return [grid.x + (b / 16) * grid.width, lane.y + ((rowOf(23) - 53 + 0.5) * grid.height) / rowCount()]; }, beat);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    const found = await page.evaluate(() => notes.filter((n) => n[0] === 23).map((n) => n[1]));
+    await page.mouse.up();
+    return found;
+  };
+  assert.deepEqual(await press(3.2), [3]);
+  assert.deepEqual(await press(3.2), [3]);
+  assert.deepEqual(page.errors, []);
+});
+
 test("a switch band reaches the next switch or the end, also from an earlier range", async () => {
   const page = await openSong({ width: 480, height: 800 });
-  await page.click('#guitar-side [data-side="hand"]');
-  await page.waitForTimeout(400);
   const gap = () => page.evaluate(() => $("grid").getBoundingClientRect().right
-    - document.querySelector("#reach .hold").getBoundingClientRect().right);
+    - document.querySelector("#hand-reach .hold").getBoundingClientRect().right);
   assert.ok(Math.abs(await gap()) < 2.5, `${await gap()}`);
   await page.evaluate(() => { setFocus(2, 16, 32); renderRoll(); });
   await page.waitForTimeout(400);
-  assert.equal(await page.locator("#reach .hold").count(), 1);
+  assert.equal(await page.locator("#hand-reach .hold").count(), 1);
   assert.ok(Math.abs(await gap()) < 2.5, `${await gap()}`);
   assert.deepEqual(page.errors, []);
 });

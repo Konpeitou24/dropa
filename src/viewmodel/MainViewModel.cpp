@@ -2,6 +2,7 @@
 
 #include <chrono>
 
+#include "../core/CakewalkImport.h"
 #include "../core/PathText.h"
 
 namespace fs = std::filesystem;
@@ -25,6 +26,7 @@ void MainViewModel::createProject(const json& message) {
 }
 
 void MainViewModel::openProject(const fs::path& file) {
+    if (cakewalk::isProjectFile(file)) return importCakewalk(file);
     if (!closeProject()) return publishState();
     project_ = store_.open(file);
     if (project_) history_.reset(*project_);

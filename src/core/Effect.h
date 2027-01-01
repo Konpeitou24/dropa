@@ -1,6 +1,6 @@
 #pragma once
-#include <algorithm>
-#include <array>
+#include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -11,22 +11,13 @@ namespace dropa {
 constexpr std::size_t kMaxInserts = 8;  // 1本の列に差せる数
 constexpr std::size_t kMaxSends = 4;    // 送り先の数
 
-// 差したエフェクト1つ。values はつまみの位置(0〜1)で、意味は種類ごとに違う
-//   gain: 音量(真ん中が 0 dB、端が ±24 dB)
-//   vst3: values は使わず、plugin が指定と状態を持つ
+// 差した VST3 のエフェクト1つ。plugin が指定と状態を持つ
 struct Effect {
     int id = 0;
-    std::string type;
     bool on = true;
-    std::array<double, 4> values{};
     std::shared_ptr<const PluginRef> plugin{};
-    bool operator==(const Effect& o) const {
-        return id == o.id && type == o.type && on == o.on && values == o.values && plugin == o.plugin;
-    }
+    bool operator==(const Effect& o) const { return id == o.id && on == o.on && plugin == o.plugin; }
 };
-
-constexpr double kGainRange = 24.0;  // Gain の上下の幅(dB)
-inline double gainDb(double value) { return (value - 0.5) * 2.0 * kGainRange; }
 
 // 送り先。各トラックから分けた音をまとめてエフェクトにかけ、level の大きさで本線に返す
 struct SendBus {
@@ -35,11 +26,22 @@ struct SendBus {
     std::vector<Effect> inserts{};
 };
 
-// 知らない種類なら false。values には差した時の値が入る
-inline bool effectDefaults(const std::string& type, std::array<double, 4>& values) {
-    if (type == "gain") values = {0.5, 0.0, 0.0, 0.0};
-    else return false;
-    return true;
+// 同梱の Gain(src/effects/gain)。場所はファイル名だけを曲に残し、読み込む時に同梱の場所から探す
+constexpr const char* kGainFile = "DropaGain.vst3";
+constexpr const char* kGainClassId = "219E7C3BD4586F4A9E12C4A721F5B08D";  // Windows の並び
+
+// value は つまみの位置(0〜1、真ん中が 0 dB)
+inline PluginRef gainPlugin(double value = 0.5) {
+    // 土台の状態の形: 目印、つまみの数、値(Gain、Bypass)
+    const unsigned head[2] = {0x58465044u, 2u};
+    const double values[2] = {value, 0.0};
+    std::string state(sizeof(head) + sizeof(values), '\0');
+    std::memcpy(state.data(), head, sizeof(head));
+    std::memcpy(state.data() + sizeof(head), values, sizeof(values));
+    PluginRef plugin{kGainFile, kGainClassId, "Dropa Gain"};
+    plugin.component = std::make_shared<const std::string>(std::move(state));
+    plugin.effect = true;
+    return plugin;
 }
 
 }  // namespace dropa

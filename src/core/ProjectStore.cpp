@@ -99,9 +99,7 @@ PluginRef pluginFromJson(const json& saved) {
 json effectsToJson(const std::vector<Effect>& effects) {
     json list = json::array();
     for (const Effect& e : effects) {
-        json item = {{"id", e.id}, {"type", e.type}, {"on", e.on}, {"values", e.values}};
-        if (e.plugin) item["plugin"] = pluginToJson(*e.plugin);
-        list.push_back(std::move(item));
+        list.push_back({{"id", e.id}, {"type", "vst3"}, {"on", e.on}, {"plugin", pluginToJson(*e.plugin)}});
     }
     return list;
 }
@@ -109,16 +107,17 @@ json effectsToJson(const std::vector<Effect>& effects) {
 std::vector<Effect> effectsFromJson(const json& list) {
     std::vector<Effect> effects;
     for (const json& item : list) {
-        Effect e{item.value("id", 0), item.value("type", ""), item.value("on", true), {}};
-        if (e.type == "vst3" && item.contains("plugin")) {
+        Effect e{item.value("id", 0), item.value("on", true), nullptr};
+        const std::string type = item.value("type", "");
+        if (type == "vst3" && item.contains("plugin")) {
             PluginRef plugin = pluginFromJson(item.at("plugin"));
             plugin.effect = true;
             e.plugin = std::make_shared<const PluginRef>(std::move(plugin));
-        } else if (!effectDefaults(e.type, e.values)) {
-            continue;  // 知らない種類は読み飛ばす
+        } else if (type == "gain") {  // 内蔵だった頃の曲は、同梱の VST3 に引き継ぐ
+            const json values = item.value("values", json::array());
+            e.plugin = std::make_shared<const PluginRef>(gainPlugin(values.empty() ? 0.5 : values.at(0).get<double>()));
         }
-        if (e.id <= 0) continue;
-        e.values = item.value("values", e.values);
+        if (e.id <= 0 || !e.plugin) continue;  // 知らない種類は読み飛ばす
         effects.push_back(std::move(e));
     }
     return effects;

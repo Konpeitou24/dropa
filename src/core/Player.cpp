@@ -30,7 +30,6 @@ void Player::unload() {
     masterRackChanged_ = false;
     returns_ = {};
     pendingReturns_ = {};
-    units_.clear();
     retained_.clear();
     kept_.clear();
     sent_.clear();
@@ -74,9 +73,6 @@ void Player::start(double sampleRate, double from) {
         std::lock_guard<std::mutex> lock(mutex_);
         retained_.clear();
         for (auto& [id, plugin] : plugins_) plugin->prepare(sampleRate);
-        for (auto& [key, unit] : units_) {
-            if (unit) unit->prepare(sampleRate);  // 前の余韻を残さない。速さが変わっても合うように
-        }
         auditions_.reserve(kAuditions);
         pendingAuditions_.reserve(kAuditions);
         for (const Audition& audition : pendingAuditions_) {

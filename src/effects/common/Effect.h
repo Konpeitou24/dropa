@@ -33,6 +33,7 @@ struct ParamSpec {
 // 画面に送る動き。音声の側が書き、画面の側が読む(待たせない)
 struct Frame {
     float in = 0.0f, out = 0.0f, gain = 1.0f;
+    float power = 0.0f;  // 入った音の二乗の平均。使うプラグインだけが入れる
 };
 // 音の大きさ(LUFS)。測れない間は -100
 struct Loudness {
@@ -62,17 +63,19 @@ public:
         s.in.store(f.in, std::memory_order_relaxed);
         s.out.store(f.out, std::memory_order_relaxed);
         s.gain.store(f.gain, std::memory_order_relaxed);
+        s.power.store(f.power, std::memory_order_relaxed);
         count_.store(at + 1, std::memory_order_release);
     }
     unsigned count() const { return count_.load(std::memory_order_acquire); }
     Frame at(unsigned index) const {
         const Slot& s = slots_[index % kSize];
-        return {s.in.load(std::memory_order_relaxed), s.out.load(std::memory_order_relaxed), s.gain.load(std::memory_order_relaxed)};
+        return {s.in.load(std::memory_order_relaxed), s.out.load(std::memory_order_relaxed), s.gain.load(std::memory_order_relaxed),
+                s.power.load(std::memory_order_relaxed)};
     }
 
 private:
     struct Slot {
-        std::atomic<float> in{0.0f}, out{0.0f}, gain{1.0f};
+        std::atomic<float> in{0.0f}, out{0.0f}, gain{1.0f}, power{0.0f};
     };
     std::array<Slot, kSize> slots_{};
     std::atomic<unsigned> count_{0};

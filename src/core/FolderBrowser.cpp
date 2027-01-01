@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 
+#include "CakewalkImport.h"
 #include "PathText.h"
 
 namespace fs = std::filesystem;
@@ -21,10 +22,13 @@ FolderListing listFolder(const fs::path& folder) {
             listing.folders.push_back(it->path());
         } else if (hasProjectExtension(it->path())) {
             listing.projects.push_back(it->path());
+        } else if (cakewalk::isProjectFile(it->path())) {
+            listing.cakewalk.push_back(it->path());
         }
     }
     std::sort(listing.folders.begin(), listing.folders.end());
     std::sort(listing.projects.begin(), listing.projects.end());
+    std::sort(listing.cakewalk.begin(), listing.cakewalk.end());
     return listing;
 }
 

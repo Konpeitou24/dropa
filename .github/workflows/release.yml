@@ -52,7 +52,7 @@ jobs:
       - name: Package
         shell: cmd
         working-directory: bin
-        run: tar -a -c -f ..\Dropa-%DROPA_VERSION%-win64.zip Dropa.exe ui LICENSE.txt LICENSE-EXCEPTION.txt THIRD-PARTY-LICENSES.txt
+        run: tar -a -c -f ..\Dropa-%DROPA_VERSION%-win64.zip Dropa.exe ui effects LICENSE.txt LICENSE-EXCEPTION.txt THIRD-PARTY-LICENSES.txt
       - name: Package for the Store
         if: github.event_name == 'workflow_dispatch'
         shell: bash

@@ -48,9 +48,9 @@ public:
     void prepare(double sampleRate, int maxFrames) override;
     void reset() override;
     void process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override;
-    // エフェクトとして: left と right をその場で差し替える。values は使わない
+    // エフェクトとして: left と right をその場で差し替える
     void prepare(double sampleRate) override;
-    void process(const std::array<double, 4>& values, double bpm, float* left, float* right, int frames) noexcept override;
+    void process(double bpm, float* left, float* right, int frames) noexcept override;
 
     void setTempo(double bpm) override { tempo_ = bpm; }
     void setOffline(bool offline) override { mode_ = offline ? Steinberg::Vst::kOffline : Steinberg::Vst::kRealtime; }
