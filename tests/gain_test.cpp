@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "../src/core/Effect.h"
+#include "../src/effects/gain/GainAuto.h"
 #include "../src/effects/gain/GainParams.h"
 #include "../src/plugin/Vst3Objects.h"
 
@@ -35,7 +36,31 @@ static std::vector<float> run(double value, bool bypass = false) {
     return left == right ? left : std::vector<float>(4, -1.0f);
 }
 
+// 大きさ amp の正弦波を、block サンプルずつ通して聞かせた時に決まる dB
+static double heard(float amp, int block) {
+    const auto dsp = fx::gain::makeDsp();
+    dsp->prepare(48000, 2);
+    fx::History history;
+    fx::gain::AutoLevel level;
+    std::vector<float> left(block), right(block);
+    float* channels[2] = {left.data(), right.data()};
+    const double values[2] = {0.5, 0.0};
+    unsigned seen = 0;
+    for (long at = 0; !level.done() && at < 48000 * 10; at += block) {
+        for (int i = 0; i < block; ++i) left[i] = right[i] = amp * static_cast<float>(std::sin((at + i) * 0.1308996939));
+        dsp->process(channels, channels, 2, block, values, history);
+        while (seen != history.count()) level.add(history.at(seen++));
+    }
+    return level.done() ? fx::gain::gainDb(level.value()) : 999.0;
+}
+
 int main() {
+    CHECK(std::fabs(heard(0.5f, 64) - (-9.0)) < 0.11);    // RMS -9.0 dB を -18 dB へ
+    CHECK(std::fabs(heard(0.05f, 2048) - 11.0) < 0.11);  // 小さい音は上げる
+    CHECK(std::fabs(heard(0.0005f, 512) - 999.0) < 1e-9);  // 無音のうちは決めない
+    fx::gain::AutoLevel spiky;  // 山が高い音は、-6 dB を超えない所まで
+    for (int i = 0; i < 300; ++i) spiky.add({0.5f, 0.0f, 1.0f, 0.0001f});
+    CHECK(std::fabs(fx::gain::gainDb(spiky.value())) < 0.11);
     const std::vector<float> same{0.5f, -0.123456789f, 1.5f, 0.0f};
     CHECK(run(0.5) == same);         // 0 dB は一切変えない
     CHECK(run(1.0, true) == same);   // 切っている時も

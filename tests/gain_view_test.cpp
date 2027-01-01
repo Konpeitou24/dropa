@@ -81,7 +81,7 @@ static bool load(const wchar_t* path) {
     return true;
 }
 
-static bool picture(const std::wstring& path, UINT width, UINT height) {
+static bool picture(const std::wstring& path, UINT width, UINT height, int listen = 0) {
     ComPtr<IWICImagingFactory> wic;
     ComPtr<ID2D1Factory> d2d;
     ComPtr<IDWriteFactory> write;
@@ -110,12 +110,24 @@ static bool picture(const std::wstring& path, UINT width, UINT height) {
     data.inputs = data.outputs = &bus;
     effect->process(data);
     const auto panel = fx::gain::makePanel(*effect);
-    target->BeginDraw();
-    {
-        fx::Canvas canvas(d2d.Get(), write.Get(), target.Get());
-        panel->draw(canvas, static_cast<float>(width), static_cast<float>(height));
+    const float w = static_cast<float>(width), h = static_cast<float>(height);
+    const float unit = (std::min)(w / 300.0f, h / 380.0f);
+    if (listen > 0) {  // AUTO を押して、listen 回ぶん(0.1 秒ずつ)聞かせる
+        panel->press(w / 2 + 65 * unit, h - 45 * unit, w, h);
+        panel->release();
+        for (int i = 0; i < listen; ++i) effect->process(data);
     }
-    CHECK(SUCCEEDED(target->EndDraw()));
+    for (int i = 0; i < 60; ++i) {  // 聞き終えていれば、つまみが動き切る
+        target->BeginDraw();
+        {
+            fx::Canvas canvas(d2d.Get(), write.Get(), target.Get());
+            panel->draw(canvas, w, h);
+        }
+        CHECK(SUCCEEDED(target->EndDraw()));
+    }
+    // 大きさ 0.35 の正弦波は RMS -12.1 dB なので、-18 dB へは -5.9 dB
+    const double want = listen >= 30 ? fx::gain::gainValue(-5.9) : 0.625;
+    CHECK(std::fabs(effect->getParamNormalized(fx::gain::kGain) - want) < 0.003);
     effect->release();
 
     ComPtr<IWICStream> stream;
@@ -138,7 +150,8 @@ int wmain(int argc, wchar_t** argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const std::wstring folder = argv[2];
     const bool ok = load(argv[1]) && picture(folder + L"\\gain.png", 300, 380) && picture(folder + L"\\gain-small.png", 200, 254) &&
-                    picture(folder + L"\\gain-wide.png", 900, 500);
+                    picture(folder + L"\\gain-wide.png", 900, 500) &&
+                    picture(folder + L"\\gain-auto.png", 300, 380, 15) && picture(folder + L"\\gain-done.png", 300, 380, 35);
     CoUninitialize();
     std::printf(ok ? "gain_view_test OK\n" : "gain_view_test FAILED\n");
     return ok ? 0 : 1;

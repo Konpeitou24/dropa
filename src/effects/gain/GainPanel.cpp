@@ -1,12 +1,14 @@
-// Gain の画面。大きなつまみの左右に、入った音と出る音のメーター。数字を押すと打ち込める
+// Gain の画面。大きなつまみの左右に、入った音と出る音のメーター。数字を押すと打ち込める。AUTO は聞いて合わせる
 #include "GainPanel.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cwchar>
+#include <optional>
 #include <cwctype>
 #include <string>
 
+#include "GainAuto.h"
 #include "GainParams.h"
 
 namespace dropa::fx::gain {
@@ -21,7 +23,7 @@ constexpr float kPi = 3.14159265f;
 
 struct Layout {
     float unit, cx, cy, radius;
-    D2D1_RECT_F power, in, out, value;
+    D2D1_RECT_F power, in, out, value, listen;
     Layout(float w, float h) {
         unit = (std::min)(w / kViewWidth, h / kViewHeight);
         const float side = (std::max)(0.0f, (w - h * 0.95f) / 2);  // 横に広げても、中身は散らさない
@@ -33,7 +35,8 @@ struct Layout {
         cx = w / 2;
         cy = (top + bottom) / 2;
         radius = (std::min)(82.0f * unit, (bottom - top) * 0.42f);
-        value = D2D1::RectF(cx - 70 * unit, h - 66 * unit, cx + 70 * unit, h - 24 * unit);
+        value = D2D1::RectF(cx - 96 * unit, h - 66 * unit, cx + 24 * unit, h - 24 * unit);
+        listen = D2D1::RectF(cx + 34 * unit, h - 66 * unit, cx + 96 * unit, h - 24 * unit);
     }
 };
 
@@ -45,6 +48,7 @@ public:
     explicit GainPanel(Effect& effect) : effect_(effect) {}
 
     void draw(Canvas& c, float w, float h) override {
+        follow();
         const Layout at(w, h);
         const bool bypass = effect_.value(kBypass) >= 0.5;
         c.clear(kBack);
@@ -61,19 +65,23 @@ public:
         drawMeter(c, at, at.out, L"OUT", out, outPeak_);
         drawKnob(c, at, bypass);
         drawValue(c, at, bypass);
+        drawListen(c, at);
     }
 
     void press(float x, float y, float w, float h) override {
         const Layout at(w, h);
         if (editing_ && !inside(at.value, x, y)) commit();
         if (inside(at.power, x, y)) return set(kBypass, effect_.value(kBypass) >= 0.5 ? 0.0 : 1.0);
+        if (inside(at.listen, x, y)) return toggleListen();
         if (inside(at.value, x, y)) {
+            stopAuto();
             editing_ = true;
             typed_.clear();
             return;
         }
         if (inside(at.in, x, y) || inside(at.out, x, y)) return clearPeaks();
         if (!onKnob(at, x, y)) return;
+        stopAuto();
         active_ = true;
         lastY_ = y;
         effect_.beginEdit(kGain);
@@ -95,12 +103,14 @@ public:
         const Layout at(w, h);
         if (!onKnob(at, x, y)) return press(x, y, w, h);
         release();
+        stopAuto();
         set(kGain, 0.5);
     }
 
     void wheel(float, float, float, float, float steps, bool fine) override {
         if (active_) return;
         editing_ = false;
+        stopAuto();
         set(kGain, gainValue(std::round((gainDb(effect_.value(kGain)) + steps * (fine ? 0.1 : 0.5)) * 10.0) / 10.0));
     }
 
@@ -119,7 +129,7 @@ public:
     LPCWSTR cursor(float x, float y, float w, float h) const override {
         const Layout at(w, h);
         if (inside(at.value, x, y)) return IDC_IBEAM;
-        if (inside(at.power, x, y) || inside(at.in, x, y) || inside(at.out, x, y)) return IDC_HAND;
+        if (inside(at.listen, x, y) || inside(at.power, x, y) || inside(at.in, x, y) || inside(at.out, x, y)) return IDC_HAND;
         return onKnob(at, x, y) ? IDC_SIZENS : IDC_ARROW;
     }
 
@@ -141,6 +151,55 @@ private:
         wchar_t* end = nullptr;
         const double db = std::wcstod(typed_.c_str(), &end);
         if (end != typed_.c_str() && std::isfinite(db)) set(kGain, gainValue(db));
+    }
+
+    void toggleListen() {
+        editing_ = false;
+        if (listening_ || moving_) return stopAuto();
+        listening_.emplace();
+        seen_ = effect_.history().count();
+    }
+
+    void stopAuto() {
+        listening_.reset();
+        if (moving_) effect_.endEdit(kGain);
+        moving_ = false;
+    }
+
+    // 画面の描き直しのたびに、新しい音を聞き、決まったらつまみをそこまで回す
+    void follow() {
+        if (listening_) {
+            const unsigned count = effect_.history().count();
+            seen_ = count - (std::min)(count - seen_, History::kSize);
+            while (seen_ != count) listening_->add(effect_.history().at(seen_++));
+            if (!listening_->done()) return;
+            target_ = listening_->value();
+            listening_.reset();
+            if (effect_.value(kBypass) >= 0.5) set(kBypass, 0.0);
+            moving_ = true;
+            effect_.beginEdit(kGain);
+        }
+        if (!moving_) return;
+        const double now = effect_.value(kGain), left = target_ - now;
+        const bool arrived = std::abs(left) < 0.002;
+        effect_.performEdit(kGain, arrived ? target_ : now + left * 0.25);
+        if (arrived) stopAuto();
+    }
+
+    // 聞いている間は、輪が進み具合を示す。まだ音が無ければ、短い弧が回る
+    void drawListen(Canvas& c, const Layout& at) {
+        const D2D1_RECT_F& r = at.listen;
+        const bool busy = listening_ || moving_;
+        c.fill(r, busy ? kOn : kCard, 6 * at.unit);
+        if (!busy) return c.text(L"AUTO", r, 13.0f * at.unit, kText, Align::Center, true);
+        const float x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, radius = 13.0f * at.unit;
+        const float done = listening_ ? listening_->progress() : 1.0f;
+        c.arc(x, y, radius, 0.0f, 360.0f, kTrack, 3.0f * at.unit);
+        const float turn = static_cast<float>(GetTickCount64() % 1200) * 0.3f;
+        if (done > 0.0f) c.arc(x, y, radius, -90.0f, -90.0f + 360.0f * done, kSignal, 3.0f * at.unit);
+        else c.arc(x, y, radius, turn, turn + 60.0f, kSignal, 3.0f * at.unit);
+        const float half = 3.5f * at.unit;  // 押すとやめる
+        c.fill(D2D1::RectF(x - half, y - half, x + half, y + half), kText, at.unit);
     }
 
     void clearPeaks() { inPeak_.db = outPeak_.db = -100.0f; }
@@ -215,6 +274,10 @@ private:
     Effect& effect_;
     bool active_ = false, editing_ = false;
     float lastY_ = 0.0f;
+    std::optional<AutoLevel> listening_;
+    bool moving_ = false;
+    unsigned seen_ = 0;
+    double target_ = 0.5;
     std::wstring typed_;
     Peak inPeak_, outPeak_;
 };
