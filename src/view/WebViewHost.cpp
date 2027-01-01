@@ -5,6 +5,7 @@
 #include <filesystem>
 
 #include "../platform/LangJa.h"
+#include "WebViewDrop.h"
 #include "WebViewGuard.h"
 #include "WebViewRuntime.h"
 #include "WebViewText.h"
@@ -90,7 +91,7 @@ void WebViewHost::onControllerCreated(ICoreWebView2Controller* controller) {
             [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
                 LPWSTR message = nullptr;
                 if (SUCCEEDED(args->TryGetWebMessageAsString(&message)) && message) {
-                    onCommand_(narrow(message));
+                    onCommand_(withDroppedPaths(args, narrow(message)));
                 }
                 CoTaskMemFree(message);
                 return S_OK;

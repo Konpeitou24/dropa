@@ -35,9 +35,28 @@ struct Frame {
     float in = 0.0f, out = 0.0f, gain = 1.0f;
     float power = 0.0f;  // 入った音の二乗の平均。使うプラグインだけが入れる
 };
+// 音の大きさ(LUFS)。測れない間は -100
+struct Loudness {
+    float momentary = -100.0f, shortTerm = -100.0f, integrated = -100.0f;
+};
 class History {
 public:
     static constexpr unsigned kSize = 512;
+    void setLoudness(const Loudness& l) {
+        momentary_.store(l.momentary, std::memory_order_relaxed);
+        shortTerm_.store(l.shortTerm, std::memory_order_relaxed);
+        integrated_.store(l.integrated, std::memory_order_relaxed);
+    }
+    Loudness loudness() const {
+        return {momentary_.load(std::memory_order_relaxed), shortTerm_.load(std::memory_order_relaxed),
+                integrated_.load(std::memory_order_relaxed)};
+    }
+    // 天井を超えた回数。画面は増えたのを見てランプを点ける
+    void reportOver() { overs_.fetch_add(1, std::memory_order_relaxed); }
+    unsigned overs() const { return overs_.load(std::memory_order_relaxed); }
+    // 画面が全体の測り直しを頼み、音声の側が受け取る
+    void requestRestart() const { restarts_.fetch_add(1, std::memory_order_relaxed); }
+    unsigned restarts() const { return restarts_.load(std::memory_order_relaxed); }
     void push(const Frame& f) {
         const unsigned at = count_.load(std::memory_order_relaxed);
         Slot& s = slots_[at % kSize];
@@ -60,6 +79,9 @@ private:
     };
     std::array<Slot, kSize> slots_{};
     std::atomic<unsigned> count_{0};
+    std::atomic<float> momentary_{-100.0f}, shortTerm_{-100.0f}, integrated_{-100.0f};
+    mutable std::atomic<unsigned> restarts_{0};
+    std::atomic<unsigned> overs_{0};
 };
 
 class Dsp {

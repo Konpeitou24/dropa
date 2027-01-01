@@ -162,17 +162,28 @@ del bin\vst3_test.exe
 rem Built-in effects, each one a VST3 that also works in other DAWs
 call :progress 80 "Building effects"
 if not exist obj\fx mkdir obj\fx
-if not exist bin\effects\DropaGain.vst3\Contents\x86_64-win mkdir bin\effects\DropaGain.vst3\Contents\x86_64-win
 if not exist bin\effects-preview mkdir bin\effects-preview
-for %%f in (common\Effect common\Factory common\Iids common\Canvas common\Editor gain\GainDsp gain\GainPanel gain\GainPlugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
-for %%f in (gain_test gain_view_test) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\%%f.cpp || exit /b 1
 set "FXLIBS=user32.lib gdi32.lib ole32.lib d2d1.lib dwrite.lib windowscodecs.lib"
+for %%f in (Effect Factory Iids Canvas Editor) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\common\%%f.cpp || exit /b 1
+if not exist bin\effects\DropaGain.vst3\Contents\x86_64-win mkdir bin\effects\DropaGain.vst3\Contents\x86_64-win
+for %%f in (gain\GainDsp gain\GainPanel gain\GainPlugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
+for %%f in (gain_test gain_view_test) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\%%f.cpp || exit /b 1
 set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\GainDsp.obj obj\funknown.obj obj\coreiids.obj"
 link /nologo /OUT:"obj\fx\gain_test.exe" obj\fx\gain_test.obj %FXCORE% ole32.lib || exit /b 1
 obj\fx\gain_test.exe || exit /b 1
 link /nologo /DLL /IMPLIB:"obj\fx\DropaGain.lib" /OUT:"bin\effects\DropaGain.vst3\Contents\x86_64-win\DropaGain.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\GainPanel.obj obj\fx\GainPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
 link /nologo /OUT:"obj\fx\gain_view_test.exe" obj\fx\gain_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\GainPanel.obj %FXCORE% %FXLIBS% || exit /b 1
 obj\fx\gain_view_test.exe bin\effects\DropaGain.vst3\Contents\x86_64-win\DropaGain.vst3 bin\effects-preview || exit /b 1
+if not exist bin\effects\DropaLimiter.vst3\Contents\x86_64-win mkdir bin\effects\DropaLimiter.vst3\Contents\x86_64-win
+for %%f in (limiter\LimiterDsp limiter\LimiterPanel limiter\LimiterPlugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
+cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\limiter_test.cpp || exit /b 1
+cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\effect_test.cpp || exit /b 1
+set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\LimiterDsp.obj obj\funknown.obj obj\coreiids.obj"
+link /nologo /OUT:"obj\fx\limiter_test.exe" obj\fx\limiter_test.obj obj\fx\Factory.obj %FXCORE% ole32.lib || exit /b 1
+obj\fx\limiter_test.exe || exit /b 1
+link /nologo /DLL /IMPLIB:"obj\fx\DropaLimiter.lib" /OUT:"bin\effects\DropaLimiter.vst3\Contents\x86_64-win\DropaLimiter.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\LimiterPanel.obj obj\fx\LimiterPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /OUT:"obj\fx\effect_test.exe" obj\fx\effect_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\LimiterPanel.obj %FXCORE% %FXLIBS% || exit /b 1
+obj\fx\effect_test.exe bin\effects\DropaLimiter.vst3\Contents\x86_64-win\DropaLimiter.vst3 bin\effects-preview || exit /b 1
 call :compile 81 src\platform\Trash.cpp || exit /b 1
 call :compile 82 src\platform\Http.cpp || exit /b 1
 call :compile 83 src\platform\Updater.cpp || exit /b 1

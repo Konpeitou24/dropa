@@ -92,6 +92,7 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "folder") { folder = data; renderFolder(); }
   if (data.type === "places") { places = data.places; renderPlaces(); }
   if (data.type === "info") renderInfo(data);
+  if (data.type === "copied") showCopied(data.paths);
   if (data.type === "plugins") receivePlugins(data);
   if (data.type === "pluginFolder") currentPage === "export" ? changeExport({ folder: data.path }) : addPluginFolder(data.path);
   if (data.type === "export") receiveExport(data);
