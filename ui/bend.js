@@ -72,4 +72,4 @@ for (const button of bendButtons) {
   });
 }
 // 選び直しや描き直しに合わせて、ボタンの状態を追う
-new MutationObserver(showBendTools).observe($("notes"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+new MutationObserver(showBendTools).observe($("grid"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });

@@ -29,18 +29,19 @@ function hideHover() {
   for (const key of $("keys").querySelectorAll(".hovered")) key.classList.remove("hovered");
 }
 
+const keyList = () => [...$("keys").querySelectorAll(".key, .pad")];
+
 // 画面の座標から、高さと(範囲の先頭からの)拍を求める
 function pointOnGrid(event) {
   const box = $("grid").getBoundingClientRect();
-  const rows = rowCount();
   return {
-    pitch: pitchOf(Math.min(rows - 1, Math.max(0, Math.floor((event.clientY - box.y) / (box.height / rows))))),
+    pitch: pitchOf(rowAt(event.clientY)),
     beat: Math.max(0, snap(((event.clientX - box.x) / box.width) * rollLength())),
   };
 }
 
 function showHover(event) {
-  if (!rollOpen() || event.buttons || event.target.closest(".note:not(.carried), .aside-area")) return hideHover();
+  if (!rollOpen() || event.buttons || event.target.closest(".note:not(.carried), .aside-area, #hand-lane")) return hideHover();
   const { pitch, beat } = pointOnGrid(event);
   if (beat >= rollLength()) return hideHover();
   hoverBeat = focus.from + beat;
@@ -48,7 +49,7 @@ function showHover(event) {
   const apply = () => placeNote(ghost, [pitch, beat, drumRoll ? kStep : snapStep]);
   if (ghost.hidden) { ghost.hidden = false; jump(ghost, apply); }
   else apply();
-  [...$("keys").children].forEach((key, row) => key.classList.toggle("hovered", row === rowOf(pitch)));
+  keyList().forEach((key, row) => key.classList.toggle("hovered", row === rowOf(pitch)));
 }
 
 // ---- 大きさ: Ctrl+ホイールで縦、Ctrl+Shift+ホイールで横。指している場所は動かさない ----
@@ -170,7 +171,7 @@ function buildInput() {
   grid.addEventListener("wheel", hideHover, { passive: true });  // スクロールしたら下書きは消す
   // 左の鍵盤は押すと鳴る
   $("keys").addEventListener("pointerdown", (event) => {
-    const row = [...$("keys").children].indexOf(event.target.closest(".key, .pad"));
+    const row = keyList().indexOf(event.target.closest(".key, .pad"));
     if (row >= 0) preview(pitchOf(row));
   });
 }
