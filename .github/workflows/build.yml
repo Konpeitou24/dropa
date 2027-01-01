@@ -9,8 +9,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: .\build.bat ci
         shell: cmd
-      - shell: bash
-        run: for f in bin/effects-preview/*.png; do echo "PNG $f"; base64 -w 4000 "$f" | sed "s/^/B64 /"; done
       - uses: actions/upload-artifact@v4
         with:
           name: Dropa
