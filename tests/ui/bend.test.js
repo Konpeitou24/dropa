@@ -126,3 +126,13 @@ test("a switch band reaches the next switch or the end, also from an earlier ran
   assert.ok(Math.abs(await gap()) < 2.5, `${await gap()}`);
   assert.deepEqual(page.errors, []);
 });
+
+test("the pinned rows cover the faded area before and after the range", async () => {
+  const page = await openSong({ width: 1280, height: 720 });
+  await page.evaluate(() => { project.tracks[1].notes.push([31, 7, 0.5, 0, 100]); setFocus(2, 8, 12); renderRoll(); });
+  await page.waitForTimeout(500);
+  const [lane, rows] = await page.evaluate(() => [$("hand-lane"), $("rows")].map((n) => { const r = n.getBoundingClientRect(); return [r.left, r.right]; }));
+  assert.ok(Math.abs(lane[0] - rows[0]) < 1.5 && Math.abs(lane[1] - rows[1]) < 1.5, `${lane} / ${rows}`);
+  assert.equal(await page.locator("#hand-before .note").count(), 1);
+  assert.deepEqual(page.errors, []);
+});

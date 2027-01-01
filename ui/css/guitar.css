@@ -10,7 +10,11 @@
 #hand-lane, #hand-keys { position: sticky; bottom: 0; z-index: 3; }
 #hand-lane { height: calc(19 * var(--row-h)); background: var(--bg); box-shadow: 0 -0.2rem 0 var(--panel); }
 #hand-keys { box-shadow: 0 -0.2rem 0 var(--panel); }
-#hand-reach, #hand-lines, #hand-notes, #hand-flow { position: absolute; inset: 0; pointer-events: none; }
+#hand-lane { margin: 0 calc(-1 * var(--after, 0px)) 0 calc(-1 * var(--before, 0px)); }
+#hand-rows { position: absolute; inset: 0; }
+#hand-reach, #hand-lines, #hand-notes, #hand-flow { position: absolute; top: 0; bottom: 0; left: var(--before, 0px); right: var(--after, 0px); pointer-events: none; }
+#hand-before { left: 0; width: var(--before, 0px); }
+#hand-after { right: 0; width: var(--after, 0px); }
 #hand-notes, #hand-flow { z-index: 3; }
 #roll.following #hand-notes, #roll.following #hand-reach { visibility: hidden; }
 #roll.guitar #roll-head { z-index: 4; }
