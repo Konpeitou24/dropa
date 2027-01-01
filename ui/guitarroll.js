@@ -39,6 +39,12 @@ function handLane() {
     lane.append(layer);
   }
   lane.firstChild.append(...kHandRows.map(([, , group], i) => element("div", `pitch-row ${group}${i % 2 ? " black" : ""}`)));
+  for (const id of ["hand-before", "hand-after"]) {  // フォーカスの前後。上の欄と同じく、薄く見せて押すと移る
+    const side = element("div", "aside-area");
+    side.id = id;
+    side.addEventListener("pointerdown", asidePress);
+    lane.append(side);
+  }
   $("rows").after(lane);
   return lane;
 }
