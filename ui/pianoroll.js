@@ -260,7 +260,7 @@ function renderNotes() {
 
 function sendNotes() {
   const track = rollTrack();
-  if (track.guitar) settleChords();
+  if (track.guitar) settleGuitar();
   const list = fromRows([...notes, ...unplayed]).map(([p, s, ...rest]) => [p - viewShift(track, focus.from + s), focus.from + s, ...rest]);
   // ギターは、段や和音名が打ち込みから決まるので、返事を待たずに手元も合わせる
   if (track.guitar) track.notes = [...track.notes.filter((n) => n[1] < focus.from || n[1] >= focus.to), ...list];
