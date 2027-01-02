@@ -236,6 +236,31 @@ void plugin(Check check) {
     check(sound(2) > first * 1.5f, "a changed plugin setting is read ahead again");
 }
 
+// 読み込みに時間のかかる音源: 指定の時刻までは何も鳴らさない
+struct Slow : dropa::IInstrument {
+    std::chrono::steady_clock::time_point ready;
+    explicit Slow(int millis) : ready(std::chrono::steady_clock::now() + std::chrono::milliseconds(millis)) {}
+    void prepare(double, int) override {}
+    void reset() override {}
+    void process(const dropa::NoteEvent*, std::size_t, float* left, float* right, int frames) noexcept override {
+        for (int i = 0; std::chrono::steady_clock::now() >= ready && i < frames; ++i) left[i] = right[i] = 0.5f;
+    }
+};
+
+template <class Check>
+void slowPlugin(Check check) {
+    const auto heard = [](long long readyAt) {
+        dropa::Lookahead lookahead;
+        const auto& tracks = lookahead.update({{7, {{0.0, 4.0, 60, 7}}}}, 120.0, 48000.0, 0.0,
+                                              {{7, {std::make_shared<Slow>(600), 1, readyAt}}});
+        lookahead.wait();
+        return tracks.at(7)->bar(0) != nullptr;
+    };
+    const auto loaded = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    check(heard(loaded), "a plugin still loading is not cached as a silent bar");
+    check(!heard(0), "long after loading, silence is accepted as it is");
+}
+
 // 同じ音源の2トラックは、先読みでも同時には動かさない
 struct Probe : dropa::IInstrument {
     std::atomic<int>* busy;
@@ -305,6 +330,7 @@ void rateChange(Check check) {
     plugin(check);  // 差し込み音源の分も
     samePlugin(check);
     crashedPlugin(check);
+    slowPlugin(check);
     dropa::Player player;
     player.enableLookahead();
     player.setNotes(song(7));

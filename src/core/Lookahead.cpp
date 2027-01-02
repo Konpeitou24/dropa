@@ -21,6 +21,7 @@ constexpr double kPluginTail = 8.0;  // 秒。差し込み音源の余韻(残響
 constexpr double kPreRoll = 1.0;     // 秒。差し込み音源を始め直した後、音を頼む前に空回しする長さ
 constexpr float kSilent = 1.0e-7f;
 constexpr int kFirstBars = 2;              // どのトラックも、先にこれだけ作る
+constexpr long long kPatience = 20000;     // ミリ秒。読み込んだ直後の音源が無音の間、待ち直す長さの上限
 
 // その音が鳴り終える拍(長めに見積もる)
 double tailEnd(const PlayNote& n, double bpm, bool plugin) {
@@ -137,12 +138,22 @@ void CachedTrack::put(int bar, Bar data) {
 
 namespace {
 
+long long now() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// この小節で始まる音があるのに無音なら、音源はまだ読み込み中かもしれない(小節の終わり際の音は数えない)
+bool stillLoading(const CachedTrack& cache, int bar, double step) {
+    if (!cache.reader().instrument || now() >= cache.reader().readyAt + kPatience) return false;
+    const double from = cache.barStart(bar) * step, to = cache.barStart(bar + 1) * step - 0.5;
+    return std::any_of(cache.notes().begin(), cache.notes().end(), [&](const PlayNote& n) {
+        return !n.pedal && !n.sample && n.start >= from && n.start < to;
+    });
+}
+
 // 差し込み音源は、設定を入れた後も裏で音色を読み込んでいる。無音を実時間で処理させながら待ってから作る
 void settle(const Reader& reader, const std::atomic<bool>& quit) {
     std::array<float, kBlock> left{}, right{};
-    const auto now = [] {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    };
     while (!quit && now() < reader.readyAt) {
         reader.instrument->process(nullptr, 0, left.data(), right.data(), kBlock);
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -211,6 +222,13 @@ void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& 
             continue;
         }
         const bool silent = std::all_of(data->begin(), data->end(), [](float v) { return std::abs(v) < kSilent; });
+        // 読み込みが終わっていない音源の無音は「出来た」にせず、少し置いて作り直す。上限を過ぎたら無音のまま進む
+        if (silent && stillLoading(cache, bar, step)) {
+            for (int i = 0; i < 50 && !quit; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            --k;
+            next = -1;
+            continue;
+        }
         cache.spent(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - began).count());
         cache.put(bar, silent ? nullptr : CachedTrack::Bar(std::move(data)));
         next = bar + 1;

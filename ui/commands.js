@@ -35,7 +35,7 @@ const commands = {
   "edit.cut": { enabled: () => !mixerOpen() && (!!audioFocus() || !!region || hasSelection()), run: () => (!region && audioFocus() ? cutAudio() : region ? cutRegion() : cutSelection()) },
   "edit.paste": { enabled: () => !mixerOpen() && (!region && audioFocus() ? audioCopied : region ? !!laneClipboard : rollOpen() && clipboard.length > 0),
     run: () => (!region && audioFocus() ? pasteAudio() : region ? pasteRegion(region.tracks[0], region.from)
-      : pasteAt(hoverBeat >= focus.from && hoverBeat < focus.to ? hoverBeat : focus.from)) },
+      : pasteAt(transport.beat >= focus.from && transport.beat < focus.to ? transport.beat : focus.from)) },  // 再生位置の線へ
   "edit.selectAll": { enabled: () => !mixerOpen() && rollOpen(), run: () => selectAll() },
   "edit.duplicate": { enabled: () => !mixerOpen() && (!!audioFocus() || !!region || hasSelection()), run: () => (!region && audioFocus() ? duplicateAudio() : region ? duplicateRegion() : duplicate("after")) },
   "edit.duplicateBar": { enabled: () => !mixerOpen() && !region && hasSelection(), run: () => duplicate("bar") },
