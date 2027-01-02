@@ -228,6 +228,15 @@ obj\fx\blend_test.exe || exit /b 1
 link /nologo /DLL /IMPLIB:"obj\fx\DropaBlend.lib" /OUT:"bin\effects\DropaBlend.vst3\Contents\x86_64-win\DropaBlend.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\BlendPanel.obj obj\fx\Rack.obj obj\fx\RackArt.obj obj\fx\Hardware.obj obj\fx\BlendPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
 link /nologo /OUT:"obj\fx\blend_view_test.exe" obj\fx\blend_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\BlendPanel.obj obj\fx\Rack.obj obj\fx\RackArt.obj obj\fx\Hardware.obj %FXCORE% %FXLIBS% || exit /b 1
 obj\fx\blend_view_test.exe bin\effects\DropaBlend.vst3\Contents\x86_64-win\DropaBlend.vst3 bin\effects-preview || exit /b 1
+if not exist bin\effects\DropaOneknobComp.vst3\Contents\x86_64-win mkdir bin\effects\DropaOneknobComp.vst3\Contents\x86_64-win
+for %%f in (oneknob\OneknobDsp oneknob\OneknobPanel oneknob\OneknobPlugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
+for %%f in (oneknob_test oneknob_view_test) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\%%f.cpp || exit /b 1
+set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\OneknobDsp.obj obj\funknown.obj obj\coreiids.obj"
+link /nologo /OUT:"obj\fx\oneknob_test.exe" obj\fx\oneknob_test.obj %FXCORE% ole32.lib || exit /b 1
+obj\fx\oneknob_test.exe || exit /b 1
+link /nologo /DLL /IMPLIB:"obj\fx\DropaOneknobComp.lib" /OUT:"bin\effects\DropaOneknobComp.vst3\Contents\x86_64-win\DropaOneknobComp.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\OneknobPanel.obj obj\fx\OneknobPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /OUT:"obj\fx\oneknob_view_test.exe" obj\fx\oneknob_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\OneknobPanel.obj %FXCORE% %FXLIBS% || exit /b 1
+obj\fx\oneknob_view_test.exe bin\effects\DropaOneknobComp.vst3\Contents\x86_64-win\DropaOneknobComp.vst3 bin\effects-preview || exit /b 1
 call :compile 81 src\platform\Trash.cpp || exit /b 1
 call :compile 82 src\platform\Http.cpp || exit /b 1
 call :compile 83 src\platform\Updater.cpp || exit /b 1
