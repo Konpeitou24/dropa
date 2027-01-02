@@ -61,6 +61,7 @@
   .track .track-grip:hover { background: #ffffff10; }
   .track .name, .track .name-input { grid-area: 1 / 2 / 2 / 5; min-width: 0; font-weight: 600; font-size: var(--fs-m); }
   .track .name-input { width: 100%; box-sizing: border-box; }  /* 格子の中では flex が効かないので、幅を指定する */
+  .track .name { width: 0; min-width: 100%; }  /* 長い名前で列を広げず、… で切る */
   .ms { grid-row: 2; width: 1.35rem; height: 1rem; border: 1px solid var(--line); border-radius: 2px; opacity: 0.7; }
   .ms.mute { grid-column: 2; } .ms.solo { grid-column: 3; }
   .ms.mute[aria-pressed="true"] { background: #d98f6b; border-color: #d98f6b; color: #141518; }
