@@ -177,3 +177,10 @@ test("the Store version shows only its version number", async () => {
   }
   assert.deepEqual(page.errors, []);
 });
+
+test("a notice that arrives while the page is still loading is not lost", async () => {
+  const page = await app.open(undefined, "index.html", [{ type: "update", state: "ready", current: "0.1.3", next: "0.1.4", percent: 0 }]);
+  await page.locator("#update").waitFor();
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
