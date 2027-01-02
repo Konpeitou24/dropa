@@ -60,8 +60,9 @@ function openRoll() {
   if (wasClosed || wasDrum !== drumRoll || (!sameTrack && notes.length)) {
     const middle = notes.length ? notes.reduce((sum, n) => sum + rowOf(n[0]), 0) / notes.length
       : drumRoll ? rowCount() - 1 : rowOf(ownRows ? 67 : 60);
-    const top = chordRowsOn() ? guitarScroll(scroller) : ((middle + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
-    scroller.scrollTo({ top, behavior: wasClosed || calm.matches ? "instant" : "smooth" });
+    const top = ((middle + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
+    if (chordRowsOn()) revealGuitar();
+    else scroller.scrollTo({ top, behavior: wasClosed || calm.matches ? "instant" : "smooth" });
   }
   if (wasClosed) animate(panel, rollFrames(), 240);
 }
@@ -206,11 +207,9 @@ function ringBeats(pitch, start) {
 
 const noteNodes = () => [...document.querySelectorAll("#notes .note:not(.leaving):not(.carried)")];
 const rowAt = (clientY) => {
-  const grid = $("grid").getBoundingClientRect(), height = grid.height / rowCount();
-  let y = clientY - grid.top;
-  const pin = chordRowsOn() ? pinOffset() : 0;  // 下に貼り付いた奏法の段は、ずれた分を戻して読む
-  if (pin && y >= ownRows.filter(inChordArea).length * height + pin) y -= pin;
-  return Math.min(rowCount() - 1, Math.max(0, Math.floor(y / height)));
+  if (split.on) return splitRow(clientY);  // ギターは、コードと奏法の枠ごとに送り位置が違う
+  const grid = $("grid").getBoundingClientRect();
+  return Math.min(rowCount() - 1, Math.max(0, Math.floor((clientY - grid.top) / rowPixels())));
 };
 const noteNode = (index) => noteNodes().find((node) => node.dataset.index === String(index));
 const clearNotes = () => $("notes").replaceChildren();
@@ -281,7 +280,7 @@ function onGridPointer(event) {
   if (velocityHeld) return velocityPress(event);
   const length = rollLength();
   const grid = $("grid"), box = grid.getBoundingClientRect();
-  const rowHeight = box.height / rowCount();
+  const rowHeight = rowPixels();
   const beatWidth = box.width / length;
   let node = event.target.closest(".note:not(.carried)") ?? markAt(event, box);
 

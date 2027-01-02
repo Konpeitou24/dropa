@@ -81,24 +81,32 @@ async function openSong(size, extra = []) {
 }
 const sent = (page) => page.evaluate(() => JSON.parse(window.sent.filter((m) => m.includes('"setNotes"')).at(-1)).notes);
 const pitchesAt = (notes, beat) => notes.filter((n) => n[1] === beat && n[0] >= 36 && n[0] < 60).map((n) => n[0]).sort((a, b) => a - b);
-test("the guitar tab stacks the chord fretboard on the technique rows, which stay on screen", async () => {
+test("the guitar tab frames the chord fretboard and the technique rows, each scrolling on its own", async () => {
   for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800]]) {
     const page = await openSong({ width, height });
     assert.equal(await page.locator("#keys .key").count(), 24 + 19);
     assert.equal(await page.locator("#guitar-tabs button").count(), 2);
-    const measure = () => page.evaluate(() => { const s = $("roll-scroll"), view = s.getBoundingClientRect();
+    const measure = () => page.evaluate(() => { const s = $("roll-scroll");
       const keys = [...$("keys").querySelectorAll(".key")], rows = [...$("rows").children];
       return { gap: Math.max(...keys.map((k, i) => Math.abs(k.getBoundingClientRect().top - rows[i].getBoundingClientRect().top))),
-        below: rows.at(-1).getBoundingClientRect().bottom - (view.top + s.clientHeight), side: s.scrollWidth - s.clientWidth }; });
-    for (const top of [0, 1e4]) {
-      await page.evaluate((t) => { $("roll-scroll").scrollTop = t; }, top);
-      await page.waitForTimeout(80);
-      const m = await measure();
-      assert.ok(m.gap < 1.5 && m.side <= 0 && Math.abs(m.below) < 1.5, `${width} ${top} ${JSON.stringify(m)}`);
-    }
-    await page.evaluate(() => { $("roll-scroll").scrollTop = guitarScroll($("roll-scroll")); });
-    await page.waitForTimeout(80);
+        over: s.scrollHeight - s.clientHeight, side: s.scrollWidth - s.clientWidth, a: split.a, b: split.b, top: split.top, bottom: split.bottom }; });
+    const over = async (name, delta) => {
+      const box = await page.locator(`#grid .split-frame.${name}`).boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, delta);
+      await page.waitForTimeout(100);
+      return measure();
+    };
+    const first = await measure();
+    assert.ok(first.gap < 1.5 && first.over <= 0 && first.side <= 0 && first.top > 40 && first.bottom > 40, `${width} ${JSON.stringify(first)}`);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/guitar-${width}.png` });
+    const chords = await over("a", -4000);
+    assert.equal(chords.a, 0);
+    assert.equal(chords.b, first.b);  // 片方を送っても、もう片方は動かない
+    const hands = await over("b", 4000);
+    assert.equal(hands.a, 0);
+    assert.ok(hands.b >= 0 && (hands.b > 0 || hands.bottom >= 19 * 12), `${width} ${JSON.stringify(hands)}`);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/scrolled-${width}.png` });
     await page.click("#chords .chord");
     assert.equal(await page.locator("#positions button").count(), 4);
     await page.locator("#positions button").nth(2).click();
@@ -173,6 +181,7 @@ test("vibrato and bend rows are drawn as bars whose length can be dragged", asyn
   const page = await openSong({ width: 1280, height: 720 });
   const at = (key, beat) => page.evaluate(([k, b]) => { const grid = $("grid").getBoundingClientRect();
     return [grid.x + (b / 16) * grid.width, middle(k)]; }, [key, beat]);
+  await page.evaluate(() => { split.b = 1e4; layoutSplit(); });  // 下の段は、奏法の枠を送って出す
   await page.mouse.click(...await at(12, 2.05));  // 押すと1拍分
   assert.deepEqual((await sent(page)).find((n) => n[0] === 12).slice(1, 3), [2, 1]);
   await page.mouse.move(...await at(17, 6.05));

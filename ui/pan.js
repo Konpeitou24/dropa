@@ -1,10 +1,10 @@
 "use strict";
 
 // ホイール(中ボタン)を押したまま引くと、画面を掴んで動かせる
-function panTargets(node) {
+function panTargets(node, clientY) {
   if (node.closest("#arrange")) return { time: true, y: $("tracks") };
   if (node.closest("#tune")) return {};  // 音程の欄は、自分で動かす
-  if (node.closest("#roll")) return { x: $("roll-scroll"), y: $("roll-scroll") };
+  if (node.closest("#roll")) return { x: $("roll-scroll"), y: splitPane(clientY) ?? $("roll-scroll") };
   // その他は、実際にはみ出している一番近い親
   const scrollable = (axis, size) => {
     for (let at = node; at; at = at.parentElement) {
@@ -29,7 +29,7 @@ document.addEventListener("mousedown", (event) => { if (event.button === 1) even
 
 document.addEventListener("pointerdown", (event) => {
   if (event.button !== 1 || !(event.target instanceof Element)) return;
-  const { time, x, y } = panTargets(event.target);
+  const { time, x, y } = panTargets(event.target, event.clientY);
   const start = { x: event.clientX, y: event.clientY, left: x?.scrollLeft, top: y?.scrollTop, bar: viewBar };
   const roll = x && event.target.closest("#roll") && focus ? { x: start.x, left: start.left } : null;
   const speed = event.target.closest("#roll") ? panSpeed / 100 : 1;

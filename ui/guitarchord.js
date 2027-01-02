@@ -1,5 +1,5 @@
 "use strict";
-// ギターのコードの欄(C2〜B3)。開いている間は指板の段に音を1つずつ積み、奏法の指示の段はその下に貼り付く。
+// ギターのコードの欄(C2〜B3)。開いている間は指板の段に音を1つずつ積み、奏法の指示の段とは別の枠になる(guitarsplit.js)。
 // 畳むと「1段 = 1コード」になり、段の音は [段の番号, 始まり, 長さ, 印, 強さ, 押さえ方, 元の構成音] で持つ
 const kChordRow = 1200;  // 段の番号 = kChordRow + 種類(kChords の番号)* 12 + 根音
 let chordsFolded = load("guitarFold", false);
@@ -63,33 +63,6 @@ function fromRows(list) {
 
 const chordRowKey = (pitch) => (isChordRow(pitch) ? kChordRow : pitch);
 
-// ---- 奏法の段を下に貼り付ける ----
-// ずらす量(0以下)。コードの欄が4段も残らないほど低い時は、貼り付けずに一緒に流す
-function pinGuitar() {
-  const scroller = $("roll-scroll");
-  let pin = 0;
-  if (chordRowsOn() && !chordsFolded) {
-    const row = $("rows").firstElementChild?.getBoundingClientRect().height ?? 0;
-    if (scroller.clientHeight >= (kHandRows.length + 4) * row) {
-      pin = Math.min(0, scroller.scrollTop + scroller.clientHeight - scroller.scrollHeight);
-    }
-  }
-  scroller.style.setProperty("--pin", `${pin}px`);
-}
-const pinOffset = () => parseFloat($("roll-scroll").style.getPropertyValue("--pin")) || 0;
-// 貼り付いた段の下に隠れている音(範囲選択で拾わない)
-const underPinned = (node) => node.classList.contains("under") && pinOffset() < 0
-  && node.getBoundingClientRect().top >= $("rows").querySelector(".pinned").getBoundingClientRect().top;
-
-// 置いてあるコードの音の高さ(無ければ真ん中)が、貼り付いた段より上の真ん中に来るスクロール位置
-function guitarScroll(scroller) {
-  if (chordsFolded) return 0;
-  const tones = notes.filter((n) => inChordBand(n[0]));
-  const middle = tones.length ? Math.round(tones.reduce((sum, n) => sum + n[0], 0) / tones.length) : 48;
-  const row = scroller.scrollHeight / rowCount();
-  return (rowOf(middle) + 0.5) * row - Math.max(4 * row, scroller.clientHeight - kHandRows.length * row) / 2;
-}
-
 // 一度に1つしか効かない組。畳んだコード、半音と全音、弦や奏法は同じ段どうし(切り替えは下で扱う)
 const kSwitches = [[27, 25], [34, 32, 30]];  // 弾き方(指定が無ければピック)、ミュート(無ければ解放)
 function laneOf(pitch) {
@@ -138,8 +111,8 @@ function showGuitarTab(name) {
   selection.clear();
   renderRoll();
   const scroller = $("roll-scroll");
-  scroller.scrollTop = name === "play" ? guitarScroll(scroller) : ((rowOf(67) + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
-  pinGuitar();
+  if (name === "play") { scroller.scrollTop = 0; revealGuitar(); }
+  else scroller.scrollTop = ((rowOf(67) + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
 }
 
 function toggleChords() {
@@ -147,14 +120,11 @@ function toggleChords() {
   store("guitarFold", chordsFolded);
   selection.clear();
   renderRoll();
-  $("roll-scroll").scrollTop = guitarScroll($("roll-scroll"));
-  pinGuitar();
+  $("roll-scroll").scrollTop = 0;
+  revealGuitar();
 }
 
 $("tech-tools").before(guitarTabs);
-$("roll-scroll").addEventListener("scroll", pinGuitar, { passive: true });
-for (const node of [$("roll-scroll"), $("grid")]) new ResizeObserver(pinGuitar).observe(node);
-
 function showGuitarTabs(track) {
   guitarTabs.hidden = !track?.guitar;
   for (const button of guitarTabs.children) button.setAttribute("aria-pressed", String(button.dataset.tab === guitarTab));

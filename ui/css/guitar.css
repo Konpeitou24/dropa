@@ -30,11 +30,25 @@
 #roll.guitar-play #rows .pitch-row.black { background: color-mix(in srgb, var(--row-color) 7%, transparent); }
 #roll.guitar-play #rows .pitch-row.strum { background: color-mix(in srgb, var(--row-color) 22%, transparent); }
 #roll.guitar-play #notes .note[data-group="bend"]:not(.ghost) { background: #f0c04c; border-color: #8a6a1c; }
-/* コードの指板: 木の地に、段の境目の弦。縦にスクロールし、奏法の段は下に貼り付く */
+/* コードの指板: 木の地に、段の境目の弦。奏法の段とは別の枠にして、それぞれ単独で送る(guitarsplit.js) */
 #roll.guitar-play.fretboard :is(#keys, #grid) { --row-h: max(0.82rem, calc(100cqh / 31)); }
-.pinned { translate: 0 var(--pin, 0px); }
-/* 貼り付いた段の下にくぐる分は切り落とす */
-.under { clip-path: inset(0 0 max(0px, calc((var(--row) + 1 - var(--chord-rows)) * var(--row-h) - var(--pin, 0px))) 0); }
+#roll.split #roll-scroll { overflow-y: hidden; }
+#roll.split :is(#keys, #grid) { position: relative; height: 100%; overflow: clip; }
+#roll.split #keys { position: sticky; }
+#roll.split .under { translate: 0 var(--ya); clip-path: inset(max(0px, calc(var(--a) - var(--row) * var(--row-h))) 0 max(0px, calc((var(--row) + 1) * var(--row-h) - var(--a) - var(--top)))); }
+#roll.split .pinned { translate: 0 var(--yb); clip-path: inset(max(0px, calc(var(--b) - (var(--row) - var(--chord-rows)) * var(--row-h))) 0 max(0px, calc((var(--row) - var(--chord-rows) + 1) * var(--row-h) - var(--b) - var(--bottom)))); }
+#roll.split #grid .outside { visibility: hidden; }
+/* 枠。外側の影で、余白にはみ出る線を隠す */
+.split-frame { display: none; position: absolute; left: 0; right: 0; box-sizing: border-box; pointer-events: none; z-index: 3; border: 1px solid color-mix(in srgb, var(--text) 30%, transparent); border-radius: 0.4rem; box-shadow: 0 0 0 0.36rem var(--panel); }
+#roll.split .split-frame { display: block; }
+.split-frame.a { top: 0.3rem; height: var(--top); }
+.split-frame.b { top: var(--bfrom); height: var(--bottom); }
+#keys .split-frame { border-right: 0; border-radius: 0.4rem 0 0 0.4rem; }
+#grid .split-frame { border-left: 0; border-radius: 0 0.4rem 0.4rem 0; }
+.split-bar { position: absolute; right: 0.1rem; width: 0.45rem; z-index: 4; cursor: pointer; touch-action: none; }
+.split-bar[hidden] { display: none; }
+.split-bar i { position: absolute; left: 0.05rem; right: 0.05rem; border-radius: 1rem; background: color-mix(in srgb, var(--text) 30%, transparent); transition: background-color 0.1s; }
+.split-bar:hover i { background: color-mix(in srgb, var(--text) 60%, transparent); }
 #roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret {
   --wood: #4a2f22;
   background: linear-gradient(transparent calc(100% - var(--string)), #d9d0bd calc(100% - var(--string)), #8f8672), var(--wood);
@@ -87,3 +101,6 @@
 #positions circle { fill: var(--text); }
 #positions circle.open { fill: none; stroke: var(--text); stroke-width: 1.2; }
 #positions text { fill: var(--text); font-size: 9px; text-anchor: end; }
+/* 左にも同じ余白を取って、枠として見せる */
+#roll.split #keys .key { margin-left: 0.36rem; }
+#roll.split #keys .split-frame { left: 0.36rem; }

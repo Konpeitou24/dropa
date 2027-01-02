@@ -240,7 +240,7 @@ function drawGuitar() {
   decorateGuitarNotes(track);
   drawReach(track);
   drawPositions(track);
-  pinGuitar();
+  layoutSplit();
 }
 
 $("chords").addEventListener("click", (event) => {
