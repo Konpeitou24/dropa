@@ -35,7 +35,7 @@ public:
     tresult PLUGIN_API getClassInfo2(int32 index, PClassInfo2* info) override {
         if (index != 0) return kInvalidArgument;
         *info = PClassInfo2(effectInfo().cid, PClassInfo::kManyInstances, kVstAudioEffectClass, effectInfo().name, 0,
-                            "Fx|Dynamics", nullptr, "1.0.0", "VST 3.8.1");
+                            effectInfo().category, nullptr, "1.0.0", "VST 3.8.1");
         return kResultOk;
     }
     tresult PLUGIN_API createInstance(FIDString cid, FIDString iid, void** object) override {

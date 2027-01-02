@@ -186,6 +186,15 @@ obj\fx\limiter_test.exe || exit /b 1
 link /nologo /DLL /IMPLIB:"obj\fx\DropaLimiter.lib" /OUT:"bin\effects\DropaLimiter.vst3\Contents\x86_64-win\DropaLimiter.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\LimiterPanel.obj obj\fx\LimiterPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
 link /nologo /OUT:"obj\fx\effect_test.exe" obj\fx\effect_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\LimiterPanel.obj %FXCORE% %FXLIBS% || exit /b 1
 obj\fx\effect_test.exe bin\effects\DropaLimiter.vst3\Contents\x86_64-win\DropaLimiter.vst3 bin\effects-preview || exit /b 1
+if not exist bin\effects\DropaEq.vst3\Contents\x86_64-win mkdir bin\effects\DropaEq.vst3\Contents\x86_64-win
+for %%f in (eq\EqDsp eq\EqPanel eq\EqPlugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
+for %%f in (eq_test eq_view_test) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\%%f.cpp || exit /b 1
+set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\EqDsp.obj obj\funknown.obj obj\coreiids.obj"
+link /nologo /OUT:"obj\fx\eq_test.exe" obj\fx\eq_test.obj %FXCORE% ole32.lib || exit /b 1
+obj\fx\eq_test.exe || exit /b 1
+link /nologo /DLL /IMPLIB:"obj\fx\DropaEq.lib" /OUT:"bin\effects\DropaEq.vst3\Contents\x86_64-win\DropaEq.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\EqPanel.obj obj\fx\EqPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /OUT:"obj\fx\eq_view_test.exe" obj\fx\eq_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\EqPanel.obj %FXCORE% %FXLIBS% || exit /b 1
+obj\fx\eq_view_test.exe bin\effects\DropaEq.vst3\Contents\x86_64-win\DropaEq.vst3 bin\effects-preview || exit /b 1
 call :compile 81 src\platform\Trash.cpp || exit /b 1
 call :compile 82 src\platform\Http.cpp || exit /b 1
 call :compile 83 src\platform\Updater.cpp || exit /b 1
