@@ -54,6 +54,22 @@ fs::path audioFile(const fs::path& project, const std::string& name) {
     return project.parent_path() / "Audio" / fromUtf8(name + ".wav");
 }
 
+void putNotes(Project& project, int id, bool drum, const std::vector<MidiNote>& source) {
+    if (drum) project.setDrum(id, true);
+    std::vector<Note> notes;
+    double end = 0.0;
+    std::set<std::pair<double, int>> taken;  // 寄せた先で同じ音が重なる分は1つにする
+    for (const MidiNote& note : source) {
+        Note made{drum ? drumPitch(note.pitch) : note.pitch, static_cast<double>(note.start) / kTicksPerBeat,
+                  static_cast<double>(note.length) / kTicksPerBeat};
+        made.velocity = note.velocity;
+        if (!taken.insert({made.start, made.pitch}).second) continue;
+        end = std::max(end, made.start + made.length);
+        notes.push_back(made);
+    }
+    project.setNotes(id, 0.0, end + 1.0, notes);
+}
+
 }  // namespace
 
 bool isProjectFile(const fs::path& file) {
@@ -88,19 +104,13 @@ std::optional<Imported> import(const fs::path& file) {
             continue;
         }
         const bool drum = looksLikeDrums(source.name);
-        if (drum) project.setDrum(id, true);
-        std::vector<Note> notes;
-        double end = 0.0;
-        std::set<std::pair<double, int>> taken;  // 寄せた先で同じ音が重なる分は1つにする
-        for (const MidiNote& note : source.notes) {
-            Note made{drum ? drumPitch(note.pitch) : note.pitch, static_cast<double>(note.start) / kTicksPerBeat,
-                      static_cast<double>(note.length) / kTicksPerBeat};
-            made.velocity = note.velocity;
-            if (!taken.insert({made.start, made.pitch}).second) continue;
-            end = std::max(end, made.start + made.length);
-            notes.push_back(made);
-        }
-        project.setNotes(id, 0.0, end + 1.0, notes);
+        putNotes(project, id, drum, source.notes);
+        if (source.hidden.empty()) continue;
+        // 削った所の音は捨てずに、すぐ下のミュートしたトラックに置く
+        const int spare = project.addInstrumentTrack().id;
+        project.renameTrack(spare, source.name + "_hidden");
+        putNotes(project, spare, drum, source.hidden);
+        project.setChannel(spare, 1.0, 0.0, true, false);
     }
     return out;
 }

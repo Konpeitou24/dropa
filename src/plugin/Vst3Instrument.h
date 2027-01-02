@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -64,6 +65,7 @@ private:
     Instrument() = default;
     bool setup(Steinberg::IPluginFactory& factory, const Steinberg::TUID classId);
     void activate(bool on);
+    void drain();              // 押さえたままの鍵盤とペダルを離して、余韻が消えるまで空回しする
     void clear(int frames) noexcept;   // 全部のバスを無音にする
     void takeEdits() noexcept;         // 画面で回したつまみを、処理へ渡す分に移す
     void run(int frames) noexcept;
@@ -103,6 +105,11 @@ private:
     static constexpr std::size_t kHeldBack = 256;
     std::array<NoteEvent, kHeldBack> later_{};
     std::size_t laterCount_ = 0;
+
+    // 音源に渡したままの鍵盤とペダル。音を作るのを途中でやめると、離す合図が届かないまま残る
+    std::bitset<128> down_;
+    bool pedalHeld_ = false;
+    bool ringing_ = false;  // 前の回に音が出ていた
 
     Events events_;
     ParameterChanges changes_;
