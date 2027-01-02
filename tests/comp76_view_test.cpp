@@ -99,17 +99,21 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
         panel.press((r.left + r.right) / 2, (r.top + r.bottom) / 2, w, h);
         panel.release();
     };
-    // MIX が 0 の間、下の3つは動かない
-    for (int i = 5; i <= 7; ++i) {
-        const comp::Knob& k = at.knobs[i];
+    const dropa::fx::blend::Rack rack(effect, {comp::kMix, comp::kTransformer, comp::kSaturation, comp::kPressure, comp::kTrueOut, comp::kAuto});
+    const auto lower = rack.knobs(at.place());
+    // MIX が 0 の間、色付けの3つは動かない
+    for (int i = 1; i <= 3; ++i) {
+        const auto k = lower[i];
         panel.press(k.x, k.y, w, h);
         panel.drag(k.x, k.y - 40 * at.u, w, h, false);
         panel.release();
         panel.wheel(k.x, k.y, w, h, 2.0f, false);
         CHECK(value(k.id) == 0.0);
     }
-    for (const comp::Knob& k : at.knobs) {
-        if (k.id >= comp::kTransformer && k.id <= comp::kPressure) effect.setParamNormalized(comp::kSend, 0.5);
+    std::vector<dropa::fx::hw::Knob> all(at.knobs.begin(), at.knobs.end());
+    all.insert(all.end(), lower.begin(), lower.end());
+    for (const auto& k : all) {
+        if (k.id >= comp::kTransformer && k.id <= comp::kPressure) effect.setParamNormalized(comp::kMix, 0.5);
         const double before = value(k.id);
         panel.press(k.x, k.y, w, h);
         panel.drag(k.x, k.y - 40 * at.u, w, h, false);
@@ -122,8 +126,8 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
         CHECK(value(k.id) != effect.info().params[k.id].initial);
         panel.doubleClick(k.x, k.y, w, h);
     }
-    effect.setParamNormalized(comp::kSend, 0.0);
-    click(at.automatic);
+    effect.setParamNormalized(comp::kMix, 0.0);
+    click(rack.automatic(at.place()));
     CHECK(value(comp::kAuto) == 1.0);
     for (int r = comp::kRatios - 1; r >= 0; --r) {
         click(at.ratios[r]);
@@ -144,11 +148,11 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
     tap(0);
     // 絵は、深めに掛けて全押しにした所を撮る
     click(at.ratios[comp::kAll]);
-    const comp::Knob& in = at.knobs[0];
+    const auto& in = at.knobs[0];
     panel.press(in.x, in.y, w, h);
     panel.drag(in.x, in.y - 40 * at.u, w, h, false);
     panel.release();
-    effect.setParamNormalized(comp::kSend, 0.35);
+    effect.setParamNormalized(comp::kMix, 0.35);
     effect.setParamNormalized(comp::kTransformer, 0.4);
     effect.setParamNormalized(comp::kSaturation, 0.25);
     return true;

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace dropa::fx::comp76 {
+namespace dropa::fx::blend {
 
 class Colour {
 public:
@@ -73,4 +73,4 @@ private:
     Side side_[2];
 };
 
-}  // namespace dropa::fx::comp76
+}  // namespace dropa::fx::blend

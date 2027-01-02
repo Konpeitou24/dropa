@@ -74,6 +74,7 @@ function receive(data) {
   if (data.type === "transport" || data.type === "padWave") drumMessage(data);
   if (data.type === "projectIndex") receiveProjectIndex(data);
   if (data.type === "waves") receiveWaves(data.tracks);
+  if (data.type === "audioChords") receiveAudioChords(data.beats);
   if (data.type === "recording") receiveRecording(data);
   if (data.type === "pitch") receivePitch(data);
   if (data.type === "cacheUsage") receiveCacheUsage(data.bytes);

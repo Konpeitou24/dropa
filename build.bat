@@ -87,7 +87,7 @@ if "%MODE%"=="release" set "RELEASE=%DROPA_VERSION%"
 >obj\version.h echo #define DROPA_RELEASE_VERSION "%RELEASE%"
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"third_party\ogg\include" /I"third_party\vorbis\include" /I"obj" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4 /D_CRT_SECURE_NO_WARNINGS"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarPlay.obj obj\GuitarString.obj obj\Metronome.obj obj\TempoFinder.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\AutomationCommands.obj obj\ProjectAutomation.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\WavReader.obj obj\CakewalkReader.obj obj\CakewalkImport.obj obj\ImportCommands.obj obj\MidiFile.obj obj\MidiCommands.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\PlayerEffects.obj obj\ProjectEffects.obj obj\EffectCommands.obj obj\EffectPlugins.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarPlay.obj obj\GuitarString.obj obj\Metronome.obj obj\TempoFinder.obj obj\ChordFinder.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\AutomationCommands.obj obj\ProjectAutomation.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\WavReader.obj obj\CakewalkReader.obj obj\CakewalkImport.obj obj\ImportCommands.obj obj\MidiFile.obj obj\MidiCommands.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\PlayerEffects.obj obj\ProjectEffects.obj obj\EffectCommands.obj obj\EffectPlugins.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
@@ -99,6 +99,7 @@ call :compile 25 src\core\Metronome.cpp || exit /b 1
 call :compile 26 src\core\Player.cpp || exit /b 1
 call :compile 26 src\core\Recorder.cpp || exit /b 1
 call :compile 26 src\core\TempoFinder.cpp || exit /b 1
+call :compile 26 src\core\ChordFinder.cpp || exit /b 1
 call :compile 26 src\core\WavReader.cpp || exit /b 1
 call :compile 26 src\core\CakewalkReader.cpp || exit /b 1
 call :compile 26 src\core\CakewalkImport.cpp || exit /b 1
@@ -208,15 +209,25 @@ obj\fx\sub_test.exe || exit /b 1
 link /nologo /DLL /IMPLIB:"obj\fx\DropaSub.lib" /OUT:"bin\effects\DropaSub.vst3\Contents\x86_64-win\DropaSub.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\SubPanel.obj obj\fx\SubPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
 link /nologo /OUT:"obj\fx\sub_view_test.exe" obj\fx\sub_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\SubPanel.obj %FXCORE% %FXLIBS% || exit /b 1
 obj\fx\sub_view_test.exe bin\effects\DropaSub.vst3\Contents\x86_64-win\DropaSub.vst3 bin\effects-preview || exit /b 1
+for %%f in (common\Hardware blend\Rack blend\RackArt) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
 if not exist bin\effects\Dropa76Comp.vst3\Contents\x86_64-win mkdir bin\effects\Dropa76Comp.vst3\Contents\x86_64-win
 for %%f in (comp76\Comp76Art comp76\Comp76Dsp comp76\Comp76Panel comp76\Comp76Plugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
 for %%f in (comp76_test comp76_view_test) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\%%f.cpp || exit /b 1
 set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\Comp76Dsp.obj obj\funknown.obj obj\coreiids.obj"
 link /nologo /OUT:"obj\fx\comp76_test.exe" obj\fx\comp76_test.obj %FXCORE% ole32.lib || exit /b 1
 obj\fx\comp76_test.exe || exit /b 1
-link /nologo /DLL /IMPLIB:"obj\fx\Dropa76Comp.lib" /OUT:"bin\effects\Dropa76Comp.vst3\Contents\x86_64-win\Dropa76Comp.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\Comp76Panel.obj obj\fx\Comp76Art.obj obj\fx\Comp76Plugin.obj %FXCORE% %FXLIBS% || exit /b 1
-link /nologo /OUT:"obj\fx\comp76_view_test.exe" obj\fx\comp76_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\Comp76Panel.obj obj\fx\Comp76Art.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /DLL /IMPLIB:"obj\fx\Dropa76Comp.lib" /OUT:"bin\effects\Dropa76Comp.vst3\Contents\x86_64-win\Dropa76Comp.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\Comp76Panel.obj obj\fx\Comp76Art.obj obj\fx\Rack.obj obj\fx\RackArt.obj obj\fx\Hardware.obj obj\fx\Comp76Plugin.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /OUT:"obj\fx\comp76_view_test.exe" obj\fx\comp76_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\Comp76Panel.obj obj\fx\Comp76Art.obj obj\fx\Rack.obj obj\fx\RackArt.obj obj\fx\Hardware.obj %FXCORE% %FXLIBS% || exit /b 1
 obj\fx\comp76_view_test.exe bin\effects\Dropa76Comp.vst3\Contents\x86_64-win\Dropa76Comp.vst3 bin\effects-preview || exit /b 1
+if not exist bin\effects\DropaBlend.vst3\Contents\x86_64-win mkdir bin\effects\DropaBlend.vst3\Contents\x86_64-win
+for %%f in (blend\BlendDsp blend\BlendPanel blend\BlendPlugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
+for %%f in (blend_test blend_view_test) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\%%f.cpp || exit /b 1
+set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\BlendDsp.obj obj\funknown.obj obj\coreiids.obj"
+link /nologo /OUT:"obj\fx\blend_test.exe" obj\fx\blend_test.obj %FXCORE% ole32.lib || exit /b 1
+obj\fx\blend_test.exe || exit /b 1
+link /nologo /DLL /IMPLIB:"obj\fx\DropaBlend.lib" /OUT:"bin\effects\DropaBlend.vst3\Contents\x86_64-win\DropaBlend.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\BlendPanel.obj obj\fx\Rack.obj obj\fx\RackArt.obj obj\fx\Hardware.obj obj\fx\BlendPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /OUT:"obj\fx\blend_view_test.exe" obj\fx\blend_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\BlendPanel.obj obj\fx\Rack.obj obj\fx\RackArt.obj obj\fx\Hardware.obj %FXCORE% %FXLIBS% || exit /b 1
+obj\fx\blend_view_test.exe bin\effects\DropaBlend.vst3\Contents\x86_64-win\DropaBlend.vst3 bin\effects-preview || exit /b 1
 call :compile 81 src\platform\Trash.cpp || exit /b 1
 call :compile 82 src\platform\Http.cpp || exit /b 1
 call :compile 83 src\platform\Updater.cpp || exit /b 1

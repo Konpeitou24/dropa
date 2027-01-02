@@ -1,7 +1,7 @@
 // FET コンプ。出ていく方の大きさを見て下げる(フィードバック型)。しきい値は固定で、入れる大きさで効き方を決める。
 // レシオが高いほどしきい値は上がり、角は硬くなる。大きく長く下げた後はゆっくり戻る。
 // 全押しは、掛かり始めが遅れて山が抜け、歪みが強くなる。
-// MIX(kSend)は、かける前の音(下の段を通した物)との混ぜ具合。コンプ側と同じ倍の速さで混ぜるので、打ち消し合わない。
+// MIX は、かける前の音(下の段を通した物)との混ぜ具合。コンプ側と同じ倍の速さで混ぜるので、打ち消し合わない。
 // AUTO は、かける前と同じ大きさに聞こえるように最後の音量を合わせる。
 // 画面へは History のメーター 0 に下げた量(dB)、1 に出力、2 と 3 に左右の出力を入れる
 #include <algorithm>
@@ -9,7 +9,8 @@
 
 #include "../eq/Oversampler.h"
 #include "../limiter/OverCheck.h"
-#include "Comp76Colour.h"
+#include "../blend/Colour.h"
+#include "../blend/Finish.h"
 #include "Comp76Params.h"
 
 namespace dropa::fx::comp76 {
@@ -49,16 +50,15 @@ public:
         rate_ = sampleRate > 0 ? sampleRate : 48000.0;
         over_.prepare(0);
         colour_.prepare(rate_ * 4);
+        finish_.prepare(rate_);
         reset();
     }
     void reset() override {
         for (auto& o : over4_) o.reset();
         over_.reset();
         colour_.reset();
-        inPower_ = outPower_ = 0;
-        match_ = 1;
+        finish_.reset();
         fast_ = slow_ = 0;
-        for (int c = 0; c < 2; ++c) last_[c] = held_[c] = 0;
         started_ = false;
     }
     int latency() const override { return 0; }
@@ -76,27 +76,25 @@ public:
         const double charge = 1.0 - std::exp(-1.0 / (0.15 * fs)), drain = 1.0 - std::exp(-1.0 / (back * 5.0 * fs));
         const double in_ = gainOf(inputDb(values[kInput])), out_ = gainOf(outputDb(values[kOutput]));
         const double mix = values[kBypass] >= 0.5 ? 0.0 : 1.0;
-        const double send = values[kSend], trim = gainOf(outputDb(values[kTrueOut]));
+        const double blend = values[kMix], trim = gainOf(outputDb(values[kTrueOut]));
         const double tone = values[kTransformer], warm = values[kSaturation], push = values[kPressure];
         const bool match = values[kAuto] >= 0.5;
-        const double slow = 1.0 - std::exp(-1.0 / (0.4 * rate_)), glide = 1.0 - std::exp(-1.0 / (0.3 * rate_));
         if (!started_) {
             input_ = in_;
             output_ = out_;
             mix_ = mix;
-            send_ = send;
+            blend_ = blend;
             trim_ = trim;
             started_ = true;
         }
         const double ease = 1.0 - std::exp(-1.0 / (0.01 * rate_));
-        const double block = std::exp(-2.0 * 3.14159265358979 * 5.0 / rate_);  // 直流を抜く
         double most = 0, loud = 0, side[2] = {};
         bool over = false;
         for (int i = 0; i < samples; ++i) {
             input_ += (in_ - input_) * ease;
             output_ += (out_ - output_) * ease;
             mix_ += (mix - mix_) * ease;
-            send_ += (send - send_) * ease;
+            blend_ += (blend - blend_) * ease;
             trim_ += (trim - trim_) * ease;
             const float dry[2] = {in[0][i], in[channels > 1 ? 1 : 0][i]};
             double up[2][8] = {};
@@ -118,29 +116,15 @@ public:
                 const double even = 0.006 + 0.0015 * much + (all ? 0.08 : 0.0), odd = 0.004 + 0.0004 * much + (all ? 0.08 : 0.0);
                 colour_.run(plain, channels, tone, warm, push);
                 for (int c = 0; c < channels; ++c)
-                    up[c][n] = colour(up[c][n] * gain, even, odd) * output_ * (1.0 - send_) + plain[c] * send_;
+                    up[c][n] = colour(up[c][n] * gain, even, odd) * output_ * (1.0 - blend_) + plain[c] * blend_;
                 most = (std::max)(most, down);
             }
             double wet[2] = {};
-            double heard = 0, source = 0;
-            for (int c = 0; c < channels; ++c) {
-                const double v = over4_[c].down(up[c], kStages4x);
-                held_[c] = v - last_[c] + block * held_[c];
-                last_[c] = v;
-                wet[c] = held_[c];
-                heard += wet[c] * wet[c];
-                source += static_cast<double>(dry[c]) * dry[c];
-            }
-            // 無音の間は測り直さない(次の音で急に大きくしない)
-            if (source > 2e-5 * channels) {
-                inPower_ += (source - inPower_) * slow;
-                outPower_ += (heard - outPower_) * slow;
-            }
-            const double want = match && outPower_ > 1e-9 ? std::clamp(std::sqrt(inPower_ / outPower_), 0.063, 16.0) : 1.0;
-            match_ += (want - match_) * glide;
+            for (int c = 0; c < channels; ++c) wet[c] = over4_[c].down(up[c], kStages4x);
+            finish_.run(wet, dry, channels, match);
             float frame[2] = {};
             for (int c = 0; c < channels; ++c) {
-                out[c][i] = static_cast<float>(dry[c] + (wet[c] * match_ * trim_ - dry[c]) * mix_);
+                out[c][i] = static_cast<float>(dry[c] + (wet[c] * trim_ - dry[c]) * mix_);
                 frame[c] = out[c][i];
                 side[c] = (std::max)(side[c], static_cast<double>(std::abs(frame[c])));
                 loud = (std::max)(loud, side[c]);
@@ -158,9 +142,9 @@ private:
     double rate_ = 48000.0;
     eq::Oversampler over4_[2];
     limiter::OverCheck over_;
-    Colour colour_;
-    double send_ = 0, trim_ = 1, match_ = 1, inPower_ = 0, outPower_ = 0;
-    double fast_ = 0, slow_ = 0, last_[2] = {}, held_[2] = {};
+    blend::Colour colour_;
+    blend::Finish finish_;
+    double blend_ = 0, trim_ = 1, fast_ = 0, slow_ = 0;
     double input_ = 1, output_ = 1, mix_ = 1;
     bool started_ = false;
 };

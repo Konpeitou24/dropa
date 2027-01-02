@@ -7,6 +7,7 @@
 #include <nlohmann/json.hpp>
 
 #include "../audio/IAudioEngine.h"
+#include "../core/ChordFinder.h"
 #include "../core/Exporter.h"
 #include "../core/FileOps.h"
 #include "../core/FolderBrowser.h"
@@ -141,6 +142,7 @@ private:
     void mixChanged(bool commit);  // 引いている間は音だけ、離したら確定する
     void publishMeters();
     void publishWaves();
+    void publishAudioChords();  // 曲の波形から読んだ和音(ピアノロールに薄く出す)
     void setCache(const nlohmann::json& request);
     void publishCacheUsage();
     void setAudio(const nlohmann::json& request);
@@ -234,6 +236,8 @@ private:
     bool live_ = false;  // つまみを回している途中の値が、まだ履歴に入っていない
     bool saveFailed_ = false;
     std::vector<float> incoming_;  // 受け取り途中の波形
+    std::pair<std::string, NoteFrames> heard_;  // 調べ終えた曲
+    std::string chordsSent_;
     int sampleCount_ = 0;  // 読み込んだ音の名前が重ならないようにする
 };
 
