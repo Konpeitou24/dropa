@@ -27,7 +27,6 @@ function showPreviewButton() {
 }
 
 // ---- 下書き: 押した所から置かれる(長さは引いて決める) ----
-let hoverBeat = null;  // 最後にマウスがあった拍(Ctrl+V の貼り先)
 
 function hideHover() {
   $("hover").hidden = true;
@@ -49,7 +48,6 @@ function showHover(event) {
   if (!rollOpen() || event.buttons || event.target.closest(".note:not(.carried), .aside-area")) return hideHover();
   const { pitch, beat } = pointOnGrid(event);
   if (beat >= rollLength()) return hideHover();
-  hoverBeat = focus.from + beat;
   const ghost = $("hover");
   const apply = () => placeNote(ghost, [pitch, beat, drumRoll ? kStep : snapStep]);
   if (ghost.hidden) { ghost.hidden = false; jump(ghost, apply); }

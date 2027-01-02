@@ -34,3 +34,23 @@ test("events can be selected, copied as MIDI and pasted from a MIDI file", async
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("Ctrl+V pastes at the playback line, wherever the mouse is", async () => {
+  const page = await app.open({ width: 1280, height: 720 });
+  const at = await page.evaluate(() => {
+    const calls = [];
+    window.pasteAtSpy = calls;
+    renderTransport({ playing: false, loading: -1, metronome: false, beat: 2, count: 0 });
+    const original = insertNotes;
+    insertNotes = (notes) => calls.push(notes[0][1]);
+    focus = { ...focus, from: 0, to: 16 };
+    clipboard = [[60, 0, 1]]; clipboardSounding = false;
+    commands["edit.paste"].run();
+    renderTransport({ playing: false, loading: -1, metronome: false, beat: 40, count: 0 });
+    commands["edit.paste"].run();  // 線が範囲の外なら、範囲の先頭
+    insertNotes = original;
+    return calls;
+  });
+  assert.deepEqual(at, [2, 0]);
+  assert.deepEqual(page.errors, []);
+});

@@ -85,3 +85,26 @@
     }
   }
 }
+
+// 曲が入った音声トラックは、音源ボタンの隣に BPM 合わせを出す。押した時に1回だけ合わせ、合ったら数字が跳ねる
+let tempoAsked = null;  // 押した時の BPM
+function showTempoButton(switches, track) {
+  let button = switches.querySelector(".tempo-sync");
+  if (!(track.audio && track.clips?.length)) return button?.remove();
+  if (!button) {
+    button = element("button", "tempo-sync");
+    button.type = "button";
+    button.title = t("track.tempo");
+    button.setAttribute("aria-label", button.title);
+    button.append(element("span", "", "BPM"));
+    button.addEventListener("click", () => {
+      tempoAsked = project.bpm;
+      setTimeout(() => { tempoAsked = null; }, 3000);
+      send({ type: "syncTempo", id: switches.track });
+    });
+    switches.append(button);
+  }
+  if (tempoAsked === null || tempoAsked === project.bpm) return;
+  tempoAsked = null;
+  $("bpm").animate([{ transform: "scale(1.35)", color: "var(--accent)" }, { transform: "none" }], 380);
+}

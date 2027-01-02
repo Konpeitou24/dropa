@@ -60,6 +60,8 @@ window.LANG = {
   "transport.stop": "停止",
   "transport.metronome": "メトロノーム",
   "transport.record": "録音",
+  "track.tempo": "曲の速さにBPMを合わせる",
+  "error.tempo": "この曲は拍が読み取れませんでした",
   "transport.panic": "すべての音を止める",
   "transport.follow": "再生位置を追いかける",
   "pan.group": "中ボタンで引く感度",
