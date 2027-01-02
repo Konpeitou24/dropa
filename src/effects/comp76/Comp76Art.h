@@ -15,6 +15,8 @@ Picture paintFace(int width, int height, float u, float left, float top);
 enum class Cap { Big, Small, Lower };
 
 // つまみ1つ。radius は胴の半径(画素)、value は 0〜1。dim は触れない時の暗さ
+// OVER のランプ。radius はガラスの半径
+Picture paintLamp(float radius, bool lit);
 Picture paintKnob(float radius, double value, Cap cap, bool dim);
 
 }  // namespace dropa::fx::comp76
