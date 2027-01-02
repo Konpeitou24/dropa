@@ -265,6 +265,37 @@ void samePlugin(Check check) {
     lookahead.wait();
     check(!crowded, "one plug-in is never read ahead twice at once");
 }
+
+// 1回だけ落ちる音源。始め直すと直り、ずっと 0.5 を出す
+struct Crashing : dropa::IInstrument {
+    int calls = 0;
+    bool down = false, crashed = false;
+    bool broken() const noexcept override { return down; }
+    void prepare(double, int) override {}
+    void reset() override { down = false; }
+    void process(const dropa::NoteEvent*, std::size_t, float* left, float* right, int frames) noexcept override {
+        if (!crashed && ++calls > 300) crashed = down = true;
+        for (int i = 0; !down && i < frames; ++i) left[i] = right[i] = 0.5f;
+    }
+};
+
+template <class Check>
+void crashedPlugin(Check check) {
+    auto plugin = std::make_shared<Crashing>();
+    dropa::Readers readers;
+    readers[1] = {plugin, 1, 0, ""};
+    dropa::Lookahead lookahead;
+    const auto& tracks = lookahead.update({{1, {{0.0, 8.0, 60, 1}}}}, 120.0, 48000.0, 0.0, readers);
+    lookahead.wait();
+    const auto& cache = *tracks.at(1);
+    bool sounding = plugin->crashed;
+    for (long long frame = 0; frame < cache.barStart(2); frame += 4800) {
+        float left = 0.0f, right = 0.0f;
+        cache.add(frame, left, right);
+        sounding = sounding && left > 0.0f;
+    }
+    check(sounding, "bars lost to a crashed plug-in are read ahead again");
+}
 }  // namespace lookahead_test
 
 namespace lookahead_test {
@@ -273,6 +304,7 @@ template <class Check>
 void rateChange(Check check) {
     plugin(check);  // 差し込み音源の分も
     samePlugin(check);
+    crashedPlugin(check);
     dropa::Player player;
     player.enableLookahead();
     player.setNotes(song(7));

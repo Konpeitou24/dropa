@@ -10,6 +10,7 @@
 
 #include "../core/PathText.h"
 #include "../core/PluginCatalog.h"
+#include "ReaderProcess.h"
 
 namespace fs = std::filesystem;
 using nlohmann::json;
@@ -80,6 +81,14 @@ std::string readText(const fs::path& file) {
 }
 
 }  // namespace
+
+std::shared_ptr<vst3::Instrument> openPlugin(const std::string& path, const std::string& classId, bool effect) {
+    try {
+        if (auto module = Module::load(path)) return vst3::Instrument::create(module->factory(), classId, module, effect);
+    } catch (...) {
+    }
+    return nullptr;
+}
 
 bool runPluginScanProcess() {
     int count = 0;
@@ -173,11 +182,8 @@ std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& saved) {
     const std::string mark = plugin.path + "|" + std::to_string(stampOf(plugin.path));
     if (blocked_.count(mark)) return nullptr;
     std::ofstream(folder_ / L"loading.txt", std::ios::binary) << mark;
-    std::shared_ptr<vst3::Instrument> instrument;
+    std::shared_ptr<vst3::Instrument> instrument = openPlugin(plugin.path, plugin.classId, plugin.effect);
     try {
-        if (auto module = Module::load(plugin.path)) {
-            instrument = vst3::Instrument::create(module->factory(), plugin.classId, module, plugin.effect);
-        }
         if (instrument) {
             instrument->setState({plugin.component ? *plugin.component : "", plugin.controller ? *plugin.controller : ""});
             instrument->setOnEdit([this] { if (edited_) edited_(); });
@@ -190,6 +196,17 @@ std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& saved) {
     return instrument;
 }
 
+std::shared_ptr<IInstrument> PluginHost::loadReader(const PluginRef& saved) {
+    const PluginRef plugin = located(saved);
+    if (auto remote = RemoteInstrument::start(plugin, folder_, log_)) return remote;
+    log_.write("plugin", "read-ahead runs inside Dropa: " + plugin.path);
+    return load(saved);
+}
+
+bool PluginHost::isolated(const IInstrument& instrument) const {
+    return dynamic_cast<const RemoteInstrument*>(&instrument) != nullptr;
+}
+
 std::pair<std::string, std::string> PluginHost::state(IInstrument& instrument) {
     auto* plugin = dynamic_cast<vst3::Instrument*>(&instrument);
     if (!plugin) return {};
@@ -199,6 +216,7 @@ std::pair<std::string, std::string> PluginHost::state(IInstrument& instrument) {
 
 void PluginHost::restore(IInstrument& instrument, const std::string& component, const std::string& controller) {
     if (auto* plugin = dynamic_cast<vst3::Instrument*>(&instrument)) plugin->setState({component, controller});
+    if (auto* remote = dynamic_cast<RemoteInstrument*>(&instrument)) remote->setState(component, controller);
 }
 
 bool PluginHost::openEditor(const std::shared_ptr<IInstrument>& instrument, const std::string& title) {

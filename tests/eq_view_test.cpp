@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "../src/effects/eq/EqLayout.h"
+#include "../src/effects/eq/EqMenu.h"
 #include "../src/effects/eq/EqPanel.h"
 #include "../src/effects/eq/EqParams.h"
 #include "pluginterfaces/base/ipluginbase.h"
@@ -141,19 +141,23 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
     panel.doubleClick(where(2).x, where(2).y, w, h);
     panel.release();
     CHECK(value(2, eq::kOn) == 0.0 && value(3, eq::kOn) == 0.0);
-    // 右クリックで形と切れ方を選ぶ。14番目は高域を直角に切る
-    const auto choose = [&](float x, float y, int shape) {
-        panel.menu(x, y, w, h);
-        const auto item = at.choice(at.choices(x, y), shape);
-        click(item.left + 2 * u, item.top + 2 * u);
-    };
-    choose(w * 0.40f, h * 0.70f, 13);
-    CHECK(effect.getParamNormalized(eq::kSlope + 2) == 1.0);
+    // 右クリックのメニューで High Cut の横から直角を選ぶ
+    const auto press = [&](const D2D1_RECT_F& r) { click(r.left + 2 * u, r.top + 2 * u); };
+    const float mx = w * 0.40f, my = h * 0.70f;
+    eq::Menu menu;
+    menu.open(mx, my, false);
+    panel.menu(mx, my, w, h);
+    press(menu.row(at, 5));
+    menu.click(at, menu.row(at, 5).left + 1, menu.row(at, 5).top + 1);
+    press(menu.sideRow(at, eq::kBrick));
     CHECK(value(2, eq::kOn) == 1.0 && eq::typeOf(value(2, eq::kType)) == eq::kHighCut);
-    panel.doubleClick(where(2).x, where(2).y, w, h);  // 切る形は 0dB の線にある
-    panel.release();
+    CHECK(effect.getParamNormalized(eq::kSlope + 2) == 1.0);
+    // 点の上のメニューからは削除できる
+    panel.menu(where(2).x, where(2).y, w, h);
+    menu.open(where(2).x, where(2).y, true);
+    press(menu.row(at, eq::Menu::kDelete));
     CHECK(value(2, eq::kOn) == 0.0);
-    panel.menu(w * 0.40f, h * 0.70f, w, h);
+    panel.menu(mx, my, w, h);
     click(w * 0.05f, h * 0.15f);  // 外を押すと閉じるだけ
     CHECK(value(2, eq::kOn) == 0.0);
     click(where(0).x, where(0).y);  // 板を出した絵を撮る

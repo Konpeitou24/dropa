@@ -20,6 +20,9 @@ namespace dropa::platform {
 // `--scan-plugin 出力先 場所` で起動された時の仕事(中身を調べて書くだけ)。そうでなければ false
 bool runPluginScanProcess();
 
+// 音源を読み込むだけ(状態は入れない)。先読みのプロセスも使う。読めなければ nullptr
+std::shared_ptr<vst3::Instrument> openPlugin(const std::string& path, const std::string& classId, bool effect = false);
+
 // VST3 を実際に読み込む側。中身の調査は別のプロセスで行う(落ちても本体は無事)
 class PluginHost : public IPluginHost {
 public:
@@ -27,6 +30,8 @@ public:
     ~PluginHost() override;
 
     std::shared_ptr<IInstrument> load(const PluginRef& plugin) override;
+    std::shared_ptr<IInstrument> loadReader(const PluginRef& plugin) override;
+    bool isolated(const IInstrument& instrument) const override;
     bool blocked(const PluginRef& plugin) const override;
     void unblock(const std::string& path) override;
     std::pair<std::string, std::string> state(IInstrument& instrument) override;

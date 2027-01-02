@@ -180,6 +180,7 @@ private:
             case WM_LBUTTONDBLCLK: panel_->doubleClick(x, y, w, h); return 0;
             case WM_MOUSEMOVE:
                 if (GetCapture() == window_) panel_->drag(x, y, w, h, fine);
+                else panel_->hover(x, y, w, h);
                 return 0;
             case WM_LBUTTONUP:
                 if (GetCapture() == window_) ReleaseCapture();

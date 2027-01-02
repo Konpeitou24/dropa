@@ -22,6 +22,7 @@ public:
 
     // 画面側のスレッドから。音を作り始める前の支度と、残っている音の後始末
     virtual void prepare(double sampleRate, int maxFrames) = 0;
+    virtual bool broken() const noexcept { return false; }  // 落ちて音が出せない(reset で戻ることがある)
     virtual void reset() = 0;
     virtual void setTempo(double) {}
     virtual void setOffline(bool) {}  // 実時間より遅くても待てる作り方(先読み専用の音源に使う)。prepare の前に
