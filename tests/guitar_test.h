@@ -36,6 +36,13 @@ static void testGuitar() {
         }
     }
     for (int i = 5; i < 10; ++i) assert(row[i].end < 1.75);
+    // 長い音の途中からの揺れと曲げ。120 BPM なら 2 拍目は弾いて 1 秒後
+    assert(project.setNotes(id, 0.0, 4.0, {{64, 0.0, 4.0}, {12, 2.0, 1.0}, {17, 2.0, 1.0}}));
+    const auto late = dropa::schedule(project).front();
+    assert(late.technique == 5 && std::abs(late.timing.vibratoFrom - 1.0f) < 0.05f && std::abs(late.timing.vibratoTo - 1.5f) < 0.05f);
+    assert(std::abs(late.timing.bendAt - 1.0f) < 0.05f);
+    assert(std::abs(dropa::GuitarString::curve(late.technique, 0.9, late.timing)) < 1e-6);
+    assert(std::abs(dropa::GuitarString::curve(late.technique, 2.5, late.timing) - 1.0) < 0.01);
     // 奏法: 全音のチョーキングは上がって終わり、戻しは上がった所から下りる
     assert(project.setNotes(id, 0.0, 4.0, {{64, 0.0, 1.0, 0, 100, 2}}) && dropa::schedule(project).front().technique == 2);
     assert(std::abs(dropa::GuitarString::curve(2, 0.0)) < 0.001 && std::abs(dropa::GuitarString::curve(2, 1.0) - 2.0) < 0.01);

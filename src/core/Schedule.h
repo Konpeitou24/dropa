@@ -7,6 +7,16 @@
 
 namespace dropa {
 
+// ギターの曲げと揺れの時刻。guitarPlay の直後は曲の拍、schedule の後は弾いてからの秒
+struct GuitarTiming {
+    float bendAt = 0.0f;       // 半音・全音を上げ始める
+    float releaseAt = -1.0f;   // 戻し始める。負なら指定なし
+    float vibratoFrom = 0.0f, vibratoTo = 1e9f;
+    bool operator==(const GuitarTiming& o) const {
+        return bendAt == o.bendAt && releaseAt == o.releaseAt && vibratoFrom == o.vibratoFrom && vibratoTo == o.vibratoTo;
+    }
+};
+
 // 再生する音。start と end は曲の先頭からの拍
 struct PlayNote {
     double start;
@@ -23,6 +33,7 @@ struct PlayNote {
     int technique = 0;   // ギターの奏法(Note と同じ)
     int style = 0;       // ギターの弾き方(guitar::Style)
     int slide = 0;       // 滑り始める位置。今の音からの半音
+    GuitarTiming timing{};
     bool pedal = false;  // 音ではなくペダル。start で踏み、end で離す(差し込み音源だけが使う)
     bool clip = false;   // 録音した音。大きさを変えず、途中からでも鳴らせる
 };
