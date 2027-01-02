@@ -2,6 +2,10 @@
 
 // ギター: 和音は弦に分けて、下の音から順に鳴る。何度作っても同じ
 static void testGuitar() {
+    // パワーコードは、6弦か5弦をベースにした低い3本。高い弦は鳴らさない
+    assert((dropa::guitarShapes({40, 47}).front() == dropa::Shape{0, 2, 2, -1, -1, -1}));
+    assert((dropa::guitarShapes({48, 55}).front() == dropa::Shape{-1, 3, 5, 5, -1, -1}));
+    assert((dropa::guitarShapes({43, 48}).front() == dropa::Shape{3, 3, 5, -1, -1, -1}));
     dropa::Project project;
     const int id = project.addInstrumentTrack().id;
     assert(project.setGuitar(id) && !project.setGuitar(id) && project.setGuitarKnob(id, 0, 0.0));

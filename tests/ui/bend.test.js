@@ -172,7 +172,8 @@ test("a switch band reaches the next switch or the end, also from an earlier ran
   assert.ok(Math.abs(await gap()) < 2.5, `${await gap()}`);
   await page.evaluate(() => { setFocus(2, 16, 32); renderRoll(); });
   await page.waitForTimeout(400);
-  assert.equal(await page.locator("#reach .hold").count(), 1);
+  assert.equal(await page.locator("#reach .hold").count(), 2);  // ピック弾きと、前から続くブリッジミュート
+  assert.equal(await page.locator("#reach .hold.mute").count(), 1);
   assert.ok(Math.abs(await gap()) < 2.5, `${await gap()}`);
   assert.deepEqual(page.errors, []);
 });
@@ -215,9 +216,9 @@ test("switches never pile up on one spot, and ones that change nothing are not k
   assert.deepEqual(page.errors, []);
 });
 
-test("the fretboard rows are named, and a folded chord keeps its full name", async () => {
+test("the chord rows are an ordinary piano roll, and a folded chord keeps its full name", async () => {
   const page = await openSong({ width: 1280, height: 720 });
-  assert.deepEqual((await page.locator("#keys .key").allTextContents()).slice(0, 3), ["B", "B♭", "A"]);
+  assert.deepEqual((await page.locator("#keys .key.tone").allTextContents()).filter(Boolean), ["C3", "C2"]);
   await page.evaluate(() => {
     const track = project.tracks[1];
     track.notes = [42, 45, 48, 52].map((p) => [p, 0, 4, 0, 100]).concat([40, 48, 55].map((p) => [p, 4, 4, 0, 100]));
@@ -227,5 +228,12 @@ test("the fretboard rows are named, and a folded chord keeps its full name", asy
   const names = await page.locator('#notes .note[data-group="chord"]').evaluateAll((list) => list.map((n) => n.dataset.name));
   assert.deepEqual(names, ["F♯m7-5", "C/E"]);
   await page.click("#keys .fold");
+  assert.deepEqual(page.errors, []);
+});
+
+test("before any switch, the pick and release rows are shown as in effect", async () => {
+  const page = await openSong({ width: 1280, height: 720 });
+  const holds = () => page.locator("#reach .hold").evaluateAll((list) => list.map((n) => [n.style.left, n.style.width]));
+  assert.deepEqual(await holds(), [["0%", "100%"], ["0%", "12.5%"], ["12.5%", "87.5%"]]);
   assert.deepEqual(page.errors, []);
 });
