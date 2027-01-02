@@ -15,6 +15,12 @@ const inChordBand = (pitch) => pitch >= 36 && pitch < 60;
 const keyShift = () => (((shiftAt(focus.from) % 12) + 12) % 12);
 const chordLabel = (pitch) => noteNames(keyShift())[(pitch + keyShift()) % 12] + (kChords[kindOfRow(pitch)]?.[0] ?? "");
 
+// 置いてある段の音の名前。音を積んで作ったコードは、分数コードやテンションまで読んだ名前
+function chordTitle([pitch, , , , , , was]) {
+  if (was?.[0] !== pitch) return chordLabel(pitch);
+  return chordName(was[3].map((n) => n[0] + keyShift()), null, keyShift()) || chordLabel(pitch);
+}
+
 // その段の番号の構成音。低い順。根音がいちばん下
 function chordTones(pitch) {
   const root = pitch % 12;
@@ -156,8 +162,9 @@ function changeChords(kind, shift = 0) {
   renderRoll();
 }
 
+const kKindButtons = 6;  // よく使う M m 7 M7 m7 sus4 だけ。ほかは「コード」の段に音を積んで作る
 chordTools.append(toolButton("♭", () => changeChords(null, -1)), toolButton("♯", () => changeChords(null, 1)),
-  ...kChords.map(([suffix], kind) => {
+  ...kChords.slice(0, kKindButtons).map(([suffix], kind) => {
     const button = toolButton(suffix || "M", () => changeChords(kind));
     button.dataset.kind = kind;
     return button;
