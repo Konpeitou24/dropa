@@ -207,6 +207,15 @@ obj\fx\sub_test.exe || exit /b 1
 link /nologo /DLL /IMPLIB:"obj\fx\DropaSub.lib" /OUT:"bin\effects\DropaSub.vst3\Contents\x86_64-win\DropaSub.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\SubPanel.obj obj\fx\SubPlugin.obj %FXCORE% %FXLIBS% || exit /b 1
 link /nologo /OUT:"obj\fx\sub_view_test.exe" obj\fx\sub_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\SubPanel.obj %FXCORE% %FXLIBS% || exit /b 1
 obj\fx\sub_view_test.exe bin\effects\DropaSub.vst3\Contents\x86_64-win\DropaSub.vst3 bin\effects-preview || exit /b 1
+if not exist bin\effects\Dropa76Comp.vst3\Contents\x86_64-win mkdir bin\effects\Dropa76Comp.vst3\Contents\x86_64-win
+for %%f in (comp76\Comp76Dsp comp76\Comp76Panel comp76\Comp76Plugin) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" src\effects\%%f.cpp || exit /b 1
+for %%f in (comp76_test comp76_view_test) do cl %CPPFLAGS% /DNOMINMAX /Fo"obj\fx\\" tests\%%f.cpp || exit /b 1
+set "FXCORE=obj\fx\Effect.obj obj\fx\Iids.obj obj\fx\Comp76Dsp.obj obj\funknown.obj obj\coreiids.obj"
+link /nologo /OUT:"obj\fx\comp76_test.exe" obj\fx\comp76_test.obj %FXCORE% ole32.lib || exit /b 1
+obj\fx\comp76_test.exe || exit /b 1
+link /nologo /DLL /IMPLIB:"obj\fx\Dropa76Comp.lib" /OUT:"bin\effects\Dropa76Comp.vst3\Contents\x86_64-win\Dropa76Comp.vst3" obj\fx\Factory.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\Comp76Panel.obj obj\fx\Comp76Plugin.obj %FXCORE% %FXLIBS% || exit /b 1
+link /nologo /OUT:"obj\fx\comp76_view_test.exe" obj\fx\comp76_view_test.obj obj\fx\Canvas.obj obj\fx\Editor.obj obj\fx\Comp76Panel.obj %FXCORE% %FXLIBS% || exit /b 1
+obj\fx\comp76_view_test.exe bin\effects\Dropa76Comp.vst3\Contents\x86_64-win\Dropa76Comp.vst3 bin\effects-preview || exit /b 1
 call :compile 81 src\platform\Trash.cpp || exit /b 1
 call :compile 82 src\platform\Http.cpp || exit /b 1
 call :compile 83 src\platform\Updater.cpp || exit /b 1
