@@ -8,7 +8,7 @@
 
 namespace dropa::fx::eq {
 
-inline const Color kBack{0x161a22}, kDeep{0x0c0e13}, kCard{0x222834}, kPressed{0x39414f}, kText{0xf1f4f9}, kDim{0x7b8496};
+inline const Color kBack{0x161a22}, kDeep{0x0c0e13}, kCard{0x222834}, kPressed{0x39414f}, kText{0xf1f4f9}, kDim{0x9ea8bc};
 inline const Color kSignal{0x9fb6e8}, kTrack{0x2a3040}, kAccent{0x5cc8ff}, kMeter{0x7f8fac}, kOver{0xff6b78}, kWhite{0xffffff};
 inline const Color kBandColors[8] = {{0x4fc3e8}, {0xe8a84f}, {0xe0666a}, {0x8fd08a}, {0xc58ae0}, {0xe5d36a}, {0x8a9cf0}, {0x5fd6bd}};
 
