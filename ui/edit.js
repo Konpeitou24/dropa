@@ -38,7 +38,7 @@ const written = (list) => list.map(([p, s, ...rest]) => [p - viewShift(rollTrack
 
 // 曲の拍で指定したノート(移調前の高さ)を足す。範囲の外へ出る時は、表示を小節単位で広げる
 function insertNotes(added) {
-  added = added.map(([p, s, ...rest]) => [p + viewShift(rollTrack(), s), s, ...rest]).filter((n) => rowOf(n[0]) >= 0);  // ドラムの段に無い高さは貼らない
+  added = toRows(added).map(([p, s, ...rest]) => [p + viewShift(rollTrack(), s), s, ...rest]).filter((n) => rowOf(n[0]) >= 0);  // ドラムの段に無い高さは貼らない
   if (!added.length) return;
   const last = Math.max(...added.map((n) => n[1]));
   if (last >= focus.to) {
@@ -46,8 +46,8 @@ function insertNotes(added) {
     openRoll();
   }
   selection = new Set();
-  for (const [p, s, l, c, v, x] of added) {
-    const note = [p, s - focus.from, l, c, velOf(v), ...(x ? [x] : [])];
+  for (const [p, s, l, c, v, x, was] of added) {
+    const note = [p, s - focus.from, l, c, velOf(v), ...(x || was ? [x ?? 0] : []), ...(was ? [was] : [])];
     const same = notes.findIndex((n) => n[0] === p && n[1] === note[1]);
     if (same >= 0) notes.splice(same, 1, note);
     else notes.push(note);

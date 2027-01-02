@@ -7,6 +7,7 @@
 namespace dropa {
 namespace {
 constexpr double kDrift = 0.010, kJitter = 0.014;  // 秒。GuitarSet で測った人の揺れ(Guitar検証.md)
+constexpr double kJoin = 0.1;  // 拍。次の指示との隙間がこれ以下なら、つなげて打ったとみなす
 
 // 種から決まる、平均 0・標準偏差 1 くらいの乱数
 double noise(std::uint64_t seed) {
@@ -34,6 +35,11 @@ void strum(std::vector<PlayNote>& notes, const GuitarKnobs& knobs, double bpm) {
         return a.start != b.start ? a.start < b.start : a.pitch < b.pitch;
     });
     const double perSecond = bpm / 60.0, loose = knobs[0] * 2.0, gap = gapSeconds(knobs[1]);
+    std::vector<double> written, until;  // ずらす前の、打ち込んだ位置と終わり
+    for (const PlayNote& n : notes) {
+        written.push_back(n.start);
+        until.push_back(n.end);
+    }
     for (std::size_t i = 0, next = 0; i < notes.size(); i = next) {
         const double beat = notes[i].start;
         for (next = i + 1; next < notes.size() && notes[next].start - beat < 1e-6;) ++next;
@@ -53,6 +59,14 @@ void strum(std::vector<PlayNote>& notes, const GuitarKnobs& knobs, double bpm) {
             note.end = (std::max)(note.end, start + 0.05 * perSecond);
             note.start = start;
             if (up && next - i > 1) note.velocity *= 0.75f;
+        }
+    }
+    // つなげて打った弦は、次にその弦を弾くまで鳴らしておく(手は、指示の切れ目で弦を止めない)
+    for (std::size_t i = 0; i < notes.size(); ++i) {
+        for (std::size_t k = i + 1; k < notes.size(); ++k) {
+            if (notes[k].string != notes[i].string || written[k] <= written[i] + 1e-6) continue;
+            if (written[k] <= until[i] + kJoin) notes[i].end = (std::max)(notes[i].end, notes[k].start);
+            break;
         }
     }
 }

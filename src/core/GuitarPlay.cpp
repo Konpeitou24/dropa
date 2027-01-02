@@ -197,14 +197,7 @@ std::vector<PlayNote> guitarPlay(const Project& project, const Track& track) {
         play.technique = from.technique;
         result.push_back(std::move(play));
     };
-    // そのコードの間に、弾き方の指示(弦・ストラム)があるか
-    const auto keyed = [&](const GuitarChord& c) {
-        return std::any_of(track.notes.begin(), track.notes.end(), [&](const Note& n) {
-            return (stringKey(n.pitch) >= 0 || n.pitch == kStrumKey) && n.start >= c.start - kSame && n.start < c.end - kSame;
-        });
-    };
-
-    std::vector<std::pair<double, double>> strummed;  // 自動で弾いたコードの始まりと終わり
+    // コードの帯は押さえ方を決めるだけで、鳴らすのは弦とストラムの指示。C4 から上はメロディ
     for (const Note& n : track.notes) {
         const int string = stringKey(n.pitch);
         if (string >= 0 || n.pitch == kStrumKey) {
@@ -215,33 +208,11 @@ std::vector<PlayNote> guitarPlay(const Project& project, const Track& track) {
                 if (fret < 0 && string >= 0) fret = chordFret(*shape, s);
                 if (fret >= 0) pluck(n, n.start, n.start + n.length, s, fret);
             }
-        } else if (n.pitch >= kChordLow && n.pitch < kMelodyLow) {
-            const GuitarChord* chord = at(chords, n.start);
-            if (chord && n.start >= chord->start - kSame && n.start < chord->end - kSame) {
-                if (keyed(*chord)) continue;  // 指示がある時、コードは押さえ方を決めるだけ
-                const auto same = std::find_if(strummed.begin(), strummed.end(),
-                    [&](const auto& s) { return std::abs(s.first - n.start) < kSame; });
-                if (same != strummed.end()) continue;
-                double end = n.start + n.length;
-                for (const Note& o : track.notes) {
-                    if (o.pitch >= kChordLow && o.pitch < kMelodyLow && std::abs(o.start - n.start) < kSame) end = (std::max)(end, o.start + o.length);
-                }
-                strummed.push_back({n.start, end});
-                const Shape& shape = chord->shapes[static_cast<std::size_t>(chord->pick)];
-                Note from = n;
-                from.technique = 0;  // コードの音の technique は、押さえ方の番号
-                for (int s = 0; s < 6; ++s) {
-                    if (shape[static_cast<std::size_t>(s)] >= 0) pluck(from, n.start, end, s, shape[static_cast<std::size_t>(s)]);
-                }
-                continue;
-            }
         }
-        if (n.pitch < kChordLow) continue;
-        // メロディと、コードにならない1つだけの音
+        if (n.pitch < kMelodyLow) continue;
         int pitch = std::clamp(n.pitch + project.transposeAt(n.start), 0, 127);
         while (pitch < kOpen[0]) pitch += 12;
         while (pitch > kOpen[5] + kFrets) pitch -= 12;
-        if (n.pitch < kMelodyLow && at(chords, n.start) && n.start >= at(chords, n.start)->start - kSame && n.start < at(chords, n.start)->end - kSame) continue;
         const int s = stringFor(pitch, shapeAt(n.start));
         pluck(n, n.start, n.start + n.length, s, pitch - kOpen[s]);
     }
