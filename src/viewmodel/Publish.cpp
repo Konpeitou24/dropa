@@ -141,6 +141,19 @@ void MainViewModel::publishFolder() {
                    .dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
+// 検索の元になる、今のフォルダとその下の曲の一覧
+void MainViewModel::searchProjects() {
+    json projects = json::array();
+    for (const fs::path& path : findProjects(folder_)) {
+        json item = entry(path);
+        const fs::path parent = path.parent_path();
+        item["folder"] = parent == folder_ ? std::string() : toUtf8(parent.lexically_relative(folder_));
+        projects.push_back(std::move(item));
+    }
+    view_.send(json{{"type", "projectIndex"}, {"path", toUtf8(folder_)}, {"projects", projects}}
+                   .dump(-1, ' ', false, json::error_handler_t::replace));
+}
+
 void MainViewModel::publishPlaces() {
     json items = json::array();
     for (const Place& place : places_) {

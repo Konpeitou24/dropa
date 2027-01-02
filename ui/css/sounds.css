@@ -3,6 +3,9 @@
 .sound-switch button { display: flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 1.5rem; height: 1.15rem; padding: 0 0.3rem; border: 1px solid color-mix(in srgb, var(--tc, var(--accent)) 65%, transparent); border-radius: 0.25rem; background: color-mix(in srgb, var(--text) 7%, transparent); color: inherit; font: inherit; font-size: var(--fs-s); cursor: pointer; white-space: nowrap; }
 .sound-switch button:hover { border-color: var(--tc, var(--accent)); }
 .sound-switch button[aria-expanded="true"] { background: var(--tc, var(--accent)); color: var(--bg); }
+.key-detect { grid-area: 1 / 6 / 2 / 7; justify-self: end; min-width: 1.7rem; height: 1.15rem; padding: 0 0.3rem; border: 1px solid color-mix(in srgb, var(--tc, var(--accent)) 65%, transparent); border-radius: 0.25rem; background: color-mix(in srgb, var(--text) 7%, transparent); color: inherit; font: inherit; font-size: var(--fs-s); cursor: pointer; white-space: nowrap; }
+.key-detect:hover { border-color: var(--tc, var(--accent)); }
+:root[data-style="kawaii"] .track-head:has(.name-input) .key-detect { display: none; }
 .sound-switch svg { width: 0.85rem; height: 0.85rem; flex-shrink: 0; }
 /* kawaii も2段にして、名前が切れないようにする */
 :root[data-style="kawaii"] .track-head { display: grid; grid-template-columns: 0.8rem auto auto auto 1fr auto auto auto; grid-template-rows: 1fr 1fr; column-gap: 0.25rem; row-gap: 0; }

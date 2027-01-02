@@ -46,10 +46,12 @@ $("start").addEventListener("contextmenu", (event) => {
   openMenu(event.clientX, event.clientY, song ? [
     { label: t("menu.copy"), icon: "copy", run: () => pickFile(path, false) },
     { label: t("menu.cut"), icon: "cut", run: () => pickFile(path, true) },
-    paste, copyPath, "-",
+    paste, copyPath,
+    { label: t("menu.reveal"), icon: "folder", run: () => send({ type: "revealProject", path }) }, "-",
     { label: t("menu.delete"), icon: "trash", run: () => removeFile(path) },
   ] : [
-    { label: t("menu.newFolder"), icon: "folder", run: () => $("folder-name").focus() },
+    { label: t("menu.newFolder"), icon: "folder", run: () => newFolderRow() },
     paste, copyPath,
+    ...(row?.classList.contains("folder") ? [{ label: t("menu.folderLook"), icon: "folder", run: () => chooseFolderLook(path) }] : []),
   ]);
 });

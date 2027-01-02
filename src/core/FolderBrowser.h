@@ -19,6 +19,9 @@ struct FolderListing {
 
 FolderListing listFolder(const std::filesystem::path& folder);
 
+// folder とその下にある曲(.dropa と .cwp)。深さと数に上限を付け、広い場所でも固まらないようにする
+std::vector<std::filesystem::path> findProjects(const std::filesystem::path& folder);
+
 // 曲のファイルか、名前だけで見る。拡張子の大文字小文字は問わない
 bool hasProjectExtension(const std::filesystem::path& file);
 

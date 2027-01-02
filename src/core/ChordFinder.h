@@ -21,9 +21,16 @@ struct BeatChord {
     int mask;   // 和音の音(ビット0 = C)
 };
 
+struct KeyGuess {
+    int major;   // 長調の主音(0 = C)。短調は平行調の長調で表す
+    bool minor;
+};
+
 // 倍音は元の音の分として数え直す
 NoteFrames analyzeNotes(const Sample& sample);
 // 曲の頭が start 拍にある時の、拍ごとの和音。分からない拍は入れない
 std::vector<BeatChord> chordsPerBeat(const NoteFrames& notes, double start, double bpm);
+// 曲全体のキーの候補。確からしい順に2つ。音の高さが読めない曲は空
+std::vector<KeyGuess> findKey(const NoteFrames& notes);
 
 }  // namespace dropa
