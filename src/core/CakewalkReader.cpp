@@ -68,7 +68,8 @@ std::string trackName(Bytes track) {
 }
 
 // クリップの中のノート。並びは 01 FF FF FF FF [個数] の後に、17 バイトおき
-void readNotes(Bytes data, long long clipStart, long long clipLength, int velocity, Track& track) {
+// origin はノートの時刻の起点。見えるのはそこから trim だけ後の clipLength 分で、起点より前には詰めない
+void readNotes(Bytes data, long long origin, long long trim, long long clipLength, int velocity, Track& track) {
     static const unsigned char mark[] = {0x01, 0xff, 0xff, 0xff, 0xff};
     constexpr std::size_t kStride = 17, kFields = 13, kGap = 6;
     const unsigned char* end = data.first + data.second;
@@ -84,12 +85,12 @@ void readNotes(Bytes data, long long clipStart, long long clipLength, int veloci
         if (!notes) continue;
         for (std::size_t i = 0; i < count; ++i) {
             const std::size_t o = first + i * kStride;
-            const long long time = at<std::int32_t>(data, o);  // クリップの頭から。外は切り詰めで隠れた音
+            const long long time = at<std::int32_t>(data, o);  // 起点から。見える範囲の外は切り詰めで隠れた音
             const long long length = at<std::uint32_t>(data, o + 9);
             const int status = data.first[o + 6], pitch = data.first[o + 7], strength = data.first[o + 8];
             if ((status & 0xf0) != 0x90 || pitch > 127 || !strength || length <= 0) continue;
-            if (time < 0 || time >= clipLength) continue;
-            track.notes.push_back({clipStart + time, std::min(length, clipLength - time), pitch,
+            if (time < trim || time >= trim + clipLength) continue;
+            track.notes.push_back({origin + time, std::min(length, trim + clipLength - time), pitch,
                                    std::clamp(strength + velocity, 1, 127)});
         }
         return;
@@ -144,7 +145,8 @@ Track readTrack(Bytes bytes) {
         if (data.empty()) continue;
         const long long start = at<std::uint32_t>(data.front(), 0x0a);
         if (readAudio(data.front(), start, track)) continue;
-        readNotes(data.front(), start, at<std::uint32_t>(data.front(), 0x22), velocity, track);
+        const long long trim = at<std::int32_t>(data.front(), 0x16);  // 頭を削った長さ
+        readNotes(data.front(), start, trim, at<std::uint32_t>(data.front(), 0x22), velocity, track);
     }
     tidy(track.notes);
     return track;

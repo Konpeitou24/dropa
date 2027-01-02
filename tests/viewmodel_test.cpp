@@ -21,6 +21,7 @@
 #include "loop_test.h"
 #include "record_test.h"
 #include "cakewalk_test.h"
+#include "midi_test.h"
 namespace fs = std::filesystem;
 using nlohmann::json;
 namespace {
@@ -39,11 +40,12 @@ struct FakeInstrument : dropa::IInstrument {
     }
 };
 struct FakeView : dropa::IViewChannel {
-    json state, folder, error;
+    json state, folder, error, midi;
     void send(const std::string& text) override {
         const json message = json::parse(text);
         if (message["type"] == "state") state = message["project"];
         if (message["type"] == "folder") folder = message;
+        if (message["type"] == "midiClipboard") midi = message;
         if (message["type"] == "error") error = message["where"];
     }
 };
@@ -131,7 +133,7 @@ int main() {
     viewModel.handle(command({{"type", "ready"}}));
     check(view.state.is_null(), "no project at start");
 
-    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check), cakewalk_test::run<FakeView, FakeSaver, FakeAudio>(root / "cakewalk", check);
+    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check), cakewalk_test::run<FakeView, FakeSaver, FakeAudio>(root / "cakewalk", check), testMidiFile(check), testMidiCopy<FakeView, FakeSaver, FakeAudio>(root / "midi", check);
     viewModel.handle(command({{"type", "newFolder"}, {"name", "日本語 フォルダ"}}));
     const fs::path folder = root / "songs" / dropa::fromUtf8("日本語 フォルダ");
     check(fs::is_directory(folder), "new folder");
@@ -565,7 +567,6 @@ int main() {
         };
         check(loud(0, 6000) && !loud(24000, 48000), "an auditioned note sounds at once and ends by itself");
     }
-
     {
         // 強さとペダル: 差し込み音源へ届き、途中からの再生でもペダルは踏んだままになる
         struct Recorder : dropa::IInstrument {
@@ -591,7 +592,6 @@ int main() {
         check(got.size() == 4 && got[0].pedal && got[0].on && got[1].velocity == 0.25f && got[3].pedal && !got[3].on,
               "velocity and pedal reach the instrument");
     }
-
     lookahead_test::run([](bool ok, const char* what) { check(ok, what); });
     lookahead_test::rateChange([](bool ok, const char* what) { check(ok, what); });
     std::printf(failures == 0 ? "tests OK\n" : "tests FAILED\n");

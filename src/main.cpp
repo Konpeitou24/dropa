@@ -17,6 +17,7 @@
 #include "view/WebViewHost.h"
 #include "view/WindowFrame.h"
 #include "viewmodel/MainViewModel.h"
+#include "platform/MidiClipboard.h"
 
 namespace {
 
@@ -59,6 +60,9 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         return 0;
     case WM_SETFOCUS:  // 窓が前に戻った時、キー(Space の再生・停止など)を画面へ届ける
         if (app) app->view->focus();
+        return 0;
+    case WM_CLIPBOARDUPDATE:  // 自分で書いた分は、読み直さない
+        if (app && GetClipboardOwner() != window) app->viewModel->publishClipboardMidi();
         return 0;
     case WM_MOVE:
         if (app) app->panel->follow();
@@ -157,6 +161,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
     viewModel.setPluginHost(plugins);
     dropa::platform::Trash trash;
     viewModel.setTrash(trash);
+    viewModel.clipboardPut = [window](const std::filesystem::path& file) { return dropa::platform::copyFileToClipboard(window, file); };
+    viewModel.clipboardMidi = [window] { return dropa::platform::midiOnClipboard(window); };
+    AddClipboardFormatListener(window);
     dropa::PanelWindow panel(window, view, log);
     AppContext app{&view, &viewModel, &panel};
     SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));

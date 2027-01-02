@@ -39,6 +39,10 @@ public:
         writers_ = std::move(writers);
     }
     void publishPickedFolder(const std::filesystem::path& folder);  // フォルダ選択の窓で選ばれた
+    // クリップボードのファイル(main で繋ぐ)
+    std::function<bool(const std::filesystem::path&)> clipboardPut;
+    std::function<std::filesystem::path()> clipboardMidi;
+    void publishClipboardMidi();  // コピーされた MIDI ファイルがあれば、画面へ渡す
 
     void handle(const std::string& message);
     bool save();          // 未保存の変更があれば保存する
@@ -65,6 +69,7 @@ private:
     void cancelExport();
     void publishExport(const std::string& error = {}, const std::filesystem::path& done = {});
     void createProject(const nlohmann::json& message);
+    void copyMidi(const nlohmann::json& request);  // 範囲を MIDI ファイルにしてコピー
     void openProject(const std::filesystem::path& file);
     void importCakewalk(const std::filesystem::path& file);  // 隣に .dropa を作って開く
     void dropFolders(const std::vector<std::string>& paths);  // 表示中のフォルダへ写す
