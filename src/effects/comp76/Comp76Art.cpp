@@ -115,7 +115,7 @@ constexpr Seat kSeats[] = {{100, 96, 38},  {228, 96, 38},  {330, 50, 16},  {330,
 struct Well {
     float x, y, hw, hh, r, depth;  // くぼみ(中心と半幅)
 };
-constexpr Well kWells[] = {{512, 80, 83, 59, 7, 1.0f},  {386, 70, 11, 47, 3, 0.8f},  {386, 135, 11, 12, 3, 0.8f},
+constexpr Well kWells[] = {{512, 80, 83, 51, 7, 1.0f},  {386, 70, 11, 47, 3, 0.8f},  {386, 135, 11, 12, 3, 0.8f},
                            {607, 66, 11, 22, 3, 0.8f},  {622, 123, 18, 13, 3, 0.8f}, {548, 240, 55, 27, 6, 1.0f},
                            {475, 242, 15, 13, 3, 0.8f}, {222, 198, 30, 10, 3, 0.8f}};
 
@@ -175,12 +175,12 @@ Picture paintFace(int width, int height, float u, float left, float top) {
                 c = mix(c, floor, cover);
             }
             // 針のメーターの面: 紙の色に、下の電球のあたたかい光と、枠の内側の影
-            const float mx = x - 512, my = y - 80, face = box(mx, my, 78, 54, 5);
+            const float mx = x - 512, my = y - 80, face = box(mx, my, 78, 46, 5);
             if (face < 1) {
                 Rgb paper = Rgb{0.91f, 0.87f, 0.74f} * (1.0f + 0.03f * (noise(px * 0.8f, py * 0.8f) - 0.5f));
-                paper = mix(paper, Rgb{1.0f, 0.80f, 0.46f}, 0.62f * std::exp(-(mx * mx / 5200.0f + (my - 58) * (my - 58) / 1500.0f)));
-                paper = paper * (1.0f - 0.16f * std::hypot(mx / 78, my / 54) * std::hypot(mx / 78, my / 54));
-                paper = paper * (1.0f - 0.42f * std::exp(-(my + 54) / 5.0f) - 0.2f * std::exp(-(mx + 78) / 4.0f));
+                paper = mix(paper, Rgb{1.0f, 0.80f, 0.46f}, 0.62f * std::exp(-(mx * mx / 5200.0f + (my - 50) * (my - 50) / 1200.0f)));
+                paper = paper * (1.0f - 0.16f * std::hypot(mx / 78, my / 46) * std::hypot(mx / 78, my / 46));
+                paper = paper * (1.0f - 0.42f * std::exp(-(my + 46) / 5.0f) - 0.2f * std::exp(-(mx + 78) / 4.0f));
                 c = mix(c, paper, 0.5f - face * u);
             }
             screw(c, x, y, u);
