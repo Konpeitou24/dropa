@@ -9,7 +9,7 @@ struct Picture {
     std::vector<unsigned> pixels;  // 乗算済みの BGRA
 };
 
-// 670x340 の面を 1 単位 u 画素で塗る。left、top は窓の中で 670x340 を置く位置(画素)
+// 710x290 の面を 1 単位 u 画素で塗る。left、top は窓の中で 710x290 を置く位置(画素)
 Picture paintFace(int width, int height, float u, float left, float top);
 
 enum class Cap { Big, Small, Lower };

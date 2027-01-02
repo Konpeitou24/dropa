@@ -204,8 +204,8 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 3) return 2;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const std::wstring folder = argv[2];
-    const bool ok = load(argv[1]) && picture(folder + L"\\comp.png", 710, 340) &&
-                    picture(folder + L"\\comp-small.png", 568, 272) && picture(folder + L"\\comp-wide.png", 1420, 680);
+    const bool ok = load(argv[1]) && picture(folder + L"\\comp.png", 710, 290) &&
+                    picture(folder + L"\\comp-small.png", 568, 232) && picture(folder + L"\\comp-wide.png", 1420, 580);
     CoUninitialize();
     std::printf(ok ? "comp76_view_test OK\n" : "comp76_view_test FAILED\n");
     return ok ? 0 : 1;

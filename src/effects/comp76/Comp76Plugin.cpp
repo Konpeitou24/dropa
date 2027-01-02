@@ -5,7 +5,7 @@
 namespace dropa::fx {
 namespace {
 
-IPlugView* makeView(Effect& effect) { return makeEditor(effect, comp76::makePanel(effect), 710, 340); }
+IPlugView* makeView(Effect& effect) { return makeEditor(effect, comp76::makePanel(effect), 710, 290); }
 
 }  // namespace
 

@@ -54,10 +54,9 @@ public:
         drawButtons(c, at);
         drawLevels(c, at);
         drawLogo(c, at.left + 452 * u, at.top + 127 * u, 0.72f * u);
-        drawBlendLogo(c, at.left + 588 * u, at.top + 321 * u, 0.55f * u);
+        drawBlendLogo(c, at.left + 588 * u, at.top + 276 * u, 0.55f * u);
         drawOver(c, at);
-        letter(c, L"COMP", at.left + 242 * u, at.top + 198 * u, 8 * u, kAmber);
-        letter(c, L"IN", at.left + 82 * u, at.top + 224 * u, 7.5f * u, kText);
+        letter(c, L"IN", at.left + 70 * u, at.top + 246 * u, 7.5f * u, kText);
     }
 
     void press(float x, float y, float w, float h) override {
@@ -115,7 +114,7 @@ public:
     }
 
 private:
-    // METER のボタンは上から GR、+8、+4、OFF(かけない)
+    // METER のボタンは上から GR、+8、+4、BYPASS(かけない)
     static constexpr int kMeters = 4, kAutoKey = kRatios + kMeters;
     int meter() const { return effect_.value(kBypass) >= 0.5 ? 3 : static_cast<int>(std::lround(effect_.value(kView) * 2)); }
     void turn(int i) {
@@ -204,16 +203,32 @@ private:
             static const std::pair<float, const wchar_t*> marks[] = {{20, L"20"}, {10, L"10"}, {7, L"7"}, {5, L"5"}, {3, L"3"}, {1, L"1"}, {0, L"0"}};
             for (const auto& [db, name] : marks) mark(reduction(db), name, false);
         }
-        letter(c, output ? L"VU" : L"GR", (r.left + r.right) / 2, r.bottom - 22 * u, 9 * u, kInk);
+        // 間の細かい目盛り
+        const auto tick = [&](float t, bool hot) {
+            const D2D1_POINT_2F a = polar(x, y, reach, angle(t)), b = polar(x, y, reach + 3 * u, angle(t));
+            c.line(a.x, a.y, b.x, b.y, hot ? kHot : kInk, 0.7f * u);
+        };
+        if (output)
+            for (int db = -9; db <= 3; ++db) tick(volume(static_cast<float>(db)), db > 0);
+        else
+            for (int db = 1; db <= 19; ++db) tick(reduction(static_cast<float>(db)), false);
+        letter(c, output ? L"VU" : L"GR", (r.left + r.right) / 2, r.bottom - 26 * u, 9 * u, kInk);
         const D2D1_POINT_2F from = polar(x, y, 58 * u, angle(needle_)), tip = polar(x, y, reach + 4 * u, angle(needle_));
         c.line(from.x + 2 * u, from.y + 2 * u, tip.x + 2 * u, tip.y + 2 * u, Color{0x000000, 0.18f}, 1.8f * u);  // 針の影
         c.line(from.x, from.y, tip.x, tip.y, kHot, 1.6f * u);
+        // 針の根元を隠す覆いと、0 を合わせるネジ
+        const float mid = (r.left + r.right) / 2;
+        c.fill(D2D1::RectF(mid - 22 * u, r.bottom - 13 * u, mid + 22 * u, r.bottom), Color{0x17181b}, 6 * u);
+        c.fill(D2D1::RectF(mid - 22 * u, r.bottom - 5 * u, mid + 22 * u, r.bottom), Color{0x17181b});
+        c.line(mid - 17 * u, r.bottom - 12 * u, mid + 17 * u, r.bottom - 12 * u, Color{0xffffff, 0.28f}, u);
+        c.circle(mid, r.bottom - 6.5f * u, 3.8f * u, Color{0xb99a5a});
+        c.line(mid - 2.6f * u, r.bottom - 5.2f * u, mid + 2.6f * u, r.bottom - 7.8f * u, Color{0x3a2c12}, 1.1f * u);
         // ガラスに斜めに映る光
         c.area({D2D1::Point2F(r.left + 10 * u, r.top + 3 * u), D2D1::Point2F(r.left + 62 * u, r.top + 3 * u),
                 D2D1::Point2F(r.left + 30 * u, r.bottom - 3 * u), D2D1::Point2F(r.left + 4 * u, r.bottom - 3 * u)},
                r.bottom - 3 * u, Color{0xffffff, 0.22f});
         letter(c, L"METER", at.left + 622 * u, at.top + 16 * u, 7.5f * u, kText);
-        static const wchar_t* names[kMeters] = {L"GR", L"+8", L"+4", L"OFF"};
+        static const wchar_t* names[kMeters] = {L"GR", L"+8", L"+4", L"BYPASS"};
         const int chosen = meter();
         for (int i = 0; i < kMeters; ++i) {
             const D2D1_RECT_F& box = at.meters[i];
@@ -260,9 +275,17 @@ private:
             held_db_ = most;
             holdUntil_ = now + 1500;
         }
+        // 明かりの下の目盛り
+        for (int mark : {-48, -36, -24, -12, 0}) {
+            const float x = r.left + 4 * u + (r.right - r.left - 8 * u) / 24 * (mark + 48) / 2;
+            c.line(x, r.top + 23 * u, x, r.top + 25 * u, kDim, 0.8f * u);
+            wchar_t number[8];
+            std::swprintf(number, 8, L"%d", std::abs(mark));
+            letter(c, number, x + (mark == -48 ? 3 * u : 0), r.top + 29 * u, 4.8f * u, kDim);
+        }
         wchar_t value[24] = L"-~ dB";
         if (held_db_ > -90.0f) std::swprintf(value, 24, L"%.1f dB", held_db_);
-        letter(c, value, r.right - 7 * u, r.top + 37 * u, 8 * u, held_db_ > 0 ? kRed : kText, Align::Right);
+        letter(c, value, r.right - 7 * u, r.top + 40 * u, 8 * u, held_db_ > 0 ? kRed : kText, Align::Right);
         const bool automatic = effect_.value(kAuto) >= 0.5;
         autoKey_.draw(c, at.automatic, automatic, pushed_ == kAutoKey, u);
         const float x = (at.automatic.left + at.automatic.right) / 2;

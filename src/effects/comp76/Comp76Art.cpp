@@ -46,10 +46,10 @@ struct Segment {
     float x1, y1, x2, y2;
 };
 constexpr Segment kWires[] = {
-    {89, 240, 112, 240},                                                                     // IN から二手に分かれる
-    {112, 240, 112, 198}, {112, 198, 210, 198}, {274, 198, 360, 198}, {360, 198, 360, 240},  // 上の道: コンプを通った音
-    {112, 240, 112, 282}, {112, 282, 360, 282}, {360, 282, 360, 240},                        // 下の道: かける前の音
-    {360, 240, 371, 240}, {413, 240, 425, 240}, {473, 240, 485, 240}, {513, 240, 516, 240}};  // MIX で混ざって TRUE OUT へ
+    {77, 228, 139, 228},  {181, 228, 215, 228}, {257, 228, 287, 228}, {329, 228, 359, 228},  // IN からかける前の音が一列に進む
+    {104, 228, 104, 172},                                                                    // IN は上のコンプへも分かれる
+    {380, 172, 380, 207},                                                                    // コンプを通った音が降りて MIX へ
+    {401, 228, 425, 228}, {473, 228, 480, 228}, {508, 228, 515, 228}};                       // 混ざって TRUE OUT へ
 
 float wire(float x, float y) {
     float best = 1e9f;
@@ -72,7 +72,7 @@ Rgb plate(float x, float y, float px, float py) {
         const float sweep = std::exp(-std::pow((x - (y - 170) * 1.1f - 190) / 85.0f, 2.0f)) +
                             0.6f * std::exp(-std::pow((x - (y - 170) * 1.1f - 600) / 45.0f, 2.0f));
         c = Rgb{0.150f, 0.240f, 0.305f} * (1.0f + 0.34f * hair) + Rgb{0.105f, 0.135f, 0.155f} * sweep;
-        c = c * (1.10f - 0.24f * smooth(170, 340, y));
+        c = c * (1.10f - 0.24f * smooth(170, 290, y));
     }
     // 左右のラックの耳
     if (x < 36 || x > 674) {
@@ -111,14 +111,14 @@ Rgb scrape(Rgb under, float x, float y, float px, float py, float u) {
 struct Seat {
     float x, y, r;
 };
-constexpr Seat kSeats[] = {{100, 96, 38},  {228, 96, 38},  {330, 50, 16},  {330, 128, 16}, {392, 240, 21},
-                           {166, 282, 21}, {244, 282, 21}, {318, 282, 21}, {448, 240, 23}, {82, 240, 7}};
+constexpr Seat kSeats[] = {{100, 96, 38},  {228, 96, 38},  {330, 50, 16},  {330, 128, 16}, {380, 228, 21},
+                           {160, 228, 21}, {236, 228, 21}, {308, 228, 21}, {448, 228, 23}, {70, 228, 7}};
 struct Well {
     float x, y, hw, hh, r, depth;  // くぼみ(中心と半幅)
 };
-constexpr Well kWells[] = {{512, 60, 83, 43, 7, 1.0f},  {408, 70, 7, 46, 3, 0.8f},  {408, 135, 7, 12, 3, 0.8f},
-                           {616, 70, 7, 46, 3, 0.8f},   {572, 240, 55, 27, 6, 1.0f},
-                           {499, 242, 15, 13, 3, 0.8f}, {242, 198, 30, 10, 3, 0.8f}};
+constexpr Well kWells[] = {  {408, 70, 7, 46, 3, 0.8f},  {408, 135, 7, 12, 3, 0.8f},
+                           {616, 70, 7, 46, 3, 0.8f},   {572, 228, 54, 26, 4, 1.0f},
+                           {494, 230, 15, 13, 3, 0.8f}};
 
 // ネジで止める両端は磨いた板。ざらつきはなく、縦に映り込みが走る
 Rgb ear(const Rgb& face, float x, float y, float u) {
@@ -136,9 +136,48 @@ Rgb ear(const Rgb& face, float x, float y, float u) {
     return c;
 }
 
+// 計器の枠を止める小さなネジ
+void stud(Rgb& c, float dx, float dy, float slant, float u) {
+    const float d = std::hypot(dx, dy);
+    if (d > 4) return;
+    c = c * (1.0f - 0.6f * std::exp(-std::pow((std::hypot(dx - 0.5f, dy - 0.8f) - 2.5f) / 0.8f, 2.0f)));
+    const float head = std::clamp((2.4f - d) * u + 0.5f, 0.0f, 1.0f);
+    if (head <= 0) return;
+    Rgb metal = Rgb{0.55f, 0.56f, 0.60f} * (1.0f + 0.5f * (-dx * 0.55f - dy * 0.75f) / 2.4f);
+    metal = metal * (std::abs(dx * std::sin(slant) - dy * std::cos(slant)) < 0.55f ? 0.25f : 1.0f);
+    c = mix(c, metal, head);
+}
+
+// 針のメーターの黒い枠と、下の段の計器をまとめる金属の板
+Rgb bezels(Rgb c, float x, float y, float px, float py, float u) {
+    const float mx = x - 512, my = y - 60, outer = box(mx, my, 87, 46, 9);
+    if (outer < 6) {
+        c = c * (1.0f - 0.45f * std::exp(-std::pow(box(mx - 2, my - 4, 87, 46, 9) / 3.5f, 2.0f)) * (outer > 0 ? 1.0f : 0.0f));
+        Rgb body = Rgb{0.060f, 0.062f, 0.070f} + Rgb{1, 1, 1} * (0.13f * smooth(10, -46, my) * smooth(-7, 0, outer) - 0.02f);
+        body = body + Rgb{1, 1, 1} * (0.30f * std::exp(-std::pow((outer + 1.2f) / 0.8f, 2.0f)) * smooth(20, -46, my));
+        const float lip = box(mx, my, 80, 40, 6);  // ガラスを押さえる銀の縁
+        const Rgb chrome = Rgb{0.62f, 0.64f, 0.68f} * (1.0f - 0.45f * std::sin(my * 0.07f + mx * 0.02f));
+        body = mix(body, chrome, (1.3f - std::abs(lip)) * u);
+        c = mix(c, body, 0.5f - outer * u);
+        for (float sx : {-82.5f, 82.5f})
+            for (float sy : {-41.0f, 41.0f}) stud(c, mx - sx, my - sy, sx * 0.01f + sy * 0.03f, u);
+    }
+    const float lx = x - 591, ly = y - 229, plate_ = box(lx, ly, 77, 33, 6);
+    if (plate_ < 6) {
+        c = c * (1.0f - 0.45f * std::exp(-std::pow(box(lx - 2, ly - 4, 77, 33, 6) / 3.5f, 2.0f)) * (plate_ > 0 ? 1.0f : 0.0f));
+        Rgb metal = Rgb{0.30f, 0.31f, 0.34f} * (1.0f + 0.30f * (noise(px * 0.015f, py * 1.3f) - 0.5f) - 0.35f * smooth(-33, 33, ly));
+        metal = metal + Rgb{1, 1, 1} * (0.35f * std::exp(-std::pow((plate_ + 1.1f) / 0.8f, 2.0f)) * smooth(20, -33, ly));
+        metal = metal * (1.0f - 0.5f * std::exp(-std::pow((plate_ + 1.1f) / 0.8f, 2.0f)) * smooth(-10, 33, ly));
+        c = mix(c, metal, 0.5f - plate_ * u);
+        for (float sx : {-73.0f, 73.0f})
+            for (float sy : {-29.0f, 29.0f}) stud(c, lx - sx, ly - sy, sx * 0.03f - sy * 0.02f, u);
+    }
+    return c;
+}
+
 void screw(Rgb& c, float x, float y, float u) {
     for (float sx : {18.0f, 692.0f})
-        for (float sy : {24.0f, 146.0f, 194.0f, 316.0f}) {
+        for (float sy : {24.0f, 146.0f, 192.0f, 268.0f}) {
             const float dx = x - sx, dy = y - sy;
             if (std::abs(dx) > 13 || std::abs(dy) > 11) continue;
             const float slot = box(dx, dy, 8, 4.6f, 4.6f);  // ラックの長穴
@@ -169,6 +208,7 @@ Picture paintFace(int width, int height, float u, float left, float top) {
             Rgb c = plate(x, y, px, py);
             c = scrape(c, x, y, px, py, u);
             c = ear(c, x, y, u);
+            c = bezels(c, x, y, px, py, u);
             for (const Seat& s : kSeats) {  // つまみの座: 彫った溝と、右下へ落ちる影
                 const float dx = x - s.x, dy = y - s.y, d = std::hypot(dx, dy);
                 if (d > s.r * 2.2f) continue;
