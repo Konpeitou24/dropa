@@ -110,6 +110,8 @@ void Player::start(double sampleRate, double from) {
     fresh_ = true;
     started_ = false;
     stalled_ = 0;
+    startWaited_ = 0;
+    startLacking_ = -1;
     timedOut_ = false;
     stalls_ = 0;
     longestStall_ = 0;
@@ -238,8 +240,23 @@ bool Player::cacheReady() {
 
 // 鳴り始めた後に待っている。長すぎる(長くなると分かる)時は、画面側に止めてもらう
 void Player::waited(int frames) {
-    if (!started_ || !lacking_) return;
     const double limit = waitSeconds_.load();
+    if (!started_) {  // 鳴り始める前: 1小節も進まない時間が長ければ、回し続けずに止めてもらう
+        if (lackingBars_ != startLacking_) {
+            startLacking_ = lackingBars_;
+            startWaited_ = 0;
+        }
+        startWaited_ += frames;
+        if (!timedOut_ && startWaited_ > std::max(kStartLimit, limit) * sampleRate_) {
+            ++stalls_;
+            stallBar_ = static_cast<int>(metronome_.position() / Metronome::kBeatsPerBar) + 1;
+            stallTrack_ = lacking_ ? lacking_->track() : -1;
+            longestStall_ = static_cast<long long>(startWaited_ * 1000 / sampleRate_);
+            timedOut_ = true;
+        }
+        return;
+    }
+    if (!lacking_) return;
     if (stalled_ == 0) {
         ++stalls_;
         const double bar = metronome_.position() / Metronome::kBeatsPerBar;

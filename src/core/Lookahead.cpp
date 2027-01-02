@@ -21,7 +21,7 @@ constexpr double kPluginTail = 8.0;  // 秒。差し込み音源の余韻(残響
 constexpr double kPreRoll = 1.0;     // 秒。差し込み音源を始め直した後、音を頼む前に空回しする長さ
 constexpr float kSilent = 1.0e-7f;
 constexpr int kFirstBars = 2;              // どのトラックも、先にこれだけ作る
-constexpr long long kPatience = 20000;     // ミリ秒。読み込んだ直後の音源が無音の間、待ち直す長さの上限
+constexpr long long kPatience = 8000;      // ミリ秒。読み込んだ直後の音源が無音の間、待ち直す長さの上限
 
 // その音が鳴り終える拍(長めに見積もる)
 double tailEnd(const PlayNote& n, double bpm, bool plugin) {
@@ -116,6 +116,7 @@ void CachedTrack::reuse(const CachedTrack& old, int barsKept) {
         if (!old.has(bar)) continue;
         data_[bar] = old.data_[bar];
         peaks_[bar] = old.peaks_[bar];
+        if (data_[bar]) sounded_ = true;
         ready_[bar].store(true, std::memory_order_release);
         left_.fetch_sub(1, std::memory_order_acq_rel);
     }
@@ -130,6 +131,7 @@ void CachedTrack::put(int bar, Bar data) {
             peak = (std::max)(peak, static_cast<std::uint8_t>((std::min)(1.0f, std::abs((*data)[i])) * 255.0f + 0.5f));
         }
         peaks_[bar] = std::move(peaks);
+        sounded_ = true;
     }
     data_[bar] = std::move(data);
     ready_[bar].store(true, std::memory_order_release);
@@ -144,7 +146,8 @@ long long now() {
 
 // この小節で始まる音があるのに無音なら、音源はまだ読み込み中かもしれない(小節の終わり際の音は数えない)
 bool stillLoading(const CachedTrack& cache, int bar, double step) {
-    if (!cache.reader().instrument || now() >= cache.reader().readyAt + kPatience) return false;
+    // 一度でも鳴った音源は読み込み済み。その後の無音(受け持たない高さの音など)はそのまま受け取る
+    if (!cache.reader().instrument || cache.sounded() || now() >= cache.reader().readyAt + kPatience) return false;
     const double from = cache.barStart(bar) * step, to = cache.barStart(bar + 1) * step - 0.5;
     return std::any_of(cache.notes().begin(), cache.notes().end(), [&](const PlayNote& n) {
         return !n.pedal && !n.sample && n.start >= from && n.start < to;

@@ -52,6 +52,7 @@ public:
     double millisPerBar() const;                // 1小節を作るのにかかる時間の目安。まだ分からなければ 0
     int readyCount(int from, int count) const;  // from から count 小節のうち、出来ている数
     bool complete() const { return left_.load(std::memory_order_acquire) == 0; }
+    bool sounded() const { return sounded_.load(); }  // 音のある小節が出来たことがあるか
     int buildMillis() const { return static_cast<int>(micros_.load() / 1000); }  // 作るのにかかった時間
 
     // frame の音を足す。has(barOf(frame)) の時に呼ぶ
@@ -78,6 +79,7 @@ private:
     std::vector<Peaks> peaks_;
     std::unique_ptr<std::atomic<bool>[]> ready_;
     std::atomic<int> left_{0};
+    std::atomic<bool> sounded_{false};
     std::atomic<long long> micros_{0};
     std::atomic<int> timed_{0};  // micros_ に入っている小節の数
     std::atomic<bool> saved_{false};

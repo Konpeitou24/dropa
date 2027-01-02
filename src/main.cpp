@@ -32,7 +32,13 @@ struct AppContext {
     dropa::WebViewHost* view;
     dropa::MainViewModel* viewModel;
     dropa::PanelWindow* panel;
+    bool ticking = false;  // 位置を送るタイマーが動いている
 };
+
+// 動いている時は掛け直さない(掛け直すと数え直しになり、指示が続く間は画面が更新されなくなる)
+void startTicking(HWND window, AppContext& app) {
+    if (!app.ticking) app.ticking = SetTimer(window, kTransportTimer, 30, nullptr) != 0;
+}
 
 // 最大化ボタンの見た目を合わせるために状態を画面へ送る
 void sendWindowState(HWND window, dropa::IViewChannel& view) {
@@ -79,11 +85,14 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     case WM_TIMER:
         if (app && wParam == dropa::platform::AutoSaveTimer::kId) {
             app->viewModel->save();
-            if (app->viewModel->busy()) SetTimer(window, kTransportTimer, 30, nullptr);  // 作り直しの波形を送る
+            if (app->viewModel->busy()) startTicking(window, *app);  // 作り直しの波形を送る
         }
         if (app && wParam == kTransportTimer) {
             app->viewModel->tick();
-            if (!app->viewModel->busy()) KillTimer(window, kTransportTimer);
+            if (!app->viewModel->busy()) {
+                KillTimer(window, kTransportTimer);
+                app->ticking = false;
+            }
         }
         return 0;
     case kPickFolder:
@@ -178,7 +187,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
     ShowWindow(window, showCommand);
 
     // ウィンドウ操作は View 側で、曲の操作は ViewModel で処理する
-    const auto onCommand = [&viewModel, &view, &panel, &updater, window](const std::string& command) {
+    const auto onCommand = [&viewModel, &view, &panel, &updater, &app, window](const std::string& command) {
         if (command == "window ready") return sendWindowState(window, view);
         if (command == "window pickFolder") {
             PostMessageW(window, kPickFolder, 0, 0);
@@ -187,7 +196,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
         if (dropa::frame::runCommand(window, command)) return;
         if (panel.command(command)) return;
         viewModel.handle(command);
-        if (viewModel.busy()) SetTimer(window, kTransportTimer, 30, nullptr);
+        if (viewModel.busy()) startTicking(window, app);
         if (updater.restarting()) PostMessageW(window, WM_CLOSE, 0, 0);
     };
     if (!view.create(window, onCommand)) {

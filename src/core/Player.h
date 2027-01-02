@@ -159,6 +159,9 @@ private:
     std::atomic<bool> timedOut_{false};
     bool started_ = false;               // 音声スレッドが使う。一度でも鳴ったか
     long long stalled_ = 0;              // 同上。いま待っているサンプル数
+    static constexpr double kStartLimit = 30.0;  // 秒。鳴り始める前に、進まないまま待つ上限
+    long long startWaited_ = 0;  // 音声スレッド。鳴り始める前に、進まないまま待ったサンプル数
+    int startLacking_ = -1;      // 同上。その時に足りなかった小節の数
     const CachedTrack* lacking_ = nullptr;  // 同上。いちばん時間のかかる、まだのトラック
     int lackingBars_ = 0;
     std::atomic<int> stalls_{0}, stallBar_{0}, stallTrack_{0}, startTrack_{-1};

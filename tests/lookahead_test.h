@@ -247,6 +247,49 @@ struct Slow : dropa::IInstrument {
     }
 };
 
+// いつまでも支度の終わらない音源でも、鳴り始める前の待ちは時間切れになる
+template <class Check>
+void neverReady(Check check) {
+    dropa::Player player;
+    player.enableLookahead();
+    const auto far = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() + 600000;
+    player.setExternalTracks({7});
+    player.setReaders({{7, {std::make_shared<Slow>(0), 1, far}}});
+    player.setNotes({{0.0, 4.0, 60, 7}});
+    player.start(48000.0, 0.0);
+    std::vector<float> block(4800 * 2);
+    const auto seconds = [&](int count) {
+        for (int i = 0; i < count * 10; ++i) player.render(block.data(), 4800, 2);
+    };
+    seconds(20);
+    check(!player.timedOut() && player.loading() >= 0, "a slow start keeps waiting for a while");
+    seconds(15);
+    check(player.timedOut() && !player.stallReport().empty(), "a start that never gets ready gives up");
+}
+
+// 一度鳴った音源の、受け持たない高さの音(無音)は待ち直さない
+struct Partial : dropa::IInstrument {
+    bool on = false;
+    void prepare(double, int) override {}
+    void reset() override { on = false; }
+    void process(const dropa::NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override {
+        for (std::size_t i = 0; i < count; ++i) on = events[i].on && events[i].pitch == 60;
+        for (int i = 0; on && i < frames; ++i) left[i] = right[i] = 0.5f;
+    }
+};
+
+template <class Check>
+void silentNotes(Check check) {
+    const auto began = std::chrono::steady_clock::now();
+    const auto loaded = std::chrono::duration_cast<std::chrono::milliseconds>(began.time_since_epoch()).count();
+    dropa::Lookahead lookahead;
+    const auto& tracks = lookahead.update({{7, {{0.0, 1.0, 60, 7}, {8.0, 9.0, 10, 7}}}}, 120.0, 48000.0, 0.0,
+                                          {{7, {std::make_shared<Partial>(), 1, loaded}}});
+    lookahead.wait();
+    check(tracks.at(7)->complete() && std::chrono::steady_clock::now() - began < std::chrono::seconds(4),
+          "silent notes of a loaded plugin are not waited for");
+}
+
 template <class Check>
 void slowPlugin(Check check) {
     const auto heard = [](long long readyAt) {
@@ -331,6 +374,8 @@ void rateChange(Check check) {
     samePlugin(check);
     crashedPlugin(check);
     slowPlugin(check);
+    neverReady(check);
+    silentNotes(check);
     dropa::Player player;
     player.enableLookahead();
     player.setNotes(song(7));
