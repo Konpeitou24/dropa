@@ -88,3 +88,17 @@ test("an audio track with a song can set the tempo from it, once per press", asy
   assert.deepEqual(await page.evaluate(() => window.sent.map((m) => JSON.parse(m)).filter((m) => m.type === "syncTempo")), [{ type: "syncTempo", id: 31 }]);
   assert.deepEqual(page.errors, []);
 });
+
+test("chords heard in a song show faintly until notes are written there", async () => {
+  const page = await app.open();
+  await page.locator("#tracks .track").first().dblclick({ position: { x: 20, y: 5 } });
+  await page.locator(".lane").first().dblclick({ position: { x: 20, y: 5 } });
+  await page.locator("#roll").waitFor();
+  const read = () => page.evaluate(() => [...$("chords").children].map((c) => `${c.className}:${c.textContent}`));
+  await page.evaluate(() => receiveAudioChords([[0, 0, 0x091], [1, 0, 0x091], [3, 9, 0x211]].map(([b, ...r]) => [b + focus.from, ...r])));
+  assert.deepEqual((await read()).filter((c) => c.startsWith("chord guess")), ["chord guess:C", "chord guess:Am"]);
+  await page.evaluate(() => { notes = [65, 69, 72].map((p) => [p, 0, 2, 0]); renderChords(); });
+  const after = await read();
+  assert.ok(after.includes("chord:F") && !after.includes("chord guess:C"), String(after));
+  assert.deepEqual(page.errors, []);
+});

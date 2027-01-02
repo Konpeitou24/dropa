@@ -56,6 +56,7 @@ void MainViewModel::publishPickedFolder(const std::filesystem::path& folder) {
 void MainViewModel::publishAll() {
     publishPlaces();
     publishFolder();
+    chordsSent_.clear();
     publishState();
     publishTransport();
 }
@@ -122,6 +123,7 @@ void MainViewModel::publishState() {
         if (const auto peek = store_.peek()) state["project"]["peek"] = *peek;
     }
     view_.send(state.dump());
+    publishAudioChords();
 }
 
 void MainViewModel::publishFolder() {

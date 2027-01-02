@@ -103,4 +103,27 @@ void MainViewModel::dropFolders(const std::vector<std::string>& paths) {
     if (failed) publishError("drop");
 }
 
+// ミュートしていない音声トラックの、一番長い曲を聞き取る。短い録音(20秒未満)は曲とみなさない
+void MainViewModel::publishAudioChords() {
+    const Clip* song = nullptr;
+    double longest = 20.0;  // 秒
+    if (project_)
+        for (const Track& track : project_->tracks()) {
+            if (!track.audio || track.strip.mute) continue;
+            for (const Clip& clip : track.clips) {
+                const double seconds = clipBeats(clip, 60.0);
+                if (seconds >= longest) song = &clip, longest = seconds;
+            }
+        }
+    json beats = json::array();
+    if (song) {
+        if (heard_.first != song->sample->id) heard_ = {song->sample->id, analyzeNotes(*song->sample)};
+        for (const BeatChord& c : chordsPerBeat(heard_.second, song->start, project_->bpm)) beats.push_back({c.beat, c.bass, c.mask});
+    }
+    std::string message = json{{"type", "audioChords"}, {"beats", beats}}.dump();
+    if (message == chordsSent_ || (chordsSent_.empty() && beats.empty())) return;
+    chordsSent_ = message;
+    view_.send(message);
+}
+
 }  // namespace dropa
