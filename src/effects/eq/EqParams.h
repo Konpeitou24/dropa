@@ -10,8 +10,16 @@ namespace dropa::fx::eq {
 
 constexpr int kBands = 24;  // VST3 はつまみの数を先に決めるので、上限を置く
 enum Field { kOn, kType, kChannel, kFreq, kGain, kQ, kFields };
-enum Id { kOutput = kBands * kFields, kBypass, kCount };  // 番号は曲に保存されるので、足すのは後ろへ
+// 番号は曲に保存されるので、足すのは後ろへ。kSlope から先はバンドごとのカットの切れ方
+enum Id { kOutput = kBands * kFields, kBypass, kSlope, kOversample = kSlope + kBands, kCount };
 enum Type { kBell, kLowShelf, kHighShelf, kLowCut, kHighCut, kNotch, kTypes };
+// 山が出るアナログ風、素直な 12・24・48dB/oct、直角に近い切り方
+enum Slope { kAnalog, kDb12, kDb24, kDb48, kBrick, kSlopes };
+constexpr int kOversamples = 4;  // 1、2、4、8倍
+inline int stagesOf(double v) { return static_cast<int>(std::lround(v * (kOversamples - 1))); }
+inline double stagesValue(double s) { return s / (kOversamples - 1); }
+inline double stagesPlain(double v) { return stagesOf(v); }
+inline bool isCut(int type) { return type == kLowCut || type == kHighCut; }
 enum Channel { kStereo, kMid, kSide, kLeft, kRight, kChannels };
 
 inline int id(int band, int field) { return band * kFields + field; }
@@ -26,6 +34,9 @@ inline int typeOf(double v) { return static_cast<int>(std::lround(v * (kTypes - 
 inline double typeValue(double t) { return t / (kTypes - 1); }
 inline int channelOf(double v) { return static_cast<int>(std::lround(v * (kChannels - 1))); }
 inline double channelValue(double c) { return c / (kChannels - 1); }
+inline int slopeOf(double v) { return static_cast<int>(std::lround(v * (kSlopes - 1))); }
+inline double slopeValue(double s) { return s / (kSlopes - 1); }
+inline double slopePlain(double v) { return slopeOf(v); }
 inline double typePlain(double v) { return typeOf(v); }
 inline double channelPlain(double v) { return channelOf(v); }
 inline double asIs(double v) { return v; }
@@ -35,7 +46,7 @@ inline const ParamSpec* params() {
     static const std::vector<ParamSpec> list = [] {
         static const char16_t* fields[kFields] = {u"On", u"Type", u"Channel", u"Freq", u"Gain", u"Q"};
         std::vector<ParamSpec> out;
-        names.reserve(kBands * kFields);  // 名前の置き場所を動かさない
+        names.reserve(kBands * (kFields + 1));  // 名前の置き場所を動かさない
         for (int band = 0; band < kBands; ++band) {
             const std::string number = std::to_string(band + 1);
             const ParamSpec specs[kFields] = {
@@ -54,6 +65,12 @@ inline const ParamSpec* params() {
         }
         out.push_back({u"Output", u"dB", 0.5, 0, false, gainDb, gainValue, 1});
         out.push_back({u"Bypass", u"", 0.0, 1, true, asIs, asIs, 0});
+        for (int band = 0; band < kBands; ++band) {
+            const std::string number = std::to_string(band + 1);
+            names.push_back(u"Band " + std::u16string(number.begin(), number.end()) + u" Slope");
+            out.push_back({names.back().c_str(), u"", 0.0, kSlopes - 1, false, slopePlain, slopeValue, 0});
+        }
+        out.push_back({u"Oversampling", u"", stagesValue(1), kOversamples - 1, false, stagesPlain, stagesValue, 0});
         return out;
     }();
     return list.data();

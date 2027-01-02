@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/effects/eq/EqLayout.h"
 #include "../src/effects/eq/EqPanel.h"
 #include "../src/effects/eq/EqParams.h"
 #include "pluginterfaces/base/ipluginbase.h"
@@ -92,41 +93,70 @@ static bool load(const wchar_t* path) {
 // グラフを押すと点が増え、引くと動き、ホイールで幅が変わり、2回押すと消える
 static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
     namespace eq = dropa::fx::eq;
+    const eq::Layout at(w, h);
+    const float u = at.unit;
     const auto value = [&](int band, int field) { return effect.getParamNormalized(eq::id(band, field)); };
     const auto click = [&](float x, float y) {
         panel.press(x, y, w, h);
         panel.release();
     };
-    panel.press(w * 0.25f, h * 0.30f, w, h);
-    panel.drag(w * 0.28f, h * 0.25f, w, h, false);
+    const auto where = [&](int band) {
+        const auto& params = effect.info().params;
+        const double hz = params[eq::id(band, eq::kFreq)].plain(value(band, eq::kFreq));
+        const double db = params[eq::id(band, eq::kGain)].plain(value(band, eq::kGain));
+        const bool flat = eq::typeOf(value(band, eq::kType)) >= eq::kLowCut;
+        return D2D1::Point2F(at.x(hz), at.y(flat ? 0.0 : db));
+    };
+    panel.press(w * 0.15f, h * 0.40f, w, h);
+    panel.drag(w * 0.17f, h * 0.34f, w, h, false);
     panel.release();
     CHECK(value(0, eq::kOn) == 1.0 && value(0, eq::kGain) > 0.5);
-    click(w * 0.70f, h * 0.55f);
+    click(w * 0.60f, h * 0.62f);
     CHECK(value(1, eq::kOn) == 1.0 && value(1, eq::kFreq) > value(0, eq::kFreq) && value(1, eq::kGain) < 0.5);
-    const double q = value(1, eq::kQ);
-    panel.wheel(w * 0.70f, h * 0.55f, w, h, 3.0f, false);
+    double q = value(1, eq::kQ);
+    panel.wheel(where(1).x, where(1).y, w, h, 3.0f, false);
     CHECK(value(1, eq::kQ) > q);
-    click(w * 0.50f, h * 0.40f);
+    // 幅のつまみを外へ引くと広がる
+    q = value(1, eq::kQ);
+    const double octaves = std::asinh(0.5 / effect.info().params[eq::id(1, eq::kQ)].plain(q)) / std::log(2.0);
+    const float apart = (std::max)(18 * u, static_cast<float>(octaves / std::log2(1000.0)) * (at.screen.right - at.screen.left));
+    panel.press(where(1).x + apart, where(1).y, w, h);
+    panel.drag(where(1).x + apart + 40 * u, where(1).y, w, h, false);
+    panel.release();
+    CHECK(value(1, eq::kQ) < q);
+    // 板の Gain を上へ引く。板は点の上に出る
+    const auto card = at.card(where(1).x, where(1).y);
+    const double gain = value(1, eq::kGain);
+    const auto& r = card.values[1];
+    panel.press(r.left + 4 * u, r.top + 4 * u, w, h);
+    panel.drag(r.left + 4 * u, r.top - 20 * u, w, h, false);
+    panel.release();
+    CHECK(value(1, eq::kGain) > gain);
+    const auto side = at.card(where(1).x, where(1).y).channels[eq::kSide];
+    click(side.left + 2 * u, side.top + 2 * u);
+    CHECK(eq::channelOf(value(1, eq::kChannel)) == eq::kSide);
+    panel.type(27);  // 板を閉じる
+    click(w * 0.38f, h * 0.30f);
     CHECK(value(2, eq::kOn) == 1.0);
-    panel.doubleClick(w * 0.50f, h * 0.40f, w, h);
+    panel.doubleClick(where(2).x, where(2).y, w, h);
     panel.release();
     CHECK(value(2, eq::kOn) == 0.0 && value(3, eq::kOn) == 0.0);
-    click(w * 0.70f, h * 0.55f);  // 2つ目を選び直す
-    CHECK(value(2, eq::kOn) == 0.0);
-    // 右クリックで形を選ぶ。一覧は押した所の上に出る。5番目は高域を切る形
-    const float u = (std::min)(w / 860.0f, h / 520.0f);
-    const auto choose = [&](float x, float y, int type) {
+    // 右クリックで形と切れ方を選ぶ。14番目は高域を直角に切る
+    const auto choose = [&](float x, float y, int shape) {
         panel.menu(x, y, w, h);
-        click(x - 124 * u + (24 + 40 * type) * u, y - 37 * u);
+        const auto item = at.choice(at.choices(x, y), shape);
+        click(item.left + 2 * u, item.top + 2 * u);
     };
-    choose(w * 0.50f, h * 0.60f, eq::kHighCut);
+    choose(w * 0.40f, h * 0.70f, 13);
+    CHECK(effect.getParamNormalized(eq::kSlope + 2) == 1.0);
     CHECK(value(2, eq::kOn) == 1.0 && eq::typeOf(value(2, eq::kType)) == eq::kHighCut);
-    panel.doubleClick(w * 0.50f, (58 * u + h - 112 * u) / 2, w, h);  // 切る形は 0dB の線にある
+    panel.doubleClick(where(2).x, where(2).y, w, h);  // 切る形は 0dB の線にある
     panel.release();
     CHECK(value(2, eq::kOn) == 0.0);
-    panel.menu(w * 0.50f, h * 0.60f, w, h);
+    panel.menu(w * 0.40f, h * 0.70f, w, h);
     click(w * 0.05f, h * 0.15f);  // 外を押すと閉じるだけ
     CHECK(value(2, eq::kOn) == 0.0);
+    click(where(0).x, where(0).y);  // 板を出した絵を撮る
     return true;
 }
 

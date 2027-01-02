@@ -16,7 +16,7 @@ namespace dropa::fx {
 
 using namespace Steinberg;
 
-constexpr int kMaxParams = 160;
+constexpr int kMaxParams = 192;
 
 // つまみ1つ。値は VST3 に合わせて 0〜1 で持ち、表示や処理の時に plain で直す
 struct ParamSpec {
@@ -60,6 +60,11 @@ class History {
 public:
     static constexpr unsigned kSize = 512;
     Scope scope;
+    // メーター用の最大値。0,1 が入力の左右、2,3 が出力の左右。画面が取ると 0 に戻る
+    void meter(int at, float peak) {
+        if (peak > meters_[at].load(std::memory_order_relaxed)) meters_[at].store(peak, std::memory_order_relaxed);
+    }
+    float takeMeter(int at) const { return meters_[at].exchange(0.0f, std::memory_order_relaxed); }
     void setLoudness(const Loudness& l) {
         momentary_.store(l.momentary, std::memory_order_relaxed);
         shortTerm_.store(l.shortTerm, std::memory_order_relaxed);
@@ -99,6 +104,7 @@ private:
     std::atomic<unsigned> count_{0};
     std::atomic<float> momentary_{-100.0f}, shortTerm_{-100.0f}, integrated_{-100.0f};
     mutable std::atomic<unsigned> restarts_{0};
+    mutable std::array<std::atomic<float>, 4> meters_{};
     std::atomic<unsigned> overs_{0};
 };
 

@@ -1,6 +1,7 @@
 // Dropa EQ の音の処理を確かめる。OS に依存しない
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <vector>
 
@@ -70,6 +71,46 @@ int main() {
         CHECK(std::abs(gainAt(v, 1000.0)) < 0.001);
     }
     {
+        // カットの切れ方。1kHz で低い方を切る
+        Values v;
+        v.band(0, eq::kLowCut, 1000.0, 0.0, 4.0);
+        CHECK(gainAt(v, 1000.0) > 11.0);  // アナログ風は山が出る
+        const auto at = [&v](int slope, double hz) {
+            v.v[eq::kSlope] = eq::slopeValue(slope);
+            return gainAt(v, hz);
+        };
+        for (int slope : {eq::kDb12, eq::kDb24, eq::kDb48}) CHECK(std::abs(at(slope, 1000.0) + 3.01) < 0.05);
+        CHECK(std::abs(at(eq::kDb12, 250.0) + 24.0) < 1.0);
+        CHECK(std::abs(at(eq::kDb24, 250.0) + 48.0) < 1.5);
+        CHECK(at(eq::kDb48, 250.0) < -90.0);
+        CHECK(std::abs(at(eq::kBrick, 1020.0)) < 0.15);  // すぐ上は通り
+        CHECK(at(eq::kBrick, 920.0) < -55.0);            // すぐ下は切れる
+        CHECK(at(eq::kBrick, 100.0) < -55.0);
+        for (double hz : {1100.0, 2000.0, 8000.0}) CHECK(std::abs(at(eq::kBrick, hz)) < 0.15);
+        v.band(0, eq::kHighCut, 5000.0, 0.0, 0.7);
+        CHECK(std::abs(at(eq::kBrick, 4000.0)) < 0.15);
+        CHECK(at(eq::kBrick, 5600.0) < -55.0);
+    }
+    {
+        // オーバーサンプリング。何も置かなければ高い音まで平らで、高い所の形はアナログに近づく
+        Values v;
+        for (int stages = 0; stages < eq::kOversamples; ++stages) {
+            v.v[eq::kOversample] = eq::stagesValue(stages);
+            for (double hz : {100.0, 10000.0, 20000.0}) CHECK(std::abs(gainAt(v, hz)) < 0.02);
+        }
+        v.band(0, eq::kBell, 14000.0, 12.0, 1.0);
+        const double a = std::pow(10.0, 12.0 / 40.0), x = 19000.0 / 14000.0;
+        const std::complex<double> s(0.0, x);
+        const double analog = 20.0 * std::log10(std::abs((s * s + s * a + 1.0) / (s * s + s / a + 1.0)));
+        double error[eq::kOversamples];
+        for (int stages = 0; stages < eq::kOversamples; ++stages) {
+            v.v[eq::kOversample] = eq::stagesValue(stages);
+            error[stages] = std::abs(gainAt(v, 19000.0) - analog);
+        }
+        std::printf("error at 19kHz %.2f %.2f %.2f %.2f dB\n", error[0], error[1], error[2], error[3]);
+        CHECK(error[1] < error[0] * 0.5 && error[2] < error[1] && error[3] < 0.3);
+    }
+    {
         Values v;
         v.band(3, eq::kLowShelf, 300.0, -6.0, 0.707);
         CHECK(std::abs(gainAt(v, 30.0) + 6.0) < 0.1);
@@ -87,9 +128,9 @@ int main() {
     for (int type = 0; type < eq::kTypes; ++type) {
         Values v;
         v.band(23, type, 2500.0, 7.0, 1.4);
-        const auto c = eq::design(type, 2500.0, 7.0, 1.4, kRate);
+        const auto c = eq::design(type, 2500.0, 7.0, 1.4, kRate * 2);  // 初期値は2倍
         for (double hz : {100.0, 1700.0, 4000.0, 12000.0})
-            CHECK(std::abs(gainAt(v, hz) - 20.0 * std::log10(eq::magnitude(c, hz, kRate))) < 0.05);
+            CHECK(std::abs(gainAt(v, hz) - 20.0 * std::log10(eq::magnitude(c, hz, kRate * 2))) < 0.05);
     }
     // Mid は左右で逆の音に触れず、Side は同じ音に触れない。L と R は片側だけ
     {
