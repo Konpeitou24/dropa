@@ -75,3 +75,15 @@ test("the three tabs of the source pane stay on one line", async () => {
   assert.ok(heights[0] < 40 && extra <= 0, `${heights} ${extra}`);
   await page.screenshot({ path: "/tmp/automation-tabs.png" });
 });
+
+test("a long track name is cut off instead of widening the row", async () => {
+  for (const size of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 480, height: 700 }]) {
+    const page = await app.open(size);
+    const state = song([]);
+    state.tracks[0].name = "とても長いバッキングピアノ伴奏のトラック名前 Long Track Name";
+    await page.evaluate((value) => renderState(value), state);
+    await page.waitForTimeout(100);
+    const extra = await page.evaluate(() => [...document.querySelectorAll("#tracks .track-head")].map((head) => head.scrollWidth - head.clientWidth));
+    assert.deepEqual(extra, [0, 0], `${size.width}`);
+  }
+});
