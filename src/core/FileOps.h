@@ -20,4 +20,11 @@ public:
     virtual bool recycle(const std::filesystem::path& file) = 0;
 };
 
+// ファイルのある場所をエクスプローラーで開いて、選んで見せる(OS ごと)。ファイルは実行しない
+class IFileReveal {
+public:
+    virtual ~IFileReveal() = default;
+    virtual bool reveal(const std::filesystem::path& file) = 0;
+};
+
 }  // namespace dropa

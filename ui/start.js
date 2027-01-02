@@ -123,10 +123,12 @@ function renderFolder() {
       const button = row("folder", f.name, (event) => { if (event.detail === 0) into(); });  // Enter キー
       button.addEventListener("dblclick", into);
       button.dataset.path = f.path;
+      button.classList.add("folder");
+      window.paintFolder?.(button, f.path);
       return listItem(button);
     }));
   window.markCut?.();
-  $("folder-name").value = "";
+  keepSearch();
   selectProject(null);
   renderPlaces();
   checkName();

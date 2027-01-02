@@ -260,7 +260,7 @@ function showError(where) {
     $("play").title = t("status.audioFailed");
   }
   if (where === "create") shake($("create-form"));
-  if (where === "newFolder") shake($("folder-form"));
+  if (where === "newFolder") shake($("entries"));
   if (where === "folder" || where === "open") {
     shake($("start"));
     if (folder) send({ type: "browse", path: folder.path });

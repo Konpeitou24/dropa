@@ -56,6 +56,11 @@ void MainViewModel::trashProject(const fs::path& file) {
     publishFolder();
 }
 
+void MainViewModel::revealProject(const fs::path& file) {
+    std::error_code error;
+    if (!isProjectFile(file) || !fs::is_regular_file(file, error) || !reveal_ || !reveal_->reveal(file)) publishError("folder");
+}
+
 void MainViewModel::browse(const fs::path& target) {
     std::error_code error;
     if (!fs::is_directory(target, error)) return publishError("folder");

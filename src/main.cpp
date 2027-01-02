@@ -166,6 +166,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
     viewModel.setPluginHost(plugins);
     dropa::platform::Trash trash;
     viewModel.setTrash(trash);
+    viewModel.setReveal(trash);
     viewModel.clipboardPut = [window](const std::filesystem::path& file) { return dropa::platform::copyFileToClipboard(window, file); };
     viewModel.clipboardMidi = [window] { return dropa::platform::midiOnClipboard(window); };
     AddClipboardFormatListener(window);
