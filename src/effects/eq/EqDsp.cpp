@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../limiter/OverCheck.h"
 #include "EqFilter.h"
 #include "Oversampler.h"
 
@@ -27,11 +28,13 @@ public:
     void prepare(double sampleRate, int) override {
         sampleRate_ = sampleRate;
         follow_ = 1.0 - std::exp(-kStep / (0.008 * sampleRate));
+        over_.prepare(0);
         reset();
     }
     void reset() override {
         for (Band& band : bands_) band = Band{};
         for (Oversampler& o : resamplers_) o.reset();
+        over_.reset();
         fresh_ = true;
     }
     int latency() const override { return 0; }
@@ -41,6 +44,7 @@ public:
         for (int done = 0; done < samples; done += kStep) {
             update(values);
             float peak[4] = {};
+            bool over = false;
             const int end = (std::min)(samples, done + kStep);
             for (int i = done; i < end; ++i) {
                 double dry[2] = {in[0][i], channels > 1 ? in[1][i] : in[0][i]};
@@ -60,9 +64,12 @@ public:
                 peak[1] = (std::max)(peak[1], static_cast<float>(std::abs(dry[1])));
                 peak[2] = (std::max)(peak[2], std::abs(out[0][i]));
                 peak[3] = (std::max)(peak[3], std::abs(out[channels > 1 ? 1 : 0][i]));
+                const float frame[2] = {out[0][i], out[channels > 1 ? 1 : 0][i]};
+                over |= over_.push(frame, channels, 1.0f, true);  // サンプルの間の山も見て、0dB 超えを調べる
                 history.scope.push(channels > 1 ? (out[0][i] + out[1][i]) * 0.5f : out[0][i]);
             }
             for (int m = 0; m < 4; ++m) history.meter(m, peak[m]);
+            if (over) history.reportOver();
         }
     }
 
@@ -143,6 +150,7 @@ private:
     Band* list_[kBands] = {};
     int active_ = 0, stages_ = 1;
     Oversampler resamplers_[2];
+    limiter::OverCheck over_;
     double sampleRate_ = 48000.0, follow_ = 0.04, output_ = 1.0, mix_ = 1.0;
     bool fresh_ = true;
 };

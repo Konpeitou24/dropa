@@ -111,6 +111,23 @@ int main() {
         CHECK(error[1] < error[0] * 0.5 && error[2] < error[1] && error[3] < 0.3);
     }
     {
+        // OVER ランプ。0dB を超えた時だけ数える
+        const auto overs = [](float level, double outputDb) {
+            const auto dsp = eq::makeDsp();
+            dsp->prepare(kRate, 2);
+            fx::History history;
+            Values v;
+            v.v[eq::kOutput] = eq::gainValue(outputDb);
+            std::vector<float> x(4800), y(4800);
+            for (int i = 0; i < 4800; ++i) x[i] = y[i] = static_cast<float>(level * std::sin(i * 2 * kPi * 997.0 / kRate));
+            float* channels[2] = {x.data(), y.data()};
+            dsp->process(channels, channels, 2, 4800, v.v, history);
+            return history.overs();
+        };
+        CHECK(overs(0.9f, 0.0) == 0);
+        CHECK(overs(0.9f, 3.0) > 0);
+    }
+    {
         Values v;
         v.band(3, eq::kLowShelf, 300.0, -6.0, 0.707);
         CHECK(std::abs(gainAt(v, 30.0) + 6.0) < 0.1);

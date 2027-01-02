@@ -32,7 +32,7 @@ struct CardLayout {
 
 struct Layout {
     float unit;
-    D2D1_RECT_F graph, screen, rates[kOversamples], bypass, in, out, inPeak, outPeak, gain;
+    D2D1_RECT_F graph, screen, rates[kOversamples], bypass, over, in, out, inPeak, outPeak, gain;
     Layout(float w, float h) {
         unit = (std::min)(w / 860.0f, h / 520.0f);
         const float u = unit, pad = 14 * u, side = 84 * u;
@@ -40,9 +40,10 @@ struct Layout {
         screen = D2D1::RectF(0.0f, graph.top + 6 * u, graph.right - 30 * u, h - 22 * u);
         const float left = w - side + 6 * u;
         for (int i = 0; i < kOversamples; ++i) rates[i] = box(w - pad - (kOversamples - i) * 38 * u, 10 * u, 38 * u, 28 * u);
-        inPeak = box(left, graph.top + 8 * u, 32 * u, 16 * u);
-        outPeak = box(left + 38 * u, graph.top + 8 * u, 32 * u, 16 * u);
-        const float top = graph.top + 30 * u, bottom = h - 90 * u;
+        over = box(left + 2 * u, graph.top + 6 * u, 68 * u, 22 * u);
+        inPeak = box(left, graph.top + 34 * u, 32 * u, 16 * u);
+        outPeak = box(left + 38 * u, graph.top + 34 * u, 32 * u, 16 * u);
+        const float top = graph.top + 56 * u, bottom = h - 90 * u;
         in = box(left + 7 * u, top, 18 * u, bottom - top);
         out = box(left + 45 * u, top, 18 * u, bottom - top);
         gain = box(left + 23 * u, bottom + 22 * u, 62 * u, 18 * u);

@@ -35,6 +35,7 @@ public:
         drawLogo(c, 16 * at.unit, 13 * at.unit, 1.0f * at.unit);
         drawGraph(c, at);
         drawMeters(c, at);
+        drawOver(c, at);
         drawRates(c, at);
         if (cardShown()) drawCard(c, card(at));
         const bool existing = target_ >= 0 && on(target_);
@@ -473,6 +474,22 @@ private:
         c.text(L"BYPASS", at.bypass, 13.0f * u, bypass ? kDeep : kDim, Align::Center, true);
     }
 
+    // 出力が 0dB をちょっとでも超えたら 3 秒点く
+    void drawOver(Canvas& c, const Layout& at) {
+        const unsigned overs = effect_.history().overs();
+        const ULONGLONG now = GetTickCount64();
+        if (overs != overs_) {
+            overs_ = overs;
+            overAt_ = now;
+        }
+        const bool lit = overAt_ != 0 && now - overAt_ < 3000;
+        const float u = at.unit;
+        if (lit) c.fill(D2D1::RectF(at.over.left - 3 * u, at.over.top - 3 * u, at.over.right + 3 * u, at.over.bottom + 3 * u),
+                        Color{kOver.rgb, 0.28f}, 14 * u);
+        c.fill(at.over, lit ? kOver : Color{kWhite.rgb, 0.05f}, 11 * u);
+        c.text(L"OVER", at.over, 12.0f * u, lit ? kDeep : kDim, Align::Center, true);
+    }
+
     void drawRates(Canvas& c, const Layout& at) {
         const float u = at.unit;
         static const wchar_t* names[kOversamples] = {L"1x", L"2x", L"4x", L"8x"};
@@ -489,6 +506,8 @@ private:
 
     Effect& effect_;
     Spectrum spectrum_;
+    unsigned overs_ = effect_.history().overs();
+    ULONGLONG overAt_ = 0;
     int selected_ = -1, node_ = -1, knob_ = -1, grabbed_ = kBell, side_ = 0;
     float lastX_ = 0.0f, lastY_ = 0.0f;
     Menu menu_;
