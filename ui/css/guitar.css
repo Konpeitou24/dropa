@@ -22,7 +22,7 @@
 #roll.guitar-play :is(#key-zones, #peek-notes) { display: none; }
 #roll.guitar-play #keys .key.part.hand { justify-content: flex-start; align-items: center; padding-left: 0.5rem; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: min(var(--fs-s), calc(var(--row-h) * 0.85)); background: var(--panel); color: var(--text); border: 0; border-left: 0.2rem solid color-mix(in srgb, var(--row-color) 80%, transparent); }
 #roll.guitar-play :is(.key.hand, #rows .pitch-row).head { box-shadow: inset 0 1px color-mix(in srgb, var(--text) 40%, transparent); }
-:is(.key.hand, #rows .pitch-row).chordrow { --row-color: #e8906c; }
+:is(.key.hand, #rows .pitch-row).chordrow { --row-color: #b8734c; }
 :is(.key.hand, #rows .pitch-row).string { --row-color: #e583ad; }
 :is(.key.hand, #rows .pitch-row).strum { --row-color: #55aef0; }
 .key.hand:is(.hand, .mute), #rows .pitch-row:is(.hand, .mute) { --row-color: #62c99a; }
@@ -34,6 +34,16 @@
 #roll.guitar-play #rows .pitch-row.black { background: color-mix(in srgb, var(--row-color) 7%, transparent); }
 #roll.guitar-play #rows .pitch-row.strum { background: color-mix(in srgb, var(--row-color) 22%, transparent); }
 #roll.guitar-play #notes .note[data-group="bend"]:not(.ghost) { background: #f0c04c; border-color: #8a6a1c; }
+/* 「コード」の指板: 木の地に、段の境目の弦。縦に広げてスクロールする */
+#roll.guitar-play.fretboard :is(#keys, #grid) { --row-h: max(1.1rem, calc(100cqh / 14)); }
+#roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row) {
+  --wood: #4a2f22;
+  background: linear-gradient(transparent calc(100% - var(--string)), #d9d0bd calc(100% - var(--string)), #8f8672), var(--wood);
+  box-shadow: none;
+}
+#roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).black { --wood: #2a1a13; }
+#roll.guitar-play.fretboard #keys .key.part.hand { --wood: #5a3a28; color: #fff3dc; font-weight: 700; text-shadow: 0 0 3px #000; border: 0; border-right: 0.3rem solid #e9dfc8; }
+#roll.guitar-play.fretboard #keys .key.part.hand.black { --wood: #33201a; }
 #keys .fold { display: grid; place-items: center; margin-left: auto; width: 1.4rem; height: 100%; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
 #keys .fold svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
 #keys .fold[aria-expanded="false"] svg { transform: rotate(-90deg); }

@@ -143,7 +143,10 @@ function showGuitarTab(name) {
   selection.clear();
   renderRoll();
   const scroller = $("roll-scroll");
-  scroller.scrollTop = name === "melody" ? ((rowOf(67) + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2 : 0;
+  // 段が縦に長いタブは、置いてある音の高さ(無ければ真ん中)へ寄せる
+    const tones = notes.filter((n) => n[0] >= 36 && n[0] <= 59);
+    const middle = name === "melody" ? 67 : tones.length ? Math.round(tones.reduce((sum, n) => sum + n[0], 0) / tones.length) : 48;
+    scroller.scrollTop = name === "play" ? 0 : ((rowOf(middle) + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
 }
 
 function toggleChords() {

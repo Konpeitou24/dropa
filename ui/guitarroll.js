@@ -52,13 +52,16 @@ function buildGuitarKeys(shift) {
   $("rows").replaceChildren(...rows);
 }
 
-// 「コード」の段: 鍵盤の絵は使わず、下の奏法の段と同じ見た目で音名を並べる。B の上で区切る
+// 「コード」の段は指板風: 弦は段の境目(低いほど太い)。音は線と線の間に置く
 function buildToneRows(shift) {
   const names = noteNames(shift);
   const parts = kChordKeys.map((pitch, i) => {
-    const head = pitch % 12 === 11 ? " head" : "";
-    return [element("div", `key part hand chordrow${head}`, names[(((pitch + shift) % 12) + 12) % 12]),
-      element("div", `pitch-row chordrow${head}${i % 2 ? " black" : ""}`)];
+    const shown = pitch + shift, tone = ((shown % 12) + 12) % 12;
+    const kind = ` chordrow${[1, 3, 6, 8, 10].includes(tone) ? " black" : ""}`;
+    const pair = [element("div", `key part hand${kind}`, tone === 0 ? `${names[0]}${Math.floor(shown / 12) - 1}` : names[tone]),
+      element("div", `pitch-row${kind}`)];
+    for (const node of pair) node.style.setProperty("--string", `${(0.7 + (i / (kChordKeys.length - 1)) * 1.6).toFixed(2)}px`);
+    return pair;
   });
   $("keys").replaceChildren(...parts.map((part) => part[0]));
   $("rows").replaceChildren(...parts.map((part) => part[1]));
@@ -224,6 +227,7 @@ function drawGuitar() {
   const track = rollOpen() ? rollTrack() : null;
   $("roll").classList.toggle("guitar", !!track?.guitar);
   $("roll").classList.toggle("guitar-play", !!track?.guitar && guitarTab !== "melody");  // 段の見た目
+  $("roll").classList.toggle("fretboard", !!track?.guitar && guitarTab === "chord");
   showChordTools(track);
   decorateGuitarNotes(track);
   drawReach(track);

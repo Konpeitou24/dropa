@@ -265,3 +265,17 @@ test("the chord tab uses named rows like the technique rows, and stacked chords 
   assert.deepEqual(names, ["F♯m7-5", "C/E"]);
   assert.deepEqual(page.errors, []);
 });
+
+test("the chord tab looks like a fretboard with tall rows that scroll", async () => {
+  for (const [width, height] of [[1920, 1080], [1280, 720], [480, 800]]) {
+    const page = await openSong({ width, height });
+    await page.click('#guitar-tabs [data-tab="chord"]');
+    await page.waitForTimeout(300);
+    const m = await page.evaluate(() => { const s = $("roll-scroll"); return { over: s.scrollHeight - s.clientHeight, side: s.scrollWidth - s.clientWidth,
+      row: $("rows").children[0].getBoundingClientRect().height }; });
+    assert.ok(m.over > m.row * 3 && m.side <= 0, `${width} ${JSON.stringify(m)}`);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/fretboard-${width}.png` });
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
