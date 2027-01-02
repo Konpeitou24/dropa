@@ -46,9 +46,10 @@ struct Segment {
     float x1, y1, x2, y2;
 };
 constexpr Segment kWires[] = {
-    {62, 227, 62, 198},   {62, 198, 190, 198},  {254, 198, 382, 198}, {382, 198, 382, 240},  // 上の道: コンプを通った音
-    {62, 253, 62, 282},   {62, 282, 382, 282},  {382, 282, 382, 240},                        // 下の道: かける前の音
-    {382, 240, 397, 240}, {447, 240, 461, 240}, {489, 240, 492, 240}};                       // 混ざって TRUE OUT から出る
+    {77, 228, 139, 228},  {181, 228, 215, 228}, {257, 228, 287, 228}, {329, 228, 359, 228},  // IN からかける前の音が一列に進む
+    {104, 228, 104, 172},                                                                    // IN は上のコンプへも分かれる
+    {380, 172, 380, 207},                                                                    // コンプを通った音が降りて MIX へ
+    {401, 228, 425, 228}, {473, 228, 480, 228}, {508, 228, 515, 228}};                       // 混ざって TRUE OUT へ
 
 float wire(float x, float y) {
     float best = 1e9f;
@@ -69,16 +70,16 @@ Rgb plate(float x, float y, float px, float py) {
     } else {  // 青い染め金属のヘアライン。斜めに照り返しが走る
         const float hair = noise(px * 0.012f, py * 1.25f) - 0.5f + (noise(px * 0.07f, py * 2.6f) - 0.5f) * 0.6f;
         const float sweep = std::exp(-std::pow((x - (y - 170) * 1.1f - 190) / 85.0f, 2.0f)) +
-                            0.6f * std::exp(-std::pow((x - (y - 170) * 1.1f - 565) / 45.0f, 2.0f));
+                            0.6f * std::exp(-std::pow((x - (y - 170) * 1.1f - 600) / 45.0f, 2.0f));
         c = Rgb{0.150f, 0.240f, 0.305f} * (1.0f + 0.34f * hair) + Rgb{0.105f, 0.135f, 0.155f} * sweep;
-        c = c * (1.10f - 0.24f * smooth(170, 340, y));
+        c = c * (1.10f - 0.24f * smooth(170, 290, y));
     }
     // 左右のラックの耳
-    if (x < 36 || x > 634) {
+    if (x < 36 || x > 674) {
         c = c * 0.86f;
     }
-    c = c + Rgb{1, 1, 1} * (0.10f * std::exp(-std::pow((x - 37.5f) / 0.8f, 2.0f)) + 0.10f * std::exp(-std::pow((x - 635.5f) / 0.8f, 2.0f)));
-    c = c * (1.0f - 0.55f * std::exp(-std::pow((x - 36.0f) / 0.9f, 2.0f)) - 0.55f * std::exp(-std::pow((x - 634.0f) / 0.9f, 2.0f)));
+    c = c + Rgb{1, 1, 1} * (0.10f * std::exp(-std::pow((x - 37.5f) / 0.8f, 2.0f)) + 0.10f * std::exp(-std::pow((x - 675.5f) / 0.8f, 2.0f)));
+    c = c * (1.0f - 0.55f * std::exp(-std::pow((x - 36.0f) / 0.9f, 2.0f)) - 0.55f * std::exp(-std::pow((x - 674.0f) / 0.9f, 2.0f)));
     // 段の境目: 上の板の影が下の板に落ちる
     c = c * (1.0f - 0.9f * std::exp(-std::pow((y - 170.0f) / 1.3f, 2.0f)));
     if (y > 170) c = c * (1.0f - 0.35f * std::exp(-(y - 170.0f) / 5.0f));
@@ -110,18 +111,73 @@ Rgb scrape(Rgb under, float x, float y, float px, float py, float u) {
 struct Seat {
     float x, y, r;
 };
-constexpr Seat kSeats[] = {{100, 96, 38},  {228, 96, 38},  {330, 50, 16},  {330, 128, 16}, {108, 282, 21},
-                           {188, 282, 21}, {268, 282, 21}, {348, 282, 21}, {422, 240, 23}, {62, 240, 7}};
+constexpr Seat kSeats[] = {{100, 96, 38},  {228, 96, 38},  {330, 50, 16},  {330, 128, 16}, {380, 228, 21},
+                           {160, 228, 21}, {236, 228, 21}, {308, 228, 21}, {448, 228, 23}, {70, 228, 7}};
 struct Well {
     float x, y, hw, hh, r, depth;  // くぼみ(中心と半幅)
 };
-constexpr Well kWells[] = {{512, 80, 83, 59, 7, 1.0f},  {386, 70, 11, 47, 3, 0.8f},  {386, 135, 11, 12, 3, 0.8f},
-                           {607, 66, 11, 22, 3, 0.8f},  {622, 123, 18, 13, 3, 0.8f}, {548, 240, 55, 27, 6, 1.0f},
-                           {475, 242, 15, 13, 3, 0.8f}, {222, 198, 30, 10, 3, 0.8f}};
+constexpr Well kWells[] = {  {408, 70, 7, 46, 3, 0.8f},  {408, 135, 7, 12, 3, 0.8f},
+                           {616, 70, 7, 46, 3, 0.8f},   {572, 228, 54, 26, 4, 1.0f},
+                           {494, 230, 15, 13, 3, 0.8f}};
+
+// ネジで止める両端は磨いた板。ざらつきはなく、縦に映り込みが走る
+Rgb ear(const Rgb& face, float x, float y, float u) {
+    if (x >= 36 && x <= 674) return face;
+    const float in = x < 36 ? x : x - 674;  // 端の板の左からの位置(0〜36)
+    const Rgb base = y < 170 ? Rgb{0.050f, 0.052f, 0.060f} : Rgb{0.085f, 0.135f, 0.180f};
+    const float tall = std::fmod(y, 170.0f) / 170.0f;
+    Rgb c = base * (1.25f - 0.55f * tall);
+    c = c + Rgb{0.80f, 0.86f, 0.95f} * (0.20f * std::exp(-std::pow((in - 11.0f) / 4.5f, 2.0f)) + 0.07f * std::exp(-std::pow((in - 27.0f) / 2.0f, 2.0f)));
+    c = c + Rgb{1, 1, 1} * (0.06f * std::exp(-std::pow((tall - 0.30f - in * 0.004f) / 0.10f, 2.0f)));  // 斜めに映る窓
+    const float seam = x < 36 ? 36 - x : x - 674;  // 面との境目: 溝と面取りの光
+    c = c * (1.0f - 0.7f * std::exp(-std::pow(seam * u / 1.1f, 2.0f)));
+    c = c + Rgb{1, 1, 1} * (0.28f * std::exp(-std::pow((seam - 1.8f) / 0.7f, 2.0f)));
+    if (std::abs(y - 170.0f) < 1.2f) c = c * 0.25f;  // 上下の板の切れ目
+    return c;
+}
+
+// 計器の枠を止める小さなネジ
+void stud(Rgb& c, float dx, float dy, float slant, float u) {
+    const float d = std::hypot(dx, dy);
+    if (d > 4) return;
+    c = c * (1.0f - 0.6f * std::exp(-std::pow((std::hypot(dx - 0.5f, dy - 0.8f) - 2.5f) / 0.8f, 2.0f)));
+    const float head = std::clamp((2.4f - d) * u + 0.5f, 0.0f, 1.0f);
+    if (head <= 0) return;
+    Rgb metal = Rgb{0.55f, 0.56f, 0.60f} * (1.0f + 0.5f * (-dx * 0.55f - dy * 0.75f) / 2.4f);
+    metal = metal * (std::abs(dx * std::sin(slant) - dy * std::cos(slant)) < 0.55f ? 0.25f : 1.0f);
+    c = mix(c, metal, head);
+}
+
+// 針のメーターの黒い枠と、下の段の計器をまとめる金属の板
+Rgb bezels(Rgb c, float x, float y, float px, float py, float u) {
+    const float mx = x - 512, my = y - 60, outer = box(mx, my, 87, 46, 9);
+    if (outer < 6) {
+        c = c * (1.0f - 0.45f * std::exp(-std::pow(box(mx - 2, my - 4, 87, 46, 9) / 3.5f, 2.0f)) * (outer > 0 ? 1.0f : 0.0f));
+        Rgb body = Rgb{0.060f, 0.062f, 0.070f} + Rgb{1, 1, 1} * (0.13f * smooth(10, -46, my) * smooth(-7, 0, outer) - 0.02f);
+        body = body + Rgb{1, 1, 1} * (0.30f * std::exp(-std::pow((outer + 1.2f) / 0.8f, 2.0f)) * smooth(20, -46, my));
+        const float lip = box(mx, my, 80, 40, 6);  // ガラスを押さえる銀の縁
+        const Rgb chrome = Rgb{0.62f, 0.64f, 0.68f} * (1.0f - 0.45f * std::sin(my * 0.07f + mx * 0.02f));
+        body = mix(body, chrome, (1.3f - std::abs(lip)) * u);
+        c = mix(c, body, 0.5f - outer * u);
+        for (float sx : {-82.5f, 82.5f})
+            for (float sy : {-41.0f, 41.0f}) stud(c, mx - sx, my - sy, sx * 0.01f + sy * 0.03f, u);
+    }
+    const float lx = x - 591, ly = y - 229, plate_ = box(lx, ly, 77, 33, 6);
+    if (plate_ < 6) {
+        c = c * (1.0f - 0.45f * std::exp(-std::pow(box(lx - 2, ly - 4, 77, 33, 6) / 3.5f, 2.0f)) * (plate_ > 0 ? 1.0f : 0.0f));
+        Rgb metal = Rgb{0.30f, 0.31f, 0.34f} * (1.0f + 0.30f * (noise(px * 0.015f, py * 1.3f) - 0.5f) - 0.35f * smooth(-33, 33, ly));
+        metal = metal + Rgb{1, 1, 1} * (0.35f * std::exp(-std::pow((plate_ + 1.1f) / 0.8f, 2.0f)) * smooth(20, -33, ly));
+        metal = metal * (1.0f - 0.5f * std::exp(-std::pow((plate_ + 1.1f) / 0.8f, 2.0f)) * smooth(-10, 33, ly));
+        c = mix(c, metal, 0.5f - plate_ * u);
+        for (float sx : {-73.0f, 73.0f})
+            for (float sy : {-29.0f, 29.0f}) stud(c, lx - sx, ly - sy, sx * 0.03f - sy * 0.02f, u);
+    }
+    return c;
+}
 
 void screw(Rgb& c, float x, float y, float u) {
-    for (float sx : {18.0f, 652.0f})
-        for (float sy : {24.0f, 146.0f, 194.0f, 316.0f}) {
+    for (float sx : {18.0f, 692.0f})
+        for (float sy : {24.0f, 146.0f, 192.0f, 268.0f}) {
             const float dx = x - sx, dy = y - sy;
             if (std::abs(dx) > 13 || std::abs(dy) > 11) continue;
             const float slot = box(dx, dy, 8, 4.6f, 4.6f);  // ラックの長穴
@@ -151,6 +207,8 @@ Picture paintFace(int width, int height, float u, float left, float top) {
             const float x = (px - left) / u, y = (py - top) / u;
             Rgb c = plate(x, y, px, py);
             c = scrape(c, x, y, px, py, u);
+            c = ear(c, x, y, u);
+            c = bezels(c, x, y, px, py, u);
             for (const Seat& s : kSeats) {  // つまみの座: 彫った溝と、右下へ落ちる影
                 const float dx = x - s.x, dy = y - s.y, d = std::hypot(dx, dy);
                 if (d > s.r * 2.2f) continue;
@@ -175,12 +233,12 @@ Picture paintFace(int width, int height, float u, float left, float top) {
                 c = mix(c, floor, cover);
             }
             // 針のメーターの面: 紙の色に、下の電球のあたたかい光と、枠の内側の影
-            const float mx = x - 512, my = y - 80, face = box(mx, my, 78, 54, 5);
+            const float mx = x - 512, my = y - 60, face = box(mx, my, 78, 38, 5);
             if (face < 1) {
                 Rgb paper = Rgb{0.91f, 0.87f, 0.74f} * (1.0f + 0.03f * (noise(px * 0.8f, py * 0.8f) - 0.5f));
-                paper = mix(paper, Rgb{1.0f, 0.80f, 0.46f}, 0.62f * std::exp(-(mx * mx / 5200.0f + (my - 58) * (my - 58) / 1500.0f)));
-                paper = paper * (1.0f - 0.16f * std::hypot(mx / 78, my / 54) * std::hypot(mx / 78, my / 54));
-                paper = paper * (1.0f - 0.42f * std::exp(-(my + 54) / 5.0f) - 0.2f * std::exp(-(mx + 78) / 4.0f));
+                paper = mix(paper, Rgb{1.0f, 0.80f, 0.46f}, 0.62f * std::exp(-(mx * mx / 5200.0f + (my - 42) * (my - 42) / 900.0f)));
+                paper = paper * (1.0f - 0.16f * std::hypot(mx / 78, my / 38) * std::hypot(mx / 78, my / 38));
+                paper = paper * (1.0f - 0.42f * std::exp(-(my + 38) / 5.0f) - 0.2f * std::exp(-(mx + 78) / 4.0f));
                 c = mix(c, paper, 0.5f - face * u);
             }
             screw(c, x, y, u);
@@ -188,6 +246,61 @@ Picture paintFace(int width, int height, float u, float left, float top) {
             c = c * std::clamp(1.17f - 0.30f * std::hypot((px / width - 0.18f) * 0.8f, py / height + 0.1f), 0.84f, 1.14f);
             c = c + Rgb{1, 1, 1} * ((hash(i, j) - 0.5f) * 0.012f);
             out.pixels[static_cast<std::size_t>(j) * width + i] = pack(c, 1.0f);
+        }
+    }
+    return out;
+}
+
+// 宝石型のランプ: ネジ山の付いた金属の枠に、切子の赤いガラス。点くと中の電球が透ける
+Picture paintLamp(float radius, bool lit) {
+    const int size = static_cast<int>(std::ceil(radius * 5)) | 1;
+    Picture out{size, size, std::vector<unsigned>(static_cast<std::size_t>(size) * size)};
+    const float centre = size / 2.0f;
+    for (int j = 0; j < size; ++j) {
+        for (int i = 0; i < size; ++i) {
+            Rgb sum{0, 0, 0};
+            float covered = 0;
+            for (int s = 0; s < 9; ++s) {
+                const float x = (i + (s % 3 + 0.5f) / 3 - centre) / radius, y = (j + (s / 3 + 0.5f) / 3 - centre) / radius;
+                const float d = std::hypot(x, y), angle = std::atan2(y, x);
+                const float facing = d > 0 ? (-0.55f * x - 0.75f * y) / d : 0.0f;
+                Rgb c{0, 0, 0};
+                float alpha = 0;
+                const float shade = std::hypot(x - 0.18f, y - 0.32f);  // 右下へ落ちる影
+                alpha = 0.6f * (1.0f - smooth(1.25f, 1.75f, shade));
+                if (lit) {
+                    const float glow = 0.55f * std::exp(-std::pow((d - 1.2f) / 0.75f, 2.0f));
+                    c = Rgb{1.0f, 0.22f, 0.12f};
+                    alpha = alpha * (1 - glow) + glow;
+                }
+                if (d <= 1.45f) {  // 枠
+                    const float turn = std::cos(2 * angle + 0.9f);
+                    c = Rgb{0.50f, 0.51f, 0.55f} * (0.85f + 0.35f * turn + 0.45f * facing * smooth(1.25f, 1.45f, d));
+                    c = c * (1.0f - 0.55f * std::exp(-std::pow((d - 1.22f) / 0.05f, 2.0f)));
+                    c = c * (1.0f - 0.75f * (1.0f - smooth(1.0f, 1.14f, d)));  // ガラスの周りの溝
+                    if (lit) c = c + Rgb{0.55f, 0.08f, 0.04f} * std::exp(-(d - 1.0f) / 0.14f);
+                    alpha = 1;
+                }
+                if (d <= 1.0f) {  // ガラス
+                    const float sector = std::floor((angle + 3.14159265f) / 0.5235988f);
+                    const float facet = d > 0.55f ? (std::fmod(sector, 2.0f) < 0.5f ? 1.22f : 0.82f) : 1.0f;
+                    const float dome = std::sqrt((std::max)(0.0f, 1.0f - d * d * 0.85f));
+                    if (lit) {
+                        c = Rgb{1.0f, 0.16f, 0.08f} * (0.75f + 0.25f * dome) * facet;
+                        c = mix(c, Rgb{1.0f, 0.86f, 0.62f}, 0.9f * std::exp(-d * d / 0.14f));
+                    } else {
+                        c = Rgb{0.30f, 0.035f, 0.035f} * (0.45f + 0.75f * dome) * facet;
+                        c = c + Rgb{0.22f, 0.03f, 0.02f} * std::exp(-((x - 0.22f) * (x - 0.22f) + (y - 0.38f) * (y - 0.38f)) / 0.12f);
+                    }
+                    const float spot = std::hypot(x + 0.34f, (y + 0.42f) * 1.35f);
+                    c = c + Rgb{1, 1, 1} * (0.85f * (1.0f - smooth(0.08f, 0.30f, spot)));
+                    alpha = 1;
+                }
+                sum = sum + c * alpha;
+                covered += alpha;
+            }
+            if (covered <= 0) continue;
+            out.pixels[static_cast<std::size_t>(j) * size + i] = pack(sum * (1.0f / covered), covered / 9.0f);
         }
     }
     return out;

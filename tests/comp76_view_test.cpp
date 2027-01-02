@@ -99,7 +99,7 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
         panel.press((r.left + r.right) / 2, (r.top + r.bottom) / 2, w, h);
         panel.release();
     };
-    // SEND が 0 の間、下の3つは動かない
+    // MIX が 0 の間、下の3つは動かない
     for (int i = 5; i <= 7; ++i) {
         const comp::Knob& k = at.knobs[i];
         panel.press(k.x, k.y, w, h);
@@ -129,14 +129,19 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
         click(at.ratios[r]);
         CHECK(comp::ratioOf(value(comp::kRatio)) == r);
     }
-    click(at.views[1]);
+    // METER: 押した物が掛かる。回すと1つずつ
+    const auto tap = [&](int i) { click(at.meters[i]); };
+    tap(1);
+    CHECK(value(comp::kView) == 0.5 && value(comp::kBypass) == 0.0);
+    tap(2);
     CHECK(value(comp::kView) == 1.0);
-    click(at.views[0]);
-    CHECK(value(comp::kView) == 0.0);
-    click(at.bypass);
+    tap(3);
     CHECK(value(comp::kBypass) == 1.0);
-    click(at.bypass);
-    CHECK(value(comp::kBypass) == 0.0);
+    tap(0);
+    CHECK(value(comp::kView) == 0.0 && value(comp::kBypass) == 0.0);
+    panel.wheel(at.meters[0].left + 2, at.meters[0].top + 2, w, h, -1.0f, false);
+    CHECK(value(comp::kView) == 0.5);
+    tap(0);
     // 絵は、深めに掛けて全押しにした所を撮る
     click(at.ratios[comp::kAll]);
     const comp::Knob& in = at.knobs[0];
@@ -199,8 +204,8 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 3) return 2;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const std::wstring folder = argv[2];
-    const bool ok = load(argv[1]) && picture(folder + L"\\comp.png", 670, 340) &&
-                    picture(folder + L"\\comp-small.png", 536, 272) && picture(folder + L"\\comp-wide.png", 1340, 680);
+    const bool ok = load(argv[1]) && picture(folder + L"\\comp.png", 710, 290) &&
+                    picture(folder + L"\\comp-small.png", 568, 232) && picture(folder + L"\\comp-wide.png", 1420, 580);
     CoUninitialize();
     std::printf(ok ? "comp76_view_test OK\n" : "comp76_view_test FAILED\n");
     return ok ? 0 : 1;

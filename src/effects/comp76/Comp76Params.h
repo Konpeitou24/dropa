@@ -24,6 +24,8 @@ inline double ratioValue(double r) { return r / (kRatios - 1); }
 // つまみの向き(時計の針の何時か)を値にする。回る範囲は 7時半から 4時半
 inline double clockValue(double hour) { return ((hour < 6 ? hour + 12 : hour) - 7.5) / 9.0; }
 inline double ratioPlain(double v) { return ratioOf(v); }
+inline double viewPlain(double v) { return std::lround(v * 2); }
+inline double viewValue(double p) { return p / 2; }
 inline double same(double v) { return v; }
 inline double percent(double v) { return v * 100.0; }
 inline double percentValue(double p) { return p / 100.0; }
@@ -36,8 +38,8 @@ inline const ParamSpec* params() {
         {u"Release", u"", clockValue(2), 0, false, dial, dialValue, 1},
         {u"Ratio", u"", 0.0, kRatios - 1, false, ratioPlain, ratioValue, 0},
         {u"Bypass", u"", 0.0, 1, true, same, same, 0},
-        {u"Meter", u"", 0.0, 1, false, same, same, 0},
-        {u"Send", u"%", 0.0, 0, false, percent, percentValue, 0},
+        {u"Meter", u"", 0.0, 2, false, viewPlain, viewValue, 0},
+        {u"Mix", u"%", 0.0, 0, false, percent, percentValue, 0},
         {u"Transformer", u"%", 0.0, 0, false, percent, percentValue, 0},
         {u"Saturation", u"%", 0.0, 0, false, percent, percentValue, 0},
         {u"Pressure", u"%", 0.0, 0, false, percent, percentValue, 0},

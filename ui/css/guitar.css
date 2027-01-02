@@ -31,7 +31,7 @@
 #roll.guitar-play #rows .pitch-row.strum { background: color-mix(in srgb, var(--row-color) 22%, transparent); }
 #roll.guitar-play #notes .note[data-group="bend"]:not(.ghost) { background: #f0c04c; border-color: #8a6a1c; }
 /* コードの指板: 木の地に、段の境目の弦。奏法の段とは別の枠にして、それぞれ単独で送る(guitarsplit.js) */
-#roll.guitar-play.fretboard :is(#keys, #grid) { --row-h: max(0.82rem, calc(100cqh / 31)); }
+#roll.guitar-play.fretboard :is(#keys, #grid) { --row-h: round(max(0.82rem, 100cqh / 31), var(--pixel, 1px)); }
 #roll.split #roll-scroll { overflow-y: hidden; }
 #roll.split :is(#keys, #grid) { position: relative; height: 100%; overflow: clip; }
 #roll.split #keys { position: sticky; }
@@ -51,7 +51,7 @@
 .split-bar:hover i { background: color-mix(in srgb, var(--text) 60%, transparent); }
 #roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret {
   --wood: #4a2f22;
-  background: linear-gradient(transparent calc(100% - var(--string)), #d9d0bd calc(100% - var(--string)), #8f8672), var(--wood);
+  background: linear-gradient(transparent calc(100% - round(1px, var(--pixel, 1px))), #d9d0bd calc(100% - round(1px, var(--pixel, 1px))), #8f8672), var(--wood);
   box-shadow: none;
 }
 #roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret.black { --wood: #2a1a13; }
