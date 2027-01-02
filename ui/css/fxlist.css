@@ -1,0 +1,36 @@
+/* VST3 を選んでいる間は、一覧を広く使う */
+#effects.picking { width: min(17rem, 55%); }
+#effects.picking #effect-list { flex: 0 1 auto; max-height: 28%; }
+#effects.picking #effect-sends { display: none; }
+#effect-plugins { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.25rem; animation: list-in 0.14s var(--ease); }
+#effect-plugins[hidden] { display: none; }
+.fx-tools { display: flex; gap: 0.2rem; flex-shrink: 0; }
+.fx-tools input { flex: 1; min-width: 0; height: 1.6rem; padding: 0 0.5rem; border: 1px solid transparent; border-radius: 0.3rem; background: var(--bg); color: inherit; font: inherit; font-size: var(--fs-s); outline: none; }
+.fx-tools input:focus { border-color: var(--accent2); }
+.fx-tools input::-webkit-search-cancel-button { appearance: none; }
+.fx-tools button { display: grid; place-items: center; height: 1.6rem; min-width: 1.6rem; padding: 0 0.35rem; border: 0; border-radius: 0.3rem; background: var(--panel); color: inherit; font-size: var(--fs-s); cursor: pointer; white-space: nowrap; }
+.fx-tools .fx-by { width: 4.2rem; }
+.fx-tools button:hover { background: color-mix(in srgb, var(--accent2) 22%, var(--panel)); }
+.fx-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; display: flex; flex-direction: column; gap: 4px; padding: 0.2rem; border-radius: 0.35rem; background: var(--bg); }
+.fx-scroll p { margin: 0.6rem; text-align: center; font-size: var(--fs-s); opacity: 0.6; }
+.fx-group { flex-shrink: 0; display: flex; flex-direction: column; gap: 1px; border-radius: 0.3rem; transition: translate 0.12s var(--ease); }
+.fx-group.carried { position: relative; z-index: 2; transition: none; background: var(--panel); box-shadow: 0 0.6rem 1.4rem #000a; }
+.fx-head { display: flex; align-items: center; gap: 0.3rem; height: 1.4rem; padding: 0 0.35rem; border: 0; border-radius: 0.25rem; background: var(--panel); color: inherit; font-size: var(--fs-s); font-weight: 600; cursor: pointer; }
+.fx-head.movable { cursor: grab; touch-action: none; }
+.fx-head > span { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fx-head small { font-size: inherit; opacity: 0.5; }
+#effects .fx-head svg { width: 0.8rem; height: 0.8rem; transition: rotate 0.1s var(--ease); }
+.fx-group.closed .fx-head svg { rotate: -90deg; }
+.fx-row { display: flex; align-items: center; border-radius: 0.25rem; }
+.fx-row:hover { background: color-mix(in srgb, var(--accent2) 22%, transparent); }
+.fx-row button { border: 0; background: none; color: inherit; cursor: pointer; }
+.fx-pick { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.4rem; padding: 0.25rem 0.4rem; text-align: left; }
+.fx-pick span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fx-pick small { max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-s); opacity: 0.5; }
+.fx-star { display: grid; place-items: center; width: 1.6rem; height: 1.5rem; padding: 0; opacity: 0.35; }
+#effects .fx-star svg { width: 0.85rem; height: 0.85rem; fill: none; }
+.fx-star:hover { opacity: 1; }
+.fx-star[aria-pressed="true"] { opacity: 1; color: #ffd84d; }
+#effects .fx-star[aria-pressed="true"] svg { fill: currentColor; }
+.fx-scroll.scanning::after { content: ""; flex-shrink: 0; align-self: center; width: 1rem; height: 1rem; margin: 0.4rem; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 18%, transparent); border-top-color: var(--accent2); animation: fx-spin 0.7s linear infinite; }
+@keyframes fx-spin { to { rotate: 1turn; } }
