@@ -310,13 +310,13 @@ private:
         for (const auto& [hz, name] : marks) {
             const float x = at.x(hz);
             c.line(x, s.top, x, s.bottom, Color{kWhite.rgb, 0.035f}, 1.0f);
-            c.text(name, D2D1::RectF(x - 20 * u, s.bottom + 3 * u, x + 20 * u, at.graph.bottom - 2 * u), 9.5f * u, kDim);
+            c.text(name, D2D1::RectF(x - 20 * u, s.bottom + 2 * u, x + 20 * u, at.graph.bottom - 1 * u), 12.0f * u, kDim);
         }
         for (int db = -18; db <= 18; db += 6) {
             const float y = at.y(db);
             c.line(s.left, y, s.right, y, Color{kWhite.rgb, db == 0 ? 0.16f : 0.035f}, 1.0f);
             const std::wstring name = (db > 0 ? L"+" : L"") + std::to_wstring(db);
-            c.text(name.c_str(), D2D1::RectF(s.right, y - 7 * u, at.graph.right - 5 * u, y + 7 * u), 9.5f * u, kDim, Align::Right);
+            c.text(name.c_str(), D2D1::RectF(s.right, y - 8 * u, at.graph.right - 3 * u, y + 8 * u), 12.0f * u, kDim, Align::Right);
         }
 
         // 後ろに出ていく音の分布。高い音ほど小さく見えるので、少し傾けて描く
@@ -406,7 +406,7 @@ private:
         for (int i = 0; i < kChannels; ++i) {
             const bool chosen = channelOf(effect_.value(id(selected_, kChannel))) == i;
             if (chosen) c.fill(k.channels[i], kPressed, 8 * u);
-            c.text(channels[i], k.channels[i], 10.5f * u, chosen ? accent : kDim, Align::Center, true);
+            c.text(channels[i], k.channels[i], 13.0f * u, chosen ? accent : kDim, Align::Center, true);
         }
         const float x = (k.remove.left + k.remove.right) / 2, y = (k.remove.top + k.remove.bottom) / 2;
         c.line(x - 5 * u, y - 5 * u, x + 5 * u, y + 5 * u, kDim, 1.6f * u);
@@ -424,8 +424,8 @@ private:
                 else std::swprintf(value, 24, L"%.1f dB", std::abs(p) < 0.05 ? 0.0 : p);
             }
             if (i > 0) c.line(r.left - 2 * u, r.top + 8 * u, r.left - 2 * u, r.bottom - 8 * u, Color{kWhite.rgb, 0.09f}, 1.0f);
-            c.text(names[i], D2D1::RectF(r.left, r.top + 3 * u, r.right, r.top + 17 * u), 9.5f * u, kDim);
-            c.text(value, D2D1::RectF(r.left, r.top + 18 * u, r.right, r.bottom - 4 * u), 15.0f * u, usable ? kText : kDim,
+            c.text(names[i], D2D1::RectF(r.left, r.top + 3 * u, r.right, r.top + 18 * u), 12.0f * u, kDim);
+            c.text(value, D2D1::RectF(r.left, r.top + 18 * u, r.right, r.bottom - 4 * u), 13.0f * u, usable ? kText : kDim,
                    Align::Center, true);
         }
     }
@@ -456,8 +456,8 @@ private:
             const float most = (std::max)(held_[side * 2], held_[side * 2 + 1]);
             wchar_t value[16] = L"-";
             if (most > kBottom) std::swprintf(value, 16, L"%.1f", most);
-            c.text(value, *peaks[side], 11.0f * u, most > 0.0f ? kOver : kText);
-            c.text(names[side], D2D1::RectF(r.left - 12 * u, r.bottom + 3 * u, r.right + 12 * u, r.bottom + 17 * u), 10.0f * u, kDim,
+            c.text(value, *peaks[side], 12.0f * u, most > 0.0f ? kOver : kText);
+            c.text(names[side], D2D1::RectF(r.left - 12 * u, r.bottom + 3 * u, r.right + 12 * u, r.bottom + 19 * u), 12.0f * u, kDim,
                    Align::Center, true);
         }
         const float y = at.out.bottom - static_cast<float>(effect_.value(kOutput)) * (at.out.bottom - at.out.top);
@@ -466,24 +466,24 @@ private:
         wchar_t gain[16];
         const double p = plain(kOutput);
         std::swprintf(gain, 16, L"%.1f dB", std::abs(p) < 0.05 ? 0.0 : p);
-        c.text(gain, at.gain, 11.0f * u, kText);
+        c.text(gain, at.gain, 13.0f * u, kText);
 
         const bool bypass = effect_.value(kBypass) >= 0.5;
-        c.fill(at.bypass, bypass ? Color{0xffb454} : kCard, 12 * u);
-        c.text(L"BYPASS", at.bypass, 11.0f * u, bypass ? kDeep : kDim, Align::Center, true);
+        c.fill(at.bypass, bypass ? Color{0xffb454} : kCard, 15 * u);
+        c.text(L"BYPASS", at.bypass, 13.0f * u, bypass ? kDeep : kDim, Align::Center, true);
     }
 
     void drawRates(Canvas& c, const Layout& at) {
         const float u = at.unit;
         static const wchar_t* names[kOversamples] = {L"1x", L"2x", L"4x", L"8x"};
-        c.text(L"OVERSAMPLING", D2D1::RectF(at.rates[0].left - 120 * u, at.rates[0].top, at.rates[0].left - 8 * u, at.rates[0].bottom),
-               10.0f * u, kDim, Align::Right, true);
+        c.text(L"OVERSAMPLING", D2D1::RectF(at.rates[0].left - 140 * u, at.rates[0].top, at.rates[0].left - 8 * u, at.rates[0].bottom),
+               12.0f * u, kDim, Align::Right, true);
         const D2D1_RECT_F& first = at.rates[0];
-        c.fill(D2D1::RectF(first.left - 2 * u, first.top - 2 * u, at.rates[kOversamples - 1].right + 2 * u, first.bottom + 2 * u), kDeep, 13 * u);
+        c.fill(D2D1::RectF(first.left - 2 * u, first.top - 2 * u, at.rates[kOversamples - 1].right + 2 * u, first.bottom + 2 * u), kDeep, 16 * u);
         for (int i = 0; i < kOversamples; ++i) {
             const bool chosen = stagesOf(effect_.value(kOversample)) == i;
-            if (chosen) c.fill(at.rates[i], kPressed, 11 * u);
-            c.text(names[i], at.rates[i], 10.5f * u, chosen ? kAccent : kDim, Align::Center, true);
+            if (chosen) c.fill(at.rates[i], kPressed, 14 * u);
+            c.text(names[i], at.rates[i], 13.0f * u, chosen ? kAccent : kDim, Align::Center, true);
         }
     }
 

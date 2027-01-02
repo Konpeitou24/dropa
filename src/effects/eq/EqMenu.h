@@ -148,7 +148,7 @@ public:
             } else {
                 drawShape(c, icon, typeAt(i), kDb24, color, u);
             }
-            c.text(names[i], D2D1::RectF(r.left + 44 * u, r.top, r.right, r.bottom), 12.5f * u, color, Align::Left);
+            c.text(names[i], D2D1::RectF(r.left + 44 * u, r.top, r.right, r.bottom), 13.0f * u, color, Align::Left);
             if (i == 4 || i == 5) {  // 横に開く印
                 c.line(r.right - 12 * u, my - 4 * u, r.right - 8 * u, my, kDim, 1.6f * u);
                 c.line(r.right - 8 * u, my, r.right - 12 * u, my + 4 * u, kDim, 1.6f * u);
@@ -164,7 +164,7 @@ public:
             if (subHover_ == i) c.fill(r, kPressed, 6 * u);
             const Color color = chosen ? accent : kText;
             drawShape(c, D2D1::RectF(r.left + 4 * u, r.top, r.left + 36 * u, r.bottom), cut, i, color, u);
-            c.text(slopes[i], D2D1::RectF(r.left + 44 * u, r.top, r.right, r.bottom), 12.5f * u, color, Align::Left);
+            c.text(slopes[i], D2D1::RectF(r.left + 44 * u, r.top, r.right, r.bottom), 13.0f * u, color, Align::Left);
         }
     }
 
