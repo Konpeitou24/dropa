@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <vector>
 
+#include "Comp76Art.h"
 #include "Comp76Layout.h"
 #include "Comp76Panel.h"
 #include "Logo.h"
@@ -15,10 +16,8 @@ namespace dropa::fx::comp76 {
 namespace {
 
 const Color kPlate{0x141518}, kPlateTop{0x1f2024}, kSlot{0x050506}, kText{0xe6e8eb}, kDim{0x8f939b}, kMark{0x52555d};
-const Color kSkirt{0x24262b}, kCap{0x3c3f46}, kFace{0xe9e2cf}, kInk{0x2a2724}, kHot{0xc23b32};
-const Color kRed{0xff4a4a}, kDark{0x3a1d1f}, kAmber{0xffb454}, kWhiteLine{0xffffff};
-const Color kKey{0xb9bcc2}, kKeyDown{0x6d7077};
-const Color kLower{0x2c3b46}, kLowerTop{0x384a57}, kBare{0xaeb2b8};
+const Color kInk{0x2a2724}, kHot{0xc23b32};
+const Color kRed{0xff4a4a}, kDark{0x3a1d1f}, kAmber{0xffb454};
 const Color kGreen{0x5ad17a}, kYellow{0xe8c14a};
 constexpr float kPi = 3.14159265f;
 
@@ -45,8 +44,7 @@ public:
         const float u = at.u;
         c.clear(kPlate);
         c.gradient(D2D1::RectF(0, 0, w, h * 0.6f), kPlateTop, kPlate);
-        drawPlates(c, at, w, h);
-        drawWires(c, at);
+        drawFace(c, at, w, h);
         static const wchar_t* names[9] = {L"INPUT",       L"OUTPUT",     L"ATTACK",   L"RELEASE", L"SEND",
                                           L"TRANSFORMER", L"SATURATION", L"PRESSURE", L"TRUE OUT"};
         for (int i = 0; i < 9; ++i) drawKnob(c, at.knobs[i], names[i], u);
@@ -112,52 +110,24 @@ private:
         effect_.endEdit(id);
     }
 
-    // 上の板と下の板。耳のネジと、下へ続く枠
-    void drawPlates(Canvas& c, const Layout& at, float w, float h) {
-        const float u = at.u, seam = at.top + 240 * u;
-        c.gradient(D2D1::RectF(0, 0, w, seam * 0.6f), kPlateTop, kPlate);
-        c.gradient(D2D1::RectF(0, seam, w, h), kLowerTop, kLower);
-        c.line(0, seam, w, seam, Color{0x000000, 0.85f}, 3 * u);
-        c.line(0, seam + 2.5f * u, w, seam + 2.5f * u, Color{0xffffff, 0.14f}, u);
-        for (float x : {36.0f, 634.0f}) c.line(at.left + x * u, 0, at.left + x * u, h, Color{0x000000, 0.5f}, u);
-        for (float x : {18.0f, 652.0f})
-            for (float y : {24.0f, 216.0f, 264.0f, 346.0f}) {
-                c.fill(at.at(x - 7, y - 4, 14, 8), Color{0x8d9097}, 4 * u);
-                c.circle(at.left + x * u, at.top + y * u, 3 * u, kSlot);
-            }
+    // 面は大きさが変わった時だけ塗り直す
+    void drawFace(Canvas& c, const Layout& at, float w, float h) {
+        const int width = static_cast<int>(std::lround(w)), height = static_cast<int>(std::lround(h));
+        if (face_.width != width || face_.height != height) face_ = paintFace(width, height, at.u, at.left, at.top);
+        c.image(face_.pixels, face_.width, face_.height, D2D1::RectF(0, 0, w, h));
     }
-    // 塗装を削って地金が出た筋
-    static void scrape(Canvas& c, const Layout& at, std::initializer_list<std::pair<float, float>> path) {
-        const float u = at.u;
-        std::vector<D2D1_POINT_2F> line, above, below;
-        for (const auto& [x, y] : path) {
-            line.push_back(D2D1::Point2F(at.left + x * u, at.top + y * u));
-            above.push_back(D2D1::Point2F(at.left + (x - 0.8f) * u, at.top + (y - 0.8f) * u));
-            below.push_back(D2D1::Point2F(at.left + (x + 0.8f) * u, at.top + (y + 0.8f) * u));
+    // つまみは、回した時と大きさが変わった時だけ塗り直す
+    void drawCap(Canvas& c, const Knob& k, float u) {
+        Painted& p = caps_[k.id > kRelease ? k.id - kSend + 4 : k.id];
+        const double value = effect_.value(k.id);
+        const bool dim = !usable(k.id);
+        if (p.radius != k.radius || p.value != value || p.dim != dim) {
+            const Cap cap = k.radius > 30 * u ? Cap::Big : k.id > kSend ? Cap::Lower : Cap::Small;
+            p = {k.radius, value, dim, paintKnob(k.radius, value, cap, dim)};
         }
-        c.curve(above, Color{0x000000, 0.75f}, 3.6f * u);  // 削り口の影
-        c.curve(below, Color{0xffffff, 0.22f}, 3.6f * u);  // 光の当たる縁
-        c.curve(line, kBare, 3.0f * u);
-        // 地金の細かい傷
-        unsigned seed = 7;
-        for (std::size_t i = 1; i < line.size(); ++i) {
-            const float dx = line[i].x - line[i - 1].x, dy = line[i].y - line[i - 1].y, length = std::hypot(dx, dy);
-            if (length < u) continue;
-            for (float d = 2 * u; d < length - 3 * u; d += 3.5f * u) {
-                seed = seed * 1103515245u + 12345u;
-                const float side = (static_cast<int>(seed >> 16 & 7) - 3.5f) * 0.28f * u;
-                const float x = line[i - 1].x + dx * d / length - dy / length * side;
-                const float y = line[i - 1].y + dy * d / length + dx / length * side;
-                const Color scratch = seed >> 20 & 1 ? Color{0xffffff, 0.55f} : Color{0x3a3d42, 0.5f};
-                c.line(x, y, x + dx / length * 2.5f * u, y + dy / length * 2.5f * u, scratch, 0.7f * u);
-            }
-        }
-    }
-    void drawWires(Canvas& c, const Layout& at) {
-        scrape(c, at, {{100, 170}, {100, 202}, {149, 202}});                          // 入力から SEND
-        scrape(c, at, {{164, 217}, {164, 260}, {52, 260}, {52, 316}, {381, 316}});  // SEND から下の段
-        scrape(c, at, {{228, 170}, {228, 260}, {348, 260}, {348, 316}});             // コンプの出口が合流
-        scrape(c, at, {{427, 316}, {490, 316}});                                     // TRUE OUT からメーター
+        const float left = k.x - p.picture.width / 2.0f, top = k.y - p.picture.height / 2.0f;
+        c.image(p.picture.pixels, p.picture.width, p.picture.height,
+                D2D1::RectF(left, top, left + p.picture.width, top + p.picture.height));
     }
 
     void drawKnob(Canvas& c, const Knob& k, const wchar_t* name, float u) {
@@ -176,22 +146,7 @@ private:
             const D2D1_POINT_2F p = polar(k.x, k.y, ring + 10 * u, a);
             c.text(number, D2D1::RectF(p.x - 12 * u, p.y - 6 * u, p.x + 12 * u, p.y + 6 * u), 8.5f * u, kDim);
         }
-        const float a = 135.0f + 270.0f * static_cast<float>(effect_.value(k.id));
-        c.circle(k.x, k.y + 4 * u, k.radius, Color{0x000000, 0.5f});
-        c.circle(k.x, k.y, k.radius, kSkirt);
-        // 握る所の刻み
-        for (int n = 0; n < 36; ++n) {
-            const D2D1_POINT_2F from = polar(k.x, k.y, k.radius * 0.84f, a + n * 10), to = polar(k.x, k.y, k.radius * 0.99f, a + n * 10);
-            c.line(from.x, from.y, to.x, to.y, kSlot, (big ? 2.0f : 1.2f) * u);
-        }
-        c.circle(k.x, k.y, k.radius * 0.8f, kCap);
-        // 銀の中心
-        c.circle(k.x, k.y, k.radius * 0.58f, Color{0x8d9097});
-        c.circle(k.x, k.y - k.radius * 0.03f, k.radius * 0.54f, Color{0xc4c7cd});
-        c.circle(k.x, k.y - k.radius * 0.07f, k.radius * 0.40f, Color{0xd9dce1});
-        const D2D1_POINT_2F from = polar(k.x, k.y, k.radius * 0.6f, a), to = polar(k.x, k.y, k.radius * 0.97f, a);
-        c.line(from.x, from.y, to.x, to.y, kWhiteLine, (big ? 2.6f : 2.0f) * u);
-        if (!usable(k.id)) c.circle(k.x, k.y + u, k.radius + 2 * u, Color{kLower.rgb, 0.7f});
+        drawCap(c, k, u);
         // 名前は、上の段は上、SEND は右、下の段は下
         const float lift = ring + (big ? 30 : 24) * u;
         const D2D1_RECT_F place = k.id == kSend ? D2D1::RectF(k.x + 20 * u, k.y - 7 * u, k.x + 62 * u, k.y + 7 * u)
@@ -208,8 +163,6 @@ private:
         const float vu = peak > 0 ? 20.0f * std::log10(peak / 1.4142f) + 18.0f : -60.0f;
         const float want = output ? volume(vu) : reduction(down);
         needle_ += (want - needle_) * 0.35f;  // 針の重さ
-        c.fill(D2D1::RectF(r.left - 4 * u, r.top - 4 * u, r.right + 4 * u, r.bottom + 4 * u), kSlot, 8 * u);
-        c.gradient(r, kFace, Color{0xd6cdb4}, 5 * u);
         const float x = (r.left + r.right) / 2, y = r.bottom + 20 * u, reach = 92 * u;
         const auto angle = [](float t) { return -132.0f + 84.0f * t; };
         c.arc(x, y, reach, angle(0), angle(1), kInk, 1.2f * u);
@@ -229,7 +182,12 @@ private:
         }
         c.text(output ? L"VU" : L"GR", D2D1::RectF(r.left, r.bottom - 46 * u, r.right, r.bottom - 30 * u), 12 * u, kInk, Align::Center, true);
         const D2D1_POINT_2F from = polar(x, y, 30 * u, angle(needle_)), tip = polar(x, y, reach + 4 * u, angle(needle_));
+        c.line(from.x + 2 * u, from.y + 2 * u, tip.x + 2 * u, tip.y + 2 * u, Color{0x000000, 0.18f}, 1.8f * u);  // 針の影
         c.line(from.x, from.y, tip.x, tip.y, kHot, 1.6f * u);
+        // ガラスに斜めに映る光
+        c.area({D2D1::Point2F(r.left + 10 * u, r.top + 3 * u), D2D1::Point2F(r.left + 62 * u, r.top + 3 * u),
+                D2D1::Point2F(r.left + 30 * u, r.bottom - 3 * u), D2D1::Point2F(r.left + 4 * u, r.bottom - 3 * u)},
+               r.bottom - 3 * u, Color{0xffffff, 0.22f});
         c.text(L"METER", at.at(596, 40, 52, 13), 9 * u, kText, Align::Center, true);
         static const wchar_t* views[2] = {L"GR", L"VU"};
         for (int v = 0; v < 2; ++v) {
@@ -287,7 +245,8 @@ private:
         const float sunk = down ? 2 * u : 0.0f;
         c.fill(D2D1::RectF(r.left - u, r.top - u, r.right + u, r.bottom + 2 * u), kSlot, 2 * u);
         const D2D1_RECT_F cap = D2D1::RectF(r.left + u, r.top + sunk, r.right - u, r.bottom - 3 * u + sunk);
-        c.fill(cap, down ? kKeyDown : kKey, u);
+        c.gradient(cap, down ? Color{0x585b61} : Color{0xdfe2e7}, down ? Color{0x84878e} : Color{0x93969d}, u);
+        c.fill(D2D1::RectF(cap.left, cap.bottom - 2 * u, cap.right, cap.bottom), Color{0x000000, 0.25f});
         if (!down) c.line(cap.left + 2 * u, cap.top + u, cap.right - 2 * u, cap.top + u, Color{0xffffff, 0.6f}, u);
     }
     // 何も書いていないボタンと、その隣の字。選んだ物は字も明るくなる
@@ -317,6 +276,14 @@ private:
     float needle_ = reduction(0);
     float shown_[2] = {-100.0f, -100.0f}, held_db_ = -100.0f;
     ULONGLONG holdUntil_ = 0;
+    struct Painted {
+        float radius = 0;
+        double value = 0;
+        bool dim = false;
+        Picture picture;
+    };
+    Painted caps_[9];
+    Picture face_;
     unsigned overs_ = 0;
     ULONGLONG until_ = 0;
     int held_ = -1;
