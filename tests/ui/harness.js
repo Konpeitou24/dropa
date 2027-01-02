@@ -24,13 +24,16 @@ function demoProject() {
 }
 
 // Runs in the page before the UI scripts
-function stub({ project, plugins }) {
+function stub({ project, plugins, early }) {
   let listener;
   const reply = (data) => setTimeout(() => listener({ data }), 0);
   window.sent = [];
   window.deliver = reply;
   window.chrome = { webview: {
-    addEventListener: (type, handler) => { listener = handler; },
+    addEventListener: (type, handler) => {
+      listener = handler;
+      for (const data of early) handler({ data });  // 画面の読み込み中に届く知らせ
+    },
     postMessage: (message) => {
       window.sent.push(message);
       if (message[0] !== "{") return;
@@ -57,12 +60,12 @@ async function start() {
 
   return {
     // A fresh page with the editor open. Page errors are collected in page.errors.
-    async open(size = { width: 1280, height: 720 }, file = "index.html") {
+    async open(size = { width: 1280, height: 720 }, file = "index.html", early = []) {
       const context = await browser.newContext({ viewport: size });
       const page = await context.newPage();
       page.errors = [];
       page.on("pageerror", (error) => page.errors.push(error.message));
-      await page.addInitScript(stub, { project: demoProject(), plugins });
+      await page.addInitScript(stub, { project: demoProject(), plugins, early });
       // GitHub の確認機には GPU が無く、ドラムの画面を1コマ塗るのに1分近くかかる。そこでは塗る命令だけを空にする
       if (process.env.CI) await page.addInitScript(() => {
         const draw = WebGL2RenderingContext.prototype.drawArrays;
