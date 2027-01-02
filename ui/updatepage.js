@@ -25,6 +25,12 @@ for (const button of channelButtons) {
   });
 }
 
+// 作業中に公開された版にも気づけるように、動いている間も時々確認する。
+// 見つかっても右上にボタンを出すだけ。中身を開いて読んでいる間は、確認で閉じないように待つ
+const kUpdateEvery = 10 * 60 * 1000;
+const autoCheckUpdate = () => { if (updateAuto && !updatePane) sendUpdateCheck(); };
+setInterval(autoCheckUpdate, kUpdateEvery);
+
 function receiveUpdate(data) {
   const { state, current, next, percent } = data;
   renderUpdatePane(data);
