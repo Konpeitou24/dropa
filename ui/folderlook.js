@@ -1,6 +1,6 @@
 "use strict";
 
-// ---- フォルダのアイコンと色。右の詳細の欄で選び、場所ごとに覚える ----
+// ---- フォルダのアイコンと色。小さな窓で選び、場所ごとに覚える ----
 const kFolderIcons = {
   folder: "M2 4h4l1.500 1.500H14V13H2z",
   note: "M6 12V4l7-1.500V11M6 12a2 1.600 0 1 1-4 0a2 1.600 0 1 1 4 0M13 11a2 1.600 0 1 1-4 0a2 1.600 0 1 1 4 0",
@@ -30,8 +30,22 @@ function paintFolder(row, path) {
   if (look) row.querySelector("svg")?.replaceWith(folderPicture(look.icon, look.color));
 }
 
+let lookWindow = null;
+
+function closeFolderLook() {
+  lookWindow?.remove();
+  lookWindow = null;
+}
+
+// 外を押すか Esc で閉じる
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !lookWindow) return;
+  event.stopPropagation();
+  closeFolderLook();
+}, true);
+
 function chooseFolderLook(path) {
-  selectProject(null);
+  closeFolderLook();
   const look = { icon: "folder", color: "", ...folderLooks()[path] };
   const choices = (id, values, current, draw, pick) => {
     const group = element("div");
@@ -56,7 +70,10 @@ function chooseFolderLook(path) {
     renderFolder();
     chooseFolderLook(path);
   };
-  $("info").replaceChildren(
+  const box = element("div");
+  box.id = "folder-look";
+  box.setAttribute("role", "dialog");
+  box.append(
     element("h3", "", path.replace(/[\\/]+$/, "").split(/[\\/]/).pop()),
     choices("look-icons", Object.keys(kFolderIcons), look.icon, (name) => folderPicture(name, look.color), (icon) => keep({ icon })),
     choices("look-colors", kFolderColors, look.color, (color) => {
@@ -64,5 +81,9 @@ function chooseFolderLook(path) {
       if (color) dot.style.background = color;
       return dot;
     }, (color) => keep({ color })));
-  shownInfo = "";  // 次に曲を選んだら、詳細を描き直す
+  lookWindow = element("div");
+  lookWindow.id = "look-shade";
+  lookWindow.append(box);
+  lookWindow.addEventListener("pointerdown", (event) => { if (event.target === lookWindow) closeFolderLook(); });
+  document.body.append(lookWindow);
 }

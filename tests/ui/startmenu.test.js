@@ -95,7 +95,7 @@ test("the project screen fits every window size with the search box", async () =
   }
 });
 
-test("a folder can be given a coloured icon, chosen in the details column", async () => {
+test("a folder can be given a coloured icon, chosen in a small window", async () => {
   for (const [width, height] of [[1280, 720], [480, 800]]) {
     const page = await songs({ width, height });
     await page.evaluate(() => { folder.folders = [{ name: "old", path: "C:\\songs\\old" }]; renderFolder(); });
@@ -106,12 +106,14 @@ test("a folder can be given a coloured icon, chosen in the details column", asyn
     const picture = page.locator("#entries .row.folder svg.folder-look");
     assert.equal(await picture.evaluate((n) => n.style.color), "rgb(255, 107, 107)");
     await page.waitForTimeout(400);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("html, #start, #info")]
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("html, #start, #folder-look")]
       .filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.id)), []);
     await page.screenshot({ path: `/tmp/look-${width}.png` });
     await page.click('#look-icons [data-value="folder"]');
     await page.click('#look-colors [data-value=""]');
     assert.equal(await picture.count(), 0);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#folder-look").count(), 0);
     assert.deepEqual(page.errors, []);
   }
 });
