@@ -1,6 +1,8 @@
 // 曲の中身を変える命令(トラック・ノート・ドラム・ミキサー)
 #include "MainViewModel.h"
 
+#include "../core/TempoFinder.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -112,6 +114,29 @@ void MainViewModel::setBpm(double bpm, bool commit) {
         return;
     }
     if (project_->bpm == before && !live_) return publishState();  // 変わらないなら履歴に残さない
+    changed();
+}
+
+// そのトラックの一番長い曲の速さを、プロジェクトの BPM にする。最初の拍が拍の線に乗るように、曲も少し動かす
+void MainViewModel::syncTempo(int id) {
+    if (recordTrack_) return publishState();
+    const auto& tracks = project_->tracks();
+    const auto track = std::find_if(tracks.begin(), tracks.end(), [&](const Track& t) { return t.id == id; });
+    if (track == tracks.end() || !track->audio || track->clips.empty()) return;
+    const auto longest = std::max_element(track->clips.begin(), track->clips.end(), [](const Clip& a, const Clip& b) {
+        return clipBeats(a, 120.0) < clipBeats(b, 120.0);
+    });
+    const auto guess = findTempo(*longest->sample);
+    if (!guess) return publishError("tempo");
+    const auto index = static_cast<std::size_t>(longest - track->clips.begin());
+    const double lead = guess->firstBeat * guess->bpm / 60.0;  // 曲の頭から最初の拍まで
+    double start = std::round(longest->start + lead) - lead;
+    if (start < -1e-6) start += 1.0;
+    const double before = project_->bpm, from = longest->start;
+    setBpm(guess->bpm, false);
+    project_->moveClip(id, index, std::max(0.0, start));
+    if (project_->bpm == before && std::abs(std::max(0.0, start) - from) < 1e-6) return publishState();
+    live_ = false;
     changed();
 }
 

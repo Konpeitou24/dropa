@@ -150,6 +150,7 @@ public:
     bool setAudioTrack(int id);
     // 録音した音を置く。重なる前の音は、重なる分だけ削る(左右に残れば2つに分かれる)
     bool addClip(int id, Clip clip);
+    bool moveClip(int id, std::size_t index, double start);  // 重なっていてもそのまま動かす
     // 録音の範囲の編集(拍)。空ける / 写す(始まりは範囲の頭から) / 写したものを置く
     bool eraseRange(int id, double from, double to);
     std::vector<Clip> copyRange(int id, double from, double to) const;

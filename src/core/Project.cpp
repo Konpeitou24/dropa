@@ -454,6 +454,14 @@ bool Project::addClip(int id, Clip clip) {
     return true;
 }
 
+bool Project::moveClip(int id, std::size_t index, double start) {
+    Track* track = findTrack(id);
+    if (!track || index >= track->clips.size() || !(start >= 0.0)) return false;
+    track->clips[index].start = start;
+    std::sort(track->clips.begin(), track->clips.end(), [](const Clip& a, const Clip& b) { return a.start < b.start; });
+    return true;
+}
+
 bool Project::eraseRange(int id, double from, double to) {
     Track* track = findTrack(id);
     if (!track || !track->audio || !(to > from)) return false;

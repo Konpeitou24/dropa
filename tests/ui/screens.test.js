@@ -70,3 +70,21 @@ test("a song dropped on the timeline is sent as audio, starting at that bar", as
   assert.equal(await page.locator(".incoming, .drop-mark").count(), 0);
   assert.deepEqual(page.errors, []);
 });
+
+test("an audio track with a song can set the tempo from it, once per press", async () => {
+  const page = await app.open();
+  await page.locator(".lane").first().waitFor();
+  await page.evaluate(() => {
+    const strip = { volume: 1, pan: 0, mute: false, solo: false, column: -1, row: -1, notes: [], inserts: [], sends: {} };
+    project.tracks.push({ id: 31, name: "song", number: 1, audio: true, clips: [[0, 8]], ...strip },
+      { id: 32, name: "empty", number: 2, audio: true, clips: [], ...strip });
+    renderTracks();
+    window.sent.length = 0;
+  });
+  const shown = page.locator(".tempo-sync");
+  assert.equal(await shown.count(), 1);
+  await shown.click();
+  await page.waitForTimeout(200);
+  assert.deepEqual(await page.evaluate(() => window.sent.map((m) => JSON.parse(m)).filter((m) => m.type === "syncTempo")), [{ type: "syncTempo", id: 31 }]);
+  assert.deepEqual(page.errors, []);
+});
