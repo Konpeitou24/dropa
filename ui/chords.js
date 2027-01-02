@@ -143,6 +143,29 @@ function estimateChords(sources, from, to, keyAt = () => 0) {
   return spans.filter((span) => span.name);
 }
 
+// 曲の波形から読んだ和音(拍ごと)。MIDI でコードを書いていない所に、薄く出す
+let audioChords = new Map();
+function receiveAudioChords(beats) {
+  audioChords = new Map(beats.map(([beat, bass, mask]) => [beat, [bass, mask]]));
+  if (rollOpen() && focus) renderChords();
+}
+function withGuesses(written, from, to, keyAt) {
+  const sure = written.filter((span) => span.name !== "？");
+  const guesses = [];
+  for (let beat = from; beat < to; beat++) {
+    const heard = audioChords.get(beat);
+    if (!heard || sure.some((span) => beat >= span.from && beat < span.to)) continue;
+    const [bass, mask] = heard;
+    const pitches = [36 + bass, ...Array.from({ length: 12 }, (_, i) => i).filter((i) => mask & (1 << i)).map((i) => 60 + i)];
+    const name = chordName(pitches, 36 + bass, keyAt(beat));
+    const last = guesses[guesses.length - 1];
+    if (last && last.name === name && last.to === beat) last.to = beat + 1;
+    else if (name) guesses.push({ name, from: beat, to: beat + 1, guess: true });
+  }
+  const covered = (span) => guesses.some((g) => g.from < span.to && g.to > span.from);
+  return [...written.filter((span) => span.name !== "？" || !covered(span)), ...guesses].sort((a, b) => a.from - b.from);
+}
+
 function renderChords() {
   if (!rollOpen() || !focus || drumRoll) return;
   const track = rollTrack();
@@ -150,8 +173,10 @@ function renderChords() {
   const current = track?.guitar ? harmonyNotes(track, track.notes).map(([p, s, ...rest]) => [p + shiftAt(s), s, ...rest])
     : notes.map(([p, s, l, c]) => [p, focus.from + s, l, c]).concat(rollNotes(track).filter((n) => n[1] < focus.from));
   const sources = [current, ...peekTracks().map((other) => harmonyNotes(other, rollNotes(other)))];
-  $("chords").replaceChildren(...estimateChords(sources, focus.from, focus.to, (beat) => mod12(shiftAt(beat))).map((span) => {
-    const node = element("span", "chord", span.name);
+  const keyAt = (beat) => mod12(shiftAt(beat));
+  const spans = withGuesses(estimateChords(sources, focus.from, focus.to, keyAt), focus.from, focus.to, keyAt);
+  $("chords").replaceChildren(...spans.map((span) => {
+    const node = element("span", span.guess ? "chord guess" : "chord", span.name);
     node.style.left = `${((span.from - focus.from) / rollLength()) * 100}%`;
     node.style.width = `${((span.to - span.from) / rollLength()) * 100}%`;
     node.title = span.name;

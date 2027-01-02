@@ -64,3 +64,4 @@ body.panning #playhead, body.panning .focus { transition: none; }
 #opening path { stroke: var(--accent); }
 @keyframes opening-in { from { opacity: 0; } }
 @keyframes opening-spin { to { rotate: 1turn; } }
+.chord.guess { opacity: 0.45; font-weight: 400; border-left-style: dashed; background: none; }
