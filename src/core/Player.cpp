@@ -241,21 +241,7 @@ bool Player::cacheReady() {
 // 鳴り始めた後に待っている。長すぎる(長くなると分かる)時は、画面側に止めてもらう
 void Player::waited(int frames) {
     const double limit = waitSeconds_.load();
-    if (!started_) {  // 鳴り始める前: 1小節も進まない時間が長ければ、回し続けずに止めてもらう
-        if (lackingBars_ != startLacking_) {
-            startLacking_ = lackingBars_;
-            startWaited_ = 0;
-        }
-        startWaited_ += frames;
-        if (!timedOut_ && startWaited_ > std::max(kStartLimit, limit) * sampleRate_) {
-            ++stalls_;
-            stallBar_ = static_cast<int>(metronome_.position() / Metronome::kBeatsPerBar) + 1;
-            stallTrack_ = lacking_ ? lacking_->track() : -1;
-            longestStall_ = static_cast<long long>(startWaited_ * 1000 / sampleRate_);
-            timedOut_ = true;
-        }
-        return;
-    }
+    if (!started_) return waitedAtStart(frames, limit);
     if (!lacking_) return;
     if (stalled_ == 0) {
         ++stalls_;
@@ -268,13 +254,6 @@ void Player::waited(int frames) {
     const long long millis = static_cast<long long>(stalled_ * 1000 / sampleRate_);
     if (millis > longestStall_) longestStall_ = millis;
     if (stalled_ > limit * sampleRate_) timedOut_ = true;
-}
-
-std::string Player::stallReport() const {
-    if (stalls_ == 0) return {};
-    return "paused " + std::to_string(stalls_.load()) + " times, longest " + std::to_string(longestStall_.load()) +
-           " ms, last at bar " + std::to_string(stallBar_.load()) + " waiting for track " +
-           std::to_string(stallTrack_.load()) + (timedOut_ ? ", stopped" : "");
 }
 
 Player::Lane& Player::lane(int id) {

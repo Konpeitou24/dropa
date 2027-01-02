@@ -87,7 +87,7 @@ if "%MODE%"=="release" set "RELEASE=%DROPA_VERSION%"
 >obj\version.h echo #define DROPA_RELEASE_VERSION "%RELEASE%"
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"third_party\ogg\include" /I"third_party\vorbis\include" /I"obj" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4 /D_CRT_SECURE_NO_WARNINGS"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarPlay.obj obj\GuitarString.obj obj\Metronome.obj obj\TempoFinder.obj obj\ChordFinder.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\AutomationCommands.obj obj\ProjectAutomation.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\WavReader.obj obj\CakewalkReader.obj obj\CakewalkImport.obj obj\ImportCommands.obj obj\MidiFile.obj obj\MidiCommands.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\PlayerEffects.obj obj\ProjectEffects.obj obj\EffectCommands.obj obj\EffectPlugins.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\PlayerWait.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarPlay.obj obj\GuitarString.obj obj\Metronome.obj obj\TempoFinder.obj obj\ChordFinder.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\AutomationCommands.obj obj\ProjectAutomation.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\WavReader.obj obj\CakewalkReader.obj obj\CakewalkImport.obj obj\ImportCommands.obj obj\MidiFile.obj obj\MidiCommands.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\PlayerEffects.obj obj\ProjectEffects.obj obj\EffectCommands.obj obj\EffectPlugins.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
@@ -97,6 +97,7 @@ for %%f in (bitwise framing) do cl %CFLAGS% /W0 /Fo"obj\vorbis\\" "%OGG%\src\%%f
 for %%f in (analysis bitrate block codebook envelope floor0 floor1 info lookup lpc lsp mapping0 mdct psy registry res0 sharedbook smallft synthesis vorbisenc window) do cl %CFLAGS% /W0 /I"%VORBIS%\lib" /Fo"obj\vorbis\\" "%VORBIS%\lib\%%f.c" || exit /b 1
 call :compile 25 src\core\Metronome.cpp || exit /b 1
 call :compile 26 src\core\Player.cpp || exit /b 1
+call :compile 26 src\core\PlayerWait.cpp || exit /b 1
 call :compile 26 src\core\Recorder.cpp || exit /b 1
 call :compile 26 src\core\TempoFinder.cpp || exit /b 1
 call :compile 26 src\core\ChordFinder.cpp || exit /b 1

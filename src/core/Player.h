@@ -134,6 +134,7 @@ private:
     void refresh(std::map<int, std::vector<PlayNote>> notes, double bpm);  // 先読みを作り直して渡す
     bool cacheReady();                                      // 音声スレッド。false なら、位置を進めずに待つ
     void waited(int frames);                                // 同上。待った長さを数える
+    void waitedAtStart(int frames, double limit);           // 同上。鳴り始める前の分
     void meterChannels(int frames);
 
     Metronome metronome_;
