@@ -52,7 +52,8 @@ private:
         std::vector<FoundPlugin> parts;
     };
     void work();  // 調査のスレッド
-    bool examine(const std::string& path, std::vector<FoundPlugin>& parts);
+    bool examine(const std::string& path, int slot, std::vector<FoundPlugin>& parts);
+    void learn(const std::string& path, Known known);
     void remember();
 
     IErrorLog& log_;
