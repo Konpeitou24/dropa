@@ -1,8 +1,7 @@
 "use strict";
 
 // 盤の横に余裕がある時、フォーカスの前後の音を薄く見せる(見るだけ。編集はその小節をフォーカスする)
-// 下の欄(ギター)は段の番号が別なので、lower で分けて作る
-function sideNotes(track, low, high, lower = false) {
+function sideNotes(track, low, high) {
   const beats = high - low;
   const nodes = [];
   const dense = $("grid").offsetWidth / rollLength() < 14;  // 大きく縮めた時は、拍の線を省いて小節の線だけ
@@ -12,14 +11,14 @@ function sideNotes(track, low, high, lower = false) {
     line.style.left = `${((beat - low) / beats) * 100}%`;
     nodes.push(line);
   }
-  for (const [pitch, start, length, mark] of rollNotes(track)) {
+  for (const [pitch, start, length, mark] of toRows(rollNotes(track))) {
     const shown = drumRoll && !mark ? kStep : length;
     const from = Math.max(low, start), to = Math.min(high, start + shown);
-    if (to <= from || rowOf(pitch) < 0 || (!!track.guitar && rowOf(pitch) >= kMainRows) !== lower) continue;
+    if (to <= from || rowOf(pitch) < 0) continue;
     const node = element("i", "note aside");
     node.style.left = `${((from - low) / beats) * 100}%`;
     node.style.width = `${((to - from) / beats) * 100}%`;
-    node.style.setProperty("--row", rowOf(pitch) - (lower ? kMainRows : 0));
+    node.style.setProperty("--row", rowOf(pitch));
     nodes.push(node);
   }
   return nodes;
@@ -38,10 +37,6 @@ function placeAround() {
   $("roll").style.setProperty("--after", `${after}px`);
   $("aside-before").replaceChildren(...(before ? sideNotes(track, focus.from - before / beatWidth, focus.from) : []));
   $("aside-after").replaceChildren(...(after ? sideNotes(track, focus.to, focus.to + after / beatWidth) : []));
-  if (track.guitar) {
-    $("hand-before").replaceChildren(...(before ? sideNotes(track, focus.from - before / beatWidth, focus.from, true) : []));
-    $("hand-after").replaceChildren(...(after ? sideNotes(track, focus.to, focus.to + after / beatWidth, true) : []));
-  }
   placeChords();
 }
 

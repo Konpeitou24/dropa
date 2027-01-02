@@ -7,14 +7,19 @@ let previewOn = load("preview", true);
 
 // pitch は盤の上の高さ(= 実際に鳴る高さ)
 function preview(pitch, velocity) {
+  // コードは、押さえた形で鳴らす
+  if (isChordRow(pitch)) {
+    const chord = chordTones(pitch);
+    return audition(chord[0], rollTrack(), velocity, chord);
+  }
   audition(pitch, rollTrack(), velocity);
 }
 
 // velocity(1〜127)を渡さない時は、ふつうの強さ
-function audition(pitch, track, velocity) {
+function audition(pitch, track, velocity, chord) {
   if (!previewOn) return;
   if (track?.bass808 && !track.drum) flashBass(track.id);
-  send({ type: "audition", id: track?.id ?? 0, pitch, velocity });
+  send({ type: "audition", id: track?.id ?? 0, pitch, velocity, chord });
 }
 
 function showPreviewButton() {
@@ -41,7 +46,7 @@ function pointOnGrid(event) {
 }
 
 function showHover(event) {
-  if (!rollOpen() || event.buttons || event.target.closest(".note:not(.carried), .aside-area, #hand-lane")) return hideHover();
+  if (!rollOpen() || event.buttons || event.target.closest(".note:not(.carried), .aside-area")) return hideHover();
   const { pitch, beat } = pointOnGrid(event);
   if (beat >= rollLength()) return hideHover();
   hoverBeat = focus.from + beat;
