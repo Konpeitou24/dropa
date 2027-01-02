@@ -56,6 +56,12 @@ void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check&
     check(range("duplicate", 16.0, 32.0) == 2, "and duplicated after itself");
     range("erase", 0.0, 100.0);
     record(id);
+    viewModel.handle(R"({"type":"undo"})");
+    check(!audio.taping && view.state["tracks"].back()["clips"].empty(), "undo while recording stops and takes it back");
+    viewModel.handle(R"({"type":"redo"})");
+    check(view.state["tracks"].back()["clips"].size() == 1, "and redo brings the take back");
+    range("erase", 0.0, 100.0);
+    record(id);
     viewModel.handle(R"({"type":"togglePlay"})");
     check(view.state["tracks"].size() == count, "stopping with play keeps the take on the picked track");
     viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", id}}.dump());

@@ -287,6 +287,7 @@ bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::v
         part.drum = true;
         part.strip = source.strip;
         part.strip.column = part.strip.row = -1;
+        part.sends = source.sends;
         const auto in = [&pitches = pitches](int pitch) { return std::find(pitches.begin(), pitches.end(), pitch) != pitches.end(); };
         const auto moved = std::stable_partition(source.notes.begin(), source.notes.end(), [&](const Note& n) { return !in(n.pitch); });
         if (moved == source.notes.end()) continue;  // 使っていないまとまりは作らない
@@ -306,6 +307,7 @@ bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::v
         for (const auto& [pitch, label] : source.padNames) {
             if (in(pitch)) part.padNames[pitch] = label;
         }
+        part.inserts = copyEffects(source.inserts);  // 分けても音が変わらないように
         part.id = nextId_++;
         parts.push_back(std::move(part));
     }

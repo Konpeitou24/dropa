@@ -181,6 +181,7 @@ public:
     void restoreTrack(Track track);
 
 private:
+    std::vector<Effect> copyEffects(const std::vector<Effect>& effects);  // 中身は同じで、番号だけ新しくする
     Track* findTrack(int id);
     std::vector<Effect>* chain(int target);
     SendBus* findSend(int id);

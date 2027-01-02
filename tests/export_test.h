@@ -102,5 +102,35 @@ void testExport(const Check& check) {
     ExportJob silent(project, options, {}, writers);
     check(silent.done() && silent.error() == "empty", "nothing to export when every track is muted");
     testEffects(check);
+
+    // ミュートしたトラックは長さに入れない。エフェクトなしは、全部のセンドを外す
+    {
+        Project muted = project;
+        muted.setChannel(a, 1.0, 0.0, false, false);
+        muted.setChannel(b, 1.0, 0.0, true, false);
+        muted.setNotes(b, 0, 64, {{67, 60, 1}});
+        for (int i = 0; i < 4; ++i) muted.addSend();
+        options.split = false;
+        options.dry = true;
+        ExportJob job(muted, options, {}, writers);
+        while (!job.done()) job.step(std::chrono::milliseconds(1));
+        check(job.error().empty() && readWav16(job.result()).bytes < 8000u * 5 * 4, "a muted track does not make the file longer");
+    }
+    // ドラムを分けても、エフェクトとセンドは付いてくる
+    {
+        Project kit;
+        const int drum = kit.addInstrumentTrack().id;
+        kit.setDrum(drum, true);
+        kit.setNotes(drum, 0, 4, {{36, 0, 1}, {38, 1, 1}});
+        const int effect = kit.addPluginEffect(drum, {"fx.vst3", "id", "fx"});
+        const int send = kit.addSend();
+        kit.setSend(drum, send, 0.5);
+        check(kit.splitDrums(drum, {{"kick", {36}}, {"snare", {38}}}) && kit.tracks().size() == 2, "split into two");
+        const Track& kick = kit.tracks()[0];
+        const Track& snare = kit.tracks()[1];
+        check(kick.inserts.size() == 1 && snare.inserts.size() == 1 && kick.inserts[0].id != snare.inserts[0].id &&
+                  kick.inserts[0].id != effect && kick.sends.at(send) == 0.5 && snare.sends.at(send) == 0.5,
+              "parts keep their effects and sends");
+    }
     fs::remove_all(folder);
 }
