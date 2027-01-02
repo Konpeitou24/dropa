@@ -236,7 +236,7 @@ void RemoteInstrument::process(const NoteEvent* events, std::size_t count, float
     std::lock_guard<std::mutex> lock(link_->mutex);
     if (link_->dead || frames <= 0 || frames > maxFrames_) return;
     Shared& shared = *link_->shared;
-    shared.count = static_cast<std::uint32_t>(std::min(count, kEvents));
+    shared.count = static_cast<std::uint32_t>((std::min)(count, kEvents));
     std::copy(events, events + shared.count, shared.events);
     shared.frames = frames;
     shared.tempo = tempo_;
