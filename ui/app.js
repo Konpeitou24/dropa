@@ -76,7 +76,7 @@ $("folder-form").addEventListener("submit", (event) => {
   const folderName = $("folder-name").value;
   if (folderName && !badFileName(folderName)) send({ type: "newFolder", name: $("folder-name").value });
 });
-host?.addEventListener("message", ({ data }) => {
+function receive(data) {
   if (data.type === "state") { renderState(data.project); renderExport(); openDone(); }
   if (data.type === "transport") renderTransport(data);
   if (data.type === "panel") receivePanel(data);
@@ -100,6 +100,11 @@ host?.addEventListener("message", ({ data }) => {
   if (data.type === "notice") notify(data.key, data.failed);
   if (data.type === "error") showError(data.where);
   if (data.type === "window") document.documentElement.classList.toggle("maximized", data.maximized);
+}
+// 知らせは画面の読み込み中にも届く。受け取る側は後ろのファイルにあるので、全部読み終えるまで待つ(順は保たれる)
+host?.addEventListener("message", ({ data }) => {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => receive(data), { once: true });
+  else receive(data);
 });
 
 // 「表示と操作」のページ。開け閉めは pages.js が決める

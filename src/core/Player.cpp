@@ -113,6 +113,7 @@ void Player::start(double sampleRate, double from) {
     timedOut_ = false;
     stalls_ = 0;
     longestStall_ = 0;
+    startTrack_ = -1;
     loading_ = cacheReady() ? -1 : 0;
 }
 
@@ -230,6 +231,7 @@ bool Player::cacheReady() {
         lackingBars_ += span - have;
     }
     holding_ = stale || ready < wanted;
+    if (holding_ && !started_ && lacking_) startTrack_ = lacking_->track();
     if (holding_) loading_ = wanted ? std::min(99, ready * 100 / wanted) : 0;
     return !holding_;
 }

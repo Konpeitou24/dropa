@@ -123,6 +123,7 @@ private:
     std::atomic<double> inputLatencyMs_{0.0};
     unsigned long long pressed_ = 0;         // 再生を頼まれた時刻
     std::atomic<long long> soundAfter_{-1};  // そこから音が出るまでのミリ秒(停止する時にログへ)
+    long long openedAfter_ = 0;  // 押してから出力が使えるまでのミリ秒(画面側のスレッドだけ)
 };
 
 }  // namespace dropa::platform
