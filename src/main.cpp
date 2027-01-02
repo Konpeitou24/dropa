@@ -8,6 +8,7 @@
 #include "platform/FileLog.h"
 #include "platform/Places.h"
 #include "platform/PluginHost.h"
+#include "platform/ReaderProcess.h"
 #include "platform/Trash.h"
 #include "platform/AudioEngine.h"
 #include "platform/Packaged.h"
@@ -118,6 +119,7 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 // ここで部品を組み立てて注入する(DI)。
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCommand) {
     if (dropa::platform::runPluginScanProcess()) return 0;  // VST3 の調査だけして終わる
+    if (dropa::platform::runReadAheadProcess()) return 0;   // 先読み用の子プロセスとして起動された
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     dropa::platform::finishUpdate(commandLine);

@@ -157,8 +157,9 @@ bin\viewmodel_test.exe || exit /b 1
 call :compile 75 src\main.cpp || exit /b 1
 call :compile 80 src\platform\Places.cpp || exit /b 1
 call :compile 80 src\platform\PluginHost.cpp || exit /b 1
+call :compile 80 src\platform\ReaderProcess.cpp || exit /b 1
 call :compile 80 src\platform\PluginEditor.cpp || exit /b 1
-link /nologo /OUT:"bin\vst3_test.exe" obj\vst3_test.obj %VSTOBJ% obj\PluginHost.obj obj\PluginEditor.obj %CORE% user32.lib gdi32.lib ole32.lib shell32.lib dwmapi.lib || exit /b 1
+link /nologo /OUT:"bin\vst3_test.exe" obj\vst3_test.obj %VSTOBJ% obj\PluginHost.obj obj\ReaderProcess.obj obj\PluginEditor.obj %CORE% user32.lib gdi32.lib ole32.lib shell32.lib dwmapi.lib || exit /b 1
 bin\vst3_test.exe obj\FakeSynth.vst3 || exit /b 1
 del bin\vst3_test.exe
 rem Built-in effects, each one a VST3 that also works in other DAWs
@@ -210,7 +211,7 @@ cl %CPPFLAGS% /I"%ASIO%\common" src\platform\AsioOutput.cpp || exit /b 1
 
 call :progress 93 "Linking"
 rc /nologo /fo obj\app.res src\app.rc || exit /b 1
-link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\WasapiInput.obj obj\AsioOutput.obj obj\PluginHost.obj obj\PluginEditor.obj obj\OggWriter.obj obj\vorbis\*.obj %VSTOBJ% obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
+link /nologo /OUT:"bin\%APP%.exe" /SUBSYSTEM:WINDOWS obj\main.obj obj\Places.obj obj\Trash.obj obj\Http.obj obj\Updater.obj obj\WebViewRuntime.obj obj\WebViewHost.obj obj\WindowFrame.obj obj\PanelWindow.obj obj\AudioEngine.obj obj\WasapiOutput.obj obj\WasapiInput.obj obj\AsioOutput.obj obj\PluginHost.obj obj\ReaderProcess.obj obj\PluginEditor.obj obj\OggWriter.obj obj\vorbis\*.obj %VSTOBJ% obj\app.res %CORE% user32.lib gdi32.lib ole32.lib oleaut32.lib shell32.lib advapi32.lib shlwapi.lib version.lib dwmapi.lib avrt.lib winhttp.lib bcrypt.lib || exit /b 1
 call :progress 97 "Copying UI"
 xcopy /e /i /y /q ui bin\ui || exit /b 1
 rem License texts go with the program (the screen also reads the GPL from ui)
