@@ -50,11 +50,13 @@ function buildGuitarKeys(shift) {
 function shapeGuitarNote(node, pitch) {
   const group = handGroup(pitch);
   node.dataset.group = group;
-  node.classList.toggle("mark", !!group && !["chord", "string", "strum"].includes(group));
+  node.classList.toggle("mark", !!group && !kDrawn.includes(group));
   if (group === "chord") node.dataset.name = chordLabel(pitch);
 }
 
-const markRow = (pitch) => !!handGroup(pitch) && !["chord", "string", "strum"].includes(handGroup(pitch));
+// 長さを引いて指定する段。ほか(切り替えと、一発の奏法)はひし形で置く
+const kDrawn = ["chord", "string", "strum", "bend"];
+const markRow = (pitch) => !!handGroup(pitch) && !kDrawn.includes(handGroup(pitch));
 
 // ひし形は線の上にあるので、右どなりのマスを押した時も、同じ指示をつかむ(重ねて置かない)
 function markAt(event, box) {
@@ -134,7 +136,7 @@ function holds(track) {
   }
   for (const [pitch, start, length] of track.notes) {
     const group = kHandRows.find((row) => row[0] === pitch)?.[2];
-    if ((group !== "one" && group !== "bend") || length <= snapStep + 1e-6) continue;
+    if (group !== "one" || length <= snapStep + 1e-6) continue;
     const from = Math.max(0, start - focus.from), to = Math.min(rollLength(), start + length - focus.from);
     if (to <= from) continue;
     const node = element("div", `span ${group}`);

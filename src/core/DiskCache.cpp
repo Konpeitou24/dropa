@@ -62,7 +62,7 @@ std::string DiskCache::key(const CachedTrack& cache) {
         hash.add(n.bass808);
         hash.add(n.guitar);
         if (n.guitar) hash.add(n.string);
-        if (n.guitar) hash.add(n.technique);
+        if (n.guitar) hash.add(n.technique), hash.add(n.timing);
         if (n.guitar) hash.add(n.style), hash.add(n.slide);
         if (n.bass808) hash.add(n.knobs808.data(), n.knobs808.size() * sizeof(n.knobs808[0]));
         hash.add(n.velocity);

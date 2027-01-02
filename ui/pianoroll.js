@@ -291,7 +291,8 @@ function onGridPointer(event) {
     const start = Math.max(0, snap((event.clientX - box.x) / beatWidth));
     const row = pitchOf(rowAt(event.clientY)), pitch = newPitch(row);
     if (chordsFolded && isChordRow(row)) return;  // 畳んだコードの段には置かない
-    const size = drumRoll ? kStep : isChordRow(pitch) ? chordLength(start) : snapStep;
+    const size = drumRoll ? kStep : isChordRow(pitch) ? chordLength(start)
+      : handGroup(pitch) === "bend" ? Math.min(1, length - start) : snapStep;  // 曲げと揺れは、1拍分で置いて引いて伸ばす
     index = notes.push([pitch, start, size, 0, kDefaultVelocity]) - 1;
     selection = new Set([keyOf(notes[index])]);
     resizing = !drumRoll && !markRow(pitch);  // ドラムと奏法指示は、引くと置く場所が動く
@@ -335,7 +336,7 @@ function onGridPointer(event) {
     const stepped = (beats) => (free ? beats : Math.round(beats / snapStep) * snapStep);
     const least = free ? kFine : snapStep;
     sideways ||= Math.abs(dx) > 3;
-    if ((cutting || (created && isChordRow(pitch))) && !sideways) return;
+    if ((cutting || (created && (isChordRow(pitch) || handGroup(pitch) === "bend"))) && !sideways) return;
     if (!ghosts[0].isConnected) {
       $("notes").prepend(...ghosts);
       group.forEach((i, k) => { jump(ghosts[k], () => placeNote(ghosts[k], notes[i])); nodes[k].classList.add("dragging"); });

@@ -35,6 +35,14 @@ std::vector<PlayNote> schedule(const Project& project) {
         if (track.guitar) {  // ギターの MIDI は、役目ごとに読み替える
             std::vector<PlayNote> strings = guitarPlay(project, track);
             strum(strings, track.knobsGuitar, project.bpm);
+            for (PlayNote& play : strings) {  // 拍で持っていた時刻を、弾いてからの秒に直す
+                const auto since = [&](float beat) { return static_cast<float>((std::max)(0.0, (beat - play.start) * 60.0 / project.bpm)); };
+                GuitarTiming& t = play.timing;
+                t.bendAt = since(t.bendAt);
+                if (t.releaseAt >= 0) t.releaseAt = since(t.releaseAt);
+                t.vibratoFrom = since(t.vibratoFrom);
+                if (t.vibratoTo < 1e8f) t.vibratoTo = since(t.vibratoTo);
+            }
             result.insert(result.end(), strings.begin(), strings.end());
         }
         if (!track.audio && !track.guitar) for (const Note& note : track.notes) {
