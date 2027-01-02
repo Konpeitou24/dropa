@@ -32,6 +32,30 @@ FolderListing listFolder(const fs::path& folder) {
     return listing;
 }
 
+std::vector<fs::path> findProjects(const fs::path& folder) {
+    constexpr int kDepth = 6;
+    constexpr int kVisited = 20000;  // 見る項目の上限
+    std::vector<fs::path> found;
+    std::error_code error;
+    fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, error), end;
+    for (int visited = 0; !error && it != end && visited < kVisited; it.increment(error), ++visited) {
+        const std::string name = toUtf8(it->path().filename());
+        std::error_code ignored;
+        const bool directory = it->is_directory(ignored);
+        if (name.empty() || name[0] == '.' || name[0] == '$') {
+            if (directory) it.disable_recursion_pending();
+            continue;
+        }
+        if (directory) {
+            if (it.depth() >= kDepth) it.disable_recursion_pending();
+        } else if (hasProjectExtension(it->path()) || cakewalk::isProjectFile(it->path())) {
+            found.push_back(it->path());
+        }
+    }
+    std::sort(found.begin(), found.end());
+    return found;
+}
+
 bool hasProjectExtension(const fs::path& file) {
     std::string extension = toUtf8(file.extension());
     std::transform(extension.begin(), extension.end(), extension.begin(),

@@ -34,6 +34,7 @@ public:
     void pluginEdited();  // 音源の画面で何か変えた: 保存を予約する
     void setUpdater(IUpdater& updater) { updater_ = &updater; }
     void setTrash(IFileTrash& trash) { trash_ = &trash; }
+    void setReveal(IFileReveal& reveal) { reveal_ = &reveal; }
     void setExport(std::filesystem::path folder, WriterFactory writers) {  // 書き出し先の既定と、ファイルの作り方
         exportFolder_ = std::move(folder);
         writers_ = std::move(writers);
@@ -77,6 +78,8 @@ private:
     void createFolder(const std::string& name);
     void pasteProject(const std::filesystem::path& file, bool move);  // 表示中のフォルダへ
     void trashProject(const std::filesystem::path& file);
+    void revealProject(const std::filesystem::path& file);
+    void searchProjects();
     void publishAll();
     void saveByUser();  // 自分で保存した時だけ、結果を通知する
     void browse(const std::filesystem::path& target);
@@ -217,6 +220,7 @@ private:
     std::map<std::string, std::pair<std::shared_ptr<const std::string>, std::shared_ptr<const std::string>>> remembered_;
     nlohmann::json pluginList_;  // 画面に出した一覧(調べが進んだら送り直す)
     IFileTrash* trash_ = nullptr;
+    IFileReveal* reveal_ = nullptr;
     UpdateStatus sentUpdate_;
     std::unique_ptr<ExportJob> export_;  // 書き出し中だけ
     long long exportAfter_ = 0;          // これより前は始めない(音源の読み込み待ち)
