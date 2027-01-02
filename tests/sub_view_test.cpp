@@ -92,7 +92,7 @@ static bool load(const wchar_t* path) {
 // つまみは押した所へ寄り、引くと動き、2回押すと戻る。ボタンは押すたびに切り替わる
 static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
     namespace sub = dropa::fx::sub;
-    const float u = (std::min)(w / 760.0f, h / 300.0f), left = (w - 760 * u) / 2, top = (h - 300 * u) / 2;
+    const float u = (std::min)(w / 480.0f, h / 390.0f), left = (w - 480 * u) / 2, top = (h - 390 * u) / 2;
     const auto x = [&](float v) { return left + v * u; };
     const auto y = [&](float v) { return top + v * u; };
     const auto value = [&](int id) { return effect.getParamNormalized(id); };
@@ -100,21 +100,21 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
         panel.press(px, py, w, h);
         panel.release();
     };
-    click(x(52), y(221));
+    click(x(226), y(87));
     CHECK(value(sub::kLevel) == 0.0);
-    panel.press(x(100), y(221), w, h);
-    panel.drag(x(400), y(221), w, h, false);
+    panel.press(x(260), y(87), w, h);
+    panel.drag(x(470), y(87), w, h, false);
     panel.release();
     CHECK(value(sub::kLevel) == 1.0);
-    panel.doubleClick(x(100), y(221), w, h);
+    panel.doubleClick(x(260), y(87), w, h);
     CHECK(value(sub::kLevel) == 0.5);
-    panel.wheel(x(100), y(221), w, h, 2.0f, false);
+    panel.wheel(x(260), y(87), w, h, 2.0f, false);
     CHECK(value(sub::kLevel) > 0.59 && value(sub::kLevel) < 0.61);
-    click(x(500), y(221));
+    click(x(150), y(347));
     CHECK(value(sub::kBoost) > 0.4 && value(sub::kBoost) < 0.7);
-    click(x(688), y(221));
+    click(x(412), y(217));
     CHECK(value(sub::kBypass) == 1.0);
-    click(x(688), y(221));
+    click(x(412), y(217));
     CHECK(value(sub::kBypass) == 0.0);
     return true;
 }
@@ -166,8 +166,8 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 3) return 2;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const std::wstring folder = argv[2];
-    const bool ok = load(argv[1]) && picture(folder + L"\\sub.png", 760, 300) &&
-                    picture(folder + L"\\sub-small.png", 480, 190) && picture(folder + L"\\sub-wide.png", 1500, 500);
+    const bool ok = load(argv[1]) && picture(folder + L"\\sub.png", 480, 390) &&
+                    picture(folder + L"\\sub-small.png", 330, 270) && picture(folder + L"\\sub-wide.png", 900, 500);
     CoUninitialize();
     std::printf(ok ? "sub_view_test OK\n" : "sub_view_test FAILED\n");
     return ok ? 0 : 1;

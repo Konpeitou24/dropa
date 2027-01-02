@@ -18,19 +18,19 @@ const Color kRed{0xff4a4a}, kDark{0x3a1d1f}, kKnob{0x2b2d32}, kKnobTop{0x474a52}
 bool inside(const D2D1_RECT_F& r, float x, float y) { return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
 D2D1_RECT_F box(float x, float y, float w, float h) { return D2D1::RectF(x, y, x + w, y + h); }
 
-// 760x300 を基準に、窓の大きさに合わせて縮め広げして中央に置く
+// 横長の機材を中央で切って上下に積んだ形。480x390 を基準に、窓の大きさに合わせて縮め広げして中央に置く
 struct Layout {
     float u, left, top;
     D2D1_RECT_F sliders[2], bypass, lamps, over;
     Layout(float w, float h) {
-        u = (std::min)(w / 760.0f, h / 300.0f);
-        left = (w - 760 * u) / 2;
-        top = (h - 300 * u) / 2;
-        sliders[0] = at(36, 196, 270, 50);
-        sliders[1] = at(346, 196, 270, 50);
-        bypass = at(650, 196, 76, 50);
-        lamps = at(420, 40, 306, 96);
-        over = at(330, 58, 60, 56);
+        u = (std::min)(w / 480.0f, h / 390.0f);
+        left = (w - 480 * u) / 2;
+        top = (h - 390 * u) / 2;
+        sliders[0] = at(210, 62, 240, 50);
+        bypass = at(374, 192, 76, 50);
+        lamps = at(30, 147, 310, 96);
+        sliders[1] = at(30, 322, 240, 50);
+        over = at(30, 90, 70, 24);
     }
     D2D1_RECT_F at(float x, float y, float w, float h) const { return box(left + x * u, top + y * u, w * u, h * u); }
     // つまみの中心が動く端から端
@@ -48,9 +48,17 @@ public:
         const float u = at.u;
         c.clear(kPlate);
         c.gradient(D2D1::RectF(0, 0, w, h * 0.55f), kPlateTop, kPlate);
-        c.line(0, at.top + 160 * u, w, at.top + 160 * u, Color{0x000000, 0.7f}, 2 * u);
-        c.line(0, at.top + 162 * u, w, at.top + 162 * u, Color{kWhite.rgb, 0.05f}, 1 * u);
-        drawLogo(c, at.left + 38 * u, at.top + 52 * u, 2.2f * u);
+        for (float seam : {130.0f, 260.0f}) {
+            const float y = at.top + seam * u;
+            c.line(0, y, w, y, Color{0x000000, 0.7f}, 2 * u);
+            c.line(0, y + 2 * u, w, y + 2 * u, Color{kWhite.rgb, 0.05f}, 1 * u);
+        }
+        drawLogo(c, at.left + 30 * u, at.top + 46 * u, 1.3f * u);
+        const auto name = [&](float y, const wchar_t* value) {
+            c.text(value, at.at(290, y, 160, 18), 13 * u, kDim, Align::Right);
+        };
+        name(322, L"SUBHARMONIC");
+        name(340, L"SYNTHESIZER");
         drawLamps(c, at);
         drawOver(c, at);
         drawSlider(c, at, 0, kLevel, L"SUB LEVEL");
@@ -146,10 +154,10 @@ private:
             until_ = now + 3000;
         }
         const bool lit = now < until_;
-        const float x = (at.over.left + at.over.right) / 2, y = at.over.top + 18 * u;
-        if (lit) c.circle(x, y, 11 * u, Color{kRed.rgb, 0.2f});
-        c.circle(x, y, 5.5f * u, lit ? kRed : kDark);
-        c.text(L"OVER", D2D1::RectF(at.over.left, y + 14 * u, at.over.right, y + 32 * u), 11 * u, lit ? kText : kDim);
+        const float x = at.over.left + 6 * u, y = (at.over.top + at.over.bottom) / 2;
+        if (lit) c.circle(x, y, 10 * u, Color{kRed.rgb, 0.2f});
+        c.circle(x, y, 5 * u, lit ? kRed : kDark);
+        c.text(L"OVER", D2D1::RectF(x + 12 * u, at.over.top, at.over.right, at.over.bottom), 11 * u, lit ? kText : kDim, Align::Left);
     }
 
     void drawSlider(Canvas& c, const Layout& at, int i, int id, const wchar_t* name) {
