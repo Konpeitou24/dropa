@@ -14,8 +14,11 @@ async function decodeSample(file) {
     const source = buffer.getChannelData(c);
     for (let i = 0; i < source.length; i++) data[i * channels + c] = source[i];
   }
-  const bytes = new Uint8Array(data.buffer);
+  return { name: file.name, rate: buffer.sampleRate, channels, pcm: base64Of(new Uint8Array(data.buffer)) };
+}
+
+function base64Of(bytes) {
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { name: file.name, rate: buffer.sampleRate, channels, pcm: btoa(text) };
+  return btoa(text);
 }

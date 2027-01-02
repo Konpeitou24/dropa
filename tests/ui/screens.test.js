@@ -44,3 +44,29 @@ test("the stop-all-sound button asks the app to silence everything", async () =>
   assert.deepEqual(await page.evaluate(() => window.sent.map((m) => JSON.parse(m).type)), ["panic"]);
   assert.deepEqual(page.errors, []);
 });
+
+test("a song dropped on the timeline is sent as audio, starting at that bar", async () => {
+  const page = await app.open();
+  await page.locator(".lane").first().waitFor();
+  await page.evaluate(() => {
+    window.sent.length = 0;
+    const frames = 4800, wav = new DataView(new ArrayBuffer(44 + frames * 2));
+    const text = (at, s) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+    text(0, "RIFF"); wav.setUint32(4, 36 + frames * 2, true); text(8, "WAVEfmt ");
+    wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+    wav.setUint32(24, 48000, true); wav.setUint32(28, 96000, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true);
+    text(36, "data"); wav.setUint32(40, frames * 2, true);
+    const data = new DataTransfer();
+    data.items.add(new File([wav.buffer], "my song.wav", { type: "audio/wav" }));
+    const area = document.querySelector(".lane .area"), box = area.getBoundingClientRect();
+    const event = { dataTransfer: data, bubbles: true, cancelable: true, clientX: box.x + box.width * 0.3, clientY: box.y + 5 };
+    area.dispatchEvent(new DragEvent("dragover", event));
+    area.dispatchEvent(new DragEvent("drop", event));
+  });
+  await page.waitForFunction(() => window.sent.some((m) => m.includes('"importAudio"')));
+  const sent = await page.evaluate(() => JSON.parse(window.sent.find((m) => m.includes('"importAudio"'))));
+  assert.deepEqual([sent.track, sent.name, sent.total, sent.offset, sent.beat % 4], [0, "my song", 4800, 0, 0]);
+  assert.ok(sent.beat > 0, String(sent.beat));
+  assert.equal(await page.locator(".incoming, .drop-mark").count(), 0);
+  assert.deepEqual(page.errors, []);
+});

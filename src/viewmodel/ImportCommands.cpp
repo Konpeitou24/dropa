@@ -1,4 +1,10 @@
-// ほかの DAW の曲を開く
+// ほかの DAW の曲を開く、曲のファイルを音声のトラックに置く
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+
+#include "../core/Base64.h"
 #include "../core/CakewalkImport.h"
 #include "../core/CakewalkReader.h"
 #include "../core/PathText.h"
@@ -41,6 +47,47 @@ void MainViewModel::publishCakewalkInfo(const fs::path& file) {
         message["size"] = fs::file_size(file, error);
     }
     view_.send(message.dump(-1, ' ', false, json::error_handler_t::replace));
+}
+
+// 大きいので何回かに分けて届く。そろったら、指定の音声トラックの空いている所か、新しいトラックに置く
+void MainViewModel::importAudio(const json& r) {
+    constexpr std::size_t kMaxValues = 48000 * 2 * 600;  // 左右で10分まで
+    const std::size_t total = r.at("total").get<std::size_t>(), offset = r.at("offset").get<std::size_t>();
+    if (offset == 0) {
+        incoming_.clear();
+        if (!project_ || total == 0 || total > kMaxValues) return publishError("sample");
+        incoming_.reserve(total);
+    }
+    const auto bytes = decodeBase64(r.at("pcm").get<std::string>());
+    const std::size_t count = bytes.size() / sizeof(float);
+    if (!project_ || count == 0 || offset != incoming_.size() || offset + count > total) {
+        incoming_ = {};  // 抜けや食い違いがある分は捨てる
+        return;
+    }
+    incoming_.resize(offset + count);
+    std::memcpy(incoming_.data() + offset, bytes.data(), count * sizeof(float));
+    if (incoming_.size() < total) return;
+
+    for (float& v : incoming_) v = std::isfinite(v) ? std::clamp(v, -1.0f, 1.0f) : 0.0f;  // 耳を守る
+    const std::string name = r.value("name", "");
+    const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+    Sample sample{"a" + std::to_string(stamp) + "-" + std::to_string(++sampleCount_), name,
+                  std::clamp(r.value("rate", 48000), 8000, 192000), r.value("channels", 1) == 2 ? 2 : 1,
+                  std::move(incoming_)};
+    incoming_ = {};
+    Clip clip{std::clamp(r.value("beat", 0.0), 0.0, 100000.0), std::make_shared<const Sample>(std::move(sample)), nullptr, {}};
+    const double end = clip.start + clipBeats(clip, project_->bpm);
+    int id = r.value("track", 0);
+    const auto free = [&](const Track& t) {  // 落とした先に、重なる録音が無い
+        return t.id == id && t.audio && std::none_of(t.clips.begin(), t.clips.end(), [&](const Clip& c) {
+                   return c.start < end && c.start + clipBeats(c, project_->bpm) > clip.start;
+               });
+    };
+    if (std::none_of(project_->tracks().begin(), project_->tracks().end(), free)) {
+        id = project_->addAudioTrack().id;
+        project_->renameTrack(id, name);
+    }
+    if (project_->addClip(id, std::move(clip))) changed();
 }
 
 void MainViewModel::dropFolders(const std::vector<std::string>& paths) {
