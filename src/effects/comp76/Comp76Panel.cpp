@@ -12,9 +12,10 @@
 namespace dropa::fx::comp76 {
 namespace {
 
-const Color kPlate{0x16171a}, kPlateTop{0x1f2024}, kSlot{0x050506}, kText{0xe6e8eb}, kDim{0x8f939b}, kMark{0x52555d};
-const Color kSkirt{0x24262b}, kCap{0x3c3f46}, kCapTop{0x4a4d55}, kFace{0xe9e2cf}, kInk{0x2a2724}, kHot{0xc23b32};
-const Color kRed{0xff4a4a}, kDark{0x3a1d1f}, kAmber{0xffb454}, kWhite{0xffffff};
+const Color kPlate{0x141518}, kPlateTop{0x1f2024}, kSlot{0x050506}, kText{0xe6e8eb}, kDim{0x8f939b}, kMark{0x52555d};
+const Color kSkirt{0x24262b}, kCap{0x3c3f46}, kFace{0xe9e2cf}, kInk{0x2a2724}, kHot{0xc23b32};
+const Color kRed{0xff4a4a}, kDark{0x3a1d1f}, kAmber{0xffb454}, kWhiteLine{0xffffff};
+const Color kKey{0xb9bcc2}, kKeyDown{0x6d7077};
 constexpr float kPi = 3.14159265f;
 
 bool inside(const D2D1_RECT_F& r, float x, float y) { return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
@@ -40,11 +41,18 @@ public:
         const float u = at.u;
         c.clear(kPlate);
         c.gradient(D2D1::RectF(0, 0, w, h * 0.6f), kPlateTop, kPlate);
+        // ラックの耳とネジ穴
+        for (float x : {18.0f, 652.0f})
+            for (float y : {24.0f, 206.0f}) {
+                c.fill(at.at(x - 7, y - 4, 14, 8), Color{0x8d9097}, 4 * u);
+                c.circle(at.left + x * u, at.top + y * u, 3 * u, kSlot);
+            }
+        for (float x : {36.0f, 634.0f}) c.line(at.left + x * u, 0, at.left + x * u, h, Color{0x000000, 0.6f}, u);
         static const wchar_t* names[4] = {L"INPUT", L"OUTPUT", L"ATTACK", L"RELEASE"};
         for (int i = 0; i < 4; ++i) drawKnob(c, at.knobs[i], names[i], u);
         drawMeter(c, at);
         drawButtons(c, at);
-        drawLogo(c, at.left + 30 * u, at.top + 214 * u, 0.95f * u);
+        drawLogo(c, at.left + 452 * u, at.top + 166 * u, 0.72f * u);
         drawOver(c, at);
     }
 
@@ -101,30 +109,38 @@ private:
     }
 
     void drawKnob(Canvas& c, const Knob& k, const wchar_t* name, float u) {
-        const double v = effect_.value(k.id);
         const bool big = k.radius > 24 * u;
-        const float ring = k.radius + (big ? 10 : 7) * u;
-        const int marks = big ? 11 : 7;
+        const float ring = k.radius + (big ? 9 : 6) * u;
+        const int marks = big ? 13 : 7;
         for (int m = 0; m < marks; ++m) {
             const float a = 135.0f + 270.0f * m / (marks - 1);
-            const D2D1_POINT_2F from = polar(k.x, k.y, ring - 3 * u, a), to = polar(k.x, k.y, ring, a);
-            c.line(from.x, from.y, to.x, to.y, kMark, u);
+            const bool labelled = big ? m % 3 == 0 : m == 0 || m == marks - 1;
+            const D2D1_POINT_2F from = polar(k.x, k.y, ring - 3 * u, a), to = polar(k.x, k.y, ring + (labelled ? u : 0), a);
+            c.line(from.x, from.y, to.x, to.y, labelled ? kDim : kMark, u);
+            if (!labelled) continue;
+            const double plain = params()[k.id].plain(static_cast<double>(m) / (marks - 1));
+            wchar_t number[8];
+            std::swprintf(number, 8, L"%.0f", std::abs(plain) < 0.5 ? 0.0 : plain);
+            const D2D1_POINT_2F p = polar(k.x, k.y, ring + 10 * u, a);
+            c.text(number, D2D1::RectF(p.x - 12 * u, p.y - 6 * u, p.x + 12 * u, p.y + 6 * u), 8.5f * u, kDim);
         }
-        c.circle(k.x, k.y + 4 * u, k.radius, Color{0x000000, 0.45f});
+        const float a = 135.0f + 270.0f * static_cast<float>(effect_.value(k.id));
+        c.circle(k.x, k.y + 4 * u, k.radius, Color{0x000000, 0.5f});
         c.circle(k.x, k.y, k.radius, kSkirt);
-        c.circle(k.x, k.y - u, k.radius * 0.76f, kCapTop);
-        c.circle(k.x, k.y + u * 0.5f, k.radius * 0.74f, kCap);
-        const float a = 135.0f + 270.0f * static_cast<float>(v);
-        const D2D1_POINT_2F from = polar(k.x, k.y, k.radius * 0.3f, a), to = polar(k.x, k.y, k.radius * 0.92f, a);
-        c.line(from.x, from.y, to.x, to.y, kText, (big ? 2.6f : 2.0f) * u);
-        c.text(name, D2D1::RectF(k.x - 45 * u, k.y - ring - 20 * u, k.x + 45 * u, k.y - ring - 5 * u), 10 * u, kText);
-        wchar_t value[16];
-        const double plain = params()[k.id].plain(v);
-        if (k.id == kInput || k.id == kOutput)
-            std::swprintf(value, 16, L"%.1f dB", std::abs(plain) < 0.05 ? 0.0 : plain);
-        else
-            std::swprintf(value, 16, L"%.1f", plain);
-        c.text(value, D2D1::RectF(k.x - 45 * u, k.y + ring - u, k.x + 45 * u, k.y + ring + 13 * u), 10 * u, kDim);
+        // 握る所の刻み
+        for (int n = 0; n < 36; ++n) {
+            const D2D1_POINT_2F from = polar(k.x, k.y, k.radius * 0.84f, a + n * 10), to = polar(k.x, k.y, k.radius * 0.99f, a + n * 10);
+            c.line(from.x, from.y, to.x, to.y, kSlot, (big ? 2.0f : 1.2f) * u);
+        }
+        c.circle(k.x, k.y, k.radius * 0.8f, kCap);
+        // 銀の中心
+        c.circle(k.x, k.y, k.radius * 0.58f, Color{0x8d9097});
+        c.circle(k.x, k.y - k.radius * 0.03f, k.radius * 0.54f, Color{0xc4c7cd});
+        c.circle(k.x, k.y - k.radius * 0.07f, k.radius * 0.40f, Color{0xd9dce1});
+        const D2D1_POINT_2F from = polar(k.x, k.y, k.radius * 0.6f, a), to = polar(k.x, k.y, k.radius * 0.97f, a);
+        c.line(from.x, from.y, to.x, to.y, kWhiteLine, (big ? 2.6f : 2.0f) * u);
+        const float lift = ring + (big ? 30 : 24) * u;
+        c.text(name, D2D1::RectF(k.x - 45 * u, k.y - lift, k.x + 45 * u, k.y - lift + 13 * u), 10 * u, kText, Align::Center, true);
     }
 
     void drawMeter(Canvas& c, const Layout& at) {
@@ -137,7 +153,7 @@ private:
         needle_ += (want - needle_) * 0.35f;  // 針の重さ
         c.fill(D2D1::RectF(r.left - 4 * u, r.top - 4 * u, r.right + 4 * u, r.bottom + 4 * u), kSlot, 8 * u);
         c.gradient(r, kFace, Color{0xd6cdb4}, 5 * u);
-        const float x = (r.left + r.right) / 2, y = r.bottom + 20 * u, reach = 106 * u;
+        const float x = (r.left + r.right) / 2, y = r.bottom + 20 * u, reach = 92 * u;
         const auto angle = [](float t) { return -132.0f + 84.0f * t; };
         c.arc(x, y, reach, angle(0), angle(1), kInk, 1.2f * u);
         const auto mark = [&](float t, const wchar_t* name, bool hot) {
@@ -157,34 +173,36 @@ private:
         c.text(output ? L"VU" : L"GR", D2D1::RectF(r.left, r.bottom - 46 * u, r.right, r.bottom - 30 * u), 12 * u, kInk, Align::Center, true);
         const D2D1_POINT_2F from = polar(x, y, 30 * u, angle(needle_)), tip = polar(x, y, reach + 4 * u, angle(needle_));
         c.line(from.x, from.y, tip.x, tip.y, kHot, 1.6f * u);
+        c.text(L"METER", at.at(596, 40, 52, 13), 9 * u, kText, Align::Center, true);
         static const wchar_t* views[2] = {L"GR", L"VU"};
         for (int v = 0; v < 2; ++v) {
-            const bool chosen = (v == 1) == output;
-            if (chosen) c.fill(at.views[v], kSkirt, 10 * u);
-            c.text(views[v], at.views[v], 10 * u, chosen ? kText : kDim);
+            key(c, at.views[v], 18 * u, (v == 1) == output, views[v], u);
         }
     }
 
-    // 押し込まれているボタンは沈んで色が付く。ALL は全部が沈む
+    // 押し込まれているボタンは沈んで暗くなる。全押しは全部が沈む
     void drawButtons(Canvas& c, const Layout& at) {
         const float u = at.u;
         const int chosen = ratioOf(effect_.value(kRatio));
         static const wchar_t* names[kRatios] = {L"4", L"8", L"12", L"20", L"ALL"};
-        c.text(L"RATIO", D2D1::RectF(at.ratios[0].left, at.ratios[0].top - 20 * u, at.ratios[4].right, at.ratios[0].top - 5 * u), 10 * u, kText);
-        for (int r = 0; r < kRatios; ++r) button(c, at.ratios[r], chosen == r || chosen == kAll, names[r], u);
-        button(c, at.bypass, effect_.value(kBypass) >= 0.5, nullptr, u);
-        c.text(L"BYPASS", D2D1::RectF(at.bypass.left - 20 * u, at.bypass.top - 18 * u, at.bypass.right + 20 * u, at.bypass.top - 4 * u),
-               10 * u, effect_.value(kBypass) >= 0.5 ? kAmber : kText);
+        c.text(L"RATIO", at.at(366, 26, 52, 13), 10 * u, kText, Align::Center, true);
+        for (int r = 0; r < kRatios; ++r) key(c, at.ratios[r], 17 * u, chosen == r || chosen == kAll, names[r], u);
+        const bool bypass = effect_.value(kBypass) >= 0.5;
+        button(c, at.bypass, bypass, u);
+        c.text(L"BYPASS", at.at(596, 148, 52, 13), 9 * u, bypass ? kAmber : kText, Align::Center, true);
     }
-    static void button(Canvas& c, const D2D1_RECT_F& r, bool down, const wchar_t* name, float u) {
+    static void button(Canvas& c, const D2D1_RECT_F& r, bool down, float u) {
         const float sunk = down ? 2 * u : 0.0f;
-        c.fill(D2D1::RectF(r.left - u, r.top + u, r.right + u, r.bottom + 2 * u), kSlot, 4 * u);
-        const D2D1_RECT_F cap = D2D1::RectF(r.left + u, r.top + 2 * u + sunk, r.right - u, r.bottom - 2 * u + sunk);
-        if (down)
-            c.fill(cap, kAmber, 3 * u);
-        else
-            c.gradient(cap, kCapTop, kSkirt, 3 * u);
-        if (name) c.text(name, cap, 10 * u, down ? kPlate : kText, Align::Center, true);
+        c.fill(D2D1::RectF(r.left - u, r.top - u, r.right + u, r.bottom + 2 * u), kSlot, 2 * u);
+        const D2D1_RECT_F cap = D2D1::RectF(r.left + u, r.top + sunk, r.right - u, r.bottom - 3 * u + sunk);
+        c.fill(cap, down ? kKeyDown : kKey, u);
+        if (!down) c.line(cap.left + 2 * u, cap.top + u, cap.right - 2 * u, cap.top + u, Color{0xffffff, 0.6f}, u);
+    }
+    // 何も書いていないボタンと、その隣の字。選んだ物は字も明るくなる
+    static void key(Canvas& c, const D2D1_RECT_F& r, float wide, bool down, const wchar_t* name, float u) {
+        button(c, D2D1::RectF(r.left, r.top, r.left + wide, r.bottom), down, u);
+        c.text(name, D2D1::RectF(r.left + wide + 5 * u, r.top, r.right + 6 * u, r.bottom), 10 * u, down ? kAmber : kDim,
+               Align::Left, true);
     }
 
     // 出力が 0dB をちょっとでも超えたら 3 秒点く
@@ -197,10 +215,10 @@ private:
             until_ = now + 3000;
         }
         const bool lit = now < until_;
-        const float x = (at.over.left + at.over.right) / 2, y = at.over.top + 8 * u;
+        const float x = at.over.left + 6 * u, y = (at.over.top + at.over.bottom) / 2;
         if (lit) c.circle(x, y, 7 * u, Color{kRed.rgb, 0.2f});
         c.circle(x, y, 3.5f * u, lit ? kRed : kDark);
-        c.text(L"OVER", D2D1::RectF(at.over.left - 6 * u, y + 8 * u, at.over.right + 6 * u, y + 20 * u), 9 * u, lit ? kText : kDim);
+        c.text(L"OVER", D2D1::RectF(x + 7 * u, at.over.top, at.over.right, at.over.bottom), 9 * u, lit ? kText : kDim, Align::Left);
     }
 
     Effect& effect_;
