@@ -12,6 +12,7 @@
 #include "../src/core/ProjectStore.h"
 #include "../src/core/Metronome.h"
 #include "../src/core/Player.h"
+#include "alive_test.h"
 #include "guitar_test.h"
 #include "lookahead_test.h"
 #include "update_test.h"
@@ -133,7 +134,7 @@ int main() {
     viewModel.handle(command({{"type", "ready"}}));
     check(view.state.is_null(), "no project at start");
 
-    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check), cakewalk_test::run<FakeView, FakeSaver, FakeAudio>(root / "cakewalk", check), testMidiFile(check), testMidiCopy<FakeView, FakeSaver, FakeAudio>(root / "midi", check), testAutomation<FakeView, FakeSaver, FakeAudio>(root / "automation", check);
+    testAlive(root / "alive", check), testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check), cakewalk_test::run<FakeView, FakeSaver, FakeAudio>(root / "cakewalk", check), testMidiFile(check), testMidiCopy<FakeView, FakeSaver, FakeAudio>(root / "midi", check), testAutomation<FakeView, FakeSaver, FakeAudio>(root / "automation", check);
     viewModel.handle(command({{"type", "newFolder"}, {"name", "日本語 フォルダ"}}));
     const fs::path folder = root / "songs" / dropa::fromUtf8("日本語 フォルダ");
     check(fs::is_directory(folder), "new folder");
@@ -176,7 +177,6 @@ int main() {
         viewModel.save();
         check(count() == before, "undo stops at opened state");
     }
-
     {  // トラック名の変更
         dropa::Project project;
         project.addInstrumentTrack();

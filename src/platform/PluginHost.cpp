@@ -8,6 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "../core/Alive.h"
 #include "../core/PathText.h"
 #include "../core/PluginCatalog.h"
 #include "ReaderProcess.h"
@@ -178,6 +179,7 @@ PluginRef PluginHost::located(const PluginRef& plugin) const {
 }
 
 std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& saved) {
+    alive();  // 音源が何本もある曲でも、1本ごとに応答する
     const PluginRef plugin = located(saved);
     const std::string mark = plugin.path + "|" + std::to_string(stampOf(plugin.path));
     if (blocked_.count(mark)) return nullptr;
@@ -193,6 +195,7 @@ std::shared_ptr<IInstrument> PluginHost::load(const PluginRef& saved) {
     }
     std::error_code error;
     fs::remove(folder_ / L"loading.txt", error);
+    alive();
     return instrument;
 }
 
