@@ -19,6 +19,8 @@ window.LANG = {
   "export.dry": "エフェクトを外す",
   "fx.open": "エフェクト", "fx.close": "閉じる", "fx.power": "オン・オフ", "fx.remove": "外す",
   "fx.vst3": "VST3",
+  "fx.search": "検索", "fx.starred": "お気に入り", "fx.other": "その他",
+  "fx.byName": "名前", "fx.byVendor": "メーカー", "fx.asc": "昇順", "fx.desc": "降順",
   "fx.send": "センド {0}", "fx.addSend": "センドを足す", "fx.removeSend": "このセンドを削除", "fx.return": "戻りの音量",
   "export.songFolder": "曲名のフォルダ",
   "export.choose": "書き出し先を選ぶ",
