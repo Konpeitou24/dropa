@@ -6,11 +6,13 @@
 
 #include "../src/core/Base64.h"
 
+#include "chord_test.h"
 #include "tempo_test.h"
 
 template <class Model, class View, class Check>
 void testImportAudio(Model& viewModel, View& view, const Check& check) {
     testTempo(check);
+    testChords(check);
     const std::size_t count = view.state["tracks"].size();
     const auto send = [&](int track, int offset) {  // 0.5 が2個ずつ、全部で4個
         viewModel.handle(nlohmann::json{{"type", "importAudio"}, {"track", track}, {"beat", 8.0}, {"name", "song"},
