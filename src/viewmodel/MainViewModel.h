@@ -97,6 +97,7 @@ private:
     void removeTracks(const std::vector<int>& ids);
     void moveTrack(int id, int to);
     void setBpm(double bpm, bool commit = true);
+    void syncTempo(int id);
     void renameTrack(int id, const std::string& name);
     void setNotes(const nlohmann::json& request);
     void setRanges(const nlohmann::json& request);

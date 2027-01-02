@@ -19,7 +19,7 @@
 :root[data-style="kawaii"] .track-head:has(.name-input) .sound-switch { display: none; }
 .sound-switch button.sound-open[aria-pressed="true"] { background: color-mix(in srgb, var(--tc, var(--accent)) 40%, transparent); border-color: var(--tc, var(--accent)); }
 /* 行では、画面のボタンが並ぶ時は音源を絵だけにして、音量と重ならないようにする */
-.track .sound-switch:has(.sound-open) button[data-sound] span { display: none; }
+.track .sound-switch:has(.sound-open, .tempo-sync) button[data-sound] span { display: none; }
 @media (max-width: 34rem) { #roll-bar { gap: 0; padding-inline: 0.2rem; } }
 #roll-bar .sound-switch button { height: 1.35rem; padding: 0 0.55rem; }
 

@@ -124,6 +124,8 @@ function createTrackElement(track) {
   const output = outputSwitch(track.id);
   item.showOutput = (now) => { showOutput(output, now); item.classList.toggle("automates", !!now.automation); };
   item.showOutput(track);
+  item.showTempo = (now) => showTempoButton(sounds, now);
+  item.showTempo(track);
   head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, output, sounds, volume.node, more, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
@@ -166,6 +168,7 @@ function renderTracks() {
       item.showMix(track);
       item.showSound(track);
       item.showOutput(track);
+      item.showTempo(track);
       syncAutomation(item.querySelector(".lane"), track);
       item.classList.toggle("audio", !!track.audio);
       if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
