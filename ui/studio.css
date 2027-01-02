@@ -111,6 +111,8 @@
   .primary { background: var(--accent); color: #101418; border-radius: 2px; text-shadow: none; }
 
   /* 狭い画面では、操作盤を左から並べる */
+  /* 中くらいの幅では、操作盤の中央寄せが崩れないようにボタンを少しずつ詰める */
+  @media (max-width: 85rem) { #island button { width: 2.3rem; } }
   @media (max-width: 70rem) {
     #title { display: none; }
     .has-project #island, #island { position: static; transform: none; align-self: center; margin-left: 0.3rem; }

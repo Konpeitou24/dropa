@@ -52,7 +52,7 @@ $("resize-top").addEventListener("mousedown", (event) => {
 // ボタンはコマンドを呼ぶだけ
 for (const [id, command] of [["play", "transport.toggle"], ["metronome", "transport.metronome"],
   ["add", "track.add"], ["home", "project.close"],
-  ["record", "transport.record"]]) {
+  ["record", "transport.record"], ["panic", "transport.panic"]]) {
   $(id).addEventListener("click", () => runCommand(command));
 }
 $("bpm").addEventListener("change", () => {

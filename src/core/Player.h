@@ -87,6 +87,7 @@ public:
     void setExternalTracks(std::set<int> tracks) { externalTracks_ = std::move(tracks); }
     Levels takeLevels();                          // 画面側のスレッドから
     std::string takeError() { return lookahead_.takeError(); }  // 先読みの失敗
+    void dropAuditions();  // まだ鳴らしていない試し聞きを捨てる。音声スレッドが止まっている間に呼ぶ
     void releaseInstruments();  // 差し込み音源の鍵を離す。音声スレッドが止まっている間に呼ぶ
     void audition(const PlayNote& note, double seconds);  // 試し聞き。曲の位置と関係なく、すぐに鳴らす
     void render(float* interleaved, int frames, int channels);

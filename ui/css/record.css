@@ -10,7 +10,7 @@
 @media (prefers-reduced-motion: reduce) { :root #island #record[aria-pressed="true"] svg { animation: none; } }
 /* 幅が狭い時は、録音ボタンの分だけ操作盤を詰める */
 @media (max-width: 34rem) {
-  :root[data-style="kawaii"] .toolbar .icon { width: 1.5rem; padding: 0; flex-shrink: 0; }
+  :root[data-style="kawaii"] .toolbar .icon { width: 1.3rem; padding: 0; flex-shrink: 0; }
   :root[data-style="kawaii"] .toolbar { gap: 0.1rem; }
   :root[data-style="kawaii"] #bpm { width: 2.6rem; }
   :root[data-style="kawaii"] .toolbar .cell, :root[data-style="kawaii"] .toolbar .bpm > span { gap: 0; }

@@ -35,3 +35,12 @@ test("a folder opens by double click, not by one click", async () => {
   await folder.press("Enter");
   assert.equal(await asked(), 2);
 });
+
+test("the stop-all-sound button asks the app to silence everything", async () => {
+  const page = await app.open();
+  await page.locator(".lane").first().waitFor();
+  await page.evaluate(() => { window.sent.length = 0; });
+  await page.locator("#panic").click();
+  assert.deepEqual(await page.evaluate(() => window.sent.map((m) => JSON.parse(m).type)), ["panic"]);
+  assert.deepEqual(page.errors, []);
+});

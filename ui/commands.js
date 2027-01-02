@@ -9,6 +9,7 @@ const commands = {
   "project.close": { run: () => send({ type: "home" }) },
   "transport.rewind": { enabled: () => !!project, run: () => { send({ type: "seek", beat: 0 }); panTimeline(0, 0); } },
   "transport.toggle": { enabled: () => !!project, run: () => send({ type: "togglePlay" }) },
+  "transport.panic": { enabled: () => !!project, run: () => send({ type: "panic" }) },
   "transport.record": { enabled: () => !!project, run: () => startOrStopRecord() },
   "transport.metronome": {
     run: () => {

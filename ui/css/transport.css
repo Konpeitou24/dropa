@@ -11,6 +11,12 @@ header { white-space: nowrap; }
 @keyframes appear { to { opacity: 1; } }
 #metronome[aria-pressed="true"], #follow[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
 #metronome[aria-pressed="false"], #follow[aria-pressed="false"] { opacity: 0.5; }
+/* 全部の音を止める: 押すと赤く光って、輪がすっと広がる */
+#panic { position: relative; }
+#panic:active { color: #ff5a67; transform: scale(0.88); }
+#panic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid #ff5a67; opacity: 0; transform: scale(1.25); transition: transform 0.22s ease-out, opacity 0.22s ease-out; pointer-events: none; }
+#panic:active::after { opacity: 0.9; transform: scale(0.7); transition: none; }
+@media (prefers-reduced-motion: reduce) { #panic::after { display: none; } }
 /* 時間の目盛り: 小節番号と、長い・短い・中くらい・短い の4本で拍を表す */
 #ruler { display: flex; flex: 1; min-width: 0; height: 2rem; background: var(--panel); border-radius: 0.3rem; padding-inline: 0.25rem; overflow: hidden; clip-path: inset(0 0.25rem); }
 .bar { flex: 0 0 calc(100% / var(--bars, 1)); transform: translateX(calc(var(--shift, 0) * -100%)); min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 0.8rem; }

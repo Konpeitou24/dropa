@@ -298,6 +298,11 @@ void Player::releaseInstruments() {
     for (auto& [id, track] : registry_) track->renderer.release();
 }
 
+void Player::dropAuditions() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    pendingAuditions_.clear();
+}
+
 void Player::audition(const PlayNote& note, double seconds) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (pendingAuditions_.size() >= kAuditions) return;

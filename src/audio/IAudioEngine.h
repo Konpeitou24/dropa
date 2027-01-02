@@ -28,6 +28,7 @@ public:
     virtual void setInstruments(const Instruments&) {}      // トラックに差し込む音源
     virtual void setEffectPlugins(const EffectPlugins&) {}  // インサートに差す VST3
     virtual void setReaders(const Readers&) {}              // 差し込み音源を先読みする相手。次の setNotes から効く
+    virtual void silence() {}  // 鳴っている音を、余韻まで全部消す。再生は止めてから呼ぶ
     virtual void pauseReading() {}                          // 先読みの音源を触る前に手を止める
     virtual void setMonitoring(bool) {}  // 止まっていても出力を開けて、差し込み音源を動かし続ける
     virtual Levels takeLevels() = 0;                        // メーター用

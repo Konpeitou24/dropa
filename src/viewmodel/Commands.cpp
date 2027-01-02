@@ -47,6 +47,7 @@ void MainViewModel::handle(const std::string& message) {
         {"seek", [](MainViewModel& self, const json& r) { self.seek(r.at("beat").get<double>()); }},
         {"setLoop", [](MainViewModel& self, const json& r) { self.setLoop(r.at("from").get<double>(), r.at("to").get<double>()); }},
         {"togglePlay", [](MainViewModel& self, const json&) { self.togglePlay(); }},
+        {"panic", [](MainViewModel& self, const json&) { self.panic(); }},
         {"addTrack", [](MainViewModel& self, const json&) { self.addTrack(); }},
         {"addAudioTrack", [](MainViewModel& self, const json&) { self.addAudioTrack(); }},
         {"toggleRecord", [](MainViewModel& self, const json& r) { self.toggleRecord(r); }},

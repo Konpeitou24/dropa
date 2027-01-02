@@ -52,6 +52,7 @@ window.LANG = {
   "transport.stop": "停止",
   "transport.metronome": "メトロノーム",
   "transport.record": "録音",
+  "transport.panic": "すべての音を止める",
   "transport.follow": "再生位置を追いかける",
   "pan.group": "中ボタンで引く感度",
   "pan.speed": "速さ",

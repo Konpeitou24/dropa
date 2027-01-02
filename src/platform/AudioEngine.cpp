@@ -119,6 +119,20 @@ void AudioEngine::unload() {
     preview_.unload();
 }
 
+void AudioEngine::silence() {
+    stop();
+    {
+        std::lock_guard<std::mutex> lock(mixMutex_);  // ここを抜けたら、音声のスレッドは preview_ に触らない
+        previewOn_ = false;
+    }
+    player_.dropAuditions();
+    preview_.dropAuditions();
+    // reset は、押さえたままの鍵を離してから音源を入れ直す。エフェクトは prepare で余韻が消える
+    for (const auto& [id, instrument] : instruments_) instrument->reset();
+    for (const auto& [id, effect] : effects_) effect->prepare(rate());
+    if (monitor_) startPreview();  // 音源の画面を開いている間は、動かし続ける
+}
+
 void AudioEngine::audition(const PlayNote& note, double seconds, Mix mix) {
     if (!ensureOutput()) return;
     // 再生中の差し込み音源は、再生している側で鳴らす(1つの音源を2か所で動かさない)

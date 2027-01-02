@@ -15,6 +15,8 @@
 // 録音できる偽の音声出力の元
 struct FakeInput : dropa::IAudioEngine {
     bool micBroken = false, taping = false;
+    int silenced = 0;
+    void silence() override { ++silenced; }
     bool startRecording() override { return taping = !micBroken; }
     dropa::Take stopRecording() override {
         taping = false;
@@ -35,6 +37,9 @@ void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check&
     const int id = view.state["tracks"].back()["id"];
     const auto record = [&](int track) { viewModel.handle(nlohmann::json{{"type", "toggleRecord"}, {"id", track}}.dump()); };
     const std::size_t count = view.state["tracks"].size();
+    viewModel.handle(R"({"type":"togglePlay"})");
+    viewModel.handle(R"({"type":"panic"})");  // 止まって、音も全部消す
+    check(!audio.playing && audio.silenced == 1, "panic stops and silences");
     audio.micBroken = true;
     record(id);
     check(view.error == "record" && !audio.playing, "no input, nothing changes");

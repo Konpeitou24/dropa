@@ -133,6 +133,11 @@ void MainViewModel::stopPlayback() {
     publishTransport();
 }
 
+void MainViewModel::panic() {
+    stopPlayback();
+    audio_.silence();
+}
+
 void MainViewModel::tick() {
     if (export_) return stepExport();
     publishWaves();
