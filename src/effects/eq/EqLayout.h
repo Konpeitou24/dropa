@@ -9,7 +9,7 @@
 namespace dropa::fx::eq {
 
 inline const Color kBack{0x161a22}, kDeep{0x0c0e13}, kCard{0x222834}, kPressed{0x39414f}, kText{0xf1f4f9}, kDim{0x7b8496};
-inline const Color kSignal{0x9fb6e8}, kTrack{0x2a3040}, kAccent{0x5cc8ff}, kAccent2{0x8b7cff}, kOver{0xff6b78}, kWhite{0xffffff};
+inline const Color kSignal{0x9fb6e8}, kTrack{0x2a3040}, kAccent{0x5cc8ff}, kMeter{0x7f8fac}, kOver{0xff6b78}, kWhite{0xffffff};
 inline const Color kBandColors[8] = {{0x4fc3e8}, {0xe8a84f}, {0xe0666a}, {0x8fd08a}, {0xc58ae0}, {0xe5d36a}, {0x8a9cf0}, {0x5fd6bd}};
 
 inline Color bandColor(int band, float alpha = 1.0f) { return {kBandColors[band % 8].rgb, alpha}; }
@@ -43,8 +43,8 @@ struct Layout {
         inPeak = box(left, graph.top + 34 * u, 32 * u, 16 * u);
         outPeak = box(left + 38 * u, graph.top + 34 * u, 32 * u, 16 * u);
         const float top = graph.top + 56 * u, bottom = h - 90 * u;
-        in = box(left + 7 * u, top, 18 * u, bottom - top);
-        out = box(left + 45 * u, top, 18 * u, bottom - top);
+        in = box(left + 11 * u, top, 10 * u, bottom - top);
+        out = box(left + 49 * u, top, 10 * u, bottom - top);
         gain = box(left + 23 * u, bottom + 22 * u, 62 * u, 18 * u);
         bypass = box(left, h - pad - 30 * u, 72 * u, 30 * u);
     }

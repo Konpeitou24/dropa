@@ -413,10 +413,9 @@ private:
             if (chosen) c.curve(each[n], bandColor(bands[n], 0.95f), 1.4f * u);
         }
         if (!bypass) {  // 線の下にぼんやりした光を敷く
-            c.curve(total, Color{kAccent.rgb, 0.07f}, 9.0f * u);
-            c.curve(total, Color{kAccent.rgb, 0.14f}, 5.0f * u);
+            c.curve(total, Color{kWhite.rgb, 0.05f}, 5.0f * u);
         }
-        c.curve(total, bypass ? kDim : kText, 2.4f * u);
+        c.curve(total, bypass ? kDim : kText, 2.0f * u);
 
         if (selected_ >= 0 && on(selected_) && usesQ(selected_)) {
             for (int side : {-1, 1}) {
@@ -429,7 +428,7 @@ private:
             const D2D1_POINT_2F p = node(at, i);
             const Color color = bypass ? kDim : bandColor(i);
             const bool chosen = i == selected_;
-            c.circle(p.x, p.y, (chosen ? 16 : 12) * u, Color{color.rgb, 0.14f});
+            if (chosen) c.circle(p.x, p.y, 13 * u, Color{color.rgb, 0.12f});
             c.circle(p.x, p.y + 1.5f * u, (chosen ? 10 : 8) * u, Color{0x000000, 0.35f});
             c.circle(p.x, p.y, (chosen ? 9.5f : 7.5f) * u, chosen ? kText : color);
             if (chosen) c.circle(p.x, p.y, 6.5f * u, color);
@@ -490,13 +489,13 @@ private:
                 const float left = r.left + ch * (wide + 2 * u), db = shown_[side * 2 + ch];
                 const float part = (std::min)(1.0f, (db - kBottom) / -kBottom);
                 c.fill(box(left, r.top, wide, tall), Color{kWhite.rgb, 0.05f}, wide / 2);
-                if (part > 0.02f) c.gradient(D2D1::RectF(left, r.bottom - part * tall, left + wide, r.bottom), kAccent, kAccent2, wide / 2);
-                if (db > 0.0f) c.fill(box(left, r.top, wide, 7 * u), kOver, wide / 2);
+                if (part > 0.02f) c.fill(D2D1::RectF(left, r.bottom - part * tall, left + wide, r.bottom), kMeter, wide / 2);
+                if (db > 0.0f) c.fill(box(left, r.top, wide, wide), kOver, wide / 2);
             }
             const float most = (std::max)(held_[side * 2], held_[side * 2 + 1]);
             wchar_t value[16] = L"-";
             if (most > kBottom) std::swprintf(value, 16, L"%.1f", most);
-            c.text(value, *peaks[side], 12.0f * u, most > 0.0f ? kOver : kText);
+            c.text(value, *peaks[side], 12.0f * u, most > 0.0f ? kOver : kDim);
             c.text(names[side], D2D1::RectF(r.left - 12 * u, r.bottom + 3 * u, r.right + 12 * u, r.bottom + 19 * u), 12.0f * u, kDim,
                    Align::Center, true);
         }
@@ -522,11 +521,9 @@ private:
             overAt_ = now;
         }
         const bool lit = overAt_ != 0 && now - overAt_ < 3000;
-        const float u = at.unit;
-        if (lit) c.fill(D2D1::RectF(at.over.left - 3 * u, at.over.top - 3 * u, at.over.right + 3 * u, at.over.bottom + 3 * u),
-                        Color{kOver.rgb, 0.28f}, 14 * u);
-        c.fill(at.over, lit ? kOver : Color{kWhite.rgb, 0.05f}, 11 * u);
-        c.text(L"OVER", at.over, 12.0f * u, lit ? kDeep : kDim, Align::Center, true);
+        const float u = at.unit, x = at.over.left + 18 * u, y = (at.over.top + at.over.bottom) / 2;
+        c.circle(x, y, 4.5f * u, lit ? kOver : kTrack);
+        c.text(L"OVER", D2D1::RectF(x + 9 * u, at.over.top, at.over.right, at.over.bottom), 12.0f * u, lit ? kText : kDim, Align::Left);
     }
 
     void drawRates(Canvas& c, const Layout& at) {
