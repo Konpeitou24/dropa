@@ -413,7 +413,7 @@ window.LANG = {
   "drum.group.perc": "Percussion",
   "error.sample": "この音のファイルは読み込めませんでした",
   "error.sampleLong": "30秒までの音にしてください",
-  "error.audioLong": "10分までの曲にしてください",
+  "error.audioLong": "30分までの曲にしてください",
   "error.song": "この曲のファイルは読み込めませんでした",
   "track.rename": "ダブルクリックで名前を変更",
   "track.move": "ドラッグで並べ替え",

@@ -51,7 +51,7 @@ void MainViewModel::publishCakewalkInfo(const fs::path& file) {
 
 // 大きいので何回かに分けて届く。そろったら、指定の音声トラックの空いている所か、新しいトラックに置く
 void MainViewModel::importAudio(const json& r) {
-    constexpr std::size_t kMaxValues = 48000 * 2 * 600;  // 左右で10分まで
+    constexpr std::size_t kMaxValues = 48000 * 2 * 1800;  // 左右で30分まで
     const std::size_t total = r.at("total").get<std::size_t>(), offset = r.at("offset").get<std::size_t>();
     if (offset == 0) {
         incoming_.clear();

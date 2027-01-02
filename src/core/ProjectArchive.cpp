@@ -45,9 +45,10 @@ bool addFolder(mz_zip_archive& zip, const fs::path& folder) {
         const std::string name = it->path().lexically_relative(folder).generic_u8string();
         const auto size = it->file_size();
         File source = openFile(it->path(), false);
-        // 音声はほとんど縮まないので、速さを優先した圧縮にする
+        // 曲の中の生の波形はほとんど縮まないので、圧縮せずにそのまま入れる(長い曲でも保存が止まらない)
+        const mz_uint level = it->path().extension() == ".f32" ? MZ_NO_COMPRESSION : MZ_BEST_SPEED;
         if (!source || !mz_zip_writer_add_cfile(&zip, name.c_str(), source.get(), size, nullptr,
-                                                 nullptr, 0, MZ_BEST_SPEED, nullptr, 0, nullptr, 0)) {
+                                                 nullptr, 0, level, nullptr, 0, nullptr, 0)) {
             return false;
         }
     }

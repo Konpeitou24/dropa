@@ -24,7 +24,7 @@ constexpr const char* kManifest = "project.json";
 constexpr int kFormatVersion = 1;
 constexpr const char* kSamples = "samples";
 constexpr std::uintmax_t kMaxSampleBytes = 48000 * 2 * 60 * sizeof(float);  // 1つ60秒まで
-constexpr std::uintmax_t kMaxClipBytes = 192000 * 2 * 600 * sizeof(float);  // 録音は10分まで
+constexpr std::uintmax_t kMaxClipBytes = 192000 * 2 * 600 * sizeof(float);  // 48kHz なら40分。読み込む曲は30分まで
 
 // ファイル名に使うので、英数字と - だけを許す
 bool isSampleId(const std::string& id) {
