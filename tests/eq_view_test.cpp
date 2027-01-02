@@ -113,6 +113,20 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
     CHECK(value(2, eq::kOn) == 0.0 && value(3, eq::kOn) == 0.0);
     click(w * 0.70f, h * 0.55f);  // 2つ目を選び直す
     CHECK(value(2, eq::kOn) == 0.0);
+    // 右クリックで形を選ぶ。一覧は押した所の上に出る。5番目は高域を切る形
+    const float u = (std::min)(w / 860.0f, h / 520.0f);
+    const auto choose = [&](float x, float y, int type) {
+        panel.menu(x, y, w, h);
+        click(x - 124 * u + (24 + 40 * type) * u, y - 37 * u);
+    };
+    choose(w * 0.50f, h * 0.60f, eq::kHighCut);
+    CHECK(value(2, eq::kOn) == 1.0 && eq::typeOf(value(2, eq::kType)) == eq::kHighCut);
+    panel.doubleClick(w * 0.50f, (58 * u + h - 112 * u) / 2, w, h);  // 切る形は 0dB の線にある
+    panel.release();
+    CHECK(value(2, eq::kOn) == 0.0);
+    panel.menu(w * 0.50f, h * 0.60f, w, h);
+    click(w * 0.05f, h * 0.15f);  // 外を押すと閉じるだけ
+    CHECK(value(2, eq::kOn) == 0.0);
     return true;
 }
 
