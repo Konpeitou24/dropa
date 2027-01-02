@@ -21,6 +21,8 @@ inline double attackSeconds(double v) { return 800e-6 * std::pow(20.0 / 800.0, v
 inline double releaseSeconds(double v) { return 1.1 * std::pow(0.05 / 1.1, v); }
 inline int ratioOf(double v) { return static_cast<int>(std::lround(v * (kRatios - 1))); }
 inline double ratioValue(double r) { return r / (kRatios - 1); }
+// つまみの向き(時計の針の何時か)を値にする。回る範囲は 7時半から 4時半
+inline double clockValue(double hour) { return ((hour < 6 ? hour + 12 : hour) - 7.5) / 9.0; }
 inline double ratioPlain(double v) { return ratioOf(v); }
 inline double same(double v) { return v; }
 
@@ -28,8 +30,8 @@ inline const ParamSpec* params() {
     static const ParamSpec list[kCount] = {
         {u"Input", u"dB", 0.25, 0, false, inputDb, inputValue, 1},
         {u"Output", u"dB", 0.5, 0, false, outputDb, outputValue, 1},
-        {u"Attack", u"", 0.5, 0, false, dial, dialValue, 1},
-        {u"Release", u"", 0.5, 0, false, dial, dialValue, 1},
+        {u"Attack", u"", clockValue(10), 0, false, dial, dialValue, 1},
+        {u"Release", u"", clockValue(2), 0, false, dial, dialValue, 1},
         {u"Ratio", u"", 0.0, kRatios - 1, false, ratioPlain, ratioValue, 0},
         {u"Bypass", u"", 0.0, 1, true, same, same, 0},
         {u"Meter", u"", 0.0, 1, false, same, same, 0},

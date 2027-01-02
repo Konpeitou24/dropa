@@ -1,5 +1,5 @@
 #pragma once
-// 画面の配置。600x260 を基準に、窓の大きさに合わせて縮め広げして中央に置く
+// 画面の配置。670x230 を基準に、窓の大きさに合わせて縮め広げして中央に置く。横長のラック型
 #include <d2d1.h>
 
 #include <algorithm>
@@ -18,19 +18,21 @@ struct Layout {
     Knob knobs[4];
     D2D1_RECT_F meter, views[2], ratios[kRatios], bypass, over;
     Layout(float w, float h) {
-        u = (std::min)(w / 600.0f, h / 260.0f);
-        left = (w - 600 * u) / 2;
-        top = (h - 260 * u) / 2;
-        knobs[0] = knob(80, 100, 36, kInput);
-        knobs[1] = knob(198, 100, 36, kOutput);
-        knobs[2] = knob(310, 66, 18, kAttack);
-        knobs[3] = knob(310, 154, 18, kRelease);
-        meter = at(370, 28, 196, 112);
-        views[0] = at(426, 146, 40, 20);
-        views[1] = at(470, 146, 40, 20);
-        for (int r = 0; r < kRatios; ++r) ratios[r] = at(370.0f + r * 40, 200, 36, 24);
-        bypass = at(262, 210, 44, 24);
-        over = at(220, 214, 30, 30);
+        u = (std::min)(w / 670.0f, h / 230.0f);
+        left = (w - 670 * u) / 2;
+        top = (h - 230 * u) / 2;
+        knobs[0] = knob(100, 122, 40, kInput);
+        knobs[1] = knob(228, 122, 40, kOutput);
+        knobs[2] = knob(330, 68, 18, kAttack);
+        knobs[3] = knob(330, 164, 18, kRelease);
+        meter = at(434, 38, 156, 108);
+        views[0] = at(598, 62, 36, 20);
+        views[1] = at(598, 82, 36, 20);
+        // 上から 20、12、8、4 を詰めて並べ、少し空けて全押し。押せる所はボタンと横の字
+        for (int r = 0; r < kAll; ++r) ratios[r] = at(377, 118.0f - r * 22, 46, 22);
+        ratios[kAll] = at(377, 152, 46, 22);
+        bypass = at(606, 164, 32, 22);
+        over = at(376, 198, 40, 20);
     }
     D2D1_RECT_F at(float x, float y, float w, float h) const {
         return D2D1::RectF(left + x * u, top + y * u, left + (x + w) * u, top + (y + h) * u);
