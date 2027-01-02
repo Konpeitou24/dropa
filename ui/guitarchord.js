@@ -4,10 +4,9 @@
 const kChordRow = 1200;  // 段の番号 = kChordRow + 種類(kChords の番号)* 12 + 根音
 const kScale = [0, 2, 4, 5, 7, 9, 11];
 const kScaleKinds = [0, 1, 1, 0, 0, 1, 6];  // キーの7つのコード: C Dm Em F G Am Bdim
-const kKindButtons = [0, 1, 2, 3, 4, 5, 6, 8, 12];
 const kBeatsPerChord = 4;
 let chordsFolded = load("guitarFold", false);
-let guitarTab = "play";  // play: コードと弦 / melody: ふつうのピアノロール
+let guitarTab = "play";  // play: コードと弦 / chord・melody: 音を1つずつ打つ、ふつうのピアノロール
 
 const isChordRow = (pitch) => pitch >= kChordRow;
 const kindOfRow = (pitch) => Math.floor((pitch - kChordRow) / 12);
@@ -96,7 +95,7 @@ function settleChords() {
   }
 }
 
-// ---- タイトルの帯: タブと、選んだコードの種類 ----
+// ---- タイトルの帯のタブと、その下のコードの種類の段 ----
 const toolButton = (text, run) => {
   const button = element("button", "", text);
   button.type = "button";
@@ -105,12 +104,12 @@ const toolButton = (text, run) => {
 };
 const guitarTabs = element("span");
 guitarTabs.id = "guitar-tabs";
-for (const name of ["play", "melody"]) {
+for (const name of ["play", "chord", "melody"]) {
   const button = toolButton(t(`guitar.tab.${name}`), () => showGuitarTab(name));
   button.dataset.tab = name;
   guitarTabs.append(button);
 }
-const chordTools = element("span");
+const chordTools = element("div");
 chordTools.id = "chord-tools";
 
 function showGuitarTab(name) {
@@ -119,7 +118,7 @@ function showGuitarTab(name) {
   selection.clear();
   renderRoll();
   const scroller = $("roll-scroll");
-  scroller.scrollTop = name === "play" ? 0 : ((rowOf(67) + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
+  scroller.scrollTop = name === "melody" ? ((rowOf(67) + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2 : 0;
 }
 
 function toggleChords() {
@@ -139,19 +138,20 @@ function changeChords(kind, shift = 0) {
 }
 
 chordTools.append(toolButton("♭", () => changeChords(null, -1)), toolButton("♯", () => changeChords(null, 1)),
-  ...kKindButtons.map((kind) => {
-    const button = toolButton(kChords[kind][0] || "M", () => changeChords(kind));
+  ...kChords.map(([suffix], kind) => {
+    const button = toolButton(suffix || "M", () => changeChords(kind));
     button.dataset.kind = kind;
     return button;
   }));
-$("tech-tools").before(guitarTabs, chordTools);
+$("tech-tools").before(guitarTabs);
+$("positions").before(chordTools);
 
 function showChordTools(track) {
   guitarTabs.hidden = !track?.guitar;
   for (const button of guitarTabs.children) button.setAttribute("aria-pressed", String(button.dataset.tab === guitarTab));
   const picked = track && chordRowsOn() ? selectedNotes().filter((n) => isChordRow(n[0])) : [];
-  chordTools.hidden = !picked.length;
-  $("roll-bar").classList.toggle("chord-picked", picked.length > 0);
+  chordTools.hidden = !track || !chordRowsOn();
+  for (const button of chordTools.children) button.disabled = !picked.length;
   for (const button of chordTools.querySelectorAll("[data-kind]")) {
     button.setAttribute("aria-pressed", String(picked.length > 0 && picked.every((n) => kindOfRow(n[0]) === Number(button.dataset.kind))));
   }

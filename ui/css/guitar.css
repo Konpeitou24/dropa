@@ -1,19 +1,19 @@
 /* ギターのピアノロール。「ギター」と「メロディ」の2枚 */
 /* 段が多いので、大きさを自分で変えていなければ高めに開く */
 #roll.guitar { height: var(--guitar-h, 80%); }
-:is(#guitar-tabs, #chord-tools) { display: flex; gap: 0.15rem; margin-right: 0.6rem; }
+:is(#guitar-tabs, #chord-tools) { display: flex; gap: 0.15rem; }
+#guitar-tabs { margin-right: 0.6rem; }
 :is(#guitar-tabs, #chord-tools)[hidden], #roll.tuning :is(#guitar-tabs, #chord-tools) { display: none; }
-:is(#guitar-tabs, #chord-tools) button { padding: 0.1rem 0.45rem; background: none; border: 0; border-radius: 0.25rem; color: inherit; font: inherit; font-size: var(--fs-s); white-space: nowrap; cursor: pointer; transition: background-color 0.1s, color 0.1s; }
-:is(#guitar-tabs, #chord-tools) button:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+:is(#guitar-tabs, #chord-tools) button { padding: 0.1rem 0.45rem; background: none; border: 0; border-radius: 0.25rem; color: inherit; font: inherit; font-size: var(--fs-s); white-space: nowrap; cursor: pointer; transition: background-color 0.1s, color 0.1s, opacity 0.1s; }
+:is(#guitar-tabs, #chord-tools) button:hover:enabled { background: color-mix(in srgb, var(--text) 12%, transparent); }
 :is(#guitar-tabs, #chord-tools) button[aria-pressed="true"] { color: var(--tc, var(--accent)); background: color-mix(in srgb, var(--tc, var(--accent)) 22%, transparent); }
-#chord-tools button { padding-inline: 0.3rem; }
-/* コードは曲げられないので、選んでいる間は曲げのボタンの場所を使う */
-#roll-bar.chord-picked #tech-tools { display: none; }
-/* 幅が足りない時は、ギターの道具を2段目に回す */
+/* コードの種類は、いつも全部見せる。選んでいない間は薄くする */
+#chord-tools { flex-shrink: 0; flex-wrap: wrap; padding: 0.15rem 0.5rem; background: color-mix(in srgb, var(--text) 5%, transparent); }
+#chord-tools button:disabled { opacity: 0.35; cursor: default; }
+/* 幅が足りない時は、曲げのボタンを2段目に回す */
 @media (max-width: 60rem) {
   #roll.guitar #roll-bar { flex-wrap: wrap; row-gap: 0.15rem; }
-  #roll.guitar :is(#chord-tools, #tech-tools) { order: 1; flex-basis: 100%; justify-content: center; margin: 0; }
-  #roll.guitar #roll-bar.chord-picked #tech-tools { display: none; }
+  #roll.guitar #tech-tools { order: 1; flex-basis: 100%; justify-content: center; margin: 0; }
 }
 
 /* 「ギター」の段は、全部が一度に見える高さに詰める */

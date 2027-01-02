@@ -187,3 +187,46 @@ test("vibrato and bend rows are drawn as bars whose length can be dragged", asyn
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/vibrato.png` });
   assert.deepEqual(page.errors, []);
 });
+
+test("the chord tab is an ordinary piano roll from C2 where notes stack freely", async () => {
+  for (const [width, height] of [[1280, 720], [480, 800]]) {
+    const page = await openSong({ width, height });
+    await page.click('#guitar-tabs [data-tab="chord"]');
+    assert.equal(await page.locator("#keys .key").count(), 24);
+    assert.equal(await page.locator("#notes .note:not(.ghost)").count() >= 3, true);
+    const at = (pitch, beat) => page.evaluate(([p, b]) => { const grid = $("grid").getBoundingClientRect();
+      return [grid.x + (b / 16) * grid.width, grid.y + ((rowOf(p) + 0.5) * grid.height) / rowCount()]; }, [pitch, beat]);
+    for (const pitch of [59, 50]) {  // C に B と D を重ねる
+      await page.locator("#grid").scrollIntoViewIfNeeded();
+      const spot = await at(pitch, 0.05);
+      await page.mouse.click(...spot);
+    }
+    const notes = await sent(page);
+    assert.deepEqual(pitchesAt(notes, 0), [48, 50, 52, 55, 59]);
+    assert.equal(notes.find((n) => n[0] === 59)[2], await page.evaluate(() => snapStep));  // ほかの MIDI と同じ1マス
+    const out = await page.evaluate(() => [...document.querySelectorAll("#roll-bar button")]
+      .filter((b) => b.offsetParent && b.getBoundingClientRect().right > innerWidth + 0.5).map((b) => b.textContent));
+    assert.deepEqual(out, [], `${width}`);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/chord-tab-${width}.png` });
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
+
+test("every chord kind is on screen, and E7, B flat and F sharp m7-5 can be placed", async () => {
+  const page = await openSong({ width: 1280, height: 720 });
+  assert.equal(await page.locator("#chord-tools").isVisible(), true);
+  const place = async (root, beat, ...buttons) => {
+    await page.mouse.click(...await spot(page, root, beat));
+    if (!(await page.locator('#chord-tools [data-kind="0"]').isEnabled())) await page.mouse.click(...await spot(page, root, beat));
+    for (const button of buttons) await page.click(`#chord-tools ${button}`);
+  };
+  await place(4, 4.1, '[data-kind="2"]');
+  assert.deepEqual(pitchesAt(await sent(page), 4), [40, 44, 47, 50]);
+  await place(11, 8.1, "button:first-child", '[data-kind="0"]');
+  assert.deepEqual(pitchesAt(await sent(page), 8), [46, 50, 53]);
+  await place(5, 12.1, "button:nth-child(2)", '[data-kind="7"]');
+  assert.deepEqual(pitchesAt(await sent(page), 12), [42, 45, 48, 52]);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/chord-kinds.png` });
+  assert.deepEqual(page.errors, []);
+});
