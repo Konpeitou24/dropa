@@ -17,6 +17,7 @@
 #include <objbase.h>
 
 #include "../src/platform/PluginHost.h"
+#include "../src/platform/ReaderProcess.h"
 #endif
 
 using namespace dropa;
@@ -249,6 +250,19 @@ void real(const fs::path& plugin, const fs::path& work) {
     synth->prepare(48000, 256);
     CHECK(closeTo(play(*synth, {{0, 60, true, 0.8f}}), 0.4f));
     CHECK(!host.state(*synth).first.empty());
+
+    // 先読み用は別のプロセス。同じ音源を2つ並べても、それぞれが鳴る
+    const auto one = host.loadReader({path, fake::kSynthHex, "Fake Synth"});
+    const auto two = host.loadReader({path, fake::kSynthHex, "Fake Synth"});
+    CHECK(one && two && host.isolated(*one) && host.isolated(*two) && !host.isolated(*synth));
+    one->prepare(48000, 256);
+    two->prepare(48000, 256);
+    const float quarter = 0.25f;
+    host.restore(*two, std::string(reinterpret_cast<const char*>(&quarter), sizeof(quarter)), "");
+    CHECK(closeTo(play(*one, {{0, 60, true, 0.8f}}), 0.4f));
+    CHECK(closeTo(play(*two, {{0, 60, true, 1.0f}}), 0.25f));
+    one->reset();
+    CHECK(closeTo(play(*one, {}), 0.0f));
 }
 #endif
 
@@ -257,6 +271,7 @@ void real(const fs::path& plugin, const fs::path& work) {
 int main(int argc, char** argv) {
 #ifdef _WIN32
     if (platform::runPluginScanProcess()) return 0;
+    if (platform::runReadAheadProcess()) return 0;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 #endif
     const fs::path work = fs::temp_directory_path() / "dropa-vst3-test";

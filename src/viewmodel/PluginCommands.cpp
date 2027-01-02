@@ -86,7 +86,7 @@ void MainViewModel::syncPlugins() {
                 publishError(plugins_ && plugins_->blocked(wanted) ? "pluginBlocked" : "plugin");
                 instrument = std::make_shared<SilentInstrument>();
             }
-            std::shared_ptr<IInstrument> reader = ok ? plugins_->load(wanted) : nullptr;
+            std::shared_ptr<IInstrument> reader = ok ? plugins_->loadReader(wanted) : nullptr;
             if (reader) reader->setOffline(true);
             else if (ok) log_.write("plugin", "no read-ahead for " + ref.path);
             next[track.id] = {key, instrument, ok, reader, reader ? stampOf(*instrument) : 0, reader ? settledAt() : 0};
@@ -123,7 +123,8 @@ std::uint64_t MainViewModel::stampOf(IInstrument& instrument) const {
 Readers MainViewModel::readers() const {
     Readers out;
     for (const auto& [id, loaded] : loaded_) {
-        if (loaded.reader) out[id] = {loaded.reader, loaded.stamp, loaded.readyAt, loaded.key};
+        if (loaded.reader) out[id] = {loaded.reader, loaded.stamp, loaded.readyAt,
+                                          plugins_->isolated(*loaded.reader) ? std::string() : loaded.key};
     }
     return out;
 }

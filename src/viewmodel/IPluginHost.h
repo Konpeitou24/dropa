@@ -22,6 +22,9 @@ class IPluginHost {
 public:
     virtual ~IPluginHost() = default;
     virtual std::shared_ptr<IInstrument> load(const PluginRef& plugin) = 0;  // 読めなければ nullptr
+    // 先読み専用の音源。できれば別のプロセスで動かす
+    virtual std::shared_ptr<IInstrument> loadReader(const PluginRef& plugin) { return load(plugin); }
+    virtual bool isolated(const IInstrument&) const { return false; }  // 別のプロセスで動くか
     virtual bool blocked(const PluginRef&) const { return false; }  // 前に読み込みで落ちたので止めている
     virtual void unblock(const std::string&) {}                    // 利用者が選び直した
     virtual std::pair<std::string, std::string> state(IInstrument& instrument) = 0;  // {処理側, 操作側}
