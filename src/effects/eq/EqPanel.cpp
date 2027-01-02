@@ -344,13 +344,13 @@ private:
                                                                   {4000, L"4k"},   {6000, L"6k"},   {10000, L"10k"}};
         for (const auto& [hz, name] : marks) {
             const float x = at.x(hz);
-            c.line(x, s.top, x, s.bottom, Color{kWhite.rgb, 0.035f}, 1.0f);
+            c.line(x, s.top, x, s.bottom, Color{kWhite.rgb, 0.08f}, 1.0f);
             c.text(name, D2D1::RectF(x - 20 * u, s.bottom + 2 * u, x + 20 * u, at.graph.bottom - 1 * u), 12.0f * u, kDim);
         }
         const int step = static_cast<int>(at.range) / 3;
         for (int db = -step * 2; db <= step * 2; db += step) {
             const float y = at.y(db);
-            c.line(s.left, y, s.right, y, Color{kWhite.rgb, db == 0 ? 0.16f : 0.035f}, 1.0f);
+            c.line(s.left, y, s.right, y, Color{kWhite.rgb, db == 0 ? 0.24f : 0.08f}, 1.0f);
             const std::wstring name = (db > 0 ? L"+" : L"") + std::to_wstring(db);
             c.text(name.c_str(), D2D1::RectF(s.right, y - 8 * u, at.graph.right - 3 * u, y + 8 * u), 12.0f * u, kDim, Align::Right);
         }
@@ -508,8 +508,8 @@ private:
         c.text(gain, at.gain, 13.0f * u, kText);
 
         const bool bypass = effect_.value(kBypass) >= 0.5;
-        c.fill(at.bypass, bypass ? Color{0xffb454} : kCard, 15 * u);
-        c.text(L"BYPASS", at.bypass, 13.0f * u, bypass ? kDeep : kDim, Align::Center, true);
+        c.fill(at.bypass, bypass ? Color{0xffb454} : kPressed, 15 * u);
+        c.text(L"BYPASS", at.bypass, 13.0f * u, bypass ? kDeep : kText, Align::Center, true);
     }
 
     // 出力が 0dB をちょっとでも超えたら 3 秒点く
