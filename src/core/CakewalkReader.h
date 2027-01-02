@@ -28,6 +28,7 @@ struct AudioClip {
 struct Track {
     std::string name;
     std::vector<MidiNote> notes;  // 始まる順
+    std::vector<MidiNote> hidden;  // クリップを削って鳴らなくなった音。聞こえる音と同じ物は入れない
     std::vector<AudioClip> clips;
 };
 
