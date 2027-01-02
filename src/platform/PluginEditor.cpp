@@ -57,6 +57,18 @@ std::unique_ptr<PluginEditor> PluginEditor::open(HWND owner, std::shared_ptr<vst
     return editor;
 }
 
+bool PluginEditor::isPlayKey(const MSG& message) {
+    if (message.message != WM_KEYDOWN || message.wParam != VK_SPACE || !message.hwnd) return false;
+    for (const int key : {VK_CONTROL, VK_MENU, VK_SHIFT}) {
+        if (GetKeyState(key) < 0) return false;
+    }
+    wchar_t name[32]{};
+    GetClassNameW(GetAncestor(message.hwnd, GA_ROOT), name, 32);
+    if (lstrcmpW(name, kClass) != 0) return false;
+    GetClassNameW(message.hwnd, name, 32);
+    return lstrcmpiW(name, L"Edit") != 0;
+}
+
 PluginEditor::~PluginEditor() {
     closed_ = nullptr;
     close();

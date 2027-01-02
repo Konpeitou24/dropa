@@ -19,6 +19,10 @@ public:
     PluginEditor(const PluginEditor&) = delete;
     PluginEditor& operator=(const PluginEditor&) = delete;
 
+    // 音源の画面の中で押されたスペース。再生・停止は本体のものなので、呼んだ側が受け取り、音源へは渡さない。
+    // Windows の文字入力欄の中では、文字として通す
+    static bool isPlayKey(const MSG& message);
+
     bool isOpen() const { return window_ != nullptr; }
     bool shows(const IInstrument& instrument) const { return instrument_.get() == &instrument; }
     void raise();

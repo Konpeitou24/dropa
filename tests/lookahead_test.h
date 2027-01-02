@@ -1,5 +1,6 @@
 #pragma once
 // 先読み: キャッシュで鳴らした音が、その場で作った音と同じことを確かめる
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -234,6 +235,36 @@ void plugin(Check check) {
     reader->value = 0.5f;
     check(sound(2) > first * 1.5f, "a changed plugin setting is read ahead again");
 }
+
+// 同じ音源の2トラックは、先読みでも同時には動かさない
+struct Probe : dropa::IInstrument {
+    std::atomic<int>* busy;
+    std::atomic<bool>* crowded;
+    Probe(std::atomic<int>* b, std::atomic<bool>* c) : busy(b), crowded(c) {}
+    void prepare(double, int) override {}
+    void reset() override {}
+    void process(const dropa::NoteEvent*, std::size_t, float*, float*, int) noexcept override {
+        if (busy->fetch_add(1) > 0) *crowded = true;
+        std::this_thread::sleep_for(std::chrono::microseconds(100));
+        busy->fetch_sub(1);
+    }
+};
+
+template <class Check>
+void samePlugin(Check check) {
+    std::atomic<int> busy{0};
+    std::atomic<bool> crowded{false};
+    dropa::Readers readers;
+    std::map<int, std::vector<dropa::PlayNote>> notes;
+    for (const int id : {1, 2}) {
+        readers[id] = {std::make_shared<Probe>(&busy, &crowded), 1, 0, "piano"};
+        notes[id] = {{0.0, 4.0, 60, id}};
+    }
+    dropa::Lookahead lookahead;
+    lookahead.update(notes, 120.0, 48000.0, 0.0, readers);
+    lookahead.wait();
+    check(!crowded, "one plug-in is never read ahead twice at once");
+}
 }  // namespace lookahead_test
 
 namespace lookahead_test {
@@ -241,6 +272,7 @@ namespace lookahead_test {
 template <class Check>
 void rateChange(Check check) {
     plugin(check);  // 差し込み音源の分も
+    samePlugin(check);
     dropa::Player player;
     player.enableLookahead();
     player.setNotes(song(7));

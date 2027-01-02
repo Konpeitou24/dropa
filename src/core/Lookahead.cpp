@@ -150,7 +150,7 @@ void settle(const Reader& reader, const std::atomic<bool>& quit) {
 }
 
 // 出来ていない小節を、fromBar から後ろ、次に先頭から、の順に作る。見るのは limit 小節まで
-void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& quit) {
+void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& quit, std::mutex* turn) {
     const double step = cache.bpm() / 60.0 / cache.rate();
     TrackRenderer renderer(cache.track());
     std::array<double, kBlock> positions;
@@ -175,6 +175,9 @@ void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& 
     for (int k = 0; k < (std::min)(bars, limit) && !quit; ++k) {
         const int bar = (fromBar + k) % bars;
         if (cache.has(bar)) continue;
+        // 同じ音源を並べて動かすと壊れる物があるので、1小節ずつ順番に
+        std::unique_lock<std::mutex> mine;
+        if (turn) mine = std::unique_lock<std::mutex>(*turn);
         if (bar != next) {  // 飛んだ先: 鳴っている音が始まる所から走らせて、その分は捨てる
             const double warm = warmFrom(cache.notes(), cache.barStart(bar) * step, cache.bpm(),
                                          cache.reader().instrument != nullptr);
@@ -293,12 +296,17 @@ void Lookahead::start(double fromBeat) {
                 if (!had) store_->load(cache.key(), cache, quit_);
             }, failed);
         }
+        std::map<std::string, std::mutex> turns;
+        for (const auto& cache : work) {
+            if (!cache->reader().plugin.empty()) turns[cache->reader().plugin];
+        }
         // 先に、どのトラックも再生位置の近くをそろえてから、残りを作る
         for (const int limit : {kFirstBars, INT_MAX}) {
             inParallel(work, [&](CachedTrack& cache) {
                 if (cache.complete()) return;
                 const int from = (std::max)(0, cache.barOf(cache.frameAt(fromBeat))) % cache.bars();
-                build(cache, from, limit, quit_);
+                const auto turn = turns.find(cache.reader().plugin);
+                build(cache, from, limit, quit_, turn == turns.end() ? nullptr : &turn->second);
             }, [this](const char* what) { fail(what); });
         }
         if (!store_) return;
