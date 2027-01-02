@@ -24,6 +24,8 @@ struct Set {
     double in = 0, out = 0, attack = 0.5, release = 0.5;
     int ratio = comp76::k4;
     bool bypass = false;
+    double send = 0, transformer = 0, saturation = 0, pressure = 0, trueOut = 0;
+    bool match = false;
 };
 struct Run {
     std::vector<float> x;
@@ -37,7 +39,8 @@ Run play(const Set& s, double hz, double dbfs, double quiet = 1.0, double second
     dsp->prepare(kRate, 2);
     History history;
     double v[comp76::kCount] = {comp76::inputValue(s.in), comp76::outputValue(s.out), s.attack, s.release,
-                                comp76::ratioValue(s.ratio), s.bypass ? 1.0 : 0.0, 0};
+                                comp76::ratioValue(s.ratio), s.bypass ? 1.0 : 0.0, 0, s.send, s.transformer, s.saturation,
+                                s.pressure, comp76::outputValue(s.trueOut), s.match ? 1.0 : 0.0};
     const int total = static_cast<int>(kRate * seconds);
     Run run;
     run.x.resize(total);
@@ -136,6 +139,50 @@ int main() {
     CHECK(play(s, 1000, -6).overs > 0);
     s.out = 0;
     CHECK(play(s, 1000, -30).overs == 0);
+    // SEND 100 で下が全部 0 なら元の音の大きさのまま。INPUT や RATIO は関係しない
+    for (double hz : {60.0, 1000.0, 10000.0, 18000.0}) {
+        s = {};
+        s.send = 1;
+        s.in = 24;
+        s.ratio = comp76::kAll;
+        CHECK(std::abs(level(play(s, hz, -10), 1.0, 0.5, hz) + 10) < 0.05);
+    }
+    // 途中の混ぜ具合でも高い音が打ち消し合わない
+    s = {};
+    s.send = 0.5;
+    for (double hz : {100.0, 15000.0}) CHECK(std::abs(level(play(s, hz, -36), 1.0, 0.5, hz) + 36) < 0.3);
+    // 下の3つは倍音を足す。SEND が 0 なら効かない
+    for (int knob = 0; knob < 2; ++knob) {
+        s = {};
+        s.send = 1;
+        (knob == 0 ? s.transformer : s.saturation) = 1;
+        const double hz = knob == 0 ? 80.0 : 1000.0;
+        const Run r = play(s, hz, -10);
+        const double third = level(r, 1.0, 0.5, hz * 3) - level(r, 1.0, 0.5, hz);
+        std::printf("colour %d third %.1f dB\n", knob, third);
+        CHECK(third > -45);
+    }
+    s = {};
+    const double bare = level(play(s, 1000, -10), 1.0, 0.5, 1000);
+    s.transformer = s.saturation = s.pressure = 1;
+    CHECK(std::abs(level(play(s, 1000, -10), 1.0, 0.5, 1000) - bare) < 1e-6);
+    // 押し出しは小さい音を持ち上げる
+    s = {};
+    s.send = 1;
+    s.pressure = 1;
+    CHECK(level(play(s, 1000, -36), 1.0, 0.5, 1000) > -30);
+    // AUTO はかける前の大きさに合わせ、TrueOut はその後に効く
+    for (double in : {0.0, 24.0}) {
+        s = {};
+        s.in = in;
+        s.out = -6;
+        s.match = true;
+        const double got = level(play(s, 1000, -12, 1.0, 5.0, 5.0), 4.0, 0.5, 1000);
+        std::printf("auto in %.0f -> %.2f\n", in, got);
+        CHECK(std::abs(got + 12) < 0.6);
+        s.trueOut = -6;
+        CHECK(std::abs(level(play(s, 1000, -12, 1.0, 5.0, 5.0), 4.0, 0.5, 1000) + 18) < 0.6);
+    }
     // でたらめな値でも壊れない
     auto dsp = comp76::makeDsp();
     dsp->prepare(44100, 2);
