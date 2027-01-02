@@ -51,7 +51,7 @@
 .split-bar:hover i { background: color-mix(in srgb, var(--text) 60%, transparent); }
 #roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret {
   --wood: #4a2f22;
-  background: linear-gradient(transparent calc(100% - round(var(--string), var(--pixel, 1px))), #d9d0bd calc(100% - round(var(--string), var(--pixel, 1px))), #8f8672), var(--wood);
+  background: linear-gradient(transparent calc(100% - round(1px, var(--pixel, 1px))), #d9d0bd calc(100% - round(1px, var(--pixel, 1px))), #8f8672), var(--wood);
   box-shadow: none;
 }
 #roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret.black { --wood: #2a1a13; }
