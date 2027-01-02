@@ -263,6 +263,11 @@ void real(const fs::path& plugin, const fs::path& work) {
     CHECK(closeTo(play(*two, {{0, 60, true, 1.0f}}), 0.25f));
     one->reset();
     CHECK(closeTo(play(*one, {}), 0.0f));
+    // 落ちても本体は無事。始め直すと、同じ状態で起動し直す
+    play(*two, {{0, 0, true, 1.0f}});
+    CHECK(two->broken() && !one->broken());
+    two->reset();
+    CHECK(!two->broken() && closeTo(play(*two, {{0, 60, true, 1.0f}}), 0.25f));
 }
 #endif
 

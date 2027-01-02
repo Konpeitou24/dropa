@@ -172,6 +172,7 @@ void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& 
         return true;
     };
     const int bars = cache.bars();
+    int retries = 2;     // 音源が落ちた時に、起動し直して作り直す回数
     for (int k = 0; k < (std::min)(bars, limit) && !quit; ++k) {
         const int bar = (fromBar + k) % bars;
         if (cache.has(bar)) continue;
@@ -202,6 +203,13 @@ void build(CachedTrack& cache, int fromBar, int limit, const std::atomic<bool>& 
         auto data = std::make_shared<std::vector<float>>();
         data->reserve(static_cast<std::size_t>(cache.barStart(bar + 1) - cache.barStart(bar)) * 2);
         if (!run(cache.barStart(bar + 1), data.get())) break;  // 作りかけの小節は捨てる
+        // 途中で落ちた分は残さない。始め直せば(reset)起動し直すので、同じ小節からもう一度
+        if (cache.reader().instrument && cache.reader().instrument->broken() && retries > 0) {
+            --retries;
+            --k;
+            next = -1;
+            continue;
+        }
         const bool silent = std::all_of(data->begin(), data->end(), [](float v) { return std::abs(v) < kSilent; });
         cache.spent(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - began).count());
         cache.put(bar, silent ? nullptr : CachedTrack::Bar(std::move(data)));

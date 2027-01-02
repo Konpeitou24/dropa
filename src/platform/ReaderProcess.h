@@ -3,6 +3,7 @@
 // やり取りは共有メモリと2つの合図。状態は大きくなりうるので、一時ファイルで渡す
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <windows.h>
 
@@ -28,16 +29,18 @@ public:
     void setTempo(double bpm) override;
     void process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept override;
     void setState(const std::string& component, const std::string& controller);
-    bool alive() const;
+    bool broken() const noexcept override;  // 落ちたか固まった。reset で起動し直せる
 
 private:
     struct Link;
     RemoteInstrument(PluginRef plugin, std::filesystem::path folder, IErrorLog& log);
-    bool launch();
+    bool launch();       // 以下は mutex_ を持って呼ぶ
+    void sendPrepare();
 
     PluginRef plugin_;
     std::filesystem::path folder_;
     IErrorLog& log_;
+    mutable std::mutex mutex_;  // 画面と先読みのスレッドから呼ばれる
     std::unique_ptr<Link> link_;
     double sampleRate_ = 0.0, tempo_ = 120.0;
     int maxFrames_ = 0;

@@ -116,11 +116,10 @@ bool runReadAheadProcess() {
 
 // 親の側から見た、子ひとつ
 struct RemoteInstrument::Link {
-    std::mutex mutex;
     Handle mapping, request, reply, process;
     Shared* shared = nullptr;
     std::wstring name;
-    std::atomic<bool> dead{false};
+    std::atomic<bool> dead{true};  // 子を起動できたら false
 
     ~Link() {
         if (process.value && !dead) {
@@ -131,7 +130,7 @@ struct RemoteInstrument::Link {
         if (shared) UnmapViewOfFile(shared);
     }
 
-    // 詰めた頼みを送って返事を待つ。mutex を持って呼ぶ
+    // 詰めた頼みを送って返事を待つ
     bool call(Op op, DWORD limit) {
         if (dead) return false;
         shared->op = op;
@@ -193,6 +192,7 @@ bool RemoteInstrument::launch() {
     if (!CreateProcessW(exe, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) return false;
     CloseHandle(process.hThread);
     link.process.value = process.hProcess;
+    link.dead = false;
 
     strncpy_s(link.shared->path, plugin_.path.c_str(), _TRUNCATE);
     strncpy_s(link.shared->classId, plugin_.classId.c_str(), _TRUNCATE);
@@ -202,38 +202,44 @@ bool RemoteInstrument::launch() {
     return loaded;
 }
 
-bool RemoteInstrument::alive() const { return link_ && !link_->dead; }
+bool RemoteInstrument::broken() const noexcept {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return link_->dead;
+}
 
-void RemoteInstrument::prepare(double sampleRate, int maxFrames) {
-    std::lock_guard<std::mutex> lock(link_->mutex);
-    if (sampleRate == sampleRate_ && maxFrames == maxFrames_) return;
-    sampleRate_ = sampleRate;
-    maxFrames_ = (std::min)(maxFrames, kFrames);
-    if (link_->dead) return;
+void RemoteInstrument::sendPrepare() {
+    if (link_->dead || sampleRate_ <= 0) return;
     link_->shared->sampleRate = sampleRate_;
     link_->shared->frames = maxFrames_;
     link_->call(Op::prepare, kLoadLimit);
 }
 
+void RemoteInstrument::prepare(double sampleRate, int maxFrames) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    maxFrames = (std::min)(maxFrames, kFrames);
+    if (sampleRate == sampleRate_ && maxFrames == maxFrames_) return;
+    sampleRate_ = sampleRate;
+    maxFrames_ = maxFrames;
+    sendPrepare();
+}
+
 void RemoteInstrument::reset() {
-    if (!alive()) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (link_->dead) {
         log_.write("plugin", "read-ahead process restarted: " + plugin_.path);
         if (!launch()) return;
-        const double rate = sampleRate_;
-        sampleRate_ = 0.0;
-        if (rate > 0) prepare(rate, maxFrames_);
+        sendPrepare();
     }
-    std::lock_guard<std::mutex> lock(link_->mutex);
     link_->call(Op::reset, kWorkLimit);
 }
 
 void RemoteInstrument::setTempo(double bpm) {
-    std::lock_guard<std::mutex> lock(link_->mutex);
+    std::lock_guard<std::mutex> lock(mutex_);
     tempo_ = bpm;
 }
 
 void RemoteInstrument::process(const NoteEvent* events, std::size_t count, float* left, float* right, int frames) noexcept {
-    std::lock_guard<std::mutex> lock(link_->mutex);
+    std::lock_guard<std::mutex> lock(mutex_);
     if (link_->dead || frames <= 0 || frames > maxFrames_) return;
     Shared& shared = *link_->shared;
     shared.count = static_cast<std::uint32_t>((std::min)(count, kEvents));
@@ -248,10 +254,10 @@ void RemoteInstrument::process(const NoteEvent* events, std::size_t count, float
 }
 
 void RemoteInstrument::setState(const std::string& component, const std::string& controller) {
+    std::lock_guard<std::mutex> lock(mutex_);
     // 起動し直す時のために覚えておく
     plugin_.component = std::make_shared<const std::string>(component);
     plugin_.controller = std::make_shared<const std::string>(controller);
-    std::lock_guard<std::mutex> lock(link_->mutex);
     if (link_->dead) return;
     link_->put(component, controller, folder_);
     link_->call(Op::state, kLoadLimit);
