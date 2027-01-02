@@ -27,5 +27,8 @@ void testChords(const Check& check) {
         right += c.beat >= 4 && c.beat < 68 && c.mask == masks[bar] && c.bass == basses[bar];
     }
     check(right >= 58, "reads the chords of a song, beat by beat");
+    const auto keys = dropa::findKey(dropa::analyzeNotes(song));
+    check(keys.size() == 2 && keys[0].major == 0, "reads the key of a song");
+    check(dropa::findKey(dropa::analyzeNotes({"s", "s", rate, 1, std::vector<float>(rate * 10, 0.0f)})).empty(), "silence has no key");
     check(dropa::chordsPerBeat(dropa::analyzeNotes({"s", "s", rate, 1, std::vector<float>(rate * 10, 0.0f)}), 0.0, 120.0).empty(), "silence has no chord");
 }

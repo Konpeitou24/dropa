@@ -65,6 +65,8 @@ window.LANG = {
   "transport.metronome": "メトロノーム",
   "transport.record": "録音",
   "track.tempo": "曲の速さにBPMを合わせる",
+  "track.key": "曲のキーを調べる",
+  "error.key": "この曲はキーが読み取れませんでした",
   "error.tempo": "この曲は拍が読み取れませんでした",
   "transport.panic": "すべての音を止める",
   "transport.follow": "再生位置を追いかける",

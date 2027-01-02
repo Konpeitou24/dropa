@@ -194,4 +194,31 @@ std::vector<BeatChord> chordsPerBeat(const NoteFrames& notes, double start, doub
     return out;
 }
 
+std::vector<KeyGuess> findKey(const NoteFrames& notes) {
+    // 調ごとの、12の音の現れやすさ(Krumhansl と Kessler の聴取実験の値)
+    static constexpr double kMajor[12] = {6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88};
+    static constexpr double kMinor[12] = {6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17};
+    std::array<double, 12> heard{};
+    for (std::size_t i = 0; i < notes.values.size(); ++i) heard[(kLowNote + i % kNotes) % 12] += notes.values[i];
+    double mean = 0.0, spread = 0.0;
+    for (double v : heard) mean += v / 12;
+    for (double v : heard) spread += (v - mean) * (v - mean);
+    if (spread <= 1e-9) return {};
+
+    std::vector<std::pair<double, KeyGuess>> scores;
+    for (const bool minor : {false, true}) {
+        const double* shape = minor ? kMinor : kMajor;
+        double middle = 0.0, size = 0.0;
+        for (int i = 0; i < 12; ++i) middle += shape[i] / 12;
+        for (int i = 0; i < 12; ++i) size += (shape[i] - middle) * (shape[i] - middle);
+        for (int tonic = 0; tonic < 12; ++tonic) {
+            double sum = 0.0;
+            for (int i = 0; i < 12; ++i) sum += (heard[(tonic + i) % 12] - mean) * (shape[i] - middle);
+            scores.push_back({sum / std::sqrt(spread * size), {minor ? (tonic + 3) % 12 : tonic, minor}});
+        }
+    }
+    std::sort(scores.begin(), scores.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    return {scores[0].second, scores[1].second};
+}
+
 }  // namespace dropa

@@ -108,3 +108,47 @@ function showTempoButton(switches, track) {
   tempoAsked = null;
   $("bpm").animate([{ transform: "scale(1.35)", color: "var(--accent)" }, { transform: "none" }], 380);
 }
+
+// 曲のキー。1回押すと調べて出し、もう1回押すと次の候補に替える。
+// 打ち込んだ音が無い間は、移調の段も同じキーにする(書いた音の高さは変えない)
+const songKeys = new Map();  // トラックの番号 → { keys: [[長調の主音, 短調か]], at }
+const keyLabel = ([major, minor]) => (minor ? kMinorNames : kTonicNames)[major];
+
+function showKeyButton(head, track) {
+  let button = head.querySelector(".key-detect");
+  if (!(track.audio && track.clips?.length)) return button?.remove();
+  if (!button) {
+    button = element("button", "key-detect");
+    button.type = "button";
+    button.title = t("track.key");
+    button.setAttribute("aria-label", button.title);
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const found = songKeys.get(track.id);
+      if (!found) return send({ type: "detectKey", id: track.id });
+      found.at = (found.at + 1) % found.keys.length;
+      useSongKey(track.id);
+    });
+    head.append(button);
+  }
+  const found = songKeys.get(track.id);
+  button.textContent = found ? keyLabel(found.keys[found.at]) : "キー";
+}
+
+function receiveSongKey(id, keys) {
+  songKeys.set(id, { keys, at: 0 });
+  useSongKey(id);
+}
+
+function useSongKey(id) {
+  const found = songKeys.get(id), button = document.querySelector(`.track[data-id="${id}"] .key-detect`);
+  if (!found) return;
+  if (button) {
+    button.textContent = keyLabel(found.keys[found.at]);
+    button.animate([{ transform: "scale(1.35)" }, { transform: "none" }], 260);
+  }
+  const written = project.tracks.some((other) => !other.drum && !other.audio && other.notes?.length);
+  if (written || shiftList().some(([beat]) => beat > 0)) return;
+  const semi = found.keys[found.at][0];
+  commitShift(withShift(shiftList(), 0, semi > 6 ? semi - 12 : semi));
+}
