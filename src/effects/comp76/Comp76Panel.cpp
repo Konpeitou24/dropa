@@ -51,7 +51,7 @@ public:
         drawMeter(c, at);
         drawButtons(c, at);
         drawLevels(c, at);
-        drawLogo(c, at.left + 452 * u, at.top + 152 * u, 0.72f * u);
+        drawLogo(c, at.left + 434 * u, at.top + 121 * u, 0.95f * u);
         drawBlendLogo(c, at.left + 509 * u, at.top + 296 * u, 0.55f * u);
         drawOver(c, at);
         c.text(L"COMP", at.at(192, 191, 60, 14), 10 * u, kAmber, Align::Center, true);
@@ -165,7 +165,7 @@ private:
         const float vu = peak > 0 ? 20.0f * std::log10(peak / 1.4142f) + 18.0f : -60.0f;
         const float want = output ? volume(vu) : reduction(down);
         needle_ += (want - needle_) * 0.35f;  // 針の重さ
-        const float x = (r.left + r.right) / 2, y = r.bottom + 20 * u, reach = 92 * u;
+        const float x = (r.left + r.right) / 2, y = r.bottom + 40 * u, reach = 92 * u;
         const auto angle = [](float t) { return -132.0f + 84.0f * t; };
         c.arc(x, y, reach, angle(0), angle(1), kInk, 1.2f * u);
         const auto mark = [&](float t, const wchar_t* name, bool hot) {
@@ -182,8 +182,8 @@ private:
             static const std::pair<float, const wchar_t*> marks[] = {{20, L"20"}, {10, L"10"}, {7, L"7"}, {5, L"5"}, {3, L"3"}, {1, L"1"}, {0, L"0"}};
             for (const auto& [db, name] : marks) mark(reduction(db), name, false);
         }
-        c.text(output ? L"VU" : L"GR", D2D1::RectF(r.left, r.bottom - 46 * u, r.right, r.bottom - 30 * u), 12 * u, kInk, Align::Center, true);
-        const D2D1_POINT_2F from = polar(x, y, 30 * u, angle(needle_)), tip = polar(x, y, reach + 4 * u, angle(needle_));
+        c.text(output ? L"VU" : L"GR", D2D1::RectF(r.left, r.bottom - 32 * u, r.right, r.bottom - 16 * u), 12 * u, kInk, Align::Center, true);
+        const D2D1_POINT_2F from = polar(x, y, 58 * u, angle(needle_)), tip = polar(x, y, reach + 4 * u, angle(needle_));
         c.line(from.x + 2 * u, from.y + 2 * u, tip.x + 2 * u, tip.y + 2 * u, Color{0x000000, 0.18f}, 1.8f * u);  // 針の影
         c.line(from.x, from.y, tip.x, tip.y, kHot, 1.6f * u);
         // ガラスに斜めに映る光
