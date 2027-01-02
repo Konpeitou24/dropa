@@ -54,7 +54,7 @@ public:
         drawLogo(c, at.left + 452 * u, at.top + 152 * u, 0.72f * u);
         drawOver(c, at);
         c.text(L"COMP", at.at(192, 191, 60, 14), 10 * u, kAmber, Align::Center, true);
-        c.text(L"IN", at.at(44, 253, 16, 14), 10 * u, kText, Align::Center, true);
+        c.text(L"IN", at.at(70, 233, 16, 14), 10 * u, kText, Align::Center, true);
     }
 
     void press(float x, float y, float w, float h) override {
