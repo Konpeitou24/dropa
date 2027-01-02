@@ -102,6 +102,35 @@ int chordFret(const Shape& shape, int string) {
     return -1;
 }
 
+// 曲げと揺れの段は、鳴っている音の途中からでもかかる(置いた所から上がり、引いた長さだけ揺れる)
+void bendNote(const Track& track, PlayNote& play) {
+    const bool own = play.technique & 4;  // 音そのものに付けた揺れは、全体にかける
+    double from = 1e18, to = -1e18;
+    for (const int key : {kHalf, kWhole, kRelease, kVibrato}) {  // 戻しは、上げた指定の後で見る
+        for (const Note& n : track.notes) {
+            if (n.pitch != key || n.start >= play.end - kSame || n.start + n.length <= play.start + kSame) continue;
+            const double at = (std::max)(n.start, play.start);
+            if (key == kVibrato) {
+                from = (std::min)(from, at);
+                to = (std::max)(to, n.start + n.length);
+            } else if (key != kRelease) {
+                play.technique = (play.technique & 4) | (key == kHalf ? 1 : 2);
+                play.timing.bendAt = static_cast<float>(at);
+            } else if (n.start <= play.start + kSame && !(play.technique & 3)) {
+                play.technique = (play.technique & 4) | 3;  // 頭からの戻しは、上げた所から始める
+                play.timing.releaseAt = static_cast<float>(at);
+            } else if (play.technique & 3) {
+                play.timing.releaseAt = static_cast<float>(at);
+            }
+        }
+    }
+    if (to < from) return;
+    play.technique |= 4;
+    if (own) return;
+    play.timing.vibratoFrom = static_cast<float>(from);
+    play.timing.vibratoTo = static_cast<float>(to);
+}
+
 int stringKey(int pitch) {
     for (int s = 0; s < 6; ++s) if (kStringKeys[s] == pitch) return s;
     return -1;
@@ -195,6 +224,7 @@ std::vector<PlayNote> guitarPlay(const Project& project, const Track& track) {
         play.guitar = true;
         play.string = string;
         play.technique = from.technique;
+        play.timing.bendAt = play.timing.vibratoFrom = static_cast<float>(start);
         result.push_back(std::move(play));
     };
     // コードの帯は押さえ方を決めるだけで、鳴らすのは弦とストラムの指示。C4 から上はメロディ
@@ -222,6 +252,7 @@ std::vector<PlayNote> guitarPlay(const Project& project, const Track& track) {
     int last[6] = {-1, -1, -1, -1, -1, -1};
     for (PlayNote& play : result) {
         double hand = -1.0, mute = -1.0;
+        bendNote(track, play);
         for (const Note& n : track.notes) {
             if (n.start > play.start + kSame) continue;
             if ((n.pitch == kFinger || n.pitch == kPick) && n.start >= hand) {
@@ -236,9 +267,6 @@ std::vector<PlayNote> guitarPlay(const Project& project, const Track& track) {
                 if (n.pitch == kSlide) play.style |= Slid;
                 if (n.pitch == kHammer) play.style |= Hammered;
                 if (n.pitch == kHarmonics) play.style |= Harmonic;
-                const int kind = n.pitch == kHalf ? 1 : n.pitch == kWhole ? 2 : n.pitch == kRelease ? 3 : 0;
-                if (kind) play.technique = (play.technique & 4) | kind;
-                if (n.pitch == kVibrato) play.technique |= 4;
             }
         }
         const int fret = play.pitch - kOpen[play.string];

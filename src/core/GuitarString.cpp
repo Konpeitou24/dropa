@@ -87,17 +87,22 @@ void GuitarString::start(int string, int fret, double velocity, double rate, int
 
 // GuitarSet で測った形(Guitar検証.md): 64ms 後に上げ始め、半音なら 139ms で上がりきる(半分は 37% の所)。
 // 少し行き過ぎて戻る。ビブラートは 5Hz・±22 セントで、戻す向きに揺れながら深くなる
-double GuitarString::curve(int technique, double t) {
+double GuitarString::curve(int technique, double t, const GuitarTiming& timing) {
     const int kind = technique & 3;
     const double width = kind == 1 ? 1.0 : kind ? 2.0 : 0.0;
     const double time = kind == 1 ? 0.139 : 0.17;
-    const double from = kind == 3 ? 0.4 : 0.064;  // 戻しは、上げた音を聴かせてから
+    const double from = kind == 3 ? std::max(0.4, static_cast<double>(timing.releaseAt)) : timing.bendAt + 0.064;  // 戻しは、上げた音を聴かせてから
     const double x = std::clamp((t - from) / time, 0.0, 1.0), y = std::pow(x, 0.7), moved = y * y * (3 - 2 * y);
     double semitones = kind == 3 ? width * (1 - moved) : width * moved;
     if (kind == 1 || kind == 2) semitones += 0.06 * std::exp(-std::pow((t - from - time - 0.02) / 0.05, 2));
-    const double wave = kind ? from + time + 0.2 : 0.25;
+    if (kind != 3 && timing.releaseAt >= 0) {  // 曲げた音を、途中から戻す
+        const double back = std::clamp((t - timing.releaseAt) / time, 0.0, 1.0);
+        semitones *= 1 - back * back * (3 - 2 * back);
+    }
+    const double wave = std::max(kind ? from + time + 0.2 : 0.25, static_cast<double>(timing.vibratoFrom));
     if ((technique & 4) && t > wave) {
-        const double depth = 0.22 * std::min(1.0, (t - wave) / 0.4) * (1 - std::cos(2 * kPi * 5.0 * (t - wave)));
+        const double ending = std::clamp(1.0 - (t - timing.vibratoTo) / 0.08, 0.0, 1.0);  // 指定の終わりで収める
+        const double depth = ending * 0.22 * std::min(1.0, (t - wave) / 0.4) * (1 - std::cos(2 * kPi * 5.0 * (t - wave)));
         semitones += kind == 1 || kind == 2 ? -depth : depth;  // 曲げていない弦は、上にしか揺らせない
     }
     return semitones;
@@ -115,7 +120,7 @@ float GuitarString::next(bool held) {
     if (!held) stop();
     if ((technique_ || slide_) && age_ % 32 == 0) {
         const double t = age_ / rate_;
-        bend(curve(technique_, t) + slide_ * (std::max)(0.0, 1.0 - t / 0.09));  // 90ms で滑り込む
+        bend(curve(technique_, t, timing_) + slide_ * (std::max)(0.0, 1.0 - t / 0.09));  // 90ms で滑り込む
     }
     float sum = 0.0f;
     for (int i = 0; i < count_; ++i) {

@@ -169,3 +169,21 @@ test("a switch band reaches the next switch or the end, also from an earlier ran
   assert.ok(Math.abs(await gap()) < 2.5, `${await gap()}`);
   assert.deepEqual(page.errors, []);
 });
+
+test("vibrato and bend rows are drawn as bars whose length can be dragged", async () => {
+  const page = await openSong({ width: 1280, height: 720 });
+  const at = (key, beat) => page.evaluate(([k, b]) => { const grid = $("grid").getBoundingClientRect();
+    return [grid.x + (b / 16) * grid.width, grid.y + ((rowOf(k) + 0.5) * grid.height) / rowCount()]; }, [key, beat]);
+  await page.mouse.click(...await at(12, 2.05));  // 押すと1拍分
+  assert.deepEqual((await sent(page)).find((n) => n[0] === 12).slice(1, 3), [2, 1]);
+  await page.mouse.move(...await at(17, 6.05));
+  await page.mouse.down();
+  await page.mouse.move(...await at(17, 10), { steps: 6 });
+  await page.mouse.up();
+  const half = (await sent(page)).find((n) => n[0] === 17);
+  assert.equal(half[1], 6);
+  assert.ok(half[2] >= 3.5, `${half[2]}`);
+  assert.equal(await page.locator('#notes .note[data-group="bend"].mark').count(), 0);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/vibrato.png` });
+  assert.deepEqual(page.errors, []);
+});

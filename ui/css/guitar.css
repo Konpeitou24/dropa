@@ -33,6 +33,7 @@
 #roll.guitar-play #rows .pitch-row { background: color-mix(in srgb, var(--row-color) 11%, transparent); }
 #roll.guitar-play #rows .pitch-row.black { background: color-mix(in srgb, var(--row-color) 7%, transparent); }
 #roll.guitar-play #rows .pitch-row.strum { background: color-mix(in srgb, var(--row-color) 22%, transparent); }
+#roll.guitar-play #notes .note[data-group="bend"]:not(.ghost) { background: #f0c04c; border-color: #8a6a1c; }
 #keys .fold { display: grid; place-items: center; margin-left: auto; width: 1.4rem; height: 100%; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
 #keys .fold svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
 #keys .fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
