@@ -128,6 +128,7 @@ function rightPress(event) {
     selection = new Set(kept);
     for (const node of noteNodes()) {
       const r = node.getBoundingClientRect();
+      if (underPinned(node)) continue;
       const hit = r.right > rect.x + left && r.x < rect.x + right && r.bottom > rect.y + top && r.y < rect.y + bottom;
       if (hit) selection.add(keyOf(node.value));
       node.classList.toggle("selected", hit || kept.has(keyOf(node.value)));
