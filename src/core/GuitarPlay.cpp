@@ -68,6 +68,22 @@ void search(int position, int string, Shape& shape, int bass, unsigned mask, uns
     if (!started) search(position, string + 1, shape, bass, mask, needed, best);  // 鳴らさないのは低い弦だけ
 }
 
+// パワーコード(根音と5度だけ)は、6弦か5弦をベースにした低い3本で押さえる
+std::vector<Shape> powerShapes(int bass, int above) {  // above はベースから、もう一方の音までの半音(7 か、裏返しの 5)
+    std::vector<Shape> result;
+    for (int string = 0; string < 2; ++string) {
+        const int fret = (bass - kOpen[string] % 12 + 12) % 12;
+        Shape shape{-1, -1, -1, -1, -1, -1};
+        const int rise[3] = {0, above, 12};
+        for (int i = 0; i < 3; ++i) shape[string + i] = fret + rise[i] - (kOpen[string + i] - kOpen[string]);
+        result.push_back(shape);
+    }
+    // 低いフレットの形を先に
+    const auto root = [](const Shape& s) { return s[0] >= 0 ? s[0] : s[1]; };
+    if (root(result[1]) < root(result[0])) std::swap(result[0], result[1]);
+    return result;
+}
+
 // その時刻の押さえ方。まだコードが無ければ、次のコードの形(それも無ければ開放弦)
 const GuitarChord* at(const std::vector<GuitarChord>& chords, double beat) {
     const GuitarChord* found = chords.empty() ? nullptr : &chords.front();
@@ -148,6 +164,9 @@ std::vector<Shape> guitarShapes(const std::vector<int>& pitches) {
 
     int tones = 0;
     for (int pc = 0; pc < 12; ++pc) tones += mask >> pc & 1;
+    for (const int above : {7, 5}) {
+        if (tones == 2 && (mask >> ((bass + above) % 12) & 1)) return known[key] = powerShapes(bass, above);
+    }
     unsigned needed = mask;
     if (tones >= 4) needed &= ~(1u << ((bass + 7) % 12));  // 4和音からは、5度は省ける
 

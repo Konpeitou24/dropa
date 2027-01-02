@@ -26,12 +26,12 @@
 :is(.key.hand, #rows .pitch-row).bend { --row-color: #f0c04c; }
 /* 段の色は右の端まで続ける。同じ色の濃さを交互にして、1段ずつも追えるようにする */
 #roll.guitar-play #keys .key.part.hand { background: color-mix(in srgb, var(--row-color) 16%, var(--panel)); }
-#roll.guitar-play #rows .pitch-row { background: color-mix(in srgb, var(--row-color) 11%, transparent); }
-#roll.guitar-play #rows .pitch-row.black { background: color-mix(in srgb, var(--row-color) 7%, transparent); }
+#roll.guitar-play #rows .pitch-row:not(.tone) { background: color-mix(in srgb, var(--row-color) 11%, transparent); }
+#roll.guitar-play #rows .pitch-row.black:not(.tone) { background: color-mix(in srgb, var(--row-color) 7%, transparent); }
 #roll.guitar-play #rows .pitch-row.strum { background: color-mix(in srgb, var(--row-color) 22%, transparent); }
 #roll.guitar-play #notes .note[data-group="bend"]:not(.ghost) { background: #f0c04c; border-color: #8a6a1c; }
-/* コードの指板: 木の地に、段の境目の弦。奏法の段とは別の枠にして、それぞれ単独で送る(guitarsplit.js) */
-#roll.guitar-play.fretboard :is(#keys, #grid) { --row-h: round(max(0.82rem, 100cqh / 31), var(--pixel, 1px)); }
+/* コードの欄: ふつうのピアノロール。奏法の段とは別の枠にして、それぞれ単独で送る(guitarsplit.js) */
+#roll.guitar-play.tones :is(#keys, #grid) { --row-h: round(max(0.82rem, 100cqh / 31), var(--pixel, 1px)); }
 #roll.split #roll-scroll { overflow-y: hidden; }
 #roll.split :is(#keys, #grid) { position: relative; height: 100%; overflow: clip; }
 #roll.split #keys { position: sticky; }
@@ -49,14 +49,6 @@
 .split-bar[hidden] { display: none; }
 .split-bar i { position: absolute; left: 0.05rem; right: 0.05rem; border-radius: 1rem; background: color-mix(in srgb, var(--text) 30%, transparent); transition: background-color 0.1s; }
 .split-bar:hover i { background: color-mix(in srgb, var(--text) 60%, transparent); }
-#roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret {
-  --wood: #4a2f22;
-  background: linear-gradient(transparent calc(100% - round(1px, var(--pixel, 1px))), #d9d0bd calc(100% - round(1px, var(--pixel, 1px))), #8f8672), var(--wood);
-  box-shadow: none;
-}
-#roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret.black { --wood: #2a1a13; }
-#roll.guitar-play.fretboard #keys .key.part.hand.fret { --wood: #5a3a28; color: #fff3dc; font-weight: 700; text-shadow: 0 0 3px #000; border: 0; border-right: 0.3rem solid #e9dfc8; }
-#roll.guitar-play.fretboard #keys .key.part.hand.fret.black { --wood: #33201a; }
 #keys .fold { display: grid; place-items: center; margin-left: auto; width: 1.4rem; height: 100%; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
 #keys .fold svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
 #keys .fold[aria-expanded="false"] svg { transform: rotate(-90deg); }

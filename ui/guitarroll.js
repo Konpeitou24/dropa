@@ -1,6 +1,6 @@
 "use strict";
 // ギターのトラックのピアノロール。中身はただの MIDI で、高さの帯ごとに役目がある(src/core/GuitarPlay.h)。
-// 「ギター」は上がコードの指板(C2〜B3、guitarchord.js)、下が弦・ストラム・奏法の段。
+// 「ギター」は上がコードのピアノロール(C2〜B3、guitarchord.js)、下が弦・ストラム・奏法の段。
 // 「メロディ」は C4 から上のふつうのピアノロール(指が届かない高さは暗くする)
 const kOpenStrings = [40, 45, 50, 55, 59, 64];
 const kMelodyRows = Array.from({ length: 88 - 60 + 1 }, (_, i) => 88 - i);
@@ -59,15 +59,12 @@ function foldedRow() {
   return [key, element("div", "pitch-row chordrow")];
 }
 
-// コードの欄は指板風: 弦は段の境目。音は線と線の間に置く
+// コードの欄は、ふつうのピアノロールと同じ鍵盤と段
 function buildToneRows(shift) {
-  const names = noteNames(shift);
   return kChordKeys.map((pitch) => {
-    const shown = pitch + shift, tone = ((shown % 12) + 12) % 12;
-    const kind = ` chordrow fret${[1, 3, 6, 8, 10].includes(tone) ? " black" : ""}`;
-    const pair = [element("div", `key part hand${kind}`, tone === 0 ? `${names[0]}${Math.floor(shown / 12) - 1}` : names[tone]),
-      element("div", `pitch-row${kind}`)];
-    return pair;
+    const kind = rowKind(pitch, shift);
+    const name = mod12(pitch - shift) === 0 ? `${kTonicNames[pitch % 12]}${Math.floor(pitch / 12) - 1}` : "";
+    return [element("div", `key tone${kind}`, name), element("div", `pitch-row tone${kind}`)];
   });
 }
 
@@ -150,6 +147,8 @@ function holds(track) {
   for (const group of ["hand", "mute"]) {
     const peers = kHandRows.filter((row) => row[2] === group).map((row) => row[0]);
     const list = track.notes.filter((n) => peers.includes(n[0])).sort((a, b) => a[1] - b[1]);
+    // 何も置いていない頭は、ピック弾きと解放
+    if (!list.length || list[0][1] > 0) list.unshift([group === "hand" ? 27 : 34, 0]);
     list.forEach((note, i) => {
       const from = Math.max(0, note[1] - focus.from);
       const to = Math.min(rollLength(), (list[i + 1]?.[1] ?? Infinity) - focus.from);
@@ -234,7 +233,7 @@ function drawGuitar() {
   const track = rollOpen() ? rollTrack() : null;
   $("roll").classList.toggle("guitar", !!track?.guitar);
   $("roll").classList.toggle("guitar-play", !!track?.guitar && guitarTab !== "melody");  // 段の見た目
-  $("roll").classList.toggle("fretboard", !!track?.guitar && guitarTab === "play" && !chordsFolded);
+  $("roll").classList.toggle("tones", !!track?.guitar && guitarTab === "play" && !chordsFolded);
   showGuitarTabs(track);
   decorateGuitarNotes(track);
   drawReach(track);
