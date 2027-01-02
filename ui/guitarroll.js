@@ -59,15 +59,14 @@ function foldedRow() {
   return [key, element("div", "pitch-row chordrow")];
 }
 
-// コードの欄は指板風: 弦は段の境目(低いほど太い)。音は線と線の間に置く
+// コードの欄は指板風: 弦は段の境目。音は線と線の間に置く
 function buildToneRows(shift) {
   const names = noteNames(shift);
-  return kChordKeys.map((pitch, i) => {
+  return kChordKeys.map((pitch) => {
     const shown = pitch + shift, tone = ((shown % 12) + 12) % 12;
     const kind = ` chordrow fret${[1, 3, 6, 8, 10].includes(tone) ? " black" : ""}`;
     const pair = [element("div", `key part hand${kind}`, tone === 0 ? `${names[0]}${Math.floor(shown / 12) - 1}` : names[tone]),
       element("div", `pitch-row${kind}`)];
-    for (const node of pair) node.style.setProperty("--string", `${(0.7 + (i / (kChordKeys.length - 1)) * 1.6).toFixed(2)}px`);
     return pair;
   });
 }
