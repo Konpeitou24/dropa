@@ -94,7 +94,7 @@ bool runPluginScanProcess() {
         if (auto module = Module::load(path)) {
             for (const vst3::ClassEntry& entry : vst3::listClasses(module->factory())) {
                 parts.push_back({{"id", entry.id}, {"name", entry.name}, {"vendor", entry.vendor},
-                                 {"instrument", entry.instrument}, {"category", categoryOf(entry.categories)}});
+                                 {"instrument", entry.instrument}, {"category", entry.instrument ? categoryOf(entry.categories) : entry.categories}});
             }
         }
         std::ofstream(fs::path(args[2]), std::ios::binary) << parts.dump(-1, ' ', false, json::error_handler_t::replace);
@@ -116,7 +116,11 @@ PluginHost::PluginHost(IErrorLog& log, fs::path folder, HWND owner, fs::path bun
                 for (const json& p : item.at("parts")) {
                     known.parts.push_back({path, p.at("id"), p.at("name"), p.at("vendor"), p.at("category"), p.at("instrument")});
                 }
-                known_[path] = std::move(known);
+                // 前の版はエフェクトの分類も「other」にしていた。それは調べ直す
+                if (std::none_of(known.parts.begin(), known.parts.end(),
+                                 [](const FoundPlugin& p) { return !p.instrument && p.category == "other"; })) {
+                    known_[path] = std::move(known);
+                }
             }
         } catch (const json::exception&) {
             known_.clear();  // 壊れていたら調べ直す
