@@ -19,6 +19,7 @@ void MainViewModel::handle(const std::string& message) {
         {"newFolder", [](MainViewModel& self, const json& r) { self.createFolder(r.at("name").get<std::string>()); }},
         {"dropFolders", [](MainViewModel& self, const json& r) { if (!self.project_) self.dropFolders(r.value("paths", std::vector<std::string>{})); }},
         {"pasteProject", [](MainViewModel& self, const json& r) { if (!self.project_) self.pasteProject(fromUtf8(r.at("path").get<std::string>()), r.value("move", false)); }},
+        {"moveProject", [](MainViewModel& self, const json& r) { if (!self.project_) self.moveProject(fromUtf8(r.at("path").get<std::string>()), fromUtf8(r.at("to").get<std::string>())); }},
         {"trashProject", [](MainViewModel& self, const json& r) { if (!self.project_) self.trashProject(fromUtf8(r.at("path").get<std::string>())); }},
         {"revealProject", [](MainViewModel& self, const json& r) { self.revealProject(fromUtf8(r.at("path").get<std::string>())); }},
         {"searchProjects", [](MainViewModel& self, const json&) { self.searchProjects(); }},

@@ -34,3 +34,56 @@ function showCopied(paths) {
   for (const row of made) row.classList.add("arrived");
   made[0]?.scrollIntoView({ block: "nearest" });
 }
+
+// 一覧の曲を、フォルダの行・左の場所・上のアドレスへ引いて落とすと移す
+{
+  const start = $("start");
+  let carried = null;  // 引いている曲のパス
+  let over = null;     // 今の落とし先
+
+  const parent = (path) => path.slice(0, path.lastIndexOf("\\"));
+  const same = (a, b) => a.replace(/\\$/, "").toLowerCase() === b.replace(/\\$/, "").toLowerCase();
+  const target = (event) => {
+    const node = event.target.closest?.("[data-drop], .row.folder");
+    const to = node && (node.dataset.drop ?? node.dataset.path);
+    return to && !same(to, parent(carried)) ? node : null;  // 今ある場所へは落とせない
+  };
+  const aim = (node) => {
+    over?.classList.remove("receiving");
+    over = node;
+    over?.classList.add("receiving");
+  };
+  const end = () => {
+    aim(null);
+    for (const row of start.querySelectorAll(".row.carried")) row.classList.remove("carried");
+    carried = null;
+  };
+
+  start.addEventListener("dragstart", (event) => {
+    const row = event.target.closest?.(".row.song[data-path]");
+    if (!row) return;
+    carried = row.dataset.path;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/x-dropa-song", carried);
+    row.classList.add("carried");
+  });
+  start.addEventListener("dragover", (event) => {
+    if (!carried) return;
+    const node = target(event);
+    aim(node);
+    if (!node) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  });
+  start.addEventListener("dragleave", (event) => { if (carried && !over?.contains(event.relatedTarget)) aim(null); });
+  start.addEventListener("drop", (event) => {
+    const node = carried && target(event);
+    if (!node) return;
+    event.preventDefault();
+    send({ type: "moveProject", path: carried, to: node.dataset.drop ?? node.dataset.path });
+    forgetRecent(carried);
+    end();
+  });
+  // 一覧が描き直されても届くように、document で受ける
+  document.addEventListener("dragend", end);
+}

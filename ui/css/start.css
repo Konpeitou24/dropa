@@ -27,7 +27,10 @@ ul { list-style: none; }
 #entries .row small { margin-left: auto; padding-left: 0.4rem; font-size: var(--fs-s); opacity: 0.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 #entries.nothing::after { content: ""; grid-column: 1 / -1; justify-self: center; width: 3rem; height: 3rem; margin-top: 2rem; border: 3px solid currentColor; border-radius: 50%; opacity: 0.15; }
 .row.naming input { flex: 1; min-width: 0; padding: 0 0.3rem; border: 1px solid var(--accent); border-radius: 0.25rem; background: var(--bg); color: inherit; font: inherit; }
-.row.cut { opacity: 0.45; }
+.row.cut, .row.carried { opacity: 0.45; }
+/* 引いてきた曲を受け取る先 */
+:is(.row, #crumbs button) { transition: box-shadow 0.1s, background-color 0.1s, scale 0.1s; }
+:is(.row, #crumbs button).receiving { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 30%, transparent); scale: 1.02; }
 .browser { outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 0.12s, background-color 0.12s; }
 .browser.dropping { outline-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
 .row.arrived { animation: arrived 1.6s ease-out; }

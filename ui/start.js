@@ -11,6 +11,7 @@ function projectRow(name, path) {
   }, "song");
   button.addEventListener("dblclick", () => openFile(path));
   button.dataset.path = path;
+  button.draggable = true;  // フォルダへ引いて移せる(filedrop.js)
   return button;
 }
 
@@ -102,15 +103,19 @@ function store(key, value) {
 
 // ---- 最初の画面 ----
 function renderPlaces() {
-  $("places").replaceChildren(...places.map((place) =>
-    row(place.kind, place.label ?? t(`place.${place.kind}`), () => send({ type: "browse", path: place.path }),
-      place.path === folder?.path ? "current" : "")));
+  $("places").replaceChildren(...places.map((place) => {
+    const button = row(place.kind, place.label ?? t(`place.${place.kind}`), () => send({ type: "browse", path: place.path }),
+      place.path === folder?.path ? "current" : "");
+    button.dataset.drop = place.path;
+    return button;
+  }));
 }
 
 function renderFolder() {
   $("crumbs").replaceChildren(...folder.parts.map((part) => {
     const button = element("button", "", part.name);
     button.type = "button";
+    button.dataset.drop = part.path;
     button.addEventListener("click", () => send({ type: "browse", path: part.path }));
     return button;
   }));

@@ -117,3 +117,26 @@ test("a folder can be given a coloured icon, chosen in a small window", async ()
     assert.deepEqual(page.errors, []);
   }
 });
+
+test("a song can be dragged onto a folder, a place or the address to move it", async () => {
+  for (const size of [{ width: 1366, height: 768 }, { width: 480, height: 700 }]) {
+    const page = await app.open(size);
+    await page.evaluate(() => {
+      renderState(null);
+      places = [{ kind: "folder", label: "elsewhere", path: "D:\\other" }];
+      folder = { path: "C:\\songs", parts: [{ name: "C:", path: "C:\\" }, { name: "songs", path: "C:\\songs" }],
+        projects: [{ name: "a.dropa", path: "C:\\songs\\a.dropa" }], folders: [{ name: "old", path: "C:\\songs\\old" }] };
+      renderFolder();
+      window.sent.length = 0;
+    });
+    const song = page.locator("#entries .row.song");
+    const moved = () => page.evaluate(() => window.sent.map((m) => JSON.parse(m)).filter((m) => m.type === "moveProject").map((m) => m.to));
+    await song.dragTo(page.locator("#entries .row.folder"));
+    await song.dragTo(page.locator("#places .row"));
+    await song.dragTo(page.locator("#crumbs button").first());
+    await song.dragTo(page.locator("#crumbs button").last());  // 今ある場所は受け取らない
+    assert.deepEqual(await moved(), ["C:\\songs\\old", "D:\\other", "C:\\"]);
+    assert.equal(await page.locator(".receiving, .carried").count(), 0);
+    await page.close();
+  }
+});

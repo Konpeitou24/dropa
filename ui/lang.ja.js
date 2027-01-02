@@ -98,6 +98,7 @@ window.LANG = {
   "error.folder": "フォルダを開けません",
   "error.newFolder": "フォルダを作れません",
   "error.paste": "貼り付けられませんでした",
+  "error.move": "移動できませんでした",
   "error.delete": "削除できませんでした",
   "menu.newFolder": "新しいフォルダー",
   "menu.pasteFile": "貼り付け",

@@ -51,6 +51,14 @@ void MainViewModel::pasteProject(const fs::path& file, bool move) {
     publishFolder();
 }
 
+// 一覧の曲を、別のフォルダへ引いて落とした
+void MainViewModel::moveProject(const fs::path& file, const fs::path& to) {
+    const bool moved = transferProject(file, to, true);
+    publishFolder();
+    if (moved) view_.send(json{{"type", "copied"}, {"paths", json::array({toUtf8(to)})}}.dump(-1, ' ', false, json::error_handler_t::replace));
+    else publishError("move");
+}
+
 void MainViewModel::trashProject(const fs::path& file) {
     if (!isProjectFile(file) || !trash_ || !trash_->recycle(file)) publishError("delete");
     publishFolder();

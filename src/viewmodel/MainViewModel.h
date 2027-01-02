@@ -78,6 +78,7 @@ private:
     void publishCakewalkInfo(const std::filesystem::path& file);
     void createFolder(const std::string& name);
     void pasteProject(const std::filesystem::path& file, bool move);  // 表示中のフォルダへ
+    void moveProject(const std::filesystem::path& file, const std::filesystem::path& to);
     void trashProject(const std::filesystem::path& file);
     void revealProject(const std::filesystem::path& file);
     void searchProjects();
