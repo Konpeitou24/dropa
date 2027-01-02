@@ -21,7 +21,7 @@ struct Layout {
         knob = 84 * u;
         natural = at(34, 352, 112, 38);
         ott = at(146, 352, 84, 38);
-        soft = at(262, 352, 64, 38);
+        soft = at(240, 352, 92, 38);
     }
     D2D1_RECT_F at(float px, float py, float w, float h) const {
         return D2D1::RectF(left + px * u, top + py * u, left + (px + w) * u, top + (py + h) * u);

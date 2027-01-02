@@ -87,16 +87,9 @@ public:
         c.fill(D2D1::RectF(on.left + 3 * u, on.top + 3 * u, on.right - 3 * u, on.bottom - 3 * u), {0x2f3136}, 7 * u);
         c.text(L"NATURAL", at.natural, 13 * u, {ott ? kDim : kText}, Align::Center, true);
         c.text(L"OTT", at.ott, 13 * u, {ott ? kAmber : kDim}, Align::Center, true);
-        // 高い所をやわらげるボタン。右が下がる線
+        // 高い所をやわらげるボタン
         c.fill(at.soft, {soft ? 0x2f3136u : 0x0b0c0du}, 9 * u);
-        const Color mark{soft ? kAmber : kDim};
-        c.text(L"HI", at.at(268, 352, 24, 38), 13 * u, mark, Align::Center, true);
-        std::vector<D2D1_POINT_2F> shelf;
-        for (int i = 0; i <= 12; ++i) {
-            const float t = i / 12.0f, s = t * t * (3 - 2 * t);
-            shelf.push_back(D2D1::Point2F(at.left + (295 + 22 * t) * u, at.top + (365 + 12 * s) * u));
-        }
-        c.curve(shelf, mark, 2.2f * u);
+        c.text(L"SOFT HIGH", at.soft, 13 * u, {soft ? kAmber : kDim}, Align::Center, true);
         c.text(L"BYPASS", at.at(280, 18, 60, 24), 11 * u, {off ? kAmber : kDim}, Align::Right, true);
     }
 
