@@ -51,8 +51,10 @@ public:
         drawMeter(c, at);
         drawButtons(c, at);
         drawLevels(c, at);
-        drawLogo(c, at.left + 452 * u, at.top + 174 * u, 0.72f * u);
+        drawLogo(c, at.left + 452 * u, at.top + 152 * u, 0.72f * u);
         drawOver(c, at);
+        c.text(L"COMP", at.at(192, 191, 60, 14), 10 * u, kAmber, Align::Center, true);
+        c.text(L"IN", at.at(70, 233, 16, 14), 10 * u, kText, Align::Center, true);
     }
 
     void press(float x, float y, float w, float h) override {
@@ -122,7 +124,7 @@ private:
         const double value = effect_.value(k.id);
         const bool dim = !usable(k.id);
         if (p.radius != k.radius || p.value != value || p.dim != dim) {
-            const Cap cap = k.radius > 30 * u ? Cap::Big : k.id > kSend ? Cap::Lower : Cap::Small;
+            const Cap cap = k.radius > 30 * u ? Cap::Big : k.id >= kSend ? Cap::Lower : Cap::Small;
             p = {k.radius, value, dim, paintKnob(k.radius, value, cap, dim)};
         }
         const float left = k.x - p.picture.width / 2.0f, top = k.y - p.picture.height / 2.0f;
@@ -147,11 +149,10 @@ private:
             c.text(number, D2D1::RectF(p.x - 12 * u, p.y - 6 * u, p.x + 12 * u, p.y + 6 * u), 8.5f * u, kDim);
         }
         drawCap(c, k, u);
-        // 名前は、上の段は上、SEND は右、下の段は下
+        // 名前は、上の段は上、下の段は下
         const float lift = ring + (big ? 30 : 24) * u;
-        const D2D1_RECT_F place = k.id == kSend ? D2D1::RectF(k.x + 20 * u, k.y - 7 * u, k.x + 62 * u, k.y + 7 * u)
-                                  : k.id > kSend ? D2D1::RectF(k.x - 45 * u, k.y + 32 * u, k.x + 45 * u, k.y + 46 * u)
-                                                 : D2D1::RectF(k.x - 45 * u, k.y - lift, k.x + 45 * u, k.y - lift + 13 * u);
+        const D2D1_RECT_F place = k.id >= kSend ? D2D1::RectF(k.x - 45 * u, k.y + 32 * u, k.x + 45 * u, k.y + 46 * u)
+                                               : D2D1::RectF(k.x - 45 * u, k.y - lift, k.x + 45 * u, k.y - lift + 13 * u);
         c.text(name, place, 10 * u, usable(k.id) ? kText : kDim, Align::Center, true);
     }
 
@@ -188,7 +189,7 @@ private:
         c.area({D2D1::Point2F(r.left + 10 * u, r.top + 3 * u), D2D1::Point2F(r.left + 62 * u, r.top + 3 * u),
                 D2D1::Point2F(r.left + 30 * u, r.bottom - 3 * u), D2D1::Point2F(r.left + 4 * u, r.bottom - 3 * u)},
                r.bottom - 3 * u, Color{0xffffff, 0.22f});
-        c.text(L"METER", at.at(596, 40, 52, 13), 9 * u, kText, Align::Center, true);
+        c.text(L"METER", at.at(596, 28, 52, 13), 9 * u, kText, Align::Center, true);
         static const wchar_t* views[2] = {L"GR", L"VU"};
         for (int v = 0; v < 2; ++v) {
             key(c, at.views[v], 18 * u, (v == 1) == output, views[v], u);
@@ -200,11 +201,11 @@ private:
         const float u = at.u;
         const int chosen = ratioOf(effect_.value(kRatio));
         static const wchar_t* names[kRatios] = {L"4", L"8", L"12", L"20", L"ALL"};
-        c.text(L"RATIO", at.at(366, 26, 52, 13), 10 * u, kText, Align::Center, true);
+        c.text(L"RATIO", at.at(366, 10, 52, 13), 10 * u, kText, Align::Center, true);
         for (int r = 0; r < kRatios; ++r) key(c, at.ratios[r], 17 * u, chosen == r || chosen == kAll, names[r], u);
         const bool bypass = effect_.value(kBypass) >= 0.5;
         button(c, at.bypass, bypass, u);
-        c.text(L"BYPASS", at.at(596, 148, 52, 13), 9 * u, bypass ? kAmber : kText, Align::Center, true);
+        c.text(L"BYPASS", at.at(596, 96, 52, 13), 9 * u, bypass ? kAmber : kText, Align::Center, true);
     }
     // 左右の出力を並んだ明かりで出し、一番大きかった値を数字にする
     void drawLevels(Canvas& c, const Layout& at) {
