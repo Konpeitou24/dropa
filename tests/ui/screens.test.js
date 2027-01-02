@@ -123,3 +123,18 @@ test("the key of a song is asked once, then the button steps through the candida
   assert.equal(await button.textContent(), "Em");
   assert.deepEqual(page.errors, []);
 });
+
+test("a version published while working shows the button without opening the pane", async () => {
+  const page = await app.open();
+  await page.locator(".lane").first().waitFor();
+  await page.evaluate(() => { window.sent.length = 0; autoCheckUpdate(); });
+  const checks = () => page.evaluate(() => window.sent.filter((m) => m.includes('"updateCheck"')).length);
+  assert.equal(await checks(), 1);
+  await page.evaluate(() => receiveUpdate({ state: "available", current: "0.1.0", next: "0.1.1", notes: "", percent: 0 }));
+  assert.equal(await page.locator("#update").isVisible(), true);
+  assert.equal(await page.locator("#update-pane").count(), 0);
+  await page.locator("#update").click();
+  await page.evaluate(() => { window.sent.length = 0; autoCheckUpdate(); });
+  assert.equal(await checks(), 0);
+  assert.deepEqual(page.errors, []);
+});
