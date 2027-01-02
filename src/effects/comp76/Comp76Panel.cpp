@@ -186,7 +186,7 @@ private:
         const int chosen = ratioOf(effect_.value(kRatio));
         static const wchar_t* names[kRatios] = {L"4", L"8", L"12", L"20", L"ALL"};
         c.text(L"RATIO", at.at(366, 26, 52, 13), 10 * u, kText, Align::Center, true);
-        for (int r = 0; r < kRatios; ++r) key(c, at.ratios[r], 26 * u, chosen == r || chosen == kAll, names[r], u);
+        for (int r = 0; r < kRatios; ++r) key(c, at.ratios[r], 17 * u, chosen == r || chosen == kAll, names[r], u);
         const bool bypass = effect_.value(kBypass) >= 0.5;
         button(c, at.bypass, bypass, u);
         c.text(L"BYPASS", at.at(596, 148, 52, 13), 9 * u, bypass ? kAmber : kText, Align::Center, true);

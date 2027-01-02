@@ -29,8 +29,8 @@ struct Layout {
         views[0] = at(598, 62, 36, 20);
         views[1] = at(598, 82, 36, 20);
         // 上から 20、12、8、4 を詰めて並べ、少し空けて全押し。押せる所はボタンと横の字
-        for (int r = 0; r < kAll; ++r) ratios[r] = at(372, 118.0f - r * 22, 54, 22);
-        ratios[kAll] = at(372, 152, 54, 22);
+        for (int r = 0; r < kAll; ++r) ratios[r] = at(377, 118.0f - r * 22, 46, 22);
+        ratios[kAll] = at(377, 152, 46, 22);
         bypass = at(606, 164, 32, 22);
         over = at(376, 198, 40, 20);
     }
