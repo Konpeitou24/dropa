@@ -61,26 +61,18 @@ $("bpm").addEventListener("change", () => {
   if (bpm) send({ type: "setBpm", bpm });
 });
 $("name").addEventListener("input", checkName);
-$("folder-name").addEventListener("input", () => {
-  const name = $("folder-name").value;
-  $("folder-name").classList.toggle("bad", !!name && badFileName(name));
-});
 $("create-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!$("create").disabled) {
     send({ type: "create", name: $("name").value, bpm: Number($("new-bpm").value) || 120 });
   }
 });
-$("folder-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const folderName = $("folder-name").value;
-  if (folderName && !badFileName(folderName)) send({ type: "newFolder", name: $("folder-name").value });
-});
 function receive(data) {
   if (data.type === "state") { renderState(data.project); renderExport(); openDone(); }
   if (data.type === "transport") renderTransport(data);
   if (data.type === "panel") receivePanel(data);
   if (data.type === "transport" || data.type === "padWave") drumMessage(data);
+  if (data.type === "projectIndex") receiveProjectIndex(data);
   if (data.type === "waves") receiveWaves(data.tracks);
   if (data.type === "songKey") receiveSongKey(data.id, data.keys);
   if (data.type === "audioChords") receiveAudioChords(data.beats);
