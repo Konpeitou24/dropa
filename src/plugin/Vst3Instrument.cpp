@@ -1,7 +1,5 @@
 #include "Vst3Instrument.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -13,8 +11,6 @@ using namespace Steinberg;
 
 namespace dropa::vst3 {
 namespace {
-
-constexpr float kQuiet = 1.0e-5f;
 
 std::string hex(const TUID id) {
     static const char* digits = "0123456789ABCDEF";
@@ -238,40 +234,8 @@ void Instrument::prepare(double sampleRate, int maxFrames) {
 void Instrument::reset() {
     std::lock_guard<std::mutex> guard(lock_);
     if (failed_ || !active_) return;
-    drain();  // setActive の切り替えだけでは、鳴り続ける音源がある
     activate(false);
     activate(true);
-}
-
-void Instrument::drain() {
-    laterCount_ = 0;
-    if (down_.none() && !pedalHeld_ && !ringing_) return;
-    events_.clear();
-    changes_.clear();
-    if (pedalHeld_ && pedal_ != Vst::kNoParamId) change(pedal_, 0.0);
-    for (int pitch = 0; pitch < 128; ++pitch) {
-        if (!down_[pitch]) continue;
-        Vst::Event event{};
-        event.type = Vst::Event::kNoteOffEvent;
-        event.noteOff.pitch = static_cast<int16>(pitch);
-        event.noteOff.noteId = -1;
-        events_.addEvent(event);
-    }
-    down_.reset();
-    pedalHeld_ = ringing_ = false;
-    // 余韻は 8 秒まで。0.2 秒続けて静かなら終わり
-    const long long limit = static_cast<long long>(sampleRate_ * 8.0), enough = static_cast<long long>(sampleRate_ * 0.2);
-    for (long long done = 0, quiet = 0; done < limit && quiet < enough && !failed_; done += maxFrames_) {
-        clear(maxFrames_);
-        run(maxFrames_);
-        events_.clear();
-        changes_.clear();
-        float peak = 0.0f;
-        for (int channel = 0; channel < outputs_[0].numChannels; ++channel) {
-            for (int i = 0; i < maxFrames_; ++i) peak = (std::max)(peak, std::abs(outputs_[0].channelBuffers32[channel][i]));
-        }
-        quiet = peak < kQuiet ? quiet + maxFrames_ : 0;
-    }
 }
 
 void Instrument::clear(int frames) noexcept {
@@ -343,11 +307,9 @@ void Instrument::process(const NoteEvent* events, std::size_t count, float* left
     for (std::size_t i = 0; i < held + count; ++i) {
         const NoteEvent& note = i < held ? later_[i] : events[i - held];
         if (note.pedal) {
-            pedalHeld_ = note.on;
             if (pedal_ != Vst::kNoParamId) change(pedal_, note.on ? 1.0 : 0.0);
             continue;
         }
-        if (note.pitch >= 0 && note.pitch < 128) down_[note.pitch] = note.on;
         Vst::Event event{};
         event.sampleOffset = note.offset < 0 ? 0 : note.offset >= frames ? frames - 1 : note.offset;
         if (note.on) {
@@ -367,13 +329,10 @@ void Instrument::process(const NoteEvent* events, std::size_t count, float* left
     const Vst::AudioBusBuffers& main = outputs_[0];
     const float* l = main.channelBuffers32[0];
     const float* r = main.numChannels > 1 ? main.channelBuffers32[1] : l;
-    float peak = 0.0f;
     for (int i = 0; i < frames; ++i) {
         left[i] += l[i];
         right[i] += r[i];
-        peak = (std::max)(peak, (std::max)(std::abs(l[i]), std::abs(r[i])));
     }
-    ringing_ = peak >= kQuiet;
 }
 
 State Instrument::state() {

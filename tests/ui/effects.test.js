@@ -49,9 +49,9 @@ test("VST3 effects are picked in the pane and open their own screen", async () =
   assert.equal(await page.locator("#effect-plugins").isVisible(), false);
   await page.click("#effect-vst3");
   assert.equal((await sent(page, "scanPlugins")).length, 1);
-  await page.locator("#effect-plugins .fx-pick").first().waitFor();
-  assert.deepEqual(await page.locator("#effect-plugins .fx-pick > span").allTextContents(), ["Air", "Bright"]);
-  await page.click("#effect-plugins .fx-pick >> nth=0");
+  await page.locator("#effect-plugins button").first().waitFor();
+  assert.deepEqual(await page.locator("#effect-plugins button > span").allTextContents(), ["Air", "Bright"]);
+  await page.click("#effect-plugins button:first-child");
   const added = (await sent(page, "addEffect"))[0];
   assert.deepEqual([added.effect, added.path, added.classId, added.name], ["vst3", "C:/a.vst3", "A", "Air"]);
   assert.equal(await page.locator("#effect-plugins").isVisible(), false);
@@ -94,38 +94,4 @@ test("the pane fits every window size without sideways scrolling", async () => {
       .concat(document.documentElement.scrollWidth - innerWidth));
     assert.deepEqual(over, [0, 0, 0, 0, 0], JSON.stringify(size));
   }
-});
-
-test("VST3 effects are grouped, searched, starred, sorted and the categories are reordered", async () => {
-  const page = await openFx({ width: 1280, height: 720 });
-  await page.click("#effect-vst3");
-  await page.locator("#effect-plugins .fx-pick").first().waitFor();
-  await page.evaluate(() => {
-    const p = (name, vendor, category) => ({ path: `C:/${name}.vst3`, classId: name, name, vendor, category });
-    localStorage.clear();
-    pluginScan = { ...pluginScan, scanning: false, effects: [p("Air", "Zed", "Fx|Reverb"), p("Bite", "Acme", "Fx|Dynamics"),
-      p("Clamp", "Zed", "Fx|Dynamics"), p("Dust", "Acme", "Fx")] };
-    renderEffects();
-  });
-  const names = () => page.locator("#effect-plugins .fx-pick > span").allTextContents();
-  const heads = () => page.locator("#effect-plugins .fx-head > span").allTextContents();
-  assert.deepEqual(await heads(), ["Dynamics", "Reverb", "その他"]);
-  await page.click("#effect-plugins .fx-way");
-  assert.deepEqual(await names(), ["Clamp", "Bite", "Air", "Dust"]);
-  await page.click("#effect-plugins .fx-way");
-  await page.fill("#fx-search", "acme");
-  assert.deepEqual(await names(), ["Bite", "Dust"]);
-  await page.fill("#fx-search", "");
-  await page.click('#effect-plugins .fx-group[data-key="Reverb"] .fx-star');
-  assert.deepEqual(await heads(), ["お気に入り", "Dynamics", "その他"]);
-  await page.click('#effect-plugins .fx-group[data-key="Dynamics"] .fx-head');
-  assert.deepEqual(await names(), ["Air", "Dust"]);
-  const other = await page.locator('#effect-plugins .fx-group[data-key=""] .fx-head').boundingBox();
-  await page.mouse.move(other.x + 20, other.y + 5);
-  await page.mouse.down();
-  await page.mouse.move(other.x + 20, other.y - 60, { steps: 6 });
-  await page.mouse.up();
-  assert.deepEqual(await heads(), ["お気に入り", "その他", "Dynamics"]);
-  assert.equal((await sent(page, "addEffect")).length, 0);
-  assert.deepEqual(page.errors, []);
 });

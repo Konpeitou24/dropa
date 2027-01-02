@@ -181,6 +181,31 @@ function renderEffects() {
   renderEffectPlugins(list.length >= 8);
 }
 
+// ---- VST3 を差す。一覧はペインの中に開く ----
+let choosing = false;
+
+function renderEffectPlugins(full) {
+  const box = $("effect-plugins");
+  box.hidden = !choosing || full;
+  $("effect-vst3").setAttribute("aria-expanded", String(!box.hidden));
+  if (box.hidden) return box.replaceChildren();
+  const found = (pluginScan?.effects ?? []).filter((p) => !pluginHidden.has(p.path))
+    .sort((a, b) => pluginFavorites.has(b.path) - pluginFavorites.has(a.path) || a.name.localeCompare(b.name));
+  box.classList.toggle("scanning", !pluginScan || !!pluginScan.scanning);
+  box.replaceChildren(...found.map((p) => {
+    const button = element("button");
+    button.type = "button";
+    button.title = p.vendor;
+    button.append(element("span", "", p.name), element("small", "", p.vendor));
+    button.addEventListener("click", () => {
+      choosing = false;
+      send({ type: "addEffect", target: effectTarget, effect: "vst3", path: p.path, classId: p.classId, name: p.name });
+      renderEffects();
+    });
+    return button;
+  }));
+}
+
 function showEffectMark(button, target) {
   if (!button) return;
   const count = project && effectList(target)?.filter((e) => e.on).length;
@@ -196,9 +221,6 @@ function buildEffects() {
     vst3: '<path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
     gain: '<circle cx="12" cy="13" r="7"/><path d="M12 13l3.500-3.500M3.500 4.500h5M6 2v5M15.500 4.500h5"/>',
     power: '<path d="M12 3v9M7 6a8.500 8.500 0 1 0 10 0"/>',
-    fold: '<path d="M7 10l5 5 5-5"/>',
-    "sort-up": '<path d="M7 20V4M3 8l4-4 4 4M13 7h3M13 12h5M13 17h8"/>',
-    "sort-down": '<path d="M7 4v16M3 16l4 4 4-4M13 7h8M13 12h5M13 17h3"/>',
   };
   const sprite = document.createElement("div");
   sprite.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" hidden>${Object.entries(shapes).map(([name, shape]) =>

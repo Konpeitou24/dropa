@@ -48,8 +48,10 @@ public:
     }
     tresult PLUGIN_API getRoutingInfo(RoutingInfo&, RoutingInfo&) override { return kNotImplemented; }
     tresult PLUGIN_API activateBus(MediaType, BusDirection, int32, TBool) override { return kResultOk; }
-    // 有効と無効の切り替えでは声が止まらない音源(Vital など)のまねをする
-    tresult PLUGIN_API setActive(TBool) override { return kResultOk; }
+    tresult PLUGIN_API setActive(TBool on) override {
+        if (!on) held_ = 0.0f;
+        return kResultOk;
+    }
     tresult PLUGIN_API setState(IBStream* state) override {
         int32 done = 0;
         float gain = 0.0f;

@@ -7,7 +7,6 @@
 #include <cstring>
 #include <fstream>
 #include <map>
-#include <set>
 #include <utility>
 
 namespace dropa::cakewalk {
@@ -90,11 +89,9 @@ void readNotes(Bytes data, long long origin, long long trim, long long clipLengt
             const long long length = at<std::uint32_t>(data, o + 9);
             const int status = data.first[o + 6], pitch = data.first[o + 7], strength = data.first[o + 8];
             if ((status & 0xf0) != 0x90 || pitch > 127 || !strength || length <= 0) continue;
-            const bool shown = time >= trim && time < trim + clipLength;
-            if (origin + time < 0) continue;  // 曲の頭より前は置けない
-            (shown ? track.notes : track.hidden)
-                .push_back({origin + time, shown ? std::min(length, trim + clipLength - time) : length, pitch,
-                            std::clamp(strength + velocity, 1, 127)});
+            if (time < trim || time >= trim + clipLength) continue;
+            track.notes.push_back({origin + time, std::min(length, trim + clipLength - time), pitch,
+                                   std::clamp(strength + velocity, 1, 127)});
         }
         return;
     }
@@ -152,13 +149,6 @@ Track readTrack(Bytes bytes) {
         readNotes(data.front(), start, trim, at<std::uint32_t>(data.front(), 0x22), velocity, track);
     }
     tidy(track.notes);
-    tidy(track.hidden);
-    std::set<std::pair<long long, int>> heard;
-    for (const MidiNote& note : track.notes) heard.insert({note.start, note.pitch});
-    auto& hidden = track.hidden;
-    hidden.erase(std::remove_if(hidden.begin(), hidden.end(),
-                                [&](const MidiNote& note) { return heard.count({note.start, note.pitch}) > 0; }),
-                 hidden.end());
     return track;
 }
 
@@ -178,7 +168,7 @@ std::optional<Song> parse(const unsigned char* data, std::size_t size) {
     }
     for (const Bytes& record : records(all, kTrack, 21)) {
         Track track = readTrack(record);
-        if (!track.notes.empty() || !track.clips.empty() || !track.hidden.empty()) song.tracks.push_back(std::move(track));
+        if (!track.notes.empty() || !track.clips.empty()) song.tracks.push_back(std::move(track));
     }
     if (song.tracks.empty()) return std::nullopt;
     return song;
