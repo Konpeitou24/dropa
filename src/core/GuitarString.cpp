@@ -21,6 +21,13 @@ constexpr double kPickWidth = 0.001;  // ピックが触れる幅 m
 constexpr double kInch = 0.0254;
 constexpr double kOut = 0.042;        // 内蔵の他の音とそろえる倍率
 
+// 指弾き(聴き比べて選んだ値。実物の録音とはまだ比べていない)
+constexpr double kFingerAt = 0.135, kFingerWidth = 0.011;  // 弾く位置と指の腹の幅 m
+constexpr double kFingerRelease = 0.00035;                 // 弦が指を離れるのにかかる時間 s
+constexpr double kTipWidth = 0.005, kTipAmount = 0.12;     // 弾いた瞬間だけ混ぜる、細い先で弾いた音
+constexpr double kTipDecay = 0.022;                        // それが引く時間 s
+constexpr double kFingerGain = 1.66;                       // こもる分の音量を戻す
+
 double sinc(double x) { return std::fabs(x) < 1e-9 ? 1.0 : std::sin(x) / x; }
 }
 
@@ -52,7 +59,8 @@ void GuitarString::start(int string, int fret, double velocity, double rate, int
     const double stiffness2 = kYoung * kPi * std::pow(core, 4) / 64 / mass;  // κ^2
     // 弾き方ごとの違い(指の腹の幅や抑える強さは仮の値。実物の音とはまだ比べていない)
     const bool finger = style & guitar::Finger, hammer = style & guitar::Hammered;
-    const double pluckAt = finger ? 0.11 : kPluckAt, touch = finger ? 0.008 : hammer ? 0.02 : kPickWidth;
+    const double pluckAt = finger ? kFingerAt : kPluckAt, touch = finger ? kFingerWidth : hammer ? 0.02 : kPickWidth;
+    const double release = finger ? kFingerRelease : 0.0, loud = finger ? kFingerGain : 1.0;
     const double height = 0.002 * velocity * (hammer ? 0.6 : 1.0);  // 弾く前に引っぱる量 m
     const double beta = std::clamp(pluckAt / length, 0.02, 0.5);
     // 手で抑える分の減り方(1秒あたり)。ミュートはほぼ音程が残らず、ブリッジミュートは高い倍音から消える
@@ -64,8 +72,9 @@ void GuitarString::start(int string, int fret, double velocity, double rate, int
         const double omega = std::sqrt(wave * wave * b * b + stiffness2 * std::pow(b, 4));
         const double hz = omega / (2 * kPi);
         if (hz >= std::min(12000.0, rate * 0.45)) break;
-        const double shape = 2 * height * std::sin(k * kPi * beta) / (k * k * kPi * kPi * beta * (1 - beta)) *
-                             sinc(b * touch / 2);
+        const double pulled = 2 * height * std::sin(k * kPi * beta) / (k * k * kPi * kPi * beta * (1 - beta));
+        const double shape = pulled * sinc(b * touch / 2) / std::sqrt(1 + std::pow(omega * release, 2));
+        const double tip = finger ? kTipAmount * (pulled * sinc(b * kTipWidth / 2) - shape) : 0.0;
         const double heard = std::sin(b * kPickup) * sinc(b * kAperture / 2);
         const double air = kPi / mass * (kAirViscosity + d * std::sqrt(kPi * kAirViscosity * kAirDensity * hz));
         const double bend = 4 * std::pow(kPi * hz, 3) * stiffness2 * kViscoelastic / std::pow(wave, 4);
@@ -74,10 +83,13 @@ void GuitarString::start(int string, int fret, double velocity, double rate, int
         // 変位 q = A cos(ωt)、出すのはその速さ
         turn_[count_] = static_cast<float>(omega / rate);
         decay_[count_] = static_cast<float>(decay);
-        modes_[count_++] = {static_cast<float>(shape), 0.0f, static_cast<float>(decay * std::cos(omega / rate)),
-                            static_cast<float>(decay * std::sin(omega / rate)), static_cast<float>(-omega * heard * kOut)};
+        modes_[count_++] = {1.0f, 0.0f, static_cast<float>(decay * std::cos(omega / rate)),
+                            static_cast<float>(decay * std::sin(omega / rate)), static_cast<float>(-omega * heard * kOut * loud * shape),
+                            static_cast<float>(-omega * heard * kOut * loud * tip)};
     }
     rate_ = rate;
+    attack_ = finger ? 1.0f : 0.0f;
+    attackStep_ = static_cast<float>(std::exp(-1.0 / (kTipDecay * rate)));
     pickup_.set(4000, 2.0, rate);
     speaker_.set(6000, 0.7, rate);  // アンプのスピーカーの高い側の落ち(仮)
     level_ = 1.0f;
@@ -122,15 +134,19 @@ float GuitarString::next(bool held) {
         const double t = age_ / rate_;
         bend(curve(technique_, t, timing_) + slide_ * (std::max)(0.0, 1.0 - t / 0.09));  // 90ms で滑り込む
     }
-    float sum = 0.0f;
+    float sum = 0.0f, hit = 0.0f;
     for (int i = 0; i < count_; ++i) {
         Mode& m = modes_[i];
         sum += m.gain * m.p;
+        hit += m.hit * m.p;
         const float q = m.c * m.q - m.s * m.p;
         m.p = m.s * m.q + m.c * m.p;
         m.q = q;
     }
     ++age_;
+    sum += hit * attack_;
+    attack_ *= attackStep_;
+    if (attack_ < 1e-6f) attack_ = 0.0f;  // 小さくなりすぎた値は計算が遅くなる
     const float out = speaker_.next(pickup_.next(sum)) * level_;
     level_ -= fade_;
     return out;

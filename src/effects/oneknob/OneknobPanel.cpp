@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "Logo.h"
 #include "OneknobLayout.h"
 #include "OneknobPanel.h"
 #include "OneknobParams.h"
@@ -35,8 +36,7 @@ public:
         follow();
         c.clear({0x101113});
         c.gradient(at.at(0, 0, kViewWidth, kViewHeight), {0x1a1b1e}, {0x121316});
-        c.text(L"DROPA", at.at(24, 18, 120, 24), 15 * u, {kText}, Align::Left, true);
-        c.text(L"ONEKNOB COMP", at.at(88, 18, 200, 24), 15 * u, {kDim}, Align::Left);
+        drawLogo(c, at.left + 24 * u, at.top + 18 * u, 1.0f * u);
         drawMeter(c, at, 20, in_);
         drawMeter(c, at, 334, out_);
 
