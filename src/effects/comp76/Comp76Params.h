@@ -7,7 +7,7 @@
 namespace dropa::fx::comp76 {
 
 // 番号は曲に保存されるので、足すのは後ろへ
-enum Id { kInput, kOutput, kAttack, kRelease, kRatio, kBypass, kView, kSend, kTransformer, kSaturation, kPressure, kTrueOut, kAuto, kCount };
+enum Id { kInput, kOutput, kAttack, kRelease, kRatio, kBypass, kView, kMix, kTransformer, kSaturation, kPressure, kTrueOut, kAuto, kCount };
 enum Ratio { k4, k8, k12, k20, kAll, kRatios };
 
 inline double inputDb(double v) { return v * 48.0 - 12.0; }

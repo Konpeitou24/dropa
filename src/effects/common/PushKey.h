@@ -4,9 +4,9 @@
 
 #include <algorithm>
 
-#include "../common/Canvas.h"
+#include "Canvas.h"
 
-namespace dropa::fx::comp76 {
+namespace dropa::fx::hw {
 
 class PushKey {
 public:
@@ -51,4 +51,4 @@ private:
     long long last_ = 0;
 };
 
-}  // namespace dropa::fx::comp76
+}  // namespace dropa::fx::hw

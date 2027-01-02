@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <cstring>
 
-#include "../common/Canvas.h"
+#include "Canvas.h"
 
-namespace dropa::fx::comp76 {
+namespace dropa::fx::hw {
 
 // 横 8、縦 12 の升目の点を2桁(x y、16進)で並べる。| は線の切れ目
 inline const char* glyph(wchar_t c) {
@@ -68,4 +68,4 @@ inline void letter(Canvas& c, const wchar_t* text, float x, float y, float tall,
     }
 }
 
-}  // namespace dropa::fx::comp76
+}  // namespace dropa::fx::hw
