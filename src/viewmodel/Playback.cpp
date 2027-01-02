@@ -1,4 +1,5 @@
 // 再生と停止
+#include "../core/GuitarPlay.h"
 #include <algorithm>
 
 #include "../core/Drums.h"
@@ -204,6 +205,20 @@ void MainViewModel::audition(const nlohmann::json& r) {
         const ChannelStrip& s = track.strip;
         mix.channels.push_back({id, static_cast<float>(s.volume * std::min(1.0, 1.0 - s.pan)),
                                 static_cast<float>(s.volume * std::min(1.0, 1.0 + s.pan)), track.inserts, sendAmounts(*project_, track)});
+    }
+    // ギターのコードは、打ち込んだ重ね方ではなく、押さえた形の弦を鳴らす
+    if (note.guitar && r.contains("chord")) {
+        const auto shapes = guitarShapes(r.at("chord").get<std::vector<int>>());
+        if (!shapes.empty()) {
+            constexpr int open[6] = {40, 45, 50, 55, 59, 64};
+            for (int s = 0; s < 6; ++s) {
+                if (shapes[0][static_cast<std::size_t>(s)] < 0) continue;
+                note.string = s;
+                note.pitch = open[s] + shapes[0][static_cast<std::size_t>(s)];
+                audio_.audition(note, seconds, mix);
+            }
+            return;
+        }
     }
     audio_.audition(note, seconds, std::move(mix));
 }
