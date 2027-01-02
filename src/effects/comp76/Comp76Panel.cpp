@@ -51,7 +51,7 @@ public:
         drawMeter(c, at);
         drawButtons(c, at);
         drawLevels(c, at);
-        drawLogo(c, at.left + 434 * u, at.top + 121 * u, 0.95f * u);
+        drawLogo(c, at.left + 452 * u, at.top + 127 * u, 0.72f * u);
         drawBlendLogo(c, at.left + 509 * u, at.top + 296 * u, 0.55f * u);
         drawOver(c, at);
         c.text(L"COMP", at.at(192, 191, 60, 14), 10 * u, kAmber, Align::Center, true);
