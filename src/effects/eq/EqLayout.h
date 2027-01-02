@@ -8,8 +8,6 @@
 
 namespace dropa::fx::eq {
 
-constexpr float kRange = 24.0f;  // グラフの上下の dB
-
 inline const Color kBack{0x161a22}, kDeep{0x0c0e13}, kCard{0x222834}, kPressed{0x39414f}, kText{0xf1f4f9}, kDim{0x7b8496};
 inline const Color kSignal{0x9fb6e8}, kTrack{0x2a3040}, kAccent{0x5cc8ff}, kAccent2{0x8b7cff}, kOver{0xff6b78}, kWhite{0xffffff};
 inline const Color kBandColors[8] = {{0x4fc3e8}, {0xe8a84f}, {0xe0666a}, {0x8fd08a}, {0xc58ae0}, {0xe5d36a}, {0x8a9cf0}, {0x5fd6bd}};
@@ -31,13 +29,14 @@ struct CardLayout {
 };
 
 struct Layout {
-    float unit;
-    D2D1_RECT_F graph, screen, rates[kOversamples], bypass, over, in, out, inPeak, outPeak, gain;
+    float unit, range = 6.0f;  // range はグラフの上下の dB
+    D2D1_RECT_F scale, graph, screen, rates[kOversamples], bypass, over, in, out, inPeak, outPeak, gain;
     Layout(float w, float h) {
         unit = (std::min)(w / 860.0f, h / 520.0f);
         const float u = unit, pad = 14 * u, side = 84 * u;
         graph = D2D1::RectF(0.0f, 48 * u, w - side, h);
-        screen = D2D1::RectF(0.0f, graph.top + 6 * u, graph.right - 30 * u, h - 22 * u);
+        screen = D2D1::RectF(0.0f, graph.top + 6 * u, graph.right - 36 * u, h - 22 * u);
+        scale = D2D1::RectF(screen.right, screen.top, graph.right, screen.bottom);
         const float left = w - side + 6 * u;
         for (int i = 0; i < kOversamples; ++i) rates[i] = box(w - pad - (kOversamples - i) * 38 * u, 10 * u, 38 * u, 28 * u);
         over = box(left + 2 * u, graph.top + 6 * u, 68 * u, 22 * u);
@@ -55,11 +54,11 @@ struct Layout {
         return freqHz((std::max)(0.0, (std::min)(1.0, t)));
     }
     float y(double db) const {
-        return (screen.top + screen.bottom) / 2 - static_cast<float>(db) / kRange * (screen.bottom - screen.top) / 2;
+        return (screen.top + screen.bottom) / 2 - static_cast<float>(db) / range * (screen.bottom - screen.top) / 2;
     }
     double db(float py) const {
         const double half = (screen.bottom - screen.top) / 2;
-        return (std::max)(-kRange, (std::min)(kRange, static_cast<float>(((screen.top + screen.bottom) / 2 - py) / half * kRange)));
+        return (std::max)(-static_cast<double>(range), (std::min)(static_cast<double>(range), ((screen.top + screen.bottom) / 2 - py) / half * range));
     }
     // 点の上か下の空いている方に置く
     CardLayout card(float px, float py) const {

@@ -28,7 +28,7 @@ public:
     }
 
     void draw(Canvas& c, float w, float h) override {
-        const Layout at(w, h);
+        const Layout at = layout(w, h);
         if (selected_ >= 0 && !on(selected_)) selected_ = -1;  // DAW の側で消された
         c.clear(kDeep);
         c.gradient(D2D1::RectF(0.0f, 0.0f, w, h), kBack, kDeep);
@@ -44,7 +44,7 @@ public:
     }
 
     void press(float x, float y, float w, float h) override {
-        const Layout at(w, h);
+        const Layout at = layout(w, h);
         lastX_ = x;
         lastY_ = y;
         if (menu_.shown()) return pick(at, x, y);
@@ -62,6 +62,12 @@ public:
             side_ = side;
             return hold(id(selected_, kQ));
         }
+        if (inside(at.scale, x, y)) {
+            const double half = (at.screen.bottom - at.screen.top) / 2, above = (at.screen.top + half - y) / half;
+            const double sign = above < 0 ? -1.0 : 1.0;  // 真ん中の近くをつかんだ時は、少し外の数字をつかんだことにする
+            pulled_ = sign * (std::max)(0.35, std::abs(above)) * at.range;
+            return hold(kView);
+        }
         if (!inside(at.screen, x, y)) return void(selected_ = -1);
         const int node = nodeAt(at, x, y);
         if (node >= 0) return grab(node);
@@ -70,19 +76,25 @@ public:
     }
 
     void drag(float x, float y, float w, float h, bool fine) override {
-        const Layout at(w, h);
+        const Layout at = layout(w, h);
         const float dx = x - lastX_, dy = y - lastY_;
         lastX_ = x;
         lastY_ = y;
         const double slow = fine ? 0.15 : 1.0;
         const D2D1_RECT_F& s = at.screen;
         if (side_ != 0) return nudge(knob_, -side_ * dx / (200.0 * at.unit) * slow);  // 外へ引くほど広い
+        if (knob_ == kView) return pull(at, y);
         if (knob_ == kOutput) return nudge(knob_, -dy / (at.out.bottom - at.out.top) * slow);
         if (knob_ >= 0) return nudge(knob_, -dy / (180.0 * at.unit) * slow);
         if (node_ < 0) return;
         // 点は指に付いてくる。Shift は細かく動かす
         nudge(id(node_, kFreq), dx / (s.right - s.left) * slow);
-        if (usesGain(shapeOf(node_))) nudge(id(node_, kGain), gainValue(-dy / ((s.bottom - s.top) / 2) * kRange * slow) - 0.5);
+        if (usesGain(shapeOf(node_))) {
+            const int gain = id(node_, kGain);
+            const double now = effect_.value(gain), moved = now - dy / ((s.bottom - s.top) / 2) * at.range * slow / 48.0;
+            effect_.performEdit(gain, (std::max)((std::min)(now, gainValue(-at.range)),
+                                                 (std::min)((std::max)(now, gainValue(at.range)), moved)));
+        }
         else if (usesQ(node_)) nudge(id(node_, kQ), -dy / (220.0 * at.unit) * slow);
     }
 
@@ -97,9 +109,10 @@ public:
     }
 
     void doubleClick(float x, float y, float w, float h) override {
-        const Layout at(w, h);
+        const Layout at = layout(w, h);
         release();
         menu_.close();
+        if (inside(at.scale, x, y)) return reset(kView);
         if (onOutput(at, x, y)) return reset(kOutput);
         if (cardShown()) {
             const CardLayout k = card(at);
@@ -112,7 +125,7 @@ public:
     }
 
     void wheel(float x, float y, float w, float h, float steps, bool fine) override {
-        const Layout at(w, h);
+        const Layout at = layout(w, h);
         menu_.close();
         const double step = (fine ? 0.01 : 0.05) * steps;
         if (node_ >= 0) {
@@ -120,6 +133,10 @@ public:
             return;
         }
         if (knob_ >= 0) return;
+        if (inside(at.scale, x, y)) {
+            const int next = rangeOf(effect_.value(kView)) - (steps > 0 ? 1 : -1);  // 上へ回すと拡大
+            return set(kView, rangeValue((std::max)(0, (std::min)(kRangeCount - 1, next))));
+        }
         if (onOutput(at, x, y)) return set(kOutput, effect_.value(kOutput) + (fine ? 0.002 : 0.0104) * steps);
         if (cardShown()) {
             const CardLayout k = card(at);
@@ -134,7 +151,7 @@ public:
 
     // 点の上なら、その点の形を変える。何もない所なら、選んだ形の点をそこに作る
     void menu(float x, float y, float w, float h) override {
-        const Layout at(w, h);
+        const Layout at = layout(w, h);
         menu_.close();
         if (!inside(at.screen, x, y)) return;
         target_ = nodeAt(at, x, y);
@@ -142,15 +159,15 @@ public:
         menu_.open(x, y, target_ >= 0);
     }
 
-    void hover(float x, float y, float w, float h) override { menu_.hover(Layout(w, h), x, y); }
+    void hover(float x, float y, float w, float h) override { menu_.hover(layout(w, h), x, y); }
 
     LPCWSTR cursor(float x, float y, float w, float h) const override {
-        const Layout at(w, h);
+        const Layout at = layout(w, h);
         if (menu_.shown()) return menu_.covers(at, x, y) ? IDC_HAND : IDC_ARROW;
         if (inside(at.bypass, x, y)) return IDC_HAND;
         for (const auto& r : at.rates)
             if (inside(r, x, y)) return IDC_HAND;
-        if (onOutput(at, x, y)) return IDC_SIZENS;
+        if (onOutput(at, x, y) || inside(at.scale, x, y)) return IDC_SIZENS;
         if (cardShown()) {
             const CardLayout k = card(at);
             for (const auto& r : k.values)
@@ -172,6 +189,22 @@ public:
     }
 
 private:
+    Layout layout(float w, float h) const {
+        Layout at(w, h);
+        at.range = static_cast<float>(kRanges[rangeOf(effect_.value(kView))]);
+        return at;
+    }
+    // 目盛りを引いて、上下の端を変える。つかんだ数字が指に付いてくる
+    void pull(const Layout& at, float y) {
+        const double half = (at.screen.bottom - at.screen.top) / 2, middle = at.screen.top + half;
+        const double above = (middle - y) / half;  // 真ん中からの位置。端が 1
+        if (above * pulled_ <= 0.0) return;
+        const double wanted = std::abs(pulled_) / (std::max)(0.08, std::abs(above));
+        int nearest = 0;
+        for (int i = 1; i < kRangeCount; ++i)
+            if (std::abs(std::log(kRanges[i] / wanted)) < std::abs(std::log(kRanges[nearest] / wanted))) nearest = i;
+        if (nearest != rangeOf(effect_.value(kView))) effect_.performEdit(kView, rangeValue(nearest));
+    }
     bool on(int band) const { return effect_.value(id(band, kOn)) >= 0.5; }
     int shapeOf(int band) const { return typeOf(effect_.value(id(band, kType))); }
     int slopeAt(int band) const { return slopeOf(effect_.value(kSlope + band)); }
@@ -236,7 +269,7 @@ private:
     bool cardShown() const { return selected_ >= 0 && on(selected_) && node_ < 0; }
     // 板の値を引いている間は、板を動かさない
     CardLayout card(const Layout& at) const {
-        const bool still = knob_ >= 0 && knob_ != kOutput && side_ == 0;
+        const bool still = knob_ >= 0 && knob_ != kOutput && knob_ != kView && side_ == 0;
         const D2D1_POINT_2F p = still ? D2D1::Point2F(at.x(heldHz_), at.y(heldDb_)) : node(at, selected_);
         return at.card(p.x, p.y);
     }
@@ -259,7 +292,8 @@ private:
 
     // 点の位置。量を持たない形は 0dB の線に置く
     D2D1_POINT_2F node(const Layout& at, int band) const {
-        return D2D1::Point2F(at.x(plain(id(band, kFreq))), at.y(usesGain(shapeOf(band)) ? plain(id(band, kGain)) : 0.0));
+        const float y = at.y(usesGain(shapeOf(band)) ? plain(id(band, kGain)) : 0.0);  // 端より外の点は端に置く
+        return D2D1::Point2F(at.x(plain(id(band, kFreq))), (std::max)(at.screen.top, (std::min)(at.screen.bottom, y)));
     }
     int nodeAt(const Layout& at, float x, float y) const {
         int found = -1;
@@ -313,12 +347,17 @@ private:
             c.line(x, s.top, x, s.bottom, Color{kWhite.rgb, 0.035f}, 1.0f);
             c.text(name, D2D1::RectF(x - 20 * u, s.bottom + 2 * u, x + 20 * u, at.graph.bottom - 1 * u), 12.0f * u, kDim);
         }
-        for (int db = -18; db <= 18; db += 6) {
+        const int step = static_cast<int>(at.range) / 3;
+        for (int db = -step * 2; db <= step * 2; db += step) {
             const float y = at.y(db);
             c.line(s.left, y, s.right, y, Color{kWhite.rgb, db == 0 ? 0.16f : 0.035f}, 1.0f);
             const std::wstring name = (db > 0 ? L"+" : L"") + std::to_wstring(db);
             c.text(name.c_str(), D2D1::RectF(s.right, y - 8 * u, at.graph.right - 3 * u, y + 8 * u), 12.0f * u, kDim, Align::Right);
         }
+
+        const D2D1_RECT_F chip = box(s.right + 2 * u, s.top, at.graph.right - s.right - 4 * u, 20 * u);
+        c.fill(chip, kPressed, 10 * u);
+        c.text((L"\u00b1" + std::to_wstring(static_cast<int>(at.range))).c_str(), chip, 12.0f * u, kText, Align::Center, true);
 
         // 後ろに出ていく音の分布。高い音ほど小さく見えるので、少し傾けて描く
         spectrum_.update(scope);
@@ -510,6 +549,7 @@ private:
     ULONGLONG overAt_ = 0;
     int selected_ = -1, node_ = -1, knob_ = -1, grabbed_ = kBell, side_ = 0;
     float lastX_ = 0.0f, lastY_ = 0.0f;
+    double pulled_ = 0.0;  // つかんだ目盛りの dB
     Menu menu_;
     int target_ = -1;  // メニューの相手。-1 なら新しく作る
     double heldHz_ = 0.0, heldDb_ = 0.0;

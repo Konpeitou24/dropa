@@ -110,6 +110,16 @@ test("VST3 effects are grouped, searched, starred, sorted and the categories are
   const names = () => page.locator("#effect-plugins .fx-pick > span").allTextContents();
   const heads = () => page.locator("#effect-plugins .fx-head > span").allTextContents();
   assert.deepEqual(await heads(), ["Dynamics", "Reverb", "その他"]);
+  // Dropa のエフェクトは、分類が違っても一覧では1つにまとめる
+  await page.evaluate(() => {
+    const own = (name, category) => ({ path: `C:/${name}.vst3`, classId: name, name, vendor: "Konpeitou", category });
+    const kept = pluginScan.effects;
+    pluginScan = { ...pluginScan, effects: [...kept, own("Dropa EQ", "Fx|EQ"), own("Dropa Limiter", "Fx|Dynamics")] };
+    renderEffects();
+    window.kept = kept;
+  });
+  assert.deepEqual(await heads(), ["Dropa", "Dynamics", "Reverb", "その他"]);
+  await page.evaluate(() => { pluginScan = { ...pluginScan, effects: window.kept }; renderEffects(); });
   await page.click("#effect-plugins .fx-way");
   assert.deepEqual(await names(), ["Clamp", "Bite", "Air", "Dust"]);
   await page.click("#effect-plugins .fx-way");

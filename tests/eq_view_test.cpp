@@ -93,7 +93,7 @@ static bool load(const wchar_t* path) {
 // グラフを押すと点が増え、引くと動き、ホイールで幅が変わり、2回押すと消える
 static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
     namespace eq = dropa::fx::eq;
-    const eq::Layout at(w, h);
+    eq::Layout at(w, h);
     const float u = at.unit;
     const auto value = [&](int band, int field) { return effect.getParamNormalized(eq::id(band, field)); };
     const auto click = [&](float x, float y) {
@@ -160,6 +160,19 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
     panel.menu(mx, my, w, h);
     click(w * 0.05f, h * 0.15f);  // 外を押すと閉じるだけ
     CHECK(value(2, eq::kOn) == 0.0);
+    // 目盛りを外へ引くと拡大、ホイールでも変わり、2回押すと戻る
+    const auto range = [&] { return eq::kRanges[eq::rangeOf(effect.getParamNormalized(eq::kView))]; };
+    CHECK(range() == 6);
+    const float sx = at.scale.left + 4 * u, middle = (at.screen.top + at.screen.bottom) / 2, half = middle - at.screen.top;
+    panel.press(sx, middle - half * 0.8f, w, h);
+    panel.drag(sx, middle - half * 0.4f, w, h, false);  // 数字を内へ引くと広い範囲
+    panel.release();
+    CHECK(range() == 12);
+    panel.wheel(sx, middle, w, h, 1.0f, false);
+    CHECK(range() == 9);
+    panel.doubleClick(sx, middle, w, h);
+    panel.release();
+    CHECK(range() == 6);
     click(where(0).x, where(0).y);  // 板を出した絵を撮る
     return true;
 }

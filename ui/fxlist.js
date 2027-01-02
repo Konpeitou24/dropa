@@ -10,9 +10,11 @@ let fxQuery = "";
 
 const FX_STARRED = "*";
 const FX_OTHER = "";
+const FX_OWN = "Dropa";
 
-// VST3 の分類は "Fx|Dynamics" の形。最初の意味のある語をカテゴリにする
-const fxCategory = (p) => (p.category ?? "").split("|")
+// VST3 の分類は "Fx|Dynamics" の形。最初の意味のある語をカテゴリにする。
+// Dropa のエフェクトはこの一覧でだけまとめる。プラグインの分類は変えないので、ほかの DAW では EQ などのまま
+const fxCategory = (p) => p.vendor === "Konpeitou" && p.name.startsWith("Dropa ") ? FX_OWN : (p.category ?? "").split("|")
   .find((part) => part && !["Fx", "Instrument", "Mono", "Stereo", "Surround", "OnlyRT", "OnlyOfflineProcess", "External"].includes(part)) ?? FX_OTHER;
 
 function fxGroups(found) {

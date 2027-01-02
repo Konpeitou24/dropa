@@ -11,7 +11,7 @@ namespace dropa::fx::eq {
 constexpr int kBands = 24;  // VST3 はつまみの数を先に決めるので、上限を置く
 enum Field { kOn, kType, kChannel, kFreq, kGain, kQ, kFields };
 // 番号は曲に保存されるので、足すのは後ろへ。kSlope から先はバンドごとのカットの切れ方
-enum Id { kOutput = kBands * kFields, kBypass, kSlope, kOversample = kSlope + kBands, kCount };
+enum Id { kOutput = kBands * kFields, kBypass, kSlope, kOversample = kSlope + kBands, kView, kCount };
 enum Type { kBell, kLowShelf, kHighShelf, kLowCut, kHighCut, kNotch, kTypes };
 // 山が出るアナログ風、素直な 12・24・48dB/oct、直角に近い切り方
 enum Slope { kAnalog, kDb12, kDb24, kDb48, kBrick, kSlopes };
@@ -19,6 +19,12 @@ constexpr int kOversamples = 4;  // 1、2、4、8倍
 inline int stagesOf(double v) { return static_cast<int>(std::lround(v * (kOversamples - 1))); }
 inline double stagesValue(double s) { return s / (kOversamples - 1); }
 inline double stagesPlain(double v) { return stagesOf(v); }
+// グラフの上下の端の dB。見え方だけで、音は変わらない
+constexpr double kRanges[] = {3, 6, 9, 12, 18, 24};
+constexpr int kRangeCount = 6;
+inline int rangeOf(double v) { return static_cast<int>(std::lround(v * (kRangeCount - 1))); }
+inline double rangeValue(double i) { return i / (kRangeCount - 1); }
+inline double rangePlain(double v) { return rangeOf(v); }
 inline bool isCut(int type) { return type == kLowCut || type == kHighCut; }
 enum Channel { kStereo, kMid, kSide, kLeft, kRight, kChannels };
 
@@ -71,6 +77,7 @@ inline const ParamSpec* params() {
             out.push_back({names.back().c_str(), u"", 0.0, kSlopes - 1, false, slopePlain, slopeValue, 0});
         }
         out.push_back({u"Oversampling", u"", stagesValue(1), kOversamples - 1, false, stagesPlain, stagesValue, 0});
+        out.push_back({u"Graph Range", u"", rangeValue(1), kRangeCount - 1, false, rangePlain, rangeValue, 0});
         return out;
     }();
     return list.data();
