@@ -41,16 +41,21 @@ function layoutSplit() {
   if (!split.on) return;
   scroller.scrollTop = 0;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  // 段の高さ・弦の太さ・送り位置は画面の1画素の倍数にそろえる。半端だと、線の太さが段ごとに変わる
+  const pixel = 1 / devicePixelRatio, snap = (value) => Math.round(value / pixel) * pixel;
+  roll.style.setProperty("--pixel", `${pixel}px`);
   split.h = $("rows").firstElementChild.getBoundingClientRect().height;
-  split.m = 0.3 * rem;
-  split.gap = 0.6 * rem;
+  split.m = snap(0.3 * rem);
+  split.gap = snap(0.6 * rem);
   const room = scroller.clientHeight - split.m * 2 - split.gap;
   if (room <= 0 || !split.h) return;
   const chords = chordCount() * split.h, hands = kHandRows.length * split.h;
   split.top = Math.min(chords, Math.max(room - hands, room * kShare));
   split.bottom = Math.min(hands, room - split.top);
-  split.a = paneClamp(split.a, chords - split.top);
-  split.b = paneClamp(split.b, hands - split.bottom);
+  split.top = snap(split.top);
+  split.bottom = snap(split.bottom);
+  split.a = snap(paneClamp(split.a, chords - split.top));
+  split.b = snap(paneClamp(split.b, hands - split.bottom));
   const set = (name, value) => scroller.style.setProperty(name, `${value}px`);
   set("--a", split.a);
   set("--b", split.b);
