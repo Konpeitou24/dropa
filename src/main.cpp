@@ -13,6 +13,7 @@
 #include "platform/Packaged.h"
 #include "platform/Updater.h"
 #include "version.h"  // build.bat が obj に作る
+#include "platform/PluginEditor.h"
 #include "view/PanelWindow.h"
 #include "view/WebViewHost.h"
 #include "view/WindowFrame.h"
@@ -191,6 +192,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
 
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (dropa::platform::PluginEditor::isPlayKey(message)) {
+            if (!(message.lParam & (1 << 30))) onCommand(R"({"type":"togglePlay"})");  // 押しっぱなしは1回
+            continue;
+        }
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
