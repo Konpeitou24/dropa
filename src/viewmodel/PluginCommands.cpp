@@ -123,7 +123,7 @@ std::uint64_t MainViewModel::stampOf(IInstrument& instrument) const {
 Readers MainViewModel::readers() const {
     Readers out;
     for (const auto& [id, loaded] : loaded_) {
-        if (loaded.reader) out[id] = {loaded.reader, loaded.stamp, loaded.readyAt};
+        if (loaded.reader) out[id] = {loaded.reader, loaded.stamp, loaded.readyAt, loaded.key};
     }
     return out;
 }
