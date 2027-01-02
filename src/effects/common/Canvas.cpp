@@ -29,6 +29,14 @@ ID2D1SolidColorBrush* Canvas::brush(Color color) {
 
 void Canvas::clear(Color color) { target_->Clear(toColor(color)); }
 
+void Canvas::image(const std::vector<unsigned>& pixels, int width, int height, const D2D1_RECT_F& r) {
+    if (width <= 0 || height <= 0 || pixels.size() < static_cast<std::size_t>(width) * height) return;
+    ComPtr<ID2D1Bitmap> bitmap;
+    const auto format = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (FAILED(target_->CreateBitmap(D2D1::SizeU(width, height), pixels.data(), width * 4, format, bitmap.GetAddressOf()))) return;
+    target_->DrawBitmap(bitmap.Get(), r);
+}
+
 void Canvas::fill(const D2D1_RECT_F& r, Color color, float radius) {
     target_->FillRoundedRectangle(D2D1::RoundedRect(r, radius, radius), brush(color));
 }

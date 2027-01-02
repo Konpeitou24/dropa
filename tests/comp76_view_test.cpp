@@ -99,7 +99,17 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
         panel.press((r.left + r.right) / 2, (r.top + r.bottom) / 2, w, h);
         panel.release();
     };
+    // SEND が 0 の間、下の3つは動かない
+    for (int i = 5; i <= 7; ++i) {
+        const comp::Knob& k = at.knobs[i];
+        panel.press(k.x, k.y, w, h);
+        panel.drag(k.x, k.y - 40 * at.u, w, h, false);
+        panel.release();
+        panel.wheel(k.x, k.y, w, h, 2.0f, false);
+        CHECK(value(k.id) == 0.0);
+    }
     for (const comp::Knob& k : at.knobs) {
+        if (k.id >= comp::kTransformer && k.id <= comp::kPressure) effect.setParamNormalized(comp::kSend, 0.5);
         const double before = value(k.id);
         panel.press(k.x, k.y, w, h);
         panel.drag(k.x, k.y - 40 * at.u, w, h, false);
@@ -107,10 +117,14 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
         CHECK(value(k.id) > before + 0.15);
         panel.doubleClick(k.x, k.y, w, h);
         CHECK(value(k.id) == effect.info().params[k.id].initial);
-        panel.wheel(k.x, k.y, w, h, -2.0f, false);
-        CHECK(value(k.id) < effect.info().params[k.id].initial);
+        const float steps = effect.info().params[k.id].initial > 0 ? -2.0f : 2.0f;
+        panel.wheel(k.x, k.y, w, h, steps, false);
+        CHECK(value(k.id) != effect.info().params[k.id].initial);
         panel.doubleClick(k.x, k.y, w, h);
     }
+    effect.setParamNormalized(comp::kSend, 0.0);
+    click(at.automatic);
+    CHECK(value(comp::kAuto) == 1.0);
     for (int r = comp::kRatios - 1; r >= 0; --r) {
         click(at.ratios[r]);
         CHECK(comp::ratioOf(value(comp::kRatio)) == r);
@@ -129,6 +143,9 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
     panel.press(in.x, in.y, w, h);
     panel.drag(in.x, in.y - 40 * at.u, w, h, false);
     panel.release();
+    effect.setParamNormalized(comp::kSend, 0.35);
+    effect.setParamNormalized(comp::kTransformer, 0.4);
+    effect.setParamNormalized(comp::kSaturation, 0.25);
     return true;
 }
 
@@ -182,8 +199,8 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 3) return 2;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const std::wstring folder = argv[2];
-    const bool ok = load(argv[1]) && picture(folder + L"\\comp.png", 670, 230) &&
-                    picture(folder + L"\\comp-small.png", 536, 184) && picture(folder + L"\\comp-wide.png", 1340, 460);
+    const bool ok = load(argv[1]) && picture(folder + L"\\comp.png", 670, 370) &&
+                    picture(folder + L"\\comp-small.png", 536, 296) && picture(folder + L"\\comp-wide.png", 1340, 740);
     CoUninitialize();
     std::printf(ok ? "comp76_view_test OK\n" : "comp76_view_test FAILED\n");
     return ok ? 0 : 1;

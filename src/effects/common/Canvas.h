@@ -24,6 +24,8 @@ public:
     Canvas(ID2D1Factory* factory, IDWriteFactory* write, ID2D1RenderTarget* target);
 
     void clear(Color color);
+    // 自分で塗った画像(乗算済みの BGRA、上の行から)を r に貼る
+    void image(const std::vector<unsigned>& pixels, int width, int height, const D2D1_RECT_F& r);
     void fill(const D2D1_RECT_F& r, Color color, float radius = 0.0f);
     void gradient(const D2D1_RECT_F& r, Color top, Color bottom, float radius = 0.0f);
     void stroke(const D2D1_RECT_F& r, Color color, float width, float radius = 0.0f);
