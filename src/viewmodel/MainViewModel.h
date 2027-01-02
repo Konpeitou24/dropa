@@ -139,6 +139,7 @@ private:
     void mixChanged(bool commit);  // 引いている間は音だけ、離したら確定する
     void publishMeters();
     void publishWaves();
+    void detectKey(int id);  // そのトラックの一番長い曲のキーを調べて、画面へ送る
     void publishAudioChords();  // 曲の波形から読んだ和音(ピアノロールに薄く出す)
     void setCache(const nlohmann::json& request);
     void publishCacheUsage();

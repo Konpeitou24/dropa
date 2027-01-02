@@ -126,4 +126,20 @@ void MainViewModel::publishAudioChords() {
     view_.send(message);
 }
 
+void MainViewModel::detectKey(int id) {
+    if (!project_ || recordTrack_) return;
+    const Clip* song = nullptr;
+    for (const Track& track : project_->tracks()) {
+        if (track.id != id || !track.audio) continue;
+        for (const Clip& clip : track.clips)
+            if (!song || clipBeats(clip, 60.0) > clipBeats(*song, 60.0)) song = &clip;
+    }
+    if (!song) return;
+    const auto keys = findKey(heard_.first == song->sample->id ? heard_.second : analyzeNotes(*song->sample));
+    if (keys.empty()) return publishError("key");
+    json list = json::array();
+    for (const KeyGuess& key : keys) list.push_back({key.major, key.minor});
+    view_.send(json{{"type", "songKey"}, {"id", id}, {"keys", list}}.dump());
+}
+
 }  // namespace dropa

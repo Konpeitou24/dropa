@@ -124,7 +124,7 @@ function createTrackElement(track) {
   const output = outputSwitch(track.id);
   item.showOutput = (now) => { showOutput(output, now); item.classList.toggle("automates", !!now.automation); };
   item.showOutput(track);
-  item.showTempo = (now) => showTempoButton(sounds, now);
+  item.showTempo = (now) => { showTempoButton(sounds, now); showKeyButton(head, now); };
   item.showTempo(track);
   head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, output, sounds, volume.node, more, peek, remove);
   item.append(head, createLane(track));
@@ -132,7 +132,7 @@ function createTrackElement(track) {
   item.dataset.name = trackName(track);
   item.classList.toggle("selected", pickedTracks.has(track.id));
   item.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".ms, .sound-switch") && !remove.contains(event.target) && !peek.contains(event.target) && !output.contains(event.target) && !volume.node.contains(event.target) && !more.contains(event.target)) {
+    if (!event.target.closest(".ms, .sound-switch, .key-detect") && !remove.contains(event.target) && !peek.contains(event.target) && !output.contains(event.target) && !volume.node.contains(event.target) && !more.contains(event.target)) {
       if ((event.ctrlKey || event.shiftKey) && !event.target.closest(".lane, input")) {
         if (event.button === 0) pickTrack(track.id, event.shiftKey);
         return;

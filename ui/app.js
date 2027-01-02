@@ -82,6 +82,7 @@ function receive(data) {
   if (data.type === "panel") receivePanel(data);
   if (data.type === "transport" || data.type === "padWave") drumMessage(data);
   if (data.type === "waves") receiveWaves(data.tracks);
+  if (data.type === "songKey") receiveSongKey(data.id, data.keys);
   if (data.type === "audioChords") receiveAudioChords(data.beats);
   if (data.type === "recording") receiveRecording(data);
   if (data.type === "pitch") receivePitch(data);

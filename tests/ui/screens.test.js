@@ -102,3 +102,24 @@ test("chords heard in a song show faintly until notes are written there", async 
   assert.ok(after.includes("chord:F") && !after.includes("chord guess:C"), String(after));
   assert.deepEqual(page.errors, []);
 });
+
+test("the key of a song is asked once, then the button steps through the candidates", async () => {
+  const page = await app.open();
+  await page.locator(".lane").first().waitFor();
+  await page.evaluate(() => {
+    for (const track of project.tracks) track.notes = [];
+    project.tracks.push({ id: 31, name: "song", number: 1, audio: true, clips: [[0, 8]], volume: 1, pan: 0, mute: false, solo: false, column: -1, row: -1, notes: [], inserts: [], sends: {} });
+    renderTracks();
+    window.sent.length = 0;
+  });
+  const button = page.locator(".key-detect");
+  await button.click();
+  const types = () => page.evaluate(() => window.sent.map((m) => JSON.parse(m)).filter((m) => m.type === "detectKey" || m.type === "setTranspose"));
+  assert.deepEqual(await types(), [{ type: "detectKey", id: 31 }]);
+  await page.evaluate(() => { window.sent.length = 0; receiveSongKey(31, [[7, false], [7, true]]); });
+  assert.equal(await button.textContent(), "G");
+  assert.deepEqual(await types(), [{ type: "setTranspose", list: [[0, -5]] }]);
+  await button.click();
+  assert.equal(await button.textContent(), "Em");
+  assert.deepEqual(page.errors, []);
+});

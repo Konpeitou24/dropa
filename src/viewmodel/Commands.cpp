@@ -87,6 +87,7 @@ void MainViewModel::handle(const std::string& message) {
         {"setMaster", [](MainViewModel& self, const json& r) { self.setMaster(r); }},
         {"placeStrips", [](MainViewModel& self, const json& r) { self.placeStrips(r); }},
         {"syncTempo", [](MainViewModel& self, const json& r) { self.syncTempo(r.at("id").get<int>()); }},
+        {"detectKey", [](MainViewModel& self, const json& r) { self.detectKey(r.at("id").get<int>()); }},
         {"setBpm", [](MainViewModel& self, const json& r) { self.setBpm(r.at("bpm").get<double>(), r.value("commit", true)); }},
         {"addEffect", [](MainViewModel& self, const json& r) { self.addEffect(r); }},
         {"openEffect", [](MainViewModel& self, const json& r) { self.openEffect(r); }},
