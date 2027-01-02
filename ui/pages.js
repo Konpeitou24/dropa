@@ -20,7 +20,7 @@ let settleTurn = () => {};
 function showPage(page) {
   // 重ねるページの時は、下の画面はそのままにしておく
   if (!overlays.includes(page)) showMixer(page === "mixer");
-  showExport(page === "export");
+  followExport(page);
   showDriver(page === "driver");
   showPlugins(page === "plugins");
   showSettings(page === "look");
@@ -30,6 +30,7 @@ function openPage(page) {
   if ((page === "mixer" || page === "export") && !project) return;
   if (document.body.classList.contains("exporting")) return;
   settleTurn();
+  if (page === "export" && exportFloats()) return toggleExportPane();
   const from = currentPage;
   currentPage = page;
   lastPage[areaOf(page)] = page;
@@ -41,7 +42,7 @@ function openPage(page) {
   const editor = $("editor");
   if (top === "mixer") editor.classList.add("turning");
   if (!overlays.includes(page)) showMixer(page === "mixer");
-  showExport(page === "export" || from === "export");
+  followExport(from === "export" && !exportFloats() ? "export" : page);
   // 移る先と今の画面を両方出して、上の方だけを動かす
   showDriver(page === "driver" || from === "driver");
   showPlugins(page === "plugins" || from === "plugins");
@@ -68,6 +69,7 @@ function nextPage() {
 // プロジェクトを開いた・閉じた時は、制作の最初のページから
 function resetPages() {
   lastPage.work = "edit";
+  showExport(false);
   openPage("edit");
 }
 
@@ -87,6 +89,7 @@ function renderNav() {
   for (const button of $("nav-pages").children) {
     button.hidden = areaOf(button.dataset.page) !== area;
     button.setAttribute("aria-selected", String(button.dataset.page === currentPage));
+    button.classList.toggle("opened", button.dataset.page === "export" && exportFloats() && !$("export").hidden);
   }
 }
 

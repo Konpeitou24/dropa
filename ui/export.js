@@ -58,6 +58,7 @@ function renderExport() {
   $("export-quality-row").hidden = o.format !== "ogg";
   $("export-quality").value = Math.round(o.quality * 10);
   $("export-split-rows").hidden = !o.split;
+  if (document.activeElement !== exportPattern) exportPattern.value = shownPattern(o.pattern);
 
   const song = exportFileName(project.name), extension = o.format === "ogg" ? ".ogg" : ".wav";
   const base = (o.folder || exportState.folder).replace(/[\\/]+$/, "");
@@ -86,7 +87,7 @@ function renderExport() {
   $("export-result").hidden = !exportState.error && !exportState.done;
   $("export-result-text").textContent = exportState.error ? t(`export.error.${exportState.error}`) : exportState.done;
   $("export-result").title = exportState.done;
-  for (const node of document.querySelectorAll("#export-settings button, #export-settings input")) node.disabled = running;
+  for (const node of document.querySelectorAll("#export-settings button:not(#export-bar *), #export-settings input")) node.disabled = running;
 }
 
 function receiveExport(data) {
@@ -100,6 +101,35 @@ function startExport() {
   renderExport();
   send({ type: "export", ...exportOptions, names });
 }
+
+// 名前の付け方は自由に書ける。差し込む所は {曲名} のように見せて、中では {song} で持つ
+const kTokens = [["song", "export.tokenSong"], ["no", "export.tokenNo"], ["track", "export.tokenTrack"]];
+const shownPattern = (pattern) => kTokens.reduce((text, [key, name]) => text.split(`{${key}}`).join(`{${t(name)}}`), pattern);
+const storedPattern = (text) => kTokens.reduce((pattern, [key, name]) => pattern.split(`{${t(name)}}`).join(`{${key}}`), text);
+
+const exportPattern = element("input");
+exportPattern.id = "export-pattern";
+exportPattern.type = "text";
+exportPattern.spellcheck = false;
+exportPattern.maxLength = 120;
+exportPattern.setAttribute("aria-label", t("export.pattern"));
+exportPattern.addEventListener("input", () => changeExport({ pattern: storedPattern(exportPattern.value) }));
+const exportTokens = element("div", "export-naming");
+exportTokens.append(exportPattern, ...kTokens.map(([key, name]) => {
+  const button = element("button", "export-token", t(name));
+  button.type = "button";
+  button.dataset.token = key;
+  button.addEventListener("click", () => {  // 書いている位置へ差し込む
+    const { value, selectionStart: from, selectionEnd: to } = exportPattern;
+    const token = `{${t(name)}}`;
+    exportPattern.value = value.slice(0, from) + token + value.slice(to);
+    exportPattern.focus();
+    exportPattern.setSelectionRange(from + token.length, from + token.length);
+    changeExport({ pattern: storedPattern(exportPattern.value) });
+  });
+  return button;
+}));
+$("export-split-rows").append(exportTokens);
 
 for (const group of document.querySelectorAll("#export [data-option]")) {
   for (const button of group.children) {

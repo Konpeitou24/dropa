@@ -54,3 +54,52 @@ test("the export page fits every window size without stray scrolling", async () 
     assert.deepEqual(over, [], `${width}x${height}`);
   }
 });
+
+test("the file name can be written freely with the parts put in by buttons", async () => {
+  const page = await openExport({ width: 1280, height: 720 });
+  await page.click('#export [data-option="split"] [data-value="true"]');
+  await page.fill("#export-pattern", "mix ");
+  await page.click('.export-token[data-token="no"]');
+  await page.keyboard.type("-");
+  await page.click('.export-token[data-token="track"]');
+  assert.deepEqual(await page.locator("#export-files span").allTextContents(), ["mix 01-Drums", "mix 02-Chords"]);
+  assert.equal(await page.inputValue("#export-pattern"), "mix {番号}-{トラック}");
+  await page.click("#export-run");
+  const sent = (await page.evaluate(() => window.sent)).filter((m) => m.startsWith('{"type":"export",')).map((m) => JSON.parse(m));
+  assert.equal(sent.at(-1).pattern, "mix {no}-{track}");
+  assert.deepEqual(page.errors, []);
+});
+
+test("the export screen can be a right pane or a popup", async () => {
+  for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [480, 800]]) {
+    const page = await openExport({ width, height });
+    for (const place of ["side", "popup"]) {
+      await page.click(`#export-place-${place}`);
+      await page.waitForTimeout(400);
+      assert.equal(await page.locator("#export").isVisible(), true, place);
+      assert.equal(await page.evaluate(() => currentPage), "edit");
+      assert.equal(await page.locator("#export-shade").isVisible(), place === "popup");
+      const over = await page.evaluate(() => [...document.querySelectorAll("html, #export, #export article")]
+        .filter((n) => n.scrollWidth > n.clientWidth || n.scrollHeight > n.clientHeight && n.id !== "export")
+        .map((n) => n.id || n.tagName));
+      assert.deepEqual(over, [], `${place} ${width}x${height}`);
+      await page.screenshot({ path: `/tmp/export-${place}-${width}.png` });
+    }
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#export").isVisible(), false);
+    await page.click('#nav-pages [data-page="export"]');
+    assert.equal(await page.locator("#export").isVisible(), true);
+    await page.click("#export-close");
+    assert.equal(await page.locator("#export").isVisible(), false);
+    // 右の欄は、ミキサーへ移っても開いたまま
+    await page.click('#nav-pages [data-page="export"]');
+    await page.click("#export-place-side");
+    await page.click('#nav-pages [data-page="mixer"]');
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator("#export").isVisible(), true);
+    await page.click("#export-place-tab");
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => currentPage), "export");
+    assert.deepEqual(page.errors, []);
+  }
+});

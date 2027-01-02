@@ -95,7 +95,7 @@ function receive(data) {
   if (data.type === "copied") showCopied(data.paths);
   if (data.type === "midiClipboard") receiveMidiClipboard(data);
   if (data.type === "plugins") receivePlugins(data);
-  if (data.type === "pluginFolder") currentPage === "export" ? changeExport({ folder: data.path }) : addPluginFolder(data.path);
+  if (data.type === "pluginFolder") !$("export").hidden ? changeExport({ folder: data.path }) : addPluginFolder(data.path);
   if (data.type === "export") receiveExport(data);
   if (data.type === "notice") notify(data.key, data.failed);
   if (data.type === "error") showError(data.where);

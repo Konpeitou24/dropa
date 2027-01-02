@@ -42,3 +42,24 @@ body.exporting header { pointer-events: none; opacity: 0.45; }
   #export { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: max-content; align-content: start; overflow-y: auto; }
   #export article { overflow: visible; }
 }
+/* 名前の付け方 */
+.export-naming { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+#export-pattern { flex: 1 0 100%; min-width: 0; box-sizing: border-box; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 0.3rem; background: var(--bg); color: inherit; font: inherit; font-size: var(--fs-s); }
+#export-pattern:focus { outline: none; border-color: var(--accent); }
+.export-token { padding: 0.15rem 0.7rem; border-radius: 2rem; background: var(--bg); font-size: var(--fs-s); opacity: 0.7; }
+.export-token::before { content: "+ "; color: var(--accent); }
+.export-token:hover:not(:disabled) { opacity: 1; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+/* 出し方の切り替え */
+#export-bar { display: flex; justify-content: flex-end; flex-shrink: 0; gap: 2px; margin: -0.3rem -0.3rem -0.3rem 0; }
+#export-bar button { display: grid; place-items: center; width: 1.7rem; height: 1.5rem; border-radius: 0.3rem; opacity: 0.5; }
+#export-bar button:hover { opacity: 1; background: color-mix(in srgb, var(--text) 9%, transparent); }
+#export-bar button[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+#export #export-bar svg { width: 1rem; height: 1rem; }
+#export-bar #export-close { margin-left: 0.4rem; }
+#export-shade { position: fixed; inset: var(--header) 0 0 0; z-index: 8; background: #0009; display: none; }
+#export-shade:has(+ #export[data-place="popup"]:not([hidden])), body.exporting #export-shade:not([data-place="tab"]) { display: block; }
+#export[data-place="side"] { inset: var(--header) 0 0 auto; width: min(24rem, 100%); border-left: 1px solid var(--line); box-shadow: -0.5rem 0 1.5rem #0006; }
+#export[data-place="popup"] { inset: calc(var(--header) + 1rem) 0 1rem 0; width: min(56rem, 100% - 2rem); margin-inline: auto; border: 1px solid var(--line); border-radius: 0.6rem; box-shadow: 0 1rem 3rem #000a; }
+#export[data-place="side"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: max-content; align-content: start; overflow-y: auto; padding: 0.6rem; }
+#export[data-place="side"] article { overflow: visible; }
+#nav-pages button.opened { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 0.25rem; }
