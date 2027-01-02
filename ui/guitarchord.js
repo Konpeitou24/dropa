@@ -1,17 +1,16 @@
 "use strict";
-// ギターのコードの欄。盤の上では「1段 = 1コード」、中身は C2〜B3 に重ねた構成音のまま(src/core/GuitarPlay.h)。
-// 段の音は [段の番号, 始まり, 長さ, 印, 強さ, 押さえ方, 元の構成音] で持ち、送る時に構成音へ戻す
+// ギターのコードの欄(C2〜B3)。開いている間は指板の段に音を1つずつ積み、奏法の指示の段とは別の枠になる(guitarsplit.js)。
+// 畳むと「1段 = 1コード」になり、段の音は [段の番号, 始まり, 長さ, 印, 強さ, 押さえ方, 元の構成音] で持つ
 const kChordRow = 1200;  // 段の番号 = kChordRow + 種類(kChords の番号)* 12 + 根音
-const kScale = [0, 2, 4, 5, 7, 9, 11];
-const kScaleKinds = [0, 1, 1, 0, 0, 1, 6];  // キーの7つのコード: C Dm Em F G Am Bdim
-const kBeatsPerChord = 4;
 let chordsFolded = load("guitarFold", false);
-let guitarTab = "play";  // play: コードと弦 / chord・melody: 音を1つずつ打つ、ふつうのピアノロール
+let guitarTab = "play";  // play: コードと奏法 / melody: ふつうのピアノロール
 
 const isChordRow = (pitch) => pitch >= kChordRow;
 const kindOfRow = (pitch) => Math.floor((pitch - kChordRow) / 12);
 const chordRowsOn = () => !!rollTrack()?.guitar && guitarTab === "play";
 const inChordBand = (pitch) => pitch >= 36 && pitch < 60;
+// 奏法の段と分ける、上のコードの欄
+const inChordArea = (pitch) => isChordRow(pitch) || (chordRowsOn() && inChordBand(pitch));
 const keyShift = () => (((shiftAt(focus.from) % 12) + 12) % 12);
 const chordLabel = (pitch) => noteNames(keyShift())[(pitch + keyShift()) % 12] + (kChords[kindOfRow(pitch)]?.[0] ?? "");
 
@@ -37,7 +36,7 @@ function chordPitch(pitches) {
 
 // 構成音を、同じ所から始まる分ごとに1つの段の音にまとめる
 function toRows(list) {
-  if (!chordRowsOn()) return list;
+  if (!chordRowsOn() || !chordsFolded) return list;
   const out = [], starts = new Map();
   for (const note of list) {
     if (!inChordBand(note[0])) out.push(note);
@@ -53,43 +52,18 @@ function toRows(list) {
   return out.sort((a, b) => a[1] - b[1]);
 }
 
-// 段の音を構成音に戻す。種類と高さを変えていなければ、打ち込んであった重ね方のまま
+// 段の音を構成音に戻す。長さと強さを変えていなければ、打ち込んであったまま
 function fromRows(list) {
   return list.flatMap((note) => {
-    const [pitch, start, length, mark, velocity, position, was] = note;
-    if (!isChordRow(pitch)) return [note];
-    if (was && was[0] === pitch) {
-      return was[3].map(([p, , l, m, v, x]) => [p, start, was[1] === length ? l : length, m ?? 0, was[2] === velocity ? v : velocity, ...(x ? [x] : [])]);
-    }
-    return chordTones(pitch).map((p, i) => [p, start, length, mark, velocity, ...(i === 0 && position ? [position] : [])]);
+    const [, start, length, , velocity, , was] = note;
+    if (!isChordRow(note[0])) return [note];
+    return was[3].map(([p, , l, m, v, x]) => [p, start, was[1] === length ? l : length, m ?? 0, was[2] === velocity ? v : velocity, ...(x ? [x] : [])]);
   });
 }
 
-// 段の並び。キーの7コードと、打ち込まれているほかの根音。高いものが上
-function chordRows(track) {
-  if (chordsFolded) return [kChordRow];
-  const roots = new Set(kScale), starts = new Map();
-  for (const [pitch, start] of track.notes) {
-    if (inChordBand(pitch)) starts.set(start, [...(starts.get(start) ?? []), pitch]);
-  }
-  for (const pitches of starts.values()) roots.add(chordPitch(pitches) % 12);
-  return [...roots].sort((a, b) => b - a).map((root) => kChordRow + root);
-}
+const chordRowKey = (pitch) => (isChordRow(pitch) ? kChordRow : pitch);
 
-const chordRowKey = (pitch) => (isChordRow(pitch) ? kChordRow + (chordsFolded ? 0 : pitch % 12) : pitch);
-
-// 置いたり別の段へ動かしたりした時は、キーに合った種類になる
-function newPitch(row) {
-  if (!isChordRow(row)) return row;
-  const degree = kScale.indexOf(row % 12);
-  return kChordRow + (degree < 0 ? 0 : kScaleKinds[degree]) * 12 + (row % 12);
-}
-
-// 置いた直後の長さ: 1小節。次のコードや範囲の終わりの手前まで
-const chordLength = (start) => Math.min(kBeatsPerChord, rollLength() - start,
-  ...notes.filter((n) => isChordRow(n[0]) && n[1] > start).map((n) => n[1] - start));
-
-// 一度に1つしか効かない組。コード、半音と全音、弦や奏法は同じ段どうし(切り替えは下で扱う)
+// 一度に1つしか効かない組。畳んだコード、半音と全音、弦や奏法は同じ段どうし(切り替えは下で扱う)
 const kSwitches = [[27, 25], [34, 32, 30]];  // 弾き方(指定が無ければピック)、ミュート(無ければ解放)
 function laneOf(pitch) {
   if (isChordRow(pitch)) return "chord";
@@ -120,22 +94,16 @@ function settleGuitar() {
   }
 }
 
-// ---- タイトルの帯のタブと、その下のコードの種類の段 ----
-const toolButton = (text, run) => {
-  const button = element("button", "", text);
-  button.type = "button";
-  button.addEventListener("click", run);
-  return button;
-};
+// ---- タイトルの帯のタブ ----
 const guitarTabs = element("span");
 guitarTabs.id = "guitar-tabs";
-for (const name of ["play", "chord", "melody"]) {
-  const button = toolButton(t(`guitar.tab.${name}`), () => showGuitarTab(name));
+for (const name of ["play", "melody"]) {
+  const button = element("button", "", t(`guitar.tab.${name}`));
+  button.type = "button";
   button.dataset.tab = name;
+  button.addEventListener("click", () => showGuitarTab(name));
   guitarTabs.append(button);
 }
-const chordTools = element("div");
-chordTools.id = "chord-tools";
 
 function showGuitarTab(name) {
   if (name === guitarTab) return;
@@ -143,45 +111,21 @@ function showGuitarTab(name) {
   selection.clear();
   renderRoll();
   const scroller = $("roll-scroll");
-  // 段が縦に長いタブは、置いてある音の高さ(無ければ真ん中)へ寄せる
-    const tones = notes.filter((n) => n[0] >= 36 && n[0] <= 59);
-    const middle = name === "melody" ? 67 : tones.length ? Math.round(tones.reduce((sum, n) => sum + n[0], 0) / tones.length) : 48;
-    scroller.scrollTop = name === "play" ? 0 : ((rowOf(middle) + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
+  if (name === "play") { scroller.scrollTop = 0; revealGuitar(); }
+  else scroller.scrollTop = ((rowOf(67) + 0.5) / rowCount()) * scroller.scrollHeight - scroller.clientHeight / 2;
 }
 
 function toggleChords() {
   chordsFolded = !chordsFolded;
   store("guitarFold", chordsFolded);
+  selection.clear();
   renderRoll();
+  $("roll-scroll").scrollTop = 0;
+  revealGuitar();
 }
 
-// 選んだコードの種類を替える(shift は根音を半音ずらす)
-function changeChords(kind, shift = 0) {
-  const picked = selectedNotes().filter((n) => isChordRow(n[0]));
-  if (!picked.length) return;
-  for (const note of picked) note[0] = kChordRow + (kind ?? kindOfRow(note[0])) * 12 + ((note[0] + shift + 12) % 12);
-  selection = new Set(picked.map(keyOf));
-  sendNotes();
-  renderRoll();
-}
-
-const kKindButtons = 6;  // よく使う M m 7 M7 m7 sus4 だけ。ほかは「コード」の段に音を積んで作る
-chordTools.append(toolButton("♭", () => changeChords(null, -1)), toolButton("♯", () => changeChords(null, 1)),
-  ...kChords.slice(0, kKindButtons).map(([suffix], kind) => {
-    const button = toolButton(suffix || "M", () => changeChords(kind));
-    button.dataset.kind = kind;
-    return button;
-  }));
 $("tech-tools").before(guitarTabs);
-$("positions").before(chordTools);
-
-function showChordTools(track) {
+function showGuitarTabs(track) {
   guitarTabs.hidden = !track?.guitar;
   for (const button of guitarTabs.children) button.setAttribute("aria-pressed", String(button.dataset.tab === guitarTab));
-  const picked = track && chordRowsOn() ? selectedNotes().filter((n) => isChordRow(n[0])) : [];
-  chordTools.hidden = !track || !chordRowsOn();
-  for (const button of chordTools.children) button.disabled = !picked.length;
-  for (const button of chordTools.querySelectorAll("[data-kind]")) {
-    button.setAttribute("aria-pressed", String(picked.length > 0 && picked.every((n) => kindOfRow(n[0]) === Number(button.dataset.kind))));
-  }
 }

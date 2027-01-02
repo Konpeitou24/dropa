@@ -353,7 +353,6 @@ window.LANG = {
   "drum.split": "パラアウト",
   "guitar.row.chord": "コード",
   "guitar.tab.play": "ギター",
-  "guitar.tab.chord": "コード",
   "guitar.tab.melody": "メロディ",
   "guitar.row.s1": "1弦",
   "guitar.row.s2": "2弦",
