@@ -1,8 +1,7 @@
 "use strict";
 // ギターのトラックのピアノロール。中身はただの MIDI で、高さの帯ごとに役目がある(src/core/GuitarPlay.h)。
-// 「ギター」はコード(guitarchord.js)・弦・ストラム・奏法を同じ見た目の段で並べる。
-// 「コード」(C2〜B3)は同じ見た目の段に音を1つずつ積む。「メロディ」は C4 から上のふつうのピアノロール
-// (指が届かない高さは暗くする)
+// 「ギター」は上がコードの指板(C2〜B3、guitarchord.js)、下が弦・ストラム・奏法の段。
+// 「メロディ」は C4 から上のふつうのピアノロール(指が届かない高さは暗くする)
 const kOpenStrings = [40, 45, 50, 55, 59, 64];
 const kMelodyRows = Array.from({ length: 88 - 60 + 1 }, (_, i) => 88 - i);
 const kChordKeys = Array.from({ length: 59 - 36 + 1 }, (_, i) => 59 - i);
@@ -13,9 +12,8 @@ const kHandRows = [[33, "s1", "string"], [31, "s2", "string"], [29, "s3", "strin
 let openChord = null;  // 押さえ方を選んでいるコードの始まり(拍)
 
 
-function guitarRows(track) {
-  if (guitarTab === "chord") return kChordKeys;
-  return guitarTab === "melody" ? kMelodyRows : [...chordRows(track), ...kHandRows.map((row) => row[0])];
+function guitarRows() {
+  return guitarTab === "melody" ? kMelodyRows : [...(chordsFolded ? [kChordRow] : kChordKeys), ...kHandRows.map((row) => row[0])];
 }
 const handGroup = (pitch) => (chordRowsOn() ? (isChordRow(pitch) ? "chord" : kHandRows.find((row) => row[0] === pitch)?.[2] ?? "") : "");
 // 曲げる指示を音そのものに付けられるのは、弦を弾く音とメロディだけ(コードの音の値は、押さえ方の番号)
@@ -24,53 +22,62 @@ const harmonyNotes = (track, list) => (track?.guitar ? list.filter((n) => inChor
 
 function buildGuitarKeys(shift) {
   if (guitarTab === "melody") return buildKeyboard(shift, kMelodyRows);
-  if (guitarTab === "chord") return buildToneRows(shift);
-  const keys = [], rows = [];
-  const chords = ownRows.filter(isChordRow);
-  chords.forEach((row, i) => {
-    const key = element("div", `key part hand chordrow${i ? "" : " head"}`,
-      chordsFolded ? t("guitar.row.chord") : chordLabel(newPitch(row)));
-    if (!i) {
-      const fold = element("button", "fold");
-      fold.type = "button";
-      fold.title = t("guitar.row.chord");
-      fold.setAttribute("aria-label", t("guitar.row.chord"));
-      fold.setAttribute("aria-expanded", String(!chordsFolded));
-      fold.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>';
-      fold.addEventListener("click", toggleChords);
-      key.append(fold);
-    }
-    keys.push(key);
-    rows.push(element("div", `pitch-row chordrow${i % 2 ? " black" : ""}`));
-  });
+  const parts = chordsFolded ? [foldedRow()] : buildToneRows(shift);
   kHandRows.forEach(([, name, group], i) => {
     const head = kHandRows[i - 1]?.[2] !== group ? " head" : "";
-    keys.push(element("div", `key part hand ${group}${head}`, t(`guitar.row.${name}`)));
-    rows.push(element("div", `pitch-row ${group}${head}${i % 2 ? " black" : ""}`));
+    const key = element("div", `key part hand ${group}${head}`, t(`guitar.row.${name}`));
+    if (!i && !chordsFolded) key.append(foldButton());
+    parts.push([key, element("div", `pitch-row ${group}${head}${i % 2 ? " black" : ""}`)]);
   });
-  $("keys").replaceChildren(...keys);
-  $("rows").replaceChildren(...rows);
+  const chordCount = parts.length - kHandRows.length;
+  parts.forEach(([key, row], i) => {
+    for (const node of [key, row]) {
+      node.style.setProperty("--row", i);
+      node.classList.add(i < chordCount ? "under" : "pinned");
+    }
+  });
+  $("roll").style.setProperty("--chord-rows", chordCount);
+  $("keys").replaceChildren(...parts.map((part) => part[0]));
+  $("rows").replaceChildren(...parts.map((part) => part[1]));
 }
 
-// 「コード」の段は指板風: 弦は段の境目(低いほど太い)。音は線と線の間に置く
+// コードの欄を畳む・開くボタン
+function foldButton() {
+  const fold = element("button", "fold");
+  fold.type = "button";
+  fold.title = t("guitar.row.chord");
+  fold.setAttribute("aria-label", t("guitar.row.chord"));
+  fold.setAttribute("aria-expanded", String(!chordsFolded));
+  fold.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>';
+  fold.addEventListener("click", toggleChords);
+  return fold;
+}
+
+function foldedRow() {
+  const key = element("div", "key part hand chordrow head", t("guitar.row.chord"));
+  key.append(foldButton());
+  return [key, element("div", "pitch-row chordrow")];
+}
+
+// コードの欄は指板風: 弦は段の境目(低いほど太い)。音は線と線の間に置く
 function buildToneRows(shift) {
   const names = noteNames(shift);
-  const parts = kChordKeys.map((pitch, i) => {
+  return kChordKeys.map((pitch, i) => {
     const shown = pitch + shift, tone = ((shown % 12) + 12) % 12;
-    const kind = ` chordrow${[1, 3, 6, 8, 10].includes(tone) ? " black" : ""}`;
+    const kind = ` chordrow fret${[1, 3, 6, 8, 10].includes(tone) ? " black" : ""}`;
     const pair = [element("div", `key part hand${kind}`, tone === 0 ? `${names[0]}${Math.floor(shown / 12) - 1}` : names[tone]),
       element("div", `pitch-row${kind}`)];
     for (const node of pair) node.style.setProperty("--string", `${(0.7 + (i / (kChordKeys.length - 1)) * 1.6).toFixed(2)}px`);
     return pair;
   });
-  $("keys").replaceChildren(...parts.map((part) => part[0]));
-  $("rows").replaceChildren(...parts.map((part) => part[1]));
 }
 
 // コードと奏法指示の見た目。奏法指示(弦とストラム以外)は、区切りの線に置くひし形
 function shapeGuitarNote(node, pitch) {
   const group = handGroup(pitch);
   node.dataset.group = group;
+  node.classList.toggle("under", chordRowsOn() && inChordArea(pitch));
+  node.classList.toggle("pinned", chordRowsOn() && !inChordArea(pitch));
   node.classList.toggle("mark", !!group && !kDrawn.includes(group));
   if (group === "chord") node.dataset.name = chordLabel(pitch);
 }
@@ -115,7 +122,6 @@ function drawReach(track) {
   const box = $("reach");
   if (!track?.guitar) return box.replaceChildren();
   if (guitarTab === "play") return box.replaceChildren(...holds(track));
-  if (guitarTab === "chord") return box.replaceChildren();
   const nodes = [];
   for (const [start, end, pick, shapes] of track.frets ?? []) {
     const from = Math.max(start, focus.from), to = Math.min(end, focus.to);
@@ -153,6 +159,7 @@ function holds(track) {
       node.style.left = `${percent(from)}%`;
       node.style.width = `${percent(to - from)}%`;
       node.style.setProperty("--row", rowOf(note[0]));
+      node.classList.add("pinned");
       nodes.push(node);
     });
   }
@@ -165,10 +172,11 @@ function holds(track) {
     node.style.left = `${percent(from)}%`;
     node.style.width = `${percent(to - from)}%`;
     node.style.setProperty("--row", rowOf(pitch));
+    node.classList.add("pinned");
     nodes.push(node);
   }
   for (const pitch of [kHandRows[0][0], 35]) {  // コードと弦の間、弦とストラムの間
-    const gap = element("div", "gap");
+    const gap = element("div", "gap pinned");
     gap.style.setProperty("--row", rowOf(pitch));
     nodes.push(gap);
   }
@@ -227,11 +235,12 @@ function drawGuitar() {
   const track = rollOpen() ? rollTrack() : null;
   $("roll").classList.toggle("guitar", !!track?.guitar);
   $("roll").classList.toggle("guitar-play", !!track?.guitar && guitarTab !== "melody");  // 段の見た目
-  $("roll").classList.toggle("fretboard", !!track?.guitar && guitarTab === "chord");
-  showChordTools(track);
+  $("roll").classList.toggle("fretboard", !!track?.guitar && guitarTab === "play" && !chordsFolded);
+  showGuitarTabs(track);
   decorateGuitarNotes(track);
   drawReach(track);
   drawPositions(track);
+  layoutSplit();
 }
 
 $("chords").addEventListener("click", (event) => {

@@ -1,15 +1,11 @@
 /* ギターのピアノロール。「ギター」と「メロディ」の2枚 */
 /* 段が多いので、大きさを自分で変えていなければ高めに開く */
 #roll.guitar { height: var(--guitar-h, 80%); }
-:is(#guitar-tabs, #chord-tools) { display: flex; gap: 0.15rem; }
-#guitar-tabs { margin-right: 0.6rem; }
-:is(#guitar-tabs, #chord-tools)[hidden], #roll.tuning :is(#guitar-tabs, #chord-tools) { display: none; }
-:is(#guitar-tabs, #chord-tools) button { padding: 0.1rem 0.45rem; background: none; border: 0; border-radius: 0.25rem; color: inherit; font: inherit; font-size: var(--fs-s); white-space: nowrap; cursor: pointer; transition: background-color 0.1s, color 0.1s, opacity 0.1s; }
-:is(#guitar-tabs, #chord-tools) button:hover:enabled { background: color-mix(in srgb, var(--text) 12%, transparent); }
-:is(#guitar-tabs, #chord-tools) button[aria-pressed="true"] { color: var(--tc, var(--accent)); background: color-mix(in srgb, var(--tc, var(--accent)) 22%, transparent); }
-/* コードの種類は、いつも全部見せる。選んでいない間は薄くする */
-#chord-tools { flex-shrink: 0; flex-wrap: wrap; padding: 0.15rem 0.5rem; background: color-mix(in srgb, var(--text) 5%, transparent); }
-#chord-tools button:disabled { opacity: 0.35; cursor: default; }
+#guitar-tabs { display: flex; gap: 0.15rem; margin-right: 0.6rem; }
+#guitar-tabs[hidden], #roll.tuning #guitar-tabs { display: none; }
+#guitar-tabs button { padding: 0.1rem 0.45rem; background: none; border: 0; border-radius: 0.25rem; color: inherit; font: inherit; font-size: var(--fs-s); white-space: nowrap; cursor: pointer; transition: background-color 0.1s, color 0.1s, opacity 0.1s; }
+#guitar-tabs button:hover:enabled { background: color-mix(in srgb, var(--text) 12%, transparent); }
+#guitar-tabs button[aria-pressed="true"] { color: var(--tc, var(--accent)); background: color-mix(in srgb, var(--tc, var(--accent)) 22%, transparent); }
 /* 幅が足りない時は、曲げのボタンを2段目に回す */
 @media (max-width: 60rem) {
   #roll.guitar #roll-bar { flex-wrap: wrap; row-gap: 0.15rem; }
@@ -34,16 +30,33 @@
 #roll.guitar-play #rows .pitch-row.black { background: color-mix(in srgb, var(--row-color) 7%, transparent); }
 #roll.guitar-play #rows .pitch-row.strum { background: color-mix(in srgb, var(--row-color) 22%, transparent); }
 #roll.guitar-play #notes .note[data-group="bend"]:not(.ghost) { background: #f0c04c; border-color: #8a6a1c; }
-/* 「コード」の指板: 木の地に、段の境目の弦。縦に広げてスクロールする */
-#roll.guitar-play.fretboard :is(#keys, #grid) { --row-h: max(1.1rem, calc(100cqh / 14)); }
-#roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row) {
+/* コードの指板: 木の地に、段の境目の弦。奏法の段とは別の枠にして、それぞれ単独で送る(guitarsplit.js) */
+#roll.guitar-play.fretboard :is(#keys, #grid) { --row-h: max(0.82rem, calc(100cqh / 31)); }
+#roll.split #roll-scroll { overflow-y: hidden; }
+#roll.split :is(#keys, #grid) { position: relative; height: 100%; overflow: clip; }
+#roll.split #keys { position: sticky; }
+#roll.split .under { translate: 0 var(--ya); clip-path: inset(max(0px, calc(var(--a) - var(--row) * var(--row-h))) 0 max(0px, calc((var(--row) + 1) * var(--row-h) - var(--a) - var(--top)))); }
+#roll.split .pinned { translate: 0 var(--yb); clip-path: inset(max(0px, calc(var(--b) - (var(--row) - var(--chord-rows)) * var(--row-h))) 0 max(0px, calc((var(--row) - var(--chord-rows) + 1) * var(--row-h) - var(--b) - var(--bottom)))); }
+#roll.split #grid .outside { visibility: hidden; }
+/* 枠。外側の影で、余白にはみ出る線を隠す */
+.split-frame { display: none; position: absolute; left: 0; right: 0; box-sizing: border-box; pointer-events: none; z-index: 3; border: 1px solid color-mix(in srgb, var(--text) 30%, transparent); border-radius: 0.4rem; box-shadow: 0 0 0 0.36rem var(--panel); }
+#roll.split .split-frame { display: block; }
+.split-frame.a { top: 0.3rem; height: var(--top); }
+.split-frame.b { top: var(--bfrom); height: var(--bottom); }
+#keys .split-frame { border-right: 0; border-radius: 0.4rem 0 0 0.4rem; }
+#grid .split-frame { border-left: 0; border-radius: 0 0.4rem 0.4rem 0; }
+.split-bar { position: absolute; right: 0.1rem; width: 0.45rem; z-index: 4; cursor: pointer; touch-action: none; }
+.split-bar[hidden] { display: none; }
+.split-bar i { position: absolute; left: 0.05rem; right: 0.05rem; border-radius: 1rem; background: color-mix(in srgb, var(--text) 30%, transparent); transition: background-color 0.1s; }
+.split-bar:hover i { background: color-mix(in srgb, var(--text) 60%, transparent); }
+#roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret {
   --wood: #4a2f22;
   background: linear-gradient(transparent calc(100% - var(--string)), #d9d0bd calc(100% - var(--string)), #8f8672), var(--wood);
   box-shadow: none;
 }
-#roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).black { --wood: #2a1a13; }
-#roll.guitar-play.fretboard #keys .key.part.hand { --wood: #5a3a28; color: #fff3dc; font-weight: 700; text-shadow: 0 0 3px #000; border: 0; border-right: 0.3rem solid #e9dfc8; }
-#roll.guitar-play.fretboard #keys .key.part.hand.black { --wood: #33201a; }
+#roll.guitar-play.fretboard :is(#keys .key.part.hand, #rows .pitch-row).fret.black { --wood: #2a1a13; }
+#roll.guitar-play.fretboard #keys .key.part.hand.fret { --wood: #5a3a28; color: #fff3dc; font-weight: 700; text-shadow: 0 0 3px #000; border: 0; border-right: 0.3rem solid #e9dfc8; }
+#roll.guitar-play.fretboard #keys .key.part.hand.fret.black { --wood: #33201a; }
 #keys .fold { display: grid; place-items: center; margin-left: auto; width: 1.4rem; height: 100%; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
 #keys .fold svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
 #keys .fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
@@ -88,3 +101,6 @@
 #positions circle { fill: var(--text); }
 #positions circle.open { fill: none; stroke: var(--text); stroke-width: 1.2; }
 #positions text { fill: var(--text); font-size: 9px; text-anchor: end; }
+/* 左にも同じ余白を取って、枠として見せる */
+#roll.split #keys .key { margin-left: 0.36rem; }
+#roll.split #keys .split-frame { left: 0.36rem; }
