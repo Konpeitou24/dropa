@@ -139,7 +139,7 @@ int main() {
     CHECK(play(s, 1000, -6).overs > 0);
     s.out = 0;
     CHECK(play(s, 1000, -30).overs == 0);
-    // SEND 100 で下が全部 0 なら元の音の大きさのまま。INPUT や RATIO は関係しない
+    // MIX 100 で下が全部 0 なら元の音の大きさのまま。INPUT や RATIO は関係しない
     for (double hz : {60.0, 1000.0, 10000.0, 18000.0}) {
         s = {};
         s.send = 1;
@@ -151,7 +151,7 @@ int main() {
     s = {};
     s.send = 0.5;
     for (double hz : {100.0, 15000.0}) CHECK(std::abs(level(play(s, hz, -36), 1.0, 0.5, hz) + 36) < 0.3);
-    // 下の3つは倍音を足す。SEND が 0 なら効かない
+    // 下の3つは倍音を足す。MIX が 0 なら効かない
     for (int knob = 0; knob < 2; ++knob) {
         s = {};
         s.send = 1;

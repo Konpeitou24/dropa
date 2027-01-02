@@ -47,7 +47,7 @@ public:
         c.clear(kPlate);
         c.gradient(D2D1::RectF(0, 0, w, h * 0.6f), kPlateTop, kPlate);
         drawFace(c, at, w, h);
-        static const wchar_t* names[9] = {L"INPUT",       L"OUTPUT",     L"ATTACK",   L"RELEASE", L"SEND",
+        static const wchar_t* names[9] = {L"INPUT",       L"OUTPUT",     L"ATTACK",   L"RELEASE", L"MIX",
                                           L"TRANSFORMER", L"SATURATION", L"PRESSURE", L"TRUE OUT"};
         for (int i = 0; i < 9; ++i) drawKnob(c, at.knobs[i], names[i], u);
         drawMeter(c, at);
@@ -123,7 +123,7 @@ private:
         if (i < 3) set(kView, i / 2.0);
         set(kBypass, i == 3 ? 1.0 : 0.0);
     }
-    // 下の3つは、SEND が 0 の間は触れない
+    // 下の3つは、MIX が 0 の間は触れない
     bool usable(int id) const { return id < kTransformer || id > kPressure || effect_.value(kSend) > 0.0; }
     const Knob* knobAt(const Layout& at, float x, float y) const {
         for (const Knob& k : at.knobs)

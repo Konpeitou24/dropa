@@ -25,13 +25,13 @@ struct Layout {
         knobs[1] = knob(228, 96, 38, kOutput);
         knobs[2] = knob(330, 50, 16, kAttack);
         knobs[3] = knob(330, 128, 16, kRelease);
-        knobs[4] = knob(140, 240, 21, kSend);
-        knobs[5] = knob(212, 282, 21, kTransformer);
-        knobs[6] = knob(294, 282, 21, kSaturation);
-        knobs[7] = knob(368, 282, 21, kPressure);
-        knobs[8] = knob(442, 240, 23, kTrueOut);
-        automatic = at(482, 229, 26, 22);
-        levels = at(516, 216, 104, 48);
+        knobs[4] = knob(392, 240, 21, kSend);
+        knobs[5] = knob(166, 282, 21, kTransformer);
+        knobs[6] = knob(244, 282, 21, kSaturation);
+        knobs[7] = knob(318, 282, 21, kPressure);
+        knobs[8] = knob(448, 240, 23, kTrueOut);
+        automatic = at(486, 229, 26, 22);
+        levels = at(520, 216, 104, 48);
         meter = at(434, 22, 156, 76);
         for (int i = 0; i < 4; ++i) meters[i] = at(610, 26.0f + i * 22, 40, 22);
         // 上から 20、12、8、4 を詰めて並べ、少し空けて全押し。押せる所はボタンと横の字

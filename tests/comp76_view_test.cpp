@@ -99,7 +99,7 @@ static bool interact(fx::Effect& effect, fx::Panel& panel, float w, float h) {
         panel.press((r.left + r.right) / 2, (r.top + r.bottom) / 2, w, h);
         panel.release();
     };
-    // SEND が 0 の間、下の3つは動かない
+    // MIX が 0 の間、下の3つは動かない
     for (int i = 5; i <= 7; ++i) {
         const comp::Knob& k = at.knobs[i];
         panel.press(k.x, k.y, w, h);

@@ -39,7 +39,7 @@ inline const ParamSpec* params() {
         {u"Ratio", u"", 0.0, kRatios - 1, false, ratioPlain, ratioValue, 0},
         {u"Bypass", u"", 0.0, 1, true, same, same, 0},
         {u"Meter", u"", 0.0, 2, false, viewPlain, viewValue, 0},
-        {u"Send", u"%", 0.0, 0, false, percent, percentValue, 0},
+        {u"Mix", u"%", 0.0, 0, false, percent, percentValue, 0},
         {u"Transformer", u"%", 0.0, 0, false, percent, percentValue, 0},
         {u"Saturation", u"%", 0.0, 0, false, percent, percentValue, 0},
         {u"Pressure", u"%", 0.0, 0, false, percent, percentValue, 0},
