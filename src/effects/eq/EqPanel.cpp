@@ -109,7 +109,7 @@ public:
         // 点は指に付いてくる。Shift は細かく動かす
         const D2D1_RECT_F s = at.screen();
         nudge(id(node_, kFreq), dx / (s.right - s.left) * slow);
-        if (usesGain(type(node_))) nudge(id(node_, kGain), gainValue(-dy / ((s.bottom - s.top) / 2) * kRange * slow) - 0.5);
+        if (usesGain(shapeOf(node_))) nudge(id(node_, kGain), gainValue(-dy / ((s.bottom - s.top) / 2) * kRange * slow) - 0.5);
         else nudge(id(node_, kQ), -dy / (220.0 * at.unit) * slow);
     }
 
@@ -133,7 +133,7 @@ public:
 
     void wheel(float x, float y, float w, float h, float steps, bool fine) override {
         const Layout at(w, h);
-        if (node_ >= 0 && usesGain(type(node_))) return nudge(id(node_, kQ), (fine ? 0.01 : 0.05) * steps);
+        if (node_ >= 0 && usesGain(shapeOf(node_))) return nudge(id(node_, kQ), (fine ? 0.01 : 0.05) * steps);
         if (node_ >= 0 || knob_ >= 0) return;
         if (const int knob = knobAt(at, x, y); knob >= 0)
             return set(knobId(knob), effect_.value(knobId(knob)) + (fine ? 0.002 : 0.0104) * steps);
@@ -165,7 +165,7 @@ public:
 
 private:
     bool on(int band) const { return effect_.value(id(band, kOn)) >= 0.5; }
-    int type(int band) const { return typeOf(effect_.value(id(band, kType))); }
+    int shapeOf(int band) const { return typeOf(effect_.value(id(band, kType))); }
     double plain(int param) const { return effect_.info().params[param].plain(effect_.value(param)); }
 
     void set(int param, double value) {
@@ -180,7 +180,7 @@ private:
     }
     void grab(int band) {
         selected_ = node_ = band;
-        grabbed_ = type(band);
+        grabbed_ = shapeOf(band);
         effect_.beginEdit(id(band, kFreq));
         effect_.beginEdit(id(band, usesGain(grabbed_) ? kGain : kQ));
     }
@@ -205,7 +205,7 @@ private:
 
     // 点の位置。量を持たない形は 0dB の線に置く
     D2D1_POINT_2F node(const Layout& at, int band) const {
-        return D2D1::Point2F(at.x(plain(id(band, kFreq))), at.y(usesGain(type(band)) ? plain(id(band, kGain)) : 0.0));
+        return D2D1::Point2F(at.x(plain(id(band, kFreq))), at.y(usesGain(shapeOf(band)) ? plain(id(band, kGain)) : 0.0));
     }
     int nodeAt(const Layout& at, float x, float y) const {
         int found = -1;
@@ -309,7 +309,7 @@ private:
         }
     }
     Coefficients coefficients(int band, double rate) const {
-        return design(type(band), plain(id(band, kFreq)), plain(id(band, kGain)), plain(id(band, kQ)), rate);
+        return design(shapeOf(band), plain(id(band, kFreq)), plain(id(band, kGain)), plain(id(band, kQ)), rate);
     }
 
     // 下の帯。形、掛ける所、3つのつまみ、削除、出力。点を選んでいない間は沈める
@@ -318,7 +318,7 @@ private:
         const bool any = selected_ >= 0;
         const Color accent = any ? bandColor(selected_) : kTrack;
         for (int i = 0; i < kTypes; ++i) {
-            const bool chosen = any && type(selected_) == i;
+            const bool chosen = any && shapeOf(selected_) == i;
             c.fill(at.types[i], chosen ? kPressed : kCard, 5 * u);
             drawShape(c, at.types[i], i, chosen ? accent : any ? kDim : kTrack, u);
         }
@@ -360,7 +360,7 @@ private:
 
     void drawKnob(Canvas& c, const Layout& at, int knob, const wchar_t* name) {
         const float u = at.unit, x = at.knobX[knob], y = at.knobY, r = at.knobRadius;
-        const bool usable = knob == 3 || (selected_ >= 0 && (knob != 1 || usesGain(type(selected_))));
+        const bool usable = knob == 3 || (selected_ >= 0 && (knob != 1 || usesGain(shapeOf(selected_))));
         const int param = knob == 3 || selected_ >= 0 ? knobId(knob) : -1;
         const float v = usable ? static_cast<float>(effect_.value(param)) : 0.0f;
         c.circle(x, y, r * 0.86f, kWell);
