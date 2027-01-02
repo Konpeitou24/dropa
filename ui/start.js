@@ -118,7 +118,10 @@ function renderFolder() {
     ...folder.projects.map((p) => listItem(projectRow(p.name, p.path))),
     ...(folder.cakewalk ?? []).map((p) => listItem(cakewalkRow(p.name, p.path))),
     ...folder.folders.map((f) => {
-      const button = row("folder", f.name, () => send({ type: "browse", path: f.path }));
+      const into = () => send({ type: "browse", path: f.path });
+      // 曲と同じで、ダブルクリックで入る。1回で入ると、勢いで中の曲まで押してしまう
+      const button = row("folder", f.name, (event) => { if (event.detail === 0) into(); });  // Enter キー
+      button.addEventListener("dblclick", into);
       button.dataset.path = f.path;
       return listItem(button);
     }));
