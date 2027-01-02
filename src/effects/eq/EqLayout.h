@@ -39,14 +39,14 @@ struct Layout {
         graph = D2D1::RectF(0.0f, 48 * u, w - side, h);
         screen = D2D1::RectF(0.0f, graph.top + 6 * u, graph.right - 30 * u, h - 22 * u);
         const float left = w - side + 6 * u;
-        for (int i = 0; i < kOversamples; ++i) rates[i] = box(w - pad - (kOversamples - i) * 32 * u, 13 * u, 32 * u, 22 * u);
+        for (int i = 0; i < kOversamples; ++i) rates[i] = box(w - pad - (kOversamples - i) * 38 * u, 10 * u, 38 * u, 28 * u);
         inPeak = box(left, graph.top + 8 * u, 32 * u, 16 * u);
         outPeak = box(left + 38 * u, graph.top + 8 * u, 32 * u, 16 * u);
-        const float top = graph.top + 30 * u, bottom = h - 78 * u;
-        in = box(left + 10 * u, top, 12 * u, bottom - top);
-        out = box(left + 48 * u, top, 12 * u, bottom - top);
-        gain = box(left + 30 * u, bottom + 20 * u, 48 * u, 16 * u);
-        bypass = box(left + 2 * u, h - pad - 24 * u, 68 * u, 24 * u);
+        const float top = graph.top + 30 * u, bottom = h - 90 * u;
+        in = box(left + 7 * u, top, 18 * u, bottom - top);
+        out = box(left + 45 * u, top, 18 * u, bottom - top);
+        gain = box(left + 23 * u, bottom + 22 * u, 62 * u, 18 * u);
+        bypass = box(left, h - pad - 30 * u, 72 * u, 30 * u);
     }
     float x(double hz) const { return screen.left + static_cast<float>(freqValue(hz)) * (screen.right - screen.left); }
     double hz(float px) const {
