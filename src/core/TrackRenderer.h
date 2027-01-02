@@ -24,6 +24,7 @@ public:
     void start(double sampleRate);  // 鳴っている音を捨てて、最初の状態にする
     void swapNotes(std::vector<PlayNote>& notes) { notes_.swap(notes); }  // このトラックの音。始まる順
     void swapInstrument(std::shared_ptr<IInstrument>& instrument);       // 空なら内蔵の音で鳴る
+    void release();  // 差し込み音源に押さえさせている鍵とペダルを、全部離す。音源を手放す前に
     void seek(double position);  // position より前に始まる音は、鳴らし直さない
     void audition(const PlayNote& note, double seconds);
     void wrap(double length, double from);  // 繰り返しで length 拍戻って from へ。鳴っている音は残りの長さを保つ

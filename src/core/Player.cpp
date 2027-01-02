@@ -293,6 +293,11 @@ void Player::setNotes(std::vector<PlayNote> notes) {
     }
 }
 
+void Player::releaseInstruments() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto& [id, track] : registry_) track->renderer.release();
+}
+
 void Player::audition(const PlayNote& note, double seconds) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (pendingAuditions_.size() >= kAuditions) return;
