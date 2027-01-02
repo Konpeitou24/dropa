@@ -54,3 +54,11 @@ input.bad, .bad { border-color: #e5484d !important; color: #e5484d; }
 .track.carried { position: relative; z-index: 3; box-shadow: 0 0 0.9rem #000a; }
 .track.carried .track-head { border-left-color: var(--accent2); }
 #tracks.settling .track { transition: none !important; }
+/* 曲のファイルを落とす所と、読み込んでいる間の仮の行 */
+.drop-mark { position: fixed; z-index: 15; box-sizing: border-box; border: 2px dashed var(--accent); border-radius: 0.3rem; background: color-mix(in srgb, var(--accent) 14%, transparent); pointer-events: none; transition: left 0.08s ease-out, top 0.08s ease-out, width 0.08s ease-out; }
+.incoming { position: relative; display: flex; flex-shrink: 0; align-items: center; height: 2.6rem; padding-inline: 0.6rem; overflow: hidden; border-radius: 0.3rem; background: var(--panel); }
+.incoming .name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.7; }
+.incoming i { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--done, 0) * 100%); background: var(--accent); transition: width 0.1s; }
+.incoming::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 65%); animation: reading 0.9s linear infinite; }
+@keyframes reading { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .incoming::after { animation: none; } }

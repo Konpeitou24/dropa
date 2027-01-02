@@ -73,6 +73,7 @@ void MainViewModel::handle(const std::string& message) {
         {"setRows", [](MainViewModel& self, const json& r) { self.setRows(r); }},
         {"renamePad", [](MainViewModel& self, const json& r) { self.renamePad(r); }},
         {"removePad", [](MainViewModel& self, const json& r) { self.removePad(r); }},
+        {"importAudio", [](MainViewModel& self, const json& r) { self.importAudio(r); }},
         {"setSample", [](MainViewModel& self, const json& r) { self.setSample(r); }},
         {"setPadMix", [](MainViewModel& self, const json& r) { self.setPadMix(r); }},
         {"setPadKnobs", [](MainViewModel& self, const json& r) { self.setPadKnobs(r); }},

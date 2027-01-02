@@ -1,0 +1,88 @@
+"use strict";
+
+// 曲のファイル(音声でも、動画の音でも)をタイムラインに落とすと、音声のトラックに置く。
+// 置く場所は落とした小節。読み終えるまでは、仮の行に進み具合を出す
+{
+  const kMaxSeconds = 600;  // C++ と同じ
+  const kChunk = 1 << 20;   // 一度に渡す値の数
+  const arrange = $("arrange");
+  const carrying = (event) => !!project && !!event.dataTransfer?.types.includes("Files");
+  let mark = null;
+
+  // 落とす先: 音声トラックの上ならそのトラック、ほかは新しいトラック。横の位置は小節の頭
+  function target(event) {
+    const row = event.target.closest?.(".track:not(.leaving)");
+    const track = row && trackOf(Number(row.dataset.id))?.audio ? Number(row.dataset.id) : 0;
+    const area = (track ? row : $("tracks")).querySelector(".lane .area") ?? $("master-track").querySelector(".lane");
+    const box = area.getBoundingClientRect();
+    const beat = event.clientX > box.x ? barStart(beatOn(area, event.clientX)) : 0;
+    return { track, beat: Math.max(0, beat), row: track ? row : null, box };
+  }
+
+  // 置かれる所を、点線の箱で見せる
+  function showMark(at) {
+    mark ??= document.body.appendChild(element("div", "drop-mark"));
+    const first = Number(arrange.style.getPropertyValue("--first")), count = Number(arrange.style.getPropertyValue("--count"));
+    const x = at.box.x + Math.min(0.95, Math.max(0, (at.beat - first) / count)) * at.box.width;
+    const list = $("tracks").getBoundingClientRect();
+    const last = [...$("tracks").children].at(-1)?.getBoundingClientRect();
+    const row = at.row?.getBoundingClientRect();
+    const height = row?.height ?? last?.height ?? 40;
+    const top = row?.y ?? Math.min(arrange.getBoundingClientRect().bottom - height, last ? last.bottom + 2 : list.y);
+    Object.assign(mark.style, { left: `${x}px`, top: `${top}px`, width: `${at.box.right - x}px`, height: `${height}px` });
+  }
+  const hideMark = () => { mark?.remove(); mark = null; };
+
+  arrange.addEventListener("dragover", (event) => {
+    if (!carrying(event)) return;
+    event.preventDefault();
+    event.stopPropagation();  // ドラムの読み込みより先に受ける
+    event.dataTransfer.dropEffect = "copy";
+    showMark(target(event));
+  });
+  arrange.addEventListener("dragleave", (event) => { if (!arrange.contains(event.relatedTarget)) hideMark(); });
+  arrange.addEventListener("drop", async (event) => {
+    if (!carrying(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = target(event);
+    hideMark();
+    // 1つずつ順に読む。2つ目からは、それぞれ新しいトラックへ
+    let track = at.track;
+    for (const file of [...event.dataTransfer.files]) {
+      await importSong(file, track, at.beat);
+      track = 0;
+    }
+  });
+
+  async function importSong(file, track, beat) {
+    const name = file.name.replace(/\.[^.]+$/, "");
+    const ghost = element("li", "incoming");
+    ghost.append(element("span", "name", name), element("i"));
+    $("tracks").append(ghost);
+    ghost.scrollIntoView({ block: "nearest" });
+    const opened = project.path;
+    try {
+      const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await file.arrayBuffer());
+      if (buffer.duration > kMaxSeconds) return notify("error.audioLong", true);
+      const channels = Math.min(2, buffer.numberOfChannels);
+      const data = new Float32Array(buffer.length * channels);
+      for (let c = 0; c < channels; c++) {
+        const source = buffer.getChannelData(c);
+        for (let i = 0; i < source.length; i++) data[i * channels + c] = source[i];
+      }
+      for (let offset = 0; offset < data.length; offset += kChunk) {
+        if (project?.path !== opened) return;  // 曲を閉じた
+        const part = data.subarray(offset, offset + kChunk);
+        send({ type: "importAudio", track, beat, name, rate: buffer.sampleRate, channels, total: data.length, offset,
+          pcm: base64Of(new Uint8Array(part.buffer, part.byteOffset, part.byteLength)) });
+        ghost.style.setProperty("--done", Math.min(1, (offset + part.length) / data.length));
+        await new Promise((next) => setTimeout(next));  // 進み具合を描く間
+      }
+    } catch {
+      notify("error.song", true);
+    } finally {
+      ghost.remove();
+    }
+  }
+}

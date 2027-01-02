@@ -1,4 +1,5 @@
 #pragma once
+#include "import_test.h"
 // 録音: 位置そろえ、重なりの削り方、途中からの再生、保存、命令
 #include "../src/core/Player.h"
 #include "../src/core/ProjectArchive.h"
@@ -90,6 +91,7 @@ void testRecordCommands(Model& viewModel, Audio& audio, View& view, const Check&
     check(audio.asked == 4 && audio.counted == 0 && audio.playing, "recording from a stop counts in");
     viewModel.handle(R"({"type":"togglePlay"})");
     viewModel.handle(nlohmann::json{{"type", "removeTrack"}, {"id", counted}}.dump());
+    testImportAudio(viewModel, view, check);
 }
 
 // 頭より前の無音は落とし、早く入った音は残す
