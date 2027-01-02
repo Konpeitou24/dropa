@@ -24,13 +24,14 @@ public:
 
 private:
     static constexpr int kModes = 96;
-    struct Mode { float q = 0, p = 0, c = 0, s = 0, gain = 0; };
+    struct Mode { float q = 0, p = 0, c = 0, s = 0, gain = 0, hit = 0; };  // hit は弾いた瞬間だけ足す分
     std::array<Mode, kModes> modes_{};
     std::array<float, kModes> turn_{}, decay_{};  // 曲げる前の1サンプルの角度と減り方
     int count_ = 0, age_ = 0, length_ = 0, technique_ = 0, slide_ = 0;
     double rate_ = 48000.0;
     GuitarTiming timing_{};
     float level_ = 0.0f, fade_ = 0.0f, fadeStep_ = 0.0f;
+    float attack_ = 0.0f, attackStep_ = 0.0f;  // 弾いた瞬間の分の残り
     // ピックアップのコイルとケーブルの共振と、その先の高い側の落ち
     struct Lowpass {
         float b0 = 0, b1 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
