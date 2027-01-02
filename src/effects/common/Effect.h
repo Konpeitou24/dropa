@@ -16,7 +16,7 @@ namespace dropa::fx {
 
 using namespace Steinberg;
 
-constexpr int kMaxParams = 16;
+constexpr int kMaxParams = 160;
 
 // つまみ1つ。値は VST3 に合わせて 0〜1 で持ち、表示や処理の時に plain で直す
 struct ParamSpec {
@@ -35,6 +35,23 @@ struct Frame {
     float in = 0.0f, out = 0.0f, gain = 1.0f;
     float power = 0.0f;  // 入った音の二乗の平均。使うプラグインだけが入れる
 };
+// 出ていく音そのもの(左右の平均)。周波数ごとの大きさを画面で出すプラグインだけが入れる
+class Scope {
+public:
+    static constexpr unsigned kSize = 8192;
+    void push(float x) {
+        const unsigned at = count_.load(std::memory_order_relaxed);
+        samples_[at % kSize].store(x, std::memory_order_relaxed);
+        count_.store(at + 1, std::memory_order_release);
+    }
+    unsigned count() const { return count_.load(std::memory_order_acquire); }
+    float at(unsigned index) const { return samples_[index % kSize].load(std::memory_order_relaxed); }
+    std::atomic<float> sampleRate{48000.0f};
+
+private:
+    std::array<std::atomic<float>, kSize> samples_{};
+    std::atomic<unsigned> count_{0};
+};
 // 音の大きさ(LUFS)。測れない間は -100
 struct Loudness {
     float momentary = -100.0f, shortTerm = -100.0f, integrated = -100.0f;
@@ -42,6 +59,7 @@ struct Loudness {
 class History {
 public:
     static constexpr unsigned kSize = 512;
+    Scope scope;
     void setLoudness(const Loudness& l) {
         momentary_.store(l.momentary, std::memory_order_relaxed);
         shortTerm_.store(l.shortTerm, std::memory_order_relaxed);
@@ -102,6 +120,7 @@ struct EffectInfo {
     int paramCount;
     std::unique_ptr<Dsp> (*makeDsp)();
     IPlugView* (*makeView)(Effect&);  // 画面が無ければ nullptr
+    const char* category = "Fx|Dynamics";
 };
 // プラグインごとに1つ用意する
 const EffectInfo& effectInfo();
