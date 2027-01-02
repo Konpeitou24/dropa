@@ -254,39 +254,62 @@ std::vector<FoundPlugin> PluginHost::found() const {
     return out;
 }
 
+void PluginHost::learn(const std::string& path, Known known) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    known_[path] = std::move(known);
+    fresh_ = true;
+}
+
+// 何個か同時に調べる。1個終わるごとに覚えるので、途中で閉じても続きからになる
 void PluginHost::work() {
+    const int count = static_cast<int>((std::min)(8u, (std::max)(2u, std::thread::hardware_concurrency())));
     for (;;) {
-        bool drained = false;
-        {
+        std::vector<std::string> failed;
+        std::mutex saving;  // failed と plugins.json
+        const auto take = [this](std::string& path) {
             std::lock_guard<std::mutex> lock(mutex_);
-            drained = quit_ || queue_.empty();
-        }
-        if (drained) {
-            if (!quit_) remember();
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (!quit_ && !queue_.empty()) continue;
-            working_ = false;
-            return;
-        }
-        std::string path;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (queue_.empty()) continue;
+            if (quit_ || queue_.empty()) return false;
             path = queue_.front();
             queue_.erase(queue_.begin());
+            return true;
+        };
+        std::vector<std::thread> workers;
+        for (int slot = 0; slot < count; ++slot) {
+            workers.emplace_back([&, slot] {
+                for (std::string path; take(path);) {
+                    Known known{stampOf(path), {}};
+                    const bool ok = examine(path, slot, known.parts);
+                    std::lock_guard<std::mutex> lock(saving);
+                    if (!ok) {
+                        failed.push_back(path);
+                        continue;
+                    }
+                    learn(path, std::move(known));
+                    remember();
+                }
+            });
         }
-        Known known{stampOf(path), {}};
-        if (!examine(path, known.parts)) log_.write("plugin", "scan failed: " + path);
+        for (std::thread& worker : workers) worker.join();
+        // 同時に読むと失敗する物があるので、最後に1個ずつやり直す
+        for (const std::string& path : failed) {
+            if (quit_) break;
+            Known known{stampOf(path), {}};
+            if (!examine(path, 0, known.parts)) log_.write("plugin", "scan failed: " + path);
+            if (quit_) break;
+            learn(path, std::move(known));  // 失敗した物も覚えて、更新されるまで調べ直さない
+            remember();
+        }
         std::lock_guard<std::mutex> lock(mutex_);
-        known_[path] = std::move(known);  // 失敗した物も覚えて、更新されるまで調べ直さない
-        fresh_ = true;
+        if (!quit_ && !queue_.empty()) continue;
+        working_ = false;
+        return;
     }
 }
 
-bool PluginHost::examine(const std::string& path, std::vector<FoundPlugin>& parts) {
+bool PluginHost::examine(const std::string& path, int slot, std::vector<FoundPlugin>& parts) {
     wchar_t self[32768];
     if (!GetModuleFileNameW(nullptr, self, 32768)) return false;
-    const fs::path out = folder_ / L"scan.json";
+    const fs::path out = folder_ / (L"scan" + std::to_wstring(slot) + L".json");
     std::error_code error;
     fs::remove(out, error);
     std::wstring command = L"\"" + std::wstring(self) + L"\" --scan-plugin \"" + out.wstring() + L"\" \"" +
