@@ -26,9 +26,15 @@ fs::path unused(const fs::path& folder, const std::string& stem, const std::stri
 
 bool sounds(const Track& track) { return track.audio ? !track.clips.empty() : !track.notes.empty(); }
 
+// 書き出しに入るトラックだけで、長さを決める
 double seconds(const Project& project) {
     double end = 0.0;
+    std::set<int> heard;
+    for (const ChannelGain& channel : mixdown(project).channels) {
+        if (channel.left != 0.0f || channel.right != 0.0f) heard.insert(channel.track);
+    }
     for (const PlayNote& n : schedule(project)) {
+        if (!heard.count(n.track)) continue;
         double last = n.end * 60.0 / project.bpm;
         if (n.sample && !n.stop && n.sample->rate > 0 && n.sample->channels > 0) {  // 叩きっぱなしの音は、最後まで
             const double whole = static_cast<double>(n.sample->data.size() / n.sample->channels) / n.sample->rate;

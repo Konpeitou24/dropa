@@ -182,6 +182,7 @@ function renderTracks() {
       { height: "0px", opacity: 0, transform: "translateX(-1.5rem)", marginTop: "-0.15rem" }], 220);
   }
   rebuildingTracks = false;
+  window.sizeTracks?.();
   pickedTracks = new Set([...pickedTracks].filter((id) => project.tracks.some((track) => track.id === id)));  // 消えた行は外す
   window.renderSources?.();
   window.syncInspector?.();

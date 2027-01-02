@@ -42,8 +42,8 @@ void MainViewModel::handle(const std::string& message) {
     // 曲を開いている時だけ使える命令
     static const std::unordered_map<std::string, Handler> projectCommands{
         {"save", [](MainViewModel& self, const json&) { self.saveByUser(); }},
-        {"undo", [](MainViewModel& self, const json&) { self.restore(self.history_.undo()); }},
-        {"redo", [](MainViewModel& self, const json&) { self.restore(self.history_.redo()); }},
+        {"undo", [](MainViewModel& self, const json&) { self.finishRecording(); self.restore(self.history_.undo()); }},  // 録音中なら、先に録れた分を置く
+        {"redo", [](MainViewModel& self, const json&) { self.finishRecording(); self.restore(self.history_.redo()); }},
         {"seek", [](MainViewModel& self, const json& r) { self.seek(r.at("beat").get<double>()); }},
         {"setLoop", [](MainViewModel& self, const json& r) { self.setLoop(r.at("from").get<double>(), r.at("to").get<double>()); }},
         {"togglePlay", [](MainViewModel& self, const json&) { self.togglePlay(); }},

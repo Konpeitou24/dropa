@@ -28,6 +28,12 @@ int Project::addPluginEffect(int target, PluginRef plugin) {
     return nextEffect_++;
 }
 
+std::vector<Effect> Project::copyEffects(const std::vector<Effect>& effects) {
+    std::vector<Effect> copy = effects;
+    for (Effect& e : copy) e.id = nextEffect_++;  // エフェクトの実体は番号で探すので、同じ番号にしない
+    return copy;
+}
+
 bool Project::setEffectState(int effect, const std::string& component, const std::string& controller) {
     std::vector<std::vector<Effect>*> lists{&inserts};
     for (SendBus& bus : sends) lists.push_back(&bus.inserts);

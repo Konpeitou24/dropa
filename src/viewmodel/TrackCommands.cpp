@@ -72,6 +72,7 @@ void MainViewModel::setSample(const json& r) {
 void MainViewModel::splitDrums(const json& r) {
     std::vector<std::pair<std::string, std::vector<int>>> groups;
     for (const json& g : r.at("groups")) groups.emplace_back(g.at("name").get<std::string>(), g.at("pitches").get<std::vector<int>>());
+    capturePlugins();  // エフェクトの今のつまみを写してから分ける
     if (project_->splitDrums(r.at("id").get<int>(), groups)) changed();
 }
 

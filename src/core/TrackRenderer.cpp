@@ -35,12 +35,25 @@ void TrackRenderer::start(double sampleRate) {
     }
 }
 
-void TrackRenderer::swapInstrument(std::shared_ptr<IInstrument>& instrument) {
-    if (instrument != instrument_) {
-        eventCount_ = heldCount_ = 0;
-        auditions_.fill(Audition{});
-        pedalDown_ = false;
+void TrackRenderer::release() {
+    if (!instrument_) return;
+    eventCount_ = 0;  // まだ渡していない頼みは、渡さない
+    for (std::size_t i = 0; i < heldCount_; ++i) push({0, held_[i].second, false});
+    for (const Audition& a : auditions_) {
+        if (a.left > 0) push({0, a.pitch, false});
     }
+    if (pedalDown_) push({0, 0, false, 0.0f, true});
+    if (eventCount_) {
+        float left = 0.0f, right = 0.0f;  // 知らせを届けるための1サンプル。音は使わない
+        instrument_->process(events_.data(), eventCount_, &left, &right, 1);
+    }
+    eventCount_ = heldCount_ = 0;
+    auditions_.fill(Audition{});
+    pedalDown_ = false;
+}
+
+void TrackRenderer::swapInstrument(std::shared_ptr<IInstrument>& instrument) {
+    if (instrument != instrument_) release();  // 手放す音源に、鳴りっぱなしを残さない
     instrument_.swap(instrument);
 }
 

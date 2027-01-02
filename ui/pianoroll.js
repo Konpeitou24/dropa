@@ -217,6 +217,9 @@ const popOut = (node) => {
   leave(node, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.7, 0.2)" }]);
 };
 
+// ノートに出す音名
+const noteLabel = ([pitch, at]) => drumRoll ? "" : `${noteNames(mod12(shiftAt(focus.from + at)))[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+
 function renderNotes() {
   queueMicrotask(() => window.renderVelLane?.());  // 下の欄は、描き終えてから合わせる
   const layer = $("notes");
@@ -244,7 +247,7 @@ function renderNotes() {
       placeNote(node, value);
     }
     node.value = [...value];
-    node.dataset.name = drumRoll ? "" : `${noteNames(mod12(shiftAt(focus.from + value[1])))[value[0] % 12]}${Math.floor(value[0] / 12) - 1}`;
+    node.dataset.name = noteLabel(value);
     node.classList.toggle("hit", drumRoll);
     node.classList.toggle("cymbal", drumRoll && !!drumPad(value[0])?.cymbal);
     node.classList.toggle("stopped", drumRoll && value[3] === 1);
@@ -380,6 +383,7 @@ function onGridPointer(event) {
         notes[i][0] = shift ? newPitch(pitchOf(rowOf(p) + shift)) : p;
         notes[i][1] = s + delta;
         placeNote(nodes[k], [p, s + delta, l, notes[i][3]], shift);
+        nodes[k].dataset.name = noteLabel(notes[i]);  // 動かしている間も、今の高さの音名にする
       }
       placeNote(ghosts[k], notes[i]);
     });

@@ -90,7 +90,10 @@ void AudioEngine::stop() {
         std::lock_guard<std::mutex> lock(mixMutex_);  // ここを抜けたら、音声のスレッドは player_ に触らない
         wasPlaying = playing_.exchange(false);
     }
-    if (wasPlaying) lendInstruments(false);
+    if (wasPlaying) {
+        player_.releaseInstruments();  // 押さえたままの鍵を残すと、鳴り続ける
+        lendInstruments(false);
+    }
     {
         std::lock_guard<std::mutex> lock(lifeMutex_);
         keepUntil_ = GetTickCount64() + kKeepOpen;
