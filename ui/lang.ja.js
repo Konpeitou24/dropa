@@ -63,6 +63,7 @@ window.LANG = {
   "transport.play": "再生",
   "transport.stop": "停止",
   "transport.metronome": "メトロノーム",
+  "transport.tap": "タップテンポ",
   "transport.record": "録音",
   "track.tempo": "曲の速さにBPMを合わせる",
   "track.key": "曲のキーを調べる",

@@ -1,0 +1,26 @@
+/* タップテンポ: 叩くと沈んで光り、下の線が数え直しまでの残り時間を示す */
+#tap { position: relative; touch-action: none; }
+#tap svg { transition: transform 0.08s ease-out; }
+#tap:active svg { transform: scale(0.82); }
+#tap.counting svg { color: var(--accent); }
+#tap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform-origin: left; scale: 0 1; }
+#tap.counting::after { animation: tap-left 2s linear forwards; }
+@keyframes tap-left { from { scale: 1 1; } to { scale: 0 1; } }
+body.recording #tap { opacity: 0.35; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #tap svg { transition: none; } }
+/* kawaii の一番狭い幅は操作盤に空きが無いので出さない(ウィンドウのボタンに重なる) */
+@media (max-width: 34rem) { :root[data-style="kawaii"] #tap { display: none; } }
+
+/* studio では BPM と一つの区画にする。BPM の幅を譲ってもらい、操作盤の全体は広げない */
+:root[data-style="studio"] #island > .cell.bpm { min-width: 0; padding: 0; border-right: 0; }
+:root[data-style="studio"] #island #bpm { width: 3.8rem; }
+:root[data-style="studio"] #island #tap { width: 2.2rem; }
+@media (max-width: 52rem) {
+  :root[data-style="studio"] #island #bpm { width: 2.5rem; }
+  :root[data-style="studio"] #island #tap { width: 1.5rem; }
+}
+@media (max-width: 34rem) {
+  :root[data-style="studio"] #island #bpm { width: 2rem; }
+  :root[data-style="studio"] #island #position { width: 2.65rem; }
+  :root[data-style="studio"] #island #tap { width: 1rem; }
+}
