@@ -230,3 +230,22 @@ test("every chord kind is on screen, and E7, B flat and F sharp m7-5 can be plac
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/chord-kinds.png` });
   assert.deepEqual(page.errors, []);
 });
+
+test("switches never pile up on one spot, and ones that change nothing are not kept", async () => {
+  const page = await openSong({ width: 1280, height: 720 });
+  const at = (key, beat) => page.evaluate(([k, b]) => { const grid = $("grid").getBoundingClientRect();
+    return [grid.x + (b / 16) * grid.width, grid.y + ((rowOf(k) + 0.5) * grid.height) / rowCount()]; }, [key, beat]);
+  const press = async (key, beat) => { await page.mouse.click(...await at(key, beat)); await page.waitForTimeout(50); };
+  const switches = async () => (await sent(page)).filter((n) => [34, 32, 30].includes(n[0])).map((n) => [n[0], n[1]]).sort((a, b) => a[1] - b[1]);
+  await page.evaluate(() => { project.tracks[1].notes = project.tracks[1].notes.filter((n) => ![34, 32, 30].includes(n[0])); renderRoll(); });
+  await press(34, 4.05);  // 何も抑えていない所の解放は残らない
+  assert.deepEqual(await switches(), []);
+  await press(32, 4.05);
+  await press(30, 4.05);  // 同じ所は後の方だけ
+  assert.deepEqual(await switches(), [[30, 4]]);
+  await press(30, 8.05);  // もう効いているので、記録しない
+  assert.deepEqual(await switches(), [[30, 4]]);
+  await press(34, 8.05);
+  assert.deepEqual(await switches(), [[30, 4], [34, 8]]);
+  assert.deepEqual(page.errors, []);
+});

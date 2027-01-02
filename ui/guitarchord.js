@@ -83,14 +83,33 @@ function newPitch(row) {
 const chordLength = (start) => Math.min(kBeatsPerChord, rollLength() - start,
   ...notes.filter((n) => isChordRow(n[0]) && n[1] > start).map((n) => n[1] - start));
 
-// コードは一度に1つ。触ったコードに重なる分は、削るか消す
-function settleChords() {
-  for (const kept of notes.filter((n) => isChordRow(n[0]) && selection.has(keyOf(n)))) {
+// 一度に1つしか効かない組。コード、半音と全音、弦や奏法は同じ段どうし(切り替えは下で扱う)
+const kSwitches = [[27, 25], [34, 32, 30]];  // 弾き方(指定が無ければピック)、ミュート(無ければ解放)
+function laneOf(pitch) {
+  if (isChordRow(pitch)) return "chord";
+  if (pitch === 17 || pitch === 16) return "bend";
+  return pitch < 36 && !kSwitches.some((keys) => keys.includes(pitch)) ? pitch : null;
+}
+
+// 重なった指示と、何も変えない切り替えは記録しない。触ったものを残す
+function settleGuitar() {
+  const touched = (n) => selection.has(keyOf(n));
+  for (const kept of notes.filter((n) => laneOf(n[0]) !== null && touched(n))) {
     for (let i = notes.length - 1; i >= 0; i--) {
       const other = notes[i];
-      if (other === kept || !isChordRow(other[0]) || selection.has(keyOf(other))) continue;
+      if (other === kept || laneOf(other[0]) !== laneOf(kept[0]) || touched(other)) continue;
       if (other[1] >= kept[1] && other[1] < kept[1] + kept[2]) notes.splice(i, 1);
       else if (other[1] < kept[1] && other[1] + other[2] > kept[1]) other[2] = kept[1] - other[1];
+    }
+  }
+  for (const keys of kSwitches) {
+    const before = rollTrack().notes.filter((n) => keys.includes(n[0]) && n[1] < focus.from).sort((a, b) => a[1] - b[1]);
+    let state = before.at(-1)?.[0] ?? keys[0];
+    const list = notes.filter((n) => keys.includes(n[0])).sort((a, b) => a[1] - b[1] || touched(b) - touched(a));
+    let at = -1;
+    for (const note of list) {
+      if (Math.abs(note[1] - at) < 1e-6 || note[0] === state) { notes.splice(notes.indexOf(note), 1); continue; }
+      [state, at] = [note[0], note[1]];
     }
   }
 }
