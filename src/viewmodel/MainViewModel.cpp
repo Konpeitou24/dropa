@@ -139,6 +139,7 @@ void MainViewModel::discardProject() {
     startBeat_ = 0.0;
     autoSaver_.cancel();
     project_.reset();
+    incoming_ = {};
     history_.reset(Project{});
     dirty_ = saveFailed_ = false;
     syncPlugins();

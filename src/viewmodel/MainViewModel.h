@@ -118,6 +118,7 @@ private:
     void setPeek(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);
+    void importAudio(const nlohmann::json& request);  // 曲のファイルの波形を、分けて受け取る
     void setPadMix(const nlohmann::json& request);
     void setPadKnobs(const nlohmann::json& request);
     void setResonator(const nlohmann::json& request);
@@ -227,6 +228,7 @@ private:
     bool dirty_ = false;
     bool live_ = false;  // つまみを回している途中の値が、まだ履歴に入っていない
     bool saveFailed_ = false;
+    std::vector<float> incoming_;  // 受け取り途中の波形
     int sampleCount_ = 0;  // 読み込んだ音の名前が重ならないようにする
 };
 
