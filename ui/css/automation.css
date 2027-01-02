@@ -1,0 +1,21 @@
+/* 音量のオートメーション: 行いっぱいの線と点 */
+.automation { position: absolute; inset: 0; overflow: clip; cursor: crosshair; touch-action: none; --ink: var(--tc, var(--accent)); }
+.automation svg { position: absolute; top: 5px; height: calc(100% - 10px); left: calc((0 - var(--first)) / var(--count) * 100%); width: calc(var(--span) / var(--count) * 100%); overflow: visible; fill: none; stroke: none; }
+.auto-line { stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.auto-fill { fill: color-mix(in srgb, var(--ink) 16%, transparent); }
+.automation.flat .auto-line { stroke-dasharray: 5 4; opacity: 0.7; }
+.auto-point { position: absolute; left: calc((var(--s) - var(--first)) / var(--count) * 100%); top: calc(5px + (100% - 10px) * var(--y)); width: 0.6rem; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; box-sizing: border-box; background: var(--bg); border: 2px solid var(--ink); cursor: grab; transition: scale 0.08s; z-index: 3; }  /* 行の高さを変える帯より手前 */
+.auto-point:hover { scale: 1.35; background: var(--ink); }
+.automation.dragging, .automation.dragging .auto-point { cursor: grabbing; }
+.auto-value { position: absolute; left: calc((var(--s) - var(--first)) / var(--count) * 100% + 0.6rem); top: calc(5px + (100% - 10px) * var(--y)); translate: 0 -100%; padding: 0 0.3rem; border-radius: 0.25rem; background: var(--panel); border: 1px solid var(--ink); font-size: var(--fs-s); line-height: 1.3; white-space: nowrap; pointer-events: none; display: none; z-index: 1; }
+.auto-value.below { translate: 0 0; }
+.automation.dragging .auto-value { display: block; }
+/* 線のトラックには、音の操作が無い */
+.track.automates .track-head :is(.ms, .vol, .more, .peek) { display: none; }
+.track.automates :is(.mini, .region, .focus, .track-wave) { display: none; }
+.track.automates .name { margin-right: auto; }
+
+.output { display: flex; flex-shrink: 0; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.15rem; padding: 0; border: 1px solid transparent; border-radius: 0.25rem; background: none; color: inherit; cursor: pointer; opacity: 0.55; }
+.output:hover { opacity: 1; border-color: var(--tc, var(--accent)); }
+.output.routed { opacity: 1; background: var(--tc, var(--accent)); color: var(--bg); }
+.output svg { width: 0.85rem; height: 0.85rem; }

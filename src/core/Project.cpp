@@ -23,7 +23,7 @@ Track* Project::findTrack(int id) {
 }
 
 void Project::assignNumbers() {
-    const auto kind = [](const Track& t) { return t.guitar ? 5 : t.audio ? 4 : t.drum ? 2 : t.bass808 ? 1 : t.plugin ? 3 : 0; };
+    const auto kind = [](const Track& t) { return t.automation ? 6 : t.guitar ? 5 : t.audio ? 4 : t.drum ? 2 : t.bass808 ? 1 : t.plugin ? 3 : 0; };
     std::set<std::pair<int, int>> used;  // (種類, 番号)
     for (Track& t : tracks_) {
         if (!t.name.empty() || (t.number > 0 && !used.insert({kind(t), t.number}).second)) t.number = 0;
@@ -126,7 +126,8 @@ bool Project::placeStrip(int id, int column, int row) {
 
 bool Project::setDrum(int id, bool drum) {
     Track* track = findTrack(id);
-    if (!track || (!track->audio && track->drum == drum)) return false;
+    if (!track || (!track->audio && !track->automation && track->drum == drum)) return false;
+    leaveAutomation(*track);
     track->audio = false;
     track->drum = drum;
     track->guitar = false;
@@ -140,6 +141,7 @@ bool Project::setPlugin(int id, PluginRef plugin) {
     Track* track = findTrack(id);
     if (!track || plugin.path.empty() || plugin.classId.empty()) return false;
     if (track->plugin && track->plugin->path == plugin.path && track->plugin->classId == plugin.classId) return false;
+    leaveAutomation(*track);
     track->audio = track->drum = track->bass808 = track->guitar = false;
     track->plugin = std::move(plugin);
     track->number = 0;
@@ -162,7 +164,8 @@ bool Project::setPluginState(int id, const std::string& component, const std::st
 
 bool Project::setBass808(int id, bool bass808) {
     Track* track = findTrack(id);
-    if (!track || (!track->audio && !track->drum && !track->plugin && !track->guitar && track->bass808 == bass808)) return false;
+    if (!track || (!track->audio && !track->automation && !track->drum && !track->plugin && !track->guitar && track->bass808 == bass808)) return false;
+    leaveAutomation(*track);
     track->plugin.reset();
     track->audio = track->drum = track->guitar = false;
     track->bass808 = bass808;
@@ -183,6 +186,7 @@ bool Project::setKnob808(int id, int knob, double value) {
 bool Project::setGuitar(int id) {
     Track* track = findTrack(id);
     if (!track || track->guitar) return false;
+    leaveAutomation(*track);
     track->plugin.reset();
     track->audio = track->drum = track->bass808 = false;
     track->guitar = true;
@@ -288,6 +292,7 @@ bool Project::splitDrums(int id, const std::vector<std::pair<std::string, std::v
         part.strip = source.strip;
         part.strip.column = part.strip.row = -1;
         part.sends = source.sends;
+        part.output = source.output;
         const auto in = [&pitches = pitches](int pitch) { return std::find(pitches.begin(), pitches.end(), pitch) != pitches.end(); };
         const auto moved = std::stable_partition(source.notes.begin(), source.notes.end(), [&](const Note& n) { return !in(n.pitch); });
         if (moved == source.notes.end()) continue;  // 使っていないまとまりは作らない
@@ -430,6 +435,7 @@ std::vector<Clip> cleared(const std::vector<Clip>& clips, double from, double to
 bool Project::setAudioTrack(int id) {
     Track* track = findTrack(id);
     if (!track || track->audio) return false;
+    leaveAutomation(*track);
     track->audio = true;
     track->drum = track->bass808 = track->guitar = false;
     track->plugin.reset();
@@ -508,6 +514,7 @@ bool Project::removeTrack(int id) {
     const auto it = std::find_if(tracks_.begin(), tracks_.end(),
                                  [id](const Track& t) { return t.id == id; });
     if (it == tracks_.end()) return false;
+    detachOutputs(id);
     tracks_.erase(it);
     return true;
 }

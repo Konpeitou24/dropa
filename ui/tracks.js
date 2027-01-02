@@ -35,7 +35,7 @@ let rebuildingTracks = false;
 // 既定の名前は、種類ごとに1つ目が「トラック」、2つ目から「トラック 1」「トラック 2」…
 const defaultName = (track) => {
   const after = (track.number || track.id) - 1;
-  return t(track.audio ? "track.audio" : track.drum ? "track.drum" : track.bass808 ? "track.808" : track.guitar ? "track.guitar" : "track.placeholder", after || "").trim();
+  return t(track.automation ? "track.automation" : track.audio ? "track.audio" : track.drum ? "track.drum" : track.bass808 ? "track.808" : track.guitar ? "track.guitar" : "track.placeholder", after || "").trim();
 };
 const trackName = (track) => track.name || track.plugin?.name || defaultName(track);
 
@@ -121,13 +121,16 @@ function createTrackElement(track) {
   more.title = t("track.more");
   more.append(icon("more"));
   more.addEventListener("click", () => (inspected === track.id ? closeInspector() : openInspector(track.id)));
-  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, sounds, volume.node, more, peek, remove);
+  const output = outputSwitch(track.id);
+  item.showOutput = (now) => { showOutput(output, now); item.classList.toggle("automates", !!now.automation); };
+  item.showOutput(track);
+  head.append(reorderGrip(), renaming?.id === track.id ? nameEditor(track) : nameLabel(track), ...toggles, output, sounds, volume.node, more, peek, remove);
   item.append(head, createLane(track));
   item.dataset.id = track.id;
   item.dataset.name = trackName(track);
   item.classList.toggle("selected", pickedTracks.has(track.id));
   item.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".ms, .sound-switch") && !remove.contains(event.target) && !peek.contains(event.target) && !volume.node.contains(event.target) && !more.contains(event.target)) {
+    if (!event.target.closest(".ms, .sound-switch") && !remove.contains(event.target) && !peek.contains(event.target) && !output.contains(event.target) && !volume.node.contains(event.target) && !more.contains(event.target)) {
       if ((event.ctrlKey || event.shiftKey) && !event.target.closest(".lane, input")) {
         if (event.button === 0) pickTrack(track.id, event.shiftKey);
         return;
@@ -162,6 +165,8 @@ function renderTracks() {
       item.showVolume(track.volume);
       item.showMix(track);
       item.showSound(track);
+      item.showOutput(track);
+      syncAutomation(item.querySelector(".lane"), track);
       item.classList.toggle("audio", !!track.audio);
       if (item.dataset.name !== trackName(track) && renaming?.id !== track.id) {
         item.dataset.name = trackName(track);

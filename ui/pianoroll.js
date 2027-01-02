@@ -89,7 +89,7 @@ function renderRoll() {
   // 引いている途中に状態が届く(自動保存の通知など)と、添字がずれてしまうので、離すまで待つ
   if (!rollOpen() || holding) return;
   const track = rollTrack();
-  if (!track) return closeRoll();
+  if (!track || track.automation) return closeRoll();
   $("roll").classList.toggle("tuning", !!track.audio);
   if (track.audio) { window.endFollow?.(); return renderTune(track); }  // 録った音は、音程を直す欄を出す
   const length = rollLength();

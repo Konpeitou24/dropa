@@ -98,7 +98,7 @@ void MainViewModel::toggleRecord(const json& r) {
     for (const Track& track : project_->tracks()) {
         if (track.id == picked) target = &track;
     }
-    if (!target) return;
+    if (!target || target->automation) return;
     const bool sound = target->audio;
     const bool wasPlaying = playing_;
     // 止まっている時は数えてから始める。再生中なら、そのまま録り始める

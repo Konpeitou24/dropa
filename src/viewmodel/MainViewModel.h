@@ -112,6 +112,9 @@ private:
     void removeSend(const nlohmann::json& request);
     void setSend(const nlohmann::json& request);
     void setTranspose(const nlohmann::json& request);
+    void setAutomationTrack(const nlohmann::json& request);
+    void setAutomation(const nlohmann::json& request);
+    void setOutput(const nlohmann::json& request);
     void setPeek(const nlohmann::json& request);
     void setRows(const nlohmann::json& request);
     void setSample(const nlohmann::json& request);

@@ -99,6 +99,8 @@ private:
         float left = 1.0f, right = 1.0f;      // いまの音量
         float toLeft = 1.0f, toRight = 1.0f;  // 目標(急に変えるとノイズになるので、少しずつ近づける)
         int channel = -1;
+        const std::vector<AutoPoint>* points = nullptr;  // mix_ の中を指す。aim で毎回取り直す
+        float automation = -1.0f;                        // いまの倍率。負はすぐ合わせる
         std::array<float, kMaxSends> send{}, toSend{};  // 送る量
     };
     // かける順に並べたエフェクト。鳴らし終わるまで持っておく

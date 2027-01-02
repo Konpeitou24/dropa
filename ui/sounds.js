@@ -7,13 +7,15 @@
 const kCategories = ["synth", "guitar", "keyboard", "bass", "drums", "other"];
 const kSounds = [
   { key: "synth", icon: "sound", pitch: 60, category: "synth",
-    is: (track) => !track.audio && !track.drum && !track.bass808 && !track.guitar && !track.plugin, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
+    is: (track) => !track.audio && !track.automation && !track.drum && !track.bass808 && !track.guitar && !track.plugin, use: (track) => send({ type: "setBass808", id: track.id, bass808: false }) },
   { key: "guitar", icon: "guitar", pitch: 52, category: "guitar",
     is: (track) => !!track.guitar, use: (track) => send({ type: "setGuitar", id: track.id }) },
   { key: "808", icon: "bass", retired: true,
     is: (track) => !track.drum && !!track.bass808 },
   { key: "drum", icon: "drum", art: "art-drum-sampler", pitch: 36, sampler: true,
     is: (track) => !!track.drum, use: (track) => setDrum(track, true) },
+  { key: "automation", icon: "automation", art: "art-automation", automation: true, is: (track) => !!track.automation,
+    use: (track) => send({ type: "setAutomationTrack", id: track.id }) },
   { key: "record", icon: "mic", art: "art-record", sampler: true, is: (track) => !!track.audio, use: (track) => send({ type: "setAudioTrack", id: track.id }) },
 ];
 // VST3 を差したトラックは、内蔵の一覧には無い
@@ -113,7 +115,7 @@ function toggleSources(id) {
   const wasClosed = !sourcesOpen();
   sourceTrack = id;
   pinnedRecent = [...recentPlugins];
-  sourceMode = trackOf(id)?.drum || trackOf(id)?.audio ? "sampler" : "sound";
+  sourceMode = trackOf(id)?.automation ? "automation" : trackOf(id)?.drum || trackOf(id)?.audio ? "sampler" : "sound";
   selectTrack(id);
   if (rollOpen() && focus && focus.track !== id) moveFocus(id);
   $("sources").hidden = false;
@@ -196,7 +198,7 @@ function samplerCard({ id, name, art, picked, run }) {
   onChoose(pick, card, run);
   card.append(pick, sourceStar(id));
   if (picked) card.append(nowMark());
-  if (picked && art !== "art-record") {  // 録音には、開く画面が無い
+  if (picked && art !== "art-record" && art !== "art-automation") {  // 録音とオートメーションには、開く画面が無い
     const open = element("button", "card-open");
     open.type = "button";
     open.append(icon("window"), element("span", "", t("sources.openPanel")));
@@ -274,16 +276,16 @@ function renderSources() {
   const track = trackOf(sourceTrack);
   if (!track) return closeSources();
   showSoundButtons();
-  const sampler = sourceMode === "sampler";
+  const cards = sourceMode !== "sound";  // サンプラーとオートメーションは、札で並べる
   $("sources-name").textContent = trackName(track);
   for (const tab of $("sources-tabs").children) tab.setAttribute("aria-selected", String(tab.dataset.mode === sourceMode));
   $("sources").dataset.color = (track.id - 1) % 6;
-  $("sources-tools").hidden = sampler;
+  $("sources-tools").hidden = cards;
   for (const button of $("sources-filter").children) {
     button.setAttribute("aria-pressed", String(button.dataset.filter === sourceFilter));
   }
-  const query = sampler ? "" : $("sources-search").value.trim().toLowerCase();
-  const favorites = !sampler && sourceFilter === "favorite";
+  const query = cards ? "" : $("sources-search").value.trim().toLowerCase();
+  const favorites = !cards && sourceFilter === "favorite";
   const fits = (id, name) => name.toLowerCase().includes(query) && (!favorites || pluginFavorites.has(id));
   const builtin = (sound) => sourceLeaf({ id: `builtin:${sound.key}`, name: t(`sound.${sound.key}`), note: t("sources.builtin"),
     iconName: sound.icon, picked: sound.is(track), run: () => chooseSound(track.id, sound.key),
@@ -296,8 +298,8 @@ function renderSources() {
     return leaf;
   };
   let nodes;
-  if (sampler) {
-    nodes = kSounds.filter((s) => s.sampler).map((s) => samplerCard({ id: `builtin:${s.key}`, name: t(`sound.${s.key}`),
+  if (cards) {
+    nodes = kSounds.filter((s) => s[sourceMode]).map((s) => samplerCard({ id: `builtin:${s.key}`, name: t(`sound.${s.key}`),
       art: s.art, picked: s.is(track), run: () => chooseSound(track.id, s.key) }));
   } else {
     const plugins = instrumentsFor(track).filter((p) => !pluginHidden.has(p.path) && fits(p.path, p.name));
@@ -317,7 +319,7 @@ function renderSources() {
     if (top.length) nodes.unshift(sourceBranch("often", top.map(pluginLeaf), false));
   }
   $("sources-list").replaceChildren(...nodes);
-  $("sources-empty").hidden = sampler || (!!pluginScan && !pluginScan.scanning);
+  $("sources-empty").hidden = cards || (!!pluginScan && !pluginScan.scanning);
   $("sources-empty").textContent = t("plugins.scanning");
 }
 

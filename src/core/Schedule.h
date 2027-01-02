@@ -45,6 +45,7 @@ struct ChannelGain {
     float right;
     std::vector<Effect> inserts{};
     std::array<float, kMaxSends> sends{};  // Mix::sends の並びに対する量
+    std::vector<AutoPoint> points{};      // 出力先のオートメーション。空なら動かさない
 };
 
 struct Mix {

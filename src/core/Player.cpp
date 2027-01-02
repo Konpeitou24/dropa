@@ -353,6 +353,7 @@ Levels Player::takeLevels() {
 void Player::aim(Lane& t) const {
     Strip& s = t.strip;
     s.channel = -1;
+    s.points = nullptr;
     s.toSend = {};
     s.toLeft = s.toRight = mix_.channels.empty() ? 1.0f : 0.0f;  // 消したトラックの音は鳴らさない
     for (std::size_t i = 0; i < mix_.channels.size(); ++i) {
@@ -360,6 +361,7 @@ void Player::aim(Lane& t) const {
         s.toLeft = mix_.channels[i].left;
         s.toRight = mix_.channels[i].right;
         s.toSend = mix_.channels[i].sends;
+        if (!mix_.channels[i].points.empty()) s.points = &mix_.channels[i].points;
         s.channel = static_cast<int>(i);
         break;
     }
@@ -408,6 +410,7 @@ void Player::takePending() {
                 t->strip.left = t->strip.toLeft;
                 t->strip.right = t->strip.toRight;
                 t->strip.send = t->strip.toSend;
+                t->strip.automation = -1.0f;
             }
         }
         if (t->notesChanged) {
@@ -455,7 +458,9 @@ void Player::mixTrack(Lane& t, const double* positions, int frames, float* left,
     for (int i = 0; i < frames; ++i) {
         s.left += (s.toLeft - s.left) * smooth;
         s.right += (s.toRight - s.right) * smooth;
-        const float l = dryLeft[i] * s.left, r = dryRight[i] * s.right;
+        const float moved = s.points ? automationGain(*s.points, positions[i]) : 1.0f;
+        s.automation = s.automation < 0.0f ? moved : s.automation + (moved - s.automation) * smooth;
+        const float l = dryLeft[i] * s.left * s.automation, r = dryRight[i] * s.right * s.automation;
         left[i] += l;
         right[i] += r;
         if (bus) {

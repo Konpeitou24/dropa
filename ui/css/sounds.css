@@ -13,6 +13,7 @@
 :root[data-style="kawaii"] .track-head .sound-switch { grid-area: 2 / 5 / 3 / 9; justify-self: end; }
 :root[data-style="kawaii"] .track-head .vol { grid-area: 2 / 4; justify-self: start; }
 :root[data-style="kawaii"] .track-head .peek { grid-area: 1 / 7; }
+:root[data-style="kawaii"] .track-head .output { grid-area: 1 / 6; }
 :root[data-style="kawaii"] .track-head .remove { grid-area: 1 / 8; }
 :root[data-style="studio"] .track .sound-switch { grid-area: 2 / 5 / 3 / 8; justify-self: end; }
 :root[data-style="kawaii"] .track-head:has(.name-input) .sound-switch { display: none; }
@@ -31,7 +32,7 @@
 #sources-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sources-tabs { display: flex; border-bottom: 1px solid var(--edge); }
 #sources-tabs::after { background: var(--tc, var(--accent)); }
-#sources-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.4rem 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-s); cursor: pointer; opacity: 0.55; transition: opacity 0.08s; }
+#sources-tabs button { flex: 1 0 auto; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.4rem 0.3rem; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-s); cursor: pointer; opacity: 0.55; transition: opacity 0.08s; }
 #sources-tabs button:hover { opacity: 0.85; }
 #sources-tabs button[aria-selected="true"] { opacity: 1; background: color-mix(in srgb, var(--tc, var(--accent)) 14%, transparent); }
 #sources-tabs svg { width: 0.9rem; height: 0.9rem; }

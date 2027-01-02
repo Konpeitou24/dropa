@@ -67,6 +67,8 @@
   .ms.solo[aria-pressed="true"] { background: #ffd84d; border-color: #ffd84d; }
   .track .vol { grid-area: 2 / 4; justify-self: end; font-family: var(--mono); opacity: 0.6; }
   .track .more { grid-area: 1 / 5 / 2 / 6; }
+  .track .output { grid-area: 2 / 7 / 3 / 8; min-width: 0; justify-self: end; }
+  .track .output:not([hidden]) ~ .sound-switch { grid-column-end: 7; }
   .track .peek { grid-area: 1 / 6 / 2 / 7; }
   .track .remove { grid-area: 1 / 7 / 2 / 8; }
   .track:not(:hover):not(.selected):not(:focus-within) :is(.peek[aria-pressed="false"], .remove) { visibility: hidden; }

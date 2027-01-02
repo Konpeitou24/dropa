@@ -57,7 +57,7 @@ function pasteRegion(trackId, beat) {
   const top = project.tracks.findIndex((t) => t.id === trackId);
   if (top < 0) return;
   const from = beat, to = beat + laneClipboard.span;
-  const targets = project.tracks.slice(top, top + laneClipboard.rows.length);
+  const targets = project.tracks.slice(top).filter((track) => !track.automation).slice(0, laneClipboard.rows.length);
   const ranges = targets.map((track, k) => {
     const added = laneClipboard.rows[k].map(([p, s, ...rest]) =>
       [p - (laneClipboard.sounding ? viewShift(track, from + s) : 0), from + s, ...rest]);
@@ -129,7 +129,7 @@ function lanePress(event, lane, trackId) {
   const inside = !!region?.tracks.includes(trackId) && anchorBar >= region.from && anchorBar < region.to;
   const pick = (e) => {
     const bar = barStart(beatAt(e.clientX)), row = rowAt(e.clientY);
-    const tracks = items().slice(Math.min(anchorRow, row), Math.max(anchorRow, row) + 1).map((item) => Number(item.dataset.id));
+    const tracks = items().slice(Math.min(anchorRow, row), Math.max(anchorRow, row) + 1).map((item) => Number(item.dataset.id)).filter((id) => !trackOf(id).automation);
     region = { tracks, from: Math.min(anchorBar, bar), to: Math.max(anchorBar, bar) + 4 };
     showRegion();
   };
@@ -212,6 +212,7 @@ function carryRegion(event, lane, clicked) {
     const nextStep = Math.max(-Math.min(...rows), Math.min(items.length - 1 - Math.max(...rows), (over < 0 ? items.length - 1 : over) - startRow));
     const nextDelta = Math.max(-home.from, Math.round(dx / barWidth) * 4);
     if (nextStep === step && nextDelta === delta) return;
+    if (rows.some((row) => trackOf(ids[row + nextStep])?.automation)) return;  // 線のトラックへは運べない
     step = nextStep;
     delta = nextDelta;
     preview();

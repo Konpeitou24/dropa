@@ -147,7 +147,7 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
         item["id"] = track.id;
         item["name"] = track.name;
         item["number"] = track.number;
-        item["type"] = track.audio ? "audio" : track.drum ? "drum" : track.bass808 ? "808" : track.guitar ? "guitar" : track.plugin ? "vst3" : "placeholder";
+        item["type"] = track.automation ? "automation" : track.audio ? "audio" : track.drum ? "drum" : track.bass808 ? "808" : track.guitar ? "guitar" : track.plugin ? "vst3" : "placeholder";
         item.erase("plugin");
         if (track.plugin) item["plugin"] = pluginToJson(*track.plugin);
         item["knobs808"] = track.knobs808;
@@ -176,6 +176,10 @@ void writeInto(json& document, const Project& project, const std::set<std::strin
         json amounts = json::object();
         for (const auto& [id, amount] : track.sends) amounts[std::to_string(id)] = amount;
         item["sends"] = std::move(amounts);
+        json points = json::array();
+        for (const AutoPoint& point : track.points) points.push_back({point.beat, point.value});
+        item["points"] = std::move(points);
+        item["output"] = track.output;
         item["resonator"] = track.resonator;
         item["swing"] = track.swing;
         const json before = item.value("audio", json::array());
@@ -239,6 +243,11 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
                                mix->value("solo", false), mix->value("column", -1), mix->value("row", -1)};
             }
             track.audio = item.value("type", "") == "audio";
+            track.automation = item.value("type", "") == "automation";
+            track.output = item.value("output", 0);  // 以前の曲には無い
+            for (const json& point : item.value("points", json::array())) {
+                track.points.push_back({point.at(0).get<double>(), std::clamp(point.at(1).get<double>(), 0.0, 2.0)});
+            }
             for (const json& saved : item.value("audio", json::array())) {  // 以前の曲には無い
                 if (folder.empty()) break;
                 if (auto sample = readSample(folder, saved, kMaxClipBytes)) {

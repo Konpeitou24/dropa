@@ -32,6 +32,7 @@ function placeFocus(box, trackId) {
 
 // 別のトラックを選んだ時は、幅を保ったまま移る。bar が今の範囲の外なら、そこから始める
 function moveFocus(track, bar = focus.from) {
+  if (isAutomation(track)) return;
   const from = bar >= focus.from && bar < focus.to ? focus.from : bar;
   setFocus(track, from, from + focus.to - focus.from);
   openRoll();
@@ -114,8 +115,10 @@ function createLane(track) {
   lane.append(area);
   placeFocus(box, track.id);
   updateLane(lane, track);
+  syncAutomation(lane, track);
 
   lane.addEventListener("pointerdown", (event) => {
+    if (isAutomation(track.id)) return;  // 線の編集は automation.js
     if (event.button === 2 && trackOf(track.id)?.audio) {  // 録音は、フォーカスした所に操作を出す
       const bar = barStart(beatOn(area, event.clientX));
       if (focus?.track !== track.id || bar < focus.from || bar >= focus.to) setFocus(track.id, bar, bar + 4);
@@ -160,6 +163,7 @@ function createLane(track) {
   });
   lane.addEventListener("pointermove", (event) => {
     if (event.buttons) return;
+    if (isAutomation(track.id)) return void (lane.style.cursor = "");
     lane.style.cursor = focusEdge(area, track.id, event.clientX) ? "ew-resize" : inRegion(track.id, beatOn(area, event.clientX)) ? "grab" : "";
   });
   return lane;

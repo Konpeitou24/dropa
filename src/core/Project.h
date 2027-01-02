@@ -1,4 +1,5 @@
 #pragma once
+#include "Automation.h"
 #include "Effect.h"
 #include "PluginRef.h"
 #include "Bass808.h"
@@ -94,6 +95,9 @@ struct Track {
     std::vector<Clip> clips{};  // 始まる順。重ならない
     std::vector<Effect> inserts{};  // 音量の前に、上から順にかける
     std::map<int, double> sends{};  // {送り先の ID, 量 0〜1}。音量と左右の後から分ける
+    bool automation = false;          // 音は持たず、出力先にしたトラックの音量を動かすトラックか
+    std::vector<AutoPoint> points{};  // オートメーションの点(拍の順)
+    int output = 0;                   // 出力先。0 はマスター、それ以外はオートメーショントラックの ID
 };
 
 // 移調の切り替わり。beat(小節の頭)から次の切り替わりまで、打ち込んだ音を semitones 半音ずらして鳴らす
@@ -137,6 +141,11 @@ public:
     void setBpm(double value);
     const Track& addInstrumentTrack();
     const Track& addAudioTrack();
+    // オートメーション: トラックをそれに切り替え、他のトラックの出力先にして使う
+    bool setAutomation(int id);
+    bool setPoints(int id, std::vector<AutoPoint> points);
+    bool setOutput(int id, int target);  // target は 0(マスター)かオートメーショントラック
+    const std::vector<AutoPoint>* pointsFor(const Track& track) const;  // 出力先の点。マスターなら nullptr
     // 録音のトラックに切り替える。ノートと録音は、切り替えても残しておく(使わない方は鳴らない)
     bool setAudioTrack(int id);
     // 録音した音を置く。重なる前の音は、重なる分だけ削る(左右に残れば2つに分かれる)
@@ -183,6 +192,8 @@ public:
 private:
     std::vector<Effect> copyEffects(const std::vector<Effect>& effects);  // 中身は同じで、番号だけ新しくする
     Track* findTrack(int id);
+    bool leaveAutomation(Track& track);
+    void detachOutputs(int id);
     std::vector<Effect>* chain(int target);
     SendBus* findSend(int id);
     void assignNumbers();  // 名前の無いトラックに、種類ごとの空いている一番小さい番号を振る

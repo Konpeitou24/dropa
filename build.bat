@@ -87,7 +87,7 @@ if "%MODE%"=="release" set "RELEASE=%DROPA_VERSION%"
 >obj\version.h echo #define DROPA_RELEASE_VERSION "%RELEASE%"
 set "CFLAGS=/nologo /c /utf-8 /O2 /MT /DUNICODE /D_UNICODE /I"%WV%\build\native\include" /I"%MZ%" /I"%JS%" /I"third_party\vst3" /I"third_party\ogg\include" /I"third_party\vorbis\include" /I"obj" /Fo"obj\\""
 set "CPPFLAGS=%CFLAGS% /std:c++17 /EHsc /W4 /D_CRT_SECURE_NO_WARNINGS"
-set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarPlay.obj obj\GuitarString.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\WavReader.obj obj\CakewalkReader.obj obj\CakewalkImport.obj obj\ImportCommands.obj obj\MidiFile.obj obj\MidiCommands.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\PlayerEffects.obj obj\ProjectEffects.obj obj\EffectCommands.obj obj\EffectPlugins.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
+set "CORE=obj\Player.obj obj\TrackRenderer.obj obj\Lookahead.obj obj\DiskCache.obj obj\Schedule.obj obj\Strum.obj obj\GuitarPlay.obj obj\GuitarString.obj obj\Metronome.obj obj\Project.obj obj\Drums.obj obj\PadShape.obj obj\PadCommands.obj obj\PluginCatalog.obj obj\ProjectArchive.obj obj\ProjectStore.obj obj\FolderBrowser.obj obj\FileOps.obj obj\MainViewModel.obj obj\Commands.obj obj\TrackCommands.obj obj\AutomationCommands.obj obj\ProjectAutomation.obj obj\Publish.obj obj\Playback.obj obj\Recording.obj obj\Recorder.obj obj\WavReader.obj obj\CakewalkReader.obj obj\CakewalkImport.obj obj\ImportCommands.obj obj\MidiFile.obj obj\MidiCommands.obj obj\Pitch.obj obj\UpdateCommands.obj obj\PluginCommands.obj obj\Release.obj obj\Install.obj obj\Exporter.obj obj\PlayerEffects.obj obj\ProjectEffects.obj obj\EffectCommands.obj obj\EffectPlugins.obj obj\WavWriter.obj obj\ExportCommands.obj obj\miniz.obj"
 
 call :progress 20 "Compiling miniz"
 cl %CFLAGS% /W0 "%MZ%\miniz.c" || exit /b 1
@@ -124,6 +124,8 @@ call :compile 55 src\viewmodel\MainViewModel.cpp || exit /b 1
 call :compile 55 src\viewmodel\Commands.cpp || exit /b 1
 call :compile 55 src\viewmodel\PadCommands.cpp || exit /b 1
 call :compile 55 src\viewmodel\TrackCommands.cpp || exit /b 1
+call :compile 55 src\viewmodel\AutomationCommands.cpp || exit /b 1
+call :compile 55 src\core\ProjectAutomation.cpp || exit /b 1
 call :compile 55 src\viewmodel\Publish.cpp || exit /b 1
 call :compile 55 src\viewmodel\Playback.cpp || exit /b 1
 call :compile 55 src\viewmodel\Recording.cpp || exit /b 1

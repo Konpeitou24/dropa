@@ -26,6 +26,7 @@ double swung(double beat, double swing) {
 std::vector<PlayNote> schedule(const Project& project) {
     std::vector<PlayNote> result;
     for (const Track& track : project.tracks()) {
+        if (track.automation) continue;  // 残っているノートは鳴らさない
         if (track.audio) for (const Clip& clip : track.clips) {
             PlayNote play{clip.start, clip.start + clipBeats(clip, project.bpm), 0, track.id};
             play.sample = clip.sample;
@@ -88,6 +89,7 @@ Mix mixdown(const Project& project) {
         // 中央はそのまま、寄せた側の反対だけを下げる
         mix.channels.push_back({track.id, static_cast<float>(gain * std::min(1.0, 1.0 - s.pan)),
                                 static_cast<float>(gain * std::min(1.0, 1.0 + s.pan)), track.inserts, sendAmounts(project, track)});
+        if (const auto* points = project.pointsFor(track)) mix.channels.back().points = *points;
     }
     return mix;
 }

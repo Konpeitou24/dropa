@@ -22,6 +22,7 @@
 #include "record_test.h"
 #include "cakewalk_test.h"
 #include "midi_test.h"
+#include "automation_test.h"
 namespace fs = std::filesystem;
 using nlohmann::json;
 namespace {
@@ -85,7 +86,6 @@ void check(bool ok, const char* what) {
         ++failures;
     }
 }
-
 std::string command(const json& message) { return message.dump(); }
 
 }  // namespace
@@ -133,7 +133,7 @@ int main() {
     viewModel.handle(command({{"type", "ready"}}));
     check(view.state.is_null(), "no project at start");
 
-    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check), cakewalk_test::run<FakeView, FakeSaver, FakeAudio>(root / "cakewalk", check), testMidiFile(check), testMidiCopy<FakeView, FakeSaver, FakeAudio>(root / "midi", check);
+    testFileOps(root / "files", check), testPadMix(check), testLoop(check), testRecording(check), testCountIn(check), testLead(check), testExport(check), cakewalk_test::run<FakeView, FakeSaver, FakeAudio>(root / "cakewalk", check), testMidiFile(check), testMidiCopy<FakeView, FakeSaver, FakeAudio>(root / "midi", check), testAutomation<FakeView, FakeSaver, FakeAudio>(root / "automation", check);
     viewModel.handle(command({{"type", "newFolder"}, {"name", "日本語 フォルダ"}}));
     const fs::path folder = root / "songs" / dropa::fromUtf8("日本語 フォルダ");
     check(fs::is_directory(folder), "new folder");

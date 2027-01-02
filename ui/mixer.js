@@ -187,15 +187,16 @@ const visibleColumns = () => Math.max(1, Math.round($("board").clientWidth / (7.
 // 各トラックのマスを決める。置いてある列を先に、残りは左上から横へ詰める
 function layout() {
   const places = new Map(), used = new Set();
+  const channels = project.tracks.filter((track) => !track.automation);  // 線のトラックは、列を持たない
   const take = (id, column, row) => { places.set(id, { column, row }); used.add(`${column}:${row}`); };
-  for (const track of project.tracks) {
+  for (const track of channels) {
     if (track.column >= 0 && track.row >= 0 && track.row < mixerRows && !used.has(`${track.column}:${track.row}`)) {
       take(track.id, track.column, track.row);
     }
   }
-  const columns = Math.max(visibleColumns(), Math.ceil(project.tracks.length / mixerRows));
+  const columns = Math.max(visibleColumns(), Math.ceil(channels.length / mixerRows));
   let index = 0;
-  for (const track of project.tracks) {
+  for (const track of channels) {
     if (places.has(track.id)) continue;
     let column, row;
     do {
@@ -223,7 +224,8 @@ function fitBoard(places) {
 
 function renderMixer() {
   if (!mixerOpen() || !project || carrying !== null) return;
-  const alive = new Set(project.tracks.map((track) => track.id));
+  const channels = project.tracks.filter((track) => !track.automation);
+  const alive = new Set(channels.map((track) => track.id));
   for (const [id, strip] of strips) {
     if (alive.has(id)) continue;
     strips.delete(id);
@@ -232,7 +234,7 @@ function renderMixer() {
   }
   const places = layout();
   fitBoard(places);
-  for (const track of project.tracks) {
+  for (const track of channels) {
     let strip = strips.get(track.id);
     const fresh = !strip;
     if (fresh) {

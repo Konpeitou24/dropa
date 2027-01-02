@@ -70,7 +70,7 @@ std::vector<ExportFile> planExport(const Project& project, const ExportOptions& 
     bool any = false;
     for (std::size_t i = 0; i < project.tracks().size(); ++i) {
         const Track& track = project.tracks()[i];
-        if (!sounds(track) || (mix.channels[i].left == 0.0f && mix.channels[i].right == 0.0f)) continue;
+        if (track.automation || !sounds(track) || (mix.channels[i].left == 0.0f && mix.channels[i].right == 0.0f)) continue;
         any = true;
         if (!options.split) continue;
         const auto named = options.names.find(track.id);
