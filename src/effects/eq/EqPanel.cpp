@@ -25,7 +25,7 @@ bool usesGain(int type) { return type == kBell || type == kLowShelf || type == k
 
 struct Layout {
     float unit;
-    D2D1_RECT_F graph, power, types[kTypes], channels[kChannels], remove;
+    D2D1_RECT_F graph, power, channels[kChannels], remove;
     float knobX[4], knobY, knobRadius;  // 周波数、量、幅、出力
     Layout(float w, float h) {
         unit = (std::min)(w / 860.0f, h / 520.0f);
@@ -33,16 +33,26 @@ struct Layout {
         power = D2D1::RectF(w - pad - button, 14 * u, w - pad, 14 * u + button);
         graph = D2D1::RectF(pad, 58 * u, w - pad, h - 112 * u);
         const float top = graph.bottom + 16 * u, cell = 40 * u;
-        for (int i = 0; i < kTypes; ++i)
-            types[i] = D2D1::RectF(pad + cell * i, top, pad + cell * i + 36 * u, top + 34 * u);
         for (int i = 0; i < kChannels; ++i)
-            channels[i] = D2D1::RectF(pad + cell * 1.2f * i, top + 48 * u, pad + cell * 1.2f * i + 45 * u, top + 74 * u);
+            channels[i] = D2D1::RectF(pad + cell * 1.2f * i, top + 24 * u, pad + cell * 1.2f * i + 45 * u, top + 52 * u);
         const float from = pad + 300 * u, to = w - 210 * u, step = (to - from) / 2;
         for (int i = 0; i < 3; ++i) knobX[i] = from + step * i;
         knobX[3] = w - 64 * u;
         knobY = graph.bottom + 54 * u;
         knobRadius = 21 * u;
         remove = D2D1::RectF(to + 56 * u, knobY - 17 * u, to + 90 * u, knobY + 17 * u);
+    }
+    // 右クリックで出す形の一覧。押した所のそばに、グラフからはみ出さないように置く
+    D2D1_RECT_F choices(float px, float py) const {
+        const float w = (40 * kTypes + 8) * unit, h = 42 * unit, gap = 16 * unit;
+        const D2D1_RECT_F s = screen();
+        const float left = (std::max)(s.left, (std::min)(s.right - w, px - w / 2));
+        const float top = py - gap - h >= s.top ? py - gap - h : py + gap;
+        return D2D1::RectF(left, top, left + w, top + h);
+    }
+    D2D1_RECT_F choice(const D2D1_RECT_F& box, int i) const {
+        const float left = box.left + (6 + 40 * i) * unit;
+        return D2D1::RectF(left, box.top + 4 * unit, left + 36 * unit, box.bottom - 4 * unit);
     }
     // グラフの内側と、値との変換
     D2D1_RECT_F screen() const { return D2D1::RectF(graph.left + 5 * unit, graph.top + 5 * unit, graph.right - 5 * unit, graph.bottom - 5 * unit); }
@@ -76,17 +86,29 @@ public:
         drawPower(c, at);
         drawGraph(c, at);
         drawBar(c, at);
+        drawChoices(c, at);
+    }
+
+    // 点の上なら、その点の形を変える。何もない所なら、選んだ形の点をそこに作る
+    void menu(float x, float y, float w, float h) override {
+        const Layout at(w, h);
+        open_ = false;
+        if (!inside(at.graph, x, y)) return;
+        target_ = nodeAt(at, x, y);
+        if (target_ >= 0) selected_ = target_;
+        openX_ = x;
+        openY_ = y;
+        open_ = true;
     }
 
     void press(float x, float y, float w, float h) override {
         const Layout at(w, h);
         lastX_ = x;
         lastY_ = y;
+        if (open_) return pick(at, x, y);
         if (inside(at.power, x, y)) return set(kBypass, effect_.value(kBypass) >= 0.5 ? 0.0 : 1.0);
         if (const int knob = knobAt(at, x, y); knob >= 0) return hold(knobId(knob));
         if (selected_ >= 0) {
-            for (int i = 0; i < kTypes; ++i)
-                if (inside(at.types[i], x, y)) return set(id(selected_, kType), typeValue(i));
             for (int i = 0; i < kChannels; ++i)
                 if (inside(at.channels[i], x, y)) return set(id(selected_, kChannel), channelValue(i));
             if (inside(at.remove, x, y)) return removeBand(selected_);
@@ -125,6 +147,7 @@ public:
     void doubleClick(float x, float y, float w, float h) override {
         const Layout at(w, h);
         release();
+        open_ = false;
         if (const int knob = knobAt(at, x, y); knob >= 0) return set(knobId(knob), effect_.info().params[knobId(knob)].initial);
         if (inside(at.graph, x, y))
             if (const int node = nodeAt(at, x, y); node >= 0) return removeBand(node);
@@ -133,6 +156,7 @@ public:
 
     void wheel(float x, float y, float w, float h, float steps, bool fine) override {
         const Layout at(w, h);
+        open_ = false;
         if (node_ >= 0 && usesGain(shapeOf(node_))) return nudge(id(node_, kQ), (fine ? 0.01 : 0.05) * steps);
         if (node_ >= 0 || knob_ >= 0) return;
         if (const int knob = knobAt(at, x, y); knob >= 0)
@@ -145,11 +169,10 @@ public:
 
     LPCWSTR cursor(float x, float y, float w, float h) const override {
         const Layout at(w, h);
+        if (open_) return inside(at.choices(openX_, openY_), x, y) ? IDC_HAND : IDC_ARROW;
         if (inside(at.power, x, y)) return IDC_HAND;
         if (knobAt(at, x, y) >= 0) return IDC_SIZENS;
         if (selected_ >= 0) {
-            for (const auto& r : at.types)
-                if (inside(r, x, y)) return IDC_HAND;
             for (const auto& r : at.channels)
                 if (inside(r, x, y)) return IDC_HAND;
             if (inside(at.remove, x, y)) return IDC_HAND;
@@ -158,8 +181,9 @@ public:
         return nodeAt(at, x, y) >= 0 ? IDC_SIZEALL : IDC_CROSS;
     }
 
-    // Backspace で選んでいる点を消す
+    // Backspace で選んでいる点を消す。Esc は一覧を閉じる
     void type(wchar_t key) override {
+        if (key == 27) open_ = false;
         if (key == L'\b' && selected_ >= 0 && node_ < 0) removeBand(selected_);
     }
 
@@ -167,6 +191,22 @@ private:
     bool on(int band) const { return effect_.value(id(band, kOn)) >= 0.5; }
     int shapeOf(int band) const { return typeOf(effect_.value(id(band, kType))); }
     double plain(int param) const { return effect_.info().params[param].plain(effect_.value(param)); }
+
+    // 一覧を開いている時の左クリック。外を押した時は閉じるだけ
+    void pick(const Layout& at, float x, float y) {
+        open_ = false;
+        const D2D1_RECT_F box = at.choices(openX_, openY_);
+        for (int i = 0; i < kTypes; ++i) {
+            if (!inside(at.choice(box, i), x, y)) continue;
+            if (target_ < 0) {
+                target_ = add(at.hz(openX_), at.db(openY_));
+                if (target_ < 0) return;
+                selected_ = target_;
+                if (i == kLowCut || i == kHighCut) set(id(target_, kQ), qValue(0.71));
+            }
+            if (on(target_)) set(id(target_, kType), typeValue(i));
+        }
+    }
 
     void set(int param, double value) {
         effect_.beginEdit(param);
@@ -312,16 +352,11 @@ private:
         return design(shapeOf(band), plain(id(band, kFreq)), plain(id(band, kGain)), plain(id(band, kQ)), rate);
     }
 
-    // 下の帯。形、掛ける所、3つのつまみ、削除、出力。点を選んでいない間は沈める
+    // 下の帯。掛ける所、3つのつまみ、削除、出力。点を選んでいない間は沈める
     void drawBar(Canvas& c, const Layout& at) {
         const float u = at.unit;
         const bool any = selected_ >= 0;
         const Color accent = any ? bandColor(selected_) : kTrack;
-        for (int i = 0; i < kTypes; ++i) {
-            const bool chosen = any && shapeOf(selected_) == i;
-            c.fill(at.types[i], chosen ? kPressed : kCard, 5 * u);
-            drawShape(c, at.types[i], i, chosen ? accent : any ? kDim : kTrack, u);
-        }
         static const wchar_t* channels[kChannels] = {L"ST", L"M", L"S", L"L", L"R"};
         for (int i = 0; i < kChannels; ++i) {
             const bool chosen = any && channelOf(effect_.value(id(selected_, kChannel))) == i;
@@ -340,6 +375,21 @@ private:
         c.curve({D2D1::Point2F(x - 6 * u, y - 6 * u), D2D1::Point2F(x - 5 * u, y + 9 * u), D2D1::Point2F(x + 5 * u, y + 9 * u),
                  D2D1::Point2F(x + 6 * u, y - 6 * u)},
                 color, 1.6f * u);
+    }
+
+    void drawChoices(Canvas& c, const Layout& at) {
+        if (!open_) return;
+        const float u = at.unit;
+        const D2D1_RECT_F box = at.choices(openX_, openY_);
+        c.fill(D2D1::RectF(box.left - u, box.top - u, box.right + u, box.bottom + u), kPressed, 8 * u);
+        c.fill(box, kCard, 7 * u);
+        const bool existing = target_ >= 0 && on(target_);
+        for (int i = 0; i < kTypes; ++i) {
+            const D2D1_RECT_F r = at.choice(box, i);
+            const bool chosen = existing && shapeOf(target_) == i;
+            c.fill(r, chosen ? kPressed : kWell, 5 * u);  // 区切らないと隣の線とつながって見える
+            drawShape(c, r, i, chosen ? bandColor(target_) : kText, u);
+        }
     }
 
     // 形を線の絵で示す
@@ -391,6 +441,9 @@ private:
     Spectrum spectrum_;
     int selected_ = -1, node_ = -1, knob_ = -1, grabbed_ = kBell;
     float lastX_ = 0.0f, lastY_ = 0.0f;
+    bool open_ = false;  // 形の一覧を出しているか
+    int target_ = -1;    // 一覧の相手。-1 なら新しく作る
+    float openX_ = 0.0f, openY_ = 0.0f;
 };
 
 }  // namespace
