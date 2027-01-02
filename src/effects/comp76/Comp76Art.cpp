@@ -46,10 +46,9 @@ struct Segment {
     float x1, y1, x2, y2;
 };
 constexpr Segment kWires[] = {
-    {100, 174, 100, 202}, {100, 202, 149, 202},                                                      // 入力から SEND
-    {164, 219, 164, 260}, {164, 260, 52, 260}, {52, 260, 52, 316}, {52, 316, 381, 316},  // SEND から下の段
-    {228, 174, 228, 260}, {228, 260, 348, 260}, {348, 260, 348, 316},                    // コンプの出口が合流
-    {430, 316, 446, 316}, {476, 316, 489, 316}};                                          // TRUE OUT からメーター
+    {62, 240, 62, 198},   {62, 198, 190, 198},  {254, 198, 382, 198}, {382, 198, 382, 240},  // 上の道: コンプを通った音
+    {62, 240, 62, 282},   {62, 282, 382, 282},  {382, 282, 382, 240},                        // 下の道: かける前の音
+    {382, 240, 397, 240}, {447, 240, 461, 240}, {489, 240, 492, 240}};                       // 混ざって TRUE OUT から出る
 
 float wire(float x, float y) {
     float best = 1e9f;
@@ -63,16 +62,16 @@ float wire(float x, float y) {
 
 Rgb plate(float x, float y, float px, float py) {
     Rgb c;
-    if (y < 240) {  // 黒いちぢみ塗装。細かい凹凸に左上から光が当たる
+    if (y < 170) {  // 黒いちぢみ塗装。細かい凹凸に左上から光が当たる
         const float bump = noise(px * 0.62f, py * 0.62f) - noise((px + 1.2f) * 0.62f, (py + 1.2f) * 0.62f);
         c = Rgb{0.088f, 0.090f, 0.100f} * (1.0f + 0.10f * (noise(px * 0.23f, py * 0.23f) - 0.5f)) + Rgb{1, 1, 1} * (bump * 0.075f);
-        c = c * (1.14f - 0.30f * smooth(0, 240, y));
+        c = c * (1.14f - 0.30f * smooth(0, 170, y));
     } else {  // 青い染め金属のヘアライン。斜めに照り返しが走る
         const float hair = noise(px * 0.012f, py * 1.25f) - 0.5f + (noise(px * 0.07f, py * 2.6f) - 0.5f) * 0.6f;
-        const float sweep = std::exp(-std::pow((x - (y - 240) * 1.1f - 190) / 85.0f, 2.0f)) +
-                            0.6f * std::exp(-std::pow((x - (y - 240) * 1.1f - 565) / 45.0f, 2.0f));
+        const float sweep = std::exp(-std::pow((x - (y - 170) * 1.1f - 190) / 85.0f, 2.0f)) +
+                            0.6f * std::exp(-std::pow((x - (y - 170) * 1.1f - 565) / 45.0f, 2.0f));
         c = Rgb{0.150f, 0.240f, 0.305f} * (1.0f + 0.34f * hair) + Rgb{0.105f, 0.135f, 0.155f} * sweep;
-        c = c * (1.10f - 0.24f * smooth(240, 370, y));
+        c = c * (1.10f - 0.24f * smooth(170, 340, y));
     }
     // 左右のラックの耳
     if (x < 36 || x > 634) {
@@ -81,9 +80,9 @@ Rgb plate(float x, float y, float px, float py) {
     c = c + Rgb{1, 1, 1} * (0.10f * std::exp(-std::pow((x - 37.5f) / 0.8f, 2.0f)) + 0.10f * std::exp(-std::pow((x - 635.5f) / 0.8f, 2.0f)));
     c = c * (1.0f - 0.55f * std::exp(-std::pow((x - 36.0f) / 0.9f, 2.0f)) - 0.55f * std::exp(-std::pow((x - 634.0f) / 0.9f, 2.0f)));
     // 段の境目: 上の板の影が下の板に落ちる
-    c = c * (1.0f - 0.9f * std::exp(-std::pow((y - 240.0f) / 1.3f, 2.0f)));
-    if (y > 240) c = c * (1.0f - 0.35f * std::exp(-(y - 240.0f) / 5.0f));
-    c = c + Rgb{1, 1, 1} * (0.16f * std::exp(-std::pow((y - 242.4f) / 0.8f, 2.0f)) + 0.12f * std::exp(-std::pow((y - 237.6f) / 0.7f, 2.0f)) +
+    c = c * (1.0f - 0.9f * std::exp(-std::pow((y - 170.0f) / 1.3f, 2.0f)));
+    if (y > 170) c = c * (1.0f - 0.35f * std::exp(-(y - 170.0f) / 5.0f));
+    c = c + Rgb{1, 1, 1} * (0.16f * std::exp(-std::pow((y - 172.4f) / 0.8f, 2.0f)) + 0.12f * std::exp(-std::pow((y - 167.6f) / 0.7f, 2.0f)) +
                             0.14f * std::exp(-std::pow((y - 1.0f) / 0.9f, 2.0f)));
     return c;
 }
@@ -111,18 +110,18 @@ Rgb scrape(Rgb under, float x, float y, float px, float py, float u) {
 struct Seat {
     float x, y, r;
 };
-constexpr Seat kSeats[] = {{100, 122, 40}, {228, 122, 40}, {330, 68, 18},  {330, 164, 18}, {164, 202, 12},
-                           {106, 316, 21}, {196, 316, 21}, {286, 316, 21}, {404, 316, 23}};
+constexpr Seat kSeats[] = {{100, 96, 38},  {228, 96, 38},  {330, 50, 16},  {330, 128, 16}, {108, 282, 21},
+                           {188, 282, 21}, {268, 282, 21}, {348, 282, 21}, {422, 240, 23}, {62, 240, 7}};
 struct Well {
     float x, y, hw, hh, r, depth;  // くぼみ(中心と半幅)
 };
-constexpr Well kWells[] = {{512, 92, 83, 59, 7, 1.0f},  {386, 96, 11, 47, 3, 0.8f},  {386, 163, 11, 12, 3, 0.8f},
-                           {607, 82, 11, 22, 3, 0.8f},  {622, 175, 18, 13, 3, 0.8f}, {544, 316, 55, 27, 6, 1.0f},
-                           {461, 316, 15, 13, 3, 0.8f}};
+constexpr Well kWells[] = {{512, 80, 83, 59, 7, 1.0f},  {386, 70, 11, 47, 3, 0.8f},  {386, 135, 11, 12, 3, 0.8f},
+                           {607, 66, 11, 22, 3, 0.8f},  {622, 123, 18, 13, 3, 0.8f}, {548, 240, 55, 27, 6, 1.0f},
+                           {475, 242, 15, 13, 3, 0.8f}, {222, 198, 30, 10, 3, 0.8f}};
 
 void screw(Rgb& c, float x, float y, float u) {
     for (float sx : {18.0f, 652.0f})
-        for (float sy : {24.0f, 216.0f, 264.0f, 346.0f}) {
+        for (float sy : {24.0f, 146.0f, 194.0f, 316.0f}) {
             const float dx = x - sx, dy = y - sy;
             if (std::abs(dx) > 13 || std::abs(dy) > 11) continue;
             const float slot = box(dx, dy, 8, 4.6f, 4.6f);  // ラックの長穴
@@ -134,7 +133,7 @@ void screw(Rgb& c, float x, float y, float u) {
             if (head <= 0) continue;
             const float lit = (-dx * 0.55f - dy * 0.75f) / 5.4f;
             Rgb metal = Rgb{0.46f, 0.47f, 0.50f} * (0.9f + 0.55f * lit + 0.25f * std::cos(std::atan2(dy, dx) * 2 + 0.8f));
-            const float a = (sx < 300 ? 0.5f : -0.7f) + (sy > 240 ? 0.9f : 0.0f);
+            const float a = (sx < 300 ? 0.5f : -0.7f) + (sy > 170 ? 0.9f : 0.0f);
             const float cx = dx * std::cos(a) + dy * std::sin(a), cy = -dx * std::sin(a) + dy * std::cos(a);
             const float cut = (std::min)(box(cx, cy, 3.4f, 0.85f, 0.4f), box(cx, cy, 0.85f, 3.4f, 0.4f));  // 十字の溝
             metal = mix(metal, Rgb{0.07f, 0.07f, 0.08f}, 0.5f - cut * u);
@@ -176,7 +175,7 @@ Picture paintFace(int width, int height, float u, float left, float top) {
                 c = mix(c, floor, cover);
             }
             // 針のメーターの面: 紙の色に、下の電球のあたたかい光と、枠の内側の影
-            const float mx = x - 512, my = y - 92, face = box(mx, my, 78, 54, 5);
+            const float mx = x - 512, my = y - 80, face = box(mx, my, 78, 54, 5);
             if (face < 1) {
                 Rgb paper = Rgb{0.91f, 0.87f, 0.74f} * (1.0f + 0.03f * (noise(px * 0.8f, py * 0.8f) - 0.5f));
                 paper = mix(paper, Rgb{1.0f, 0.80f, 0.46f}, 0.62f * std::exp(-(mx * mx / 5200.0f + (my - 58) * (my - 58) / 1500.0f)));
