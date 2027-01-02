@@ -10,6 +10,7 @@
 #include <iterator>
 #include <mutex>
 
+#include "../core/Alive.h"
 #include "../core/PathText.h"
 #include "PluginHost.h"
 
@@ -130,6 +131,18 @@ struct RemoteInstrument::Link {
         if (shared) UnmapViewOfFile(shared);
     }
 
+    // 返事を待つ。読み込みのように長い頼みは、小刻みに待って画面の応答を続ける(音を作る時は、そのまま待つ)
+    static DWORD wait(const HANDLE (&waiting)[2], Op op, DWORD limit) {
+        if (op == Op::process) return WaitForMultipleObjects(2, waiting, FALSE, limit);
+        const ULONGLONG until = GetTickCount64() + limit;
+        DWORD woke = WAIT_TIMEOUT;
+        while (woke == WAIT_TIMEOUT && GetTickCount64() < until) {
+            alive();
+            woke = WaitForMultipleObjects(2, waiting, FALSE, 100);
+        }
+        return woke;
+    }
+
     // 詰めた頼みを送って返事を待つ
     bool call(Op op, DWORD limit) {
         if (dead) return false;
@@ -137,7 +150,7 @@ struct RemoteInstrument::Link {
         shared->ok = 0;
         SetEvent(request.value);
         const HANDLE waiting[] = {reply.value, process.value};
-        if (WaitForMultipleObjects(2, waiting, FALSE, limit) == WAIT_OBJECT_0 && shared->ok) return true;
+        if (wait(waiting, op, limit) == WAIT_OBJECT_0 && shared->ok) return true;
         dead = true;  // 落ちたか固まった
         TerminateProcess(process.value, 1);
         return false;

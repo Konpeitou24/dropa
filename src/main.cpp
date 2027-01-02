@@ -7,6 +7,7 @@
 #include "platform/CrashLog.h"
 #include "platform/FileLog.h"
 #include "platform/Places.h"
+#include "platform/Responsive.h"
 #include "platform/PluginHost.h"
 #include "platform/ReaderProcess.h"
 #include "platform/Trash.h"
@@ -123,6 +124,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int showCo
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     dropa::platform::finishUpdate(commandLine);
+    dropa::platform::keepResponsive();
 
     dropa::platform::FileLog log;
     dropa::platform::watchCrashes(log);

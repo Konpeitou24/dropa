@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 
+#include "Alive.h"
 #include "PathText.h"
 #include "miniz.h"
 
@@ -40,6 +41,7 @@ bool addFolder(mz_zip_archive& zip, const fs::path& folder) {
     fs::recursive_directory_iterator it(folder, error), end;
     for (; !error && it != end; it.increment(error)) {
         if (!it->is_regular_file()) continue;
+        alive();
         const std::string name = it->path().lexically_relative(folder).generic_u8string();
         const auto size = it->file_size();
         File source = openFile(it->path(), false);
@@ -100,6 +102,7 @@ bool unpack(const fs::path& file, const fs::path& folder) {
         ok = stat.m_uncomp_size <= kMaxBytes - total;
         if (!ok) break;
         total += stat.m_uncomp_size;
+        alive();
         const fs::path target = folder / fromUtf8(stat.m_filename);
         fs::create_directories(target.parent_path(), error);
         File out = openFile(target, true);

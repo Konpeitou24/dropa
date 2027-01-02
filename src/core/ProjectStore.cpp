@@ -1,5 +1,7 @@
 #include "ProjectStore.h"
 
+#include "Alive.h"
+
 #include <chrono>
 #include <algorithm>
 #include <cctype>
@@ -41,6 +43,7 @@ bool writeSamples(const fs::path& folder, const Project& project, const std::set
         for (const auto& [pitch, sample] : track.pads) held.push_back(sample);
         for (const Clip& clip : track.clips) held.push_back(clip.source ? clip.source : clip.sample);
         for (const SamplePtr& sample : held) {
+            alive();
             const fs::path path = samplePath(folder, sample->id);
             used.push_back(path);
             const auto bytes = sample->data.size() * sizeof(float);
@@ -241,6 +244,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             track.audio = item.value("type", "") == "audio";
             for (const json& saved : item.value("audio", json::array())) {  // 以前の曲には無い
                 if (folder.empty()) break;
+                alive();  // 音を読んで整える分は、1つごとに時間がかかる
                 if (auto sample = readSample(folder, saved, kMaxClipBytes)) {
                     Clip clip{std::max(0.0, saved.value("start", 0.0)), std::move(sample), nullptr, {}};
                     std::vector<Tune> tunes;
@@ -295,6 +299,7 @@ std::optional<Project> readFrom(const json& document, const fs::path& folder = {
             for (const auto& pad : pads.items()) {
                 const int pitch = std::atoi(pad.key().c_str());
                 if (folder.empty() || pitch < 0 || pitch > 127) continue;
+                alive();
                 if (auto sample = readSample(folder, pad.value())) track.pads[pitch] = std::move(sample);
                 else if (lost) lost->insert(pad.value().value("id", ""));
             }
