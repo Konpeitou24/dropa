@@ -17,7 +17,6 @@ bool AudioEngine::play(double from) {
     pressed_ = GetTickCount64();
     soundAfter_ = -1;
     if (!ensureOutput()) return false;
-    openedAfter_ = static_cast<long long>(GetTickCount64() - pressed_);
     lendInstruments(true);
     player_.start(status_.rate, from);
     std::lock_guard<std::mutex> lock(mixMutex_);
@@ -99,9 +98,7 @@ void AudioEngine::stop() {
     if (const std::string report = player_.stallReport(); wasPlaying && !report.empty()) log_.write("lookahead", report);
     const long long after = soundAfter_.exchange(-1);
     if (after >= 0 && player_.lookaheadMillis() > 0) {
-        // どこで待ったかも残す(機器を開くのにかかった時間と、先読みを待ったトラック)
-        log_.write("lookahead", "sound after " + std::to_string(after) + " ms (device " + std::to_string(openedAfter_) +
-                                    " ms, waited for track " + std::to_string(player_.startTrack()) + "), build " +
+        log_.write("lookahead", "sound after " + std::to_string(after) + " ms, build " +
                                     std::to_string(player_.lookaheadMillis()) + " ms");
     }
 }

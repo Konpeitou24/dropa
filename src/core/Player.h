@@ -69,7 +69,6 @@ public:
     bool timedOut() const { return timedOut_.load(); }  // 待ちきれない。画面側が再生を止める
     // 再生中に音の準備で止まった記録。無ければ空
     std::string stallReport() const;
-    int startTrack() const { return startTrack_.load(); }  // 鳴り始めに待ったトラック。待っていなければ -1
     void cancelLookahead() { lookahead_.cancel(); }  // 先読みの手を止める(次の setNotes で続く)
     // 差し込み音源のトラックを先読みする相手。次の setNotes から効く
     void setReaders(Readers readers) { readers_ = std::move(readers); }
@@ -157,7 +156,7 @@ private:
     long long stalled_ = 0;              // 同上。いま待っているサンプル数
     const CachedTrack* lacking_ = nullptr;  // 同上。いちばん時間のかかる、まだのトラック
     int lackingBars_ = 0;
-    std::atomic<int> stalls_{0}, stallBar_{0}, stallTrack_{0}, startTrack_{-1};
+    std::atomic<int> stalls_{0}, stallBar_{0}, stallTrack_{0};
     std::atomic<long long> longestStall_{0};
 
     double sampleRate_ = 48000.0;
