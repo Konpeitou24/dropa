@@ -3,7 +3,7 @@
 // 曲のファイル(音声でも、動画の音でも)をタイムラインに落とすと、音声のトラックに置く。
 // 置く場所は落とした小節。読み終えるまでは、仮の行に進み具合を出す
 {
-  const kMaxSeconds = 600;  // C++ と同じ
+  const kMaxSeconds = 1800;  // C++ と同じ
   const kChunk = 1 << 20;   // 一度に渡す値の数
   const arrange = $("arrange");
   const carrying = (event) => !!project && !!event.dataTransfer?.types.includes("Files");
@@ -66,17 +66,16 @@
       const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await file.arrayBuffer());
       if (buffer.duration > kMaxSeconds) return notify("error.audioLong", true);
       const channels = Math.min(2, buffer.numberOfChannels);
-      const data = new Float32Array(buffer.length * channels);
-      for (let c = 0; c < channels; c++) {
-        const source = buffer.getChannelData(c);
-        for (let i = 0; i < source.length; i++) data[i * channels + c] = source[i];
-      }
-      for (let offset = 0; offset < data.length; offset += kChunk) {
+      const sources = Array.from({ length: channels }, (_, c) => buffer.getChannelData(c));
+      const total = buffer.length * channels;
+      // 長い曲の写しを丸ごと持たないように、渡す分だけを左右交互に並べる
+      for (let offset = 0; offset < total; offset += kChunk) {
         if (project?.path !== opened) return;  // 曲を閉じた
-        const part = data.subarray(offset, offset + kChunk);
-        send({ type: "importAudio", track, beat, name, rate: buffer.sampleRate, channels, total: data.length, offset,
-          pcm: base64Of(new Uint8Array(part.buffer, part.byteOffset, part.byteLength)) });
-        ghost.style.setProperty("--done", Math.min(1, (offset + part.length) / data.length));
+        const part = new Float32Array(Math.min(kChunk, total - offset));
+        for (let i = 0; i < part.length; i++) part[i] = sources[(offset + i) % channels][Math.floor((offset + i) / channels)];
+        send({ type: "importAudio", track, beat, name, rate: buffer.sampleRate, channels, total, offset,
+          pcm: base64Of(new Uint8Array(part.buffer)) });
+        ghost.style.setProperty("--done", Math.min(1, (offset + part.length) / total));
         await new Promise((next) => setTimeout(next));  // 進み具合を描く間
       }
     } catch {
