@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include "Canvas.h"
 
 #include <cmath>
@@ -87,6 +89,30 @@ void Canvas::area(const std::vector<D2D1_POINT_2F>& points, float fillTo, Color 
     shape.push_back(D2D1::Point2F(points.back().x, fillTo));
     shape.push_back(D2D1::Point2F(points.front().x, fillTo));
     if (const auto geometry = path(shape, true)) target_->FillGeometry(geometry.Get(), brush(color));
+}
+
+void Canvas::shade(const std::vector<D2D1_POINT_2F>& points, float fillTo, Color from, Color to) {
+    if (points.size() < 2) return;
+    float far_ = fillTo;
+    for (const D2D1_POINT_2F& p : points)
+        if (std::abs(p.y - fillTo) > std::abs(far_ - fillTo)) far_ = p.y;
+    if (std::abs(far_ - fillTo) < 0.5f) return;
+    std::vector<D2D1_POINT_2F> shape = points;
+    shape.push_back(D2D1::Point2F(points.back().x, fillTo));
+    shape.push_back(D2D1::Point2F(points.front().x, fillTo));
+    const auto geometry = path(shape, true);
+    if (!geometry) return;
+    // 細い帯に区切って、少しずつ濃さを変えて塗る
+    constexpr int kSlabs = 32;
+    for (int i = 0; i < kSlabs; ++i) {
+        const float t = (i + 0.5f) / kSlabs;
+        const float y0 = far_ + (fillTo - far_) * i / kSlabs, y1 = far_ + (fillTo - far_) * (i + 1) / kSlabs;
+        const Color color{from.rgb, from.alpha + (to.alpha - from.alpha) * t};
+        target_->PushAxisAlignedClip(D2D1::RectF(points.front().x, (std::min)(y0, y1), points.back().x, (std::max)(y0, y1)),
+                                     D2D1_ANTIALIAS_MODE_ALIASED);
+        target_->FillGeometry(geometry.Get(), brush(color));
+        target_->PopAxisAlignedClip();
+    }
 }
 
 void Canvas::text(const wchar_t* value, const D2D1_RECT_F& r, float size, Color color, Align align, bool bold) {

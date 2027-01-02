@@ -34,6 +34,8 @@ public:
     // points をつないだ線。fillTo を指定すると、その高さまで塗る
     void curve(const std::vector<D2D1_POINT_2F>& points, Color color, float width);
     void area(const std::vector<D2D1_POINT_2F>& points, float fillTo, Color color);
+    // area を濃淡で塗る。線が fillTo から一番離れた所が from、fillTo が to
+    void shade(const std::vector<D2D1_POINT_2F>& points, float fillTo, Color from, Color to);
     void text(const wchar_t* value, const D2D1_RECT_F& r, float size, Color color, Align align = Align::Center, bool bold = false);
 
 private:
