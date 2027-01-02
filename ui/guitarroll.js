@@ -1,12 +1,11 @@
 "use strict";
 // ギターのトラックのピアノロール。中身はただの MIDI で、高さの帯ごとに役目がある(src/core/GuitarPlay.h)。
 // 「ギター」はコード(guitarchord.js)・弦・ストラム・奏法を同じ見た目の段で並べる。
-// 「コード」(C2〜B3)と「メロディ」(C4 から上)は、ふつうのピアノロール。コードは音を自由に積める。
-// メロディは、指が届かない高さを暗くする
+// 「コード」(C2〜B3)は同じ見た目の段に音を1つずつ積む。「メロディ」は C4 から上のふつうのピアノロール
+// (指が届かない高さは暗くする)
 const kOpenStrings = [40, 45, 50, 55, 59, 64];
 const kMelodyRows = Array.from({ length: 88 - 60 + 1 }, (_, i) => 88 - i);
 const kChordKeys = Array.from({ length: 59 - 36 + 1 }, (_, i) => 59 - i);
-const kKeyTabs = { chord: kChordKeys, melody: kMelodyRows };
 // [高さ, 名前, 組]。上から。組の頭には区切り線を引く
 const kHandRows = [[33, "s1", "string"], [31, "s2", "string"], [29, "s3", "string"], [28, "s4", "string"], [26, "s5", "string"], [24, "s6", "string"],
   [35, "strum", "strum"], [27, "pick", "hand"], [25, "finger", "hand"], [34, "ring", "mute"], [32, "bridge", "mute"], [30, "mute", "mute"],
@@ -14,14 +13,18 @@ const kHandRows = [[33, "s1", "string"], [31, "s2", "string"], [29, "s3", "strin
 let openChord = null;  // 押さえ方を選んでいるコードの始まり(拍)
 
 
-const guitarRows = (track) => kKeyTabs[guitarTab] ?? [...chordRows(track), ...kHandRows.map((row) => row[0])];
+function guitarRows(track) {
+  if (guitarTab === "chord") return kChordKeys;
+  return guitarTab === "melody" ? kMelodyRows : [...chordRows(track), ...kHandRows.map((row) => row[0])];
+}
 const handGroup = (pitch) => (chordRowsOn() ? (isChordRow(pitch) ? "chord" : kHandRows.find((row) => row[0] === pitch)?.[2] ?? "") : "");
 // 曲げる指示を音そのものに付けられるのは、弦を弾く音とメロディだけ(コードの音の値は、押さえ方の番号)
 const bendable = (pitch) => (pitch >= 60 && !isChordRow(pitch)) || [24, 26, 28, 29, 31, 33, 35].includes(pitch);
 const harmonyNotes = (track, list) => (track?.guitar ? list.filter((n) => inChordBand(n[0])) : list);
 
 function buildGuitarKeys(shift) {
-  if (kKeyTabs[guitarTab]) return buildKeyboard(shift, kKeyTabs[guitarTab]);
+  if (guitarTab === "melody") return buildKeyboard(shift, kMelodyRows);
+  if (guitarTab === "chord") return buildToneRows(shift);
   const keys = [], rows = [];
   const chords = ownRows.filter(isChordRow);
   chords.forEach((row, i) => {
@@ -47,6 +50,18 @@ function buildGuitarKeys(shift) {
   });
   $("keys").replaceChildren(...keys);
   $("rows").replaceChildren(...rows);
+}
+
+// 「コード」の段: 鍵盤の絵は使わず、下の奏法の段と同じ見た目で音名を並べる。B の上で区切る
+function buildToneRows(shift) {
+  const names = noteNames(shift);
+  const parts = kChordKeys.map((pitch, i) => {
+    const head = pitch % 12 === 11 ? " head" : "";
+    return [element("div", `key part hand chordrow${head}`, names[(((pitch + shift) % 12) + 12) % 12]),
+      element("div", `pitch-row chordrow${head}${i % 2 ? " black" : ""}`)];
+  });
+  $("keys").replaceChildren(...parts.map((part) => part[0]));
+  $("rows").replaceChildren(...parts.map((part) => part[1]));
 }
 
 // コードと奏法指示の見た目。奏法指示(弦とストラム以外)は、区切りの線に置くひし形
@@ -76,7 +91,7 @@ function decorateGuitarNotes(track) {
   for (const node of noteNodes()) {
     const [pitch, start] = node.value ?? [];
     node.classList.toggle("strum", pitch === 35);
-    if (isChordRow(pitch)) node.dataset.name = chordLabel(pitch);
+    if (isChordRow(pitch)) node.dataset.name = chordTitle(node.value);
     else if (pitch === 35) node.dataset.name = Math.round((focus.from + start) * 2) % 2 ? "↑" : "↓";
     else if (handGroup(pitch)) node.dataset.name = "";
   }
@@ -208,7 +223,7 @@ function drawPositions(track) {
 function drawGuitar() {
   const track = rollOpen() ? rollTrack() : null;
   $("roll").classList.toggle("guitar", !!track?.guitar);
-  $("roll").classList.toggle("guitar-play", !!track && chordRowsOn());
+  $("roll").classList.toggle("guitar-play", !!track?.guitar && guitarTab !== "melody");  // 段の見た目
   showChordTools(track);
   decorateGuitarNotes(track);
   drawReach(track);
