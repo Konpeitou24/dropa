@@ -26,11 +26,11 @@ struct Layout {
         knobs[2] = knob(330, 68, 18, kAttack);
         knobs[3] = knob(330, 164, 18, kRelease);
         meter = at(434, 38, 156, 108);
-        views[0] = at(606, 60, 32, 22);
-        views[1] = at(606, 88, 32, 22);
-        // 上から 20、12、8、4、一番下が全押し
-        for (int r = 0; r < kAll; ++r) ratios[r] = at(380, 126.0f - r * 28, 32, 22);
-        ratios[kAll] = at(380, 166, 32, 22);
+        views[0] = at(598, 62, 36, 20);
+        views[1] = at(598, 82, 36, 20);
+        // 上から 20、12、8、4 を詰めて並べ、少し空けて全押し。押せる所はボタンと横の字
+        for (int r = 0; r < kAll; ++r) ratios[r] = at(372, 118.0f - r * 22, 54, 22);
+        ratios[kAll] = at(372, 152, 54, 22);
         bypass = at(606, 164, 32, 22);
         over = at(376, 198, 40, 20);
     }

@@ -176,7 +176,7 @@ private:
         c.text(L"METER", at.at(596, 40, 52, 13), 9 * u, kText, Align::Center, true);
         static const wchar_t* views[2] = {L"GR", L"VU"};
         for (int v = 0; v < 2; ++v) {
-            button(c, at.views[v], (v == 1) == output, views[v], u);
+            key(c, at.views[v], 18 * u, (v == 1) == output, views[v], u);
         }
     }
 
@@ -185,19 +185,24 @@ private:
         const float u = at.u;
         const int chosen = ratioOf(effect_.value(kRatio));
         static const wchar_t* names[kRatios] = {L"4", L"8", L"12", L"20", L"ALL"};
-        c.text(L"RATIO", at.at(370, 22, 52, 13), 10 * u, kText, Align::Center, true);
-        for (int r = 0; r < kRatios; ++r) button(c, at.ratios[r], chosen == r || chosen == kAll, names[r], u);
+        c.text(L"RATIO", at.at(366, 26, 52, 13), 10 * u, kText, Align::Center, true);
+        for (int r = 0; r < kRatios; ++r) key(c, at.ratios[r], 26 * u, chosen == r || chosen == kAll, names[r], u);
         const bool bypass = effect_.value(kBypass) >= 0.5;
-        button(c, at.bypass, bypass, nullptr, u);
+        button(c, at.bypass, bypass, u);
         c.text(L"BYPASS", at.at(596, 148, 52, 13), 9 * u, bypass ? kAmber : kText, Align::Center, true);
     }
-    static void button(Canvas& c, const D2D1_RECT_F& r, bool down, const wchar_t* name, float u) {
+    static void button(Canvas& c, const D2D1_RECT_F& r, bool down, float u) {
         const float sunk = down ? 2 * u : 0.0f;
-        c.fill(D2D1::RectF(r.left - u, r.top - u, r.right + u, r.bottom + 2 * u), kSlot, 3 * u);
+        c.fill(D2D1::RectF(r.left - u, r.top - u, r.right + u, r.bottom + 2 * u), kSlot, 2 * u);
         const D2D1_RECT_F cap = D2D1::RectF(r.left + u, r.top + sunk, r.right - u, r.bottom - 3 * u + sunk);
-        c.fill(cap, down ? kKeyDown : kKey, 2 * u);
+        c.fill(cap, down ? kKeyDown : kKey, u);
         if (!down) c.line(cap.left + 2 * u, cap.top + u, cap.right - 2 * u, cap.top + u, Color{0xffffff, 0.6f}, u);
-        if (name) c.text(name, cap, 10 * u, down ? kWhiteLine : kPlate, Align::Center, true);
+    }
+    // 何も書いていないボタンと、その隣の字。選んだ物は字も明るくなる
+    static void key(Canvas& c, const D2D1_RECT_F& r, float wide, bool down, const wchar_t* name, float u) {
+        button(c, D2D1::RectF(r.left, r.top, r.left + wide, r.bottom), down, u);
+        c.text(name, D2D1::RectF(r.left + wide + 5 * u, r.top, r.right + 6 * u, r.bottom), 10 * u, down ? kAmber : kDim,
+               Align::Left, true);
     }
 
     // 出力が 0dB をちょっとでも超えたら 3 秒点く
