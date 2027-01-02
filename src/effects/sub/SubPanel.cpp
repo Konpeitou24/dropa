@@ -26,16 +26,16 @@ struct Layout {
         u = (std::min)(w / 420.0f, h / 220.0f);
         left = (w - 420 * u) / 2;
         top = (h - 220 * u) / 2;
-        sliders[0] = at(16, 44, 220, 46);
-        sliders[1] = at(16, 154, 220, 46);
-        lamps = at(260, 20, 144, 70);
-        bypass = at(264, 154, 52, 42);
-        over = at(338, 162, 66, 20);
+        sliders[0] = at(40, 44, 180, 36);
+        sliders[1] = at(40, 144, 180, 36);
+        lamps = at(282, 36, 98, 52);
+        bypass = at(315, 118, 32, 20);
+        over = at(308, 188, 52, 16);
     }
     D2D1_RECT_F at(float x, float y, float w, float h) const { return box(left + x * u, top + y * u, w * u, h * u); }
     // つまみの中心が動く端から端
-    float knobLeft(int i) const { return sliders[i].left + 12 * u; }
-    float knobRight(int i) const { return sliders[i].right - 12 * u; }
+    float knobLeft(int i) const { return sliders[i].left + 6 * u; }
+    float knobRight(int i) const { return sliders[i].right - 6 * u; }
 };
 
 class SubPanel : public Panel {
@@ -48,10 +48,7 @@ public:
         const float u = at.u;
         c.clear(kPlate);
         c.gradient(D2D1::RectF(0, 0, w, h * 0.55f), kPlateTop, kPlate);
-        const float seam = at.top + 110 * u;
-        c.line(0, seam, w, seam, Color{0x000000, 0.7f}, 2 * u);
-        c.line(0, seam + 2 * u, w, seam + 2 * u, Color{kWhite.rgb, 0.05f}, 1 * u);
-        drawLogo(c, at.left + 332 * u, at.top + 184 * u, 0.62f * u);
+        drawLogo(c, at.left + 300 * u, at.top + 166 * u, 0.55f * u);
         drawLamps(c, at);
         drawOver(c, at);
         drawSlider(c, at, 0, kLevel, L"SUB LEVEL");
@@ -118,23 +115,27 @@ private:
 
     void drawLamps(Canvas& c, const Layout& at) {
         const float u = at.u;
-        c.fill(at.lamps, kSlot, 6 * u);
         static const wchar_t* names[kLamps] = {L"28", L"34", L"40", L"50"};
         const bool bypass = effect_.value(kBypass) >= 0.5;
-        const float wide = (at.lamps.right - at.lamps.left - 12 * u) / kLamps;
+        const float wide = (at.lamps.right - at.lamps.left) / kLamps;
         for (int l = 0; l < kLamps; ++l) {
             const float peak = effect_.history().takeMeter(l);
             const float now = peak > 0.0f && !bypass ? std::clamp(1.0f + 20.0f * std::log10(peak) / 40.0f, 0.15f, 1.0f) : 0.0f;
             glow_[l] = (std::max)(now, glow_[l] * 0.86f);
-            const float x = at.lamps.left + 6 * u + wide * (l + 0.5f), y = at.lamps.top + 24 * u, g = glow_[l];
-            if (g > 0.02f) c.circle(x, y, 11 * u, Color{kRed.rgb, 0.16f * g});
-            c.circle(x, y, 6 * u, kDark);
-            if (g > 0.02f) c.circle(x, y, 6 * u, Color{kRed.rgb, g});
-            c.text(names[l], D2D1::RectF(x - 18 * u, at.lamps.bottom - 30 * u, x + 18 * u, at.lamps.bottom - 14 * u), 12 * u,
-                   g > 0.3f ? kText : kDim);
+            const float x = at.lamps.left + wide * (l + 0.5f), y = at.lamps.top + 26 * u, g = glow_[l];
+            c.text(names[l], D2D1::RectF(x - 12 * u, at.lamps.top, x + 12 * u, at.lamps.top + 14 * u), 10 * u, g > 0.3f ? kText : kDim);
+            if (g > 0.02f) c.circle(x, y, 6 * u, Color{kRed.rgb, 0.18f * g});
+            c.circle(x, y, 3 * u, kDark);
+            if (g > 0.02f) c.circle(x, y, 3 * u, Color{kRed.rgb, g});
         }
-        c.text(L"Hz", D2D1::RectF(at.lamps.right - 30 * u, at.lamps.bottom - 14 * u, at.lamps.right - 6 * u, at.lamps.bottom - 1 * u),
-               9 * u, kDim, Align::Right);
+        // ランプをまとめる括弧の線
+        const float first = at.lamps.left + wide * 0.5f, last = at.lamps.right - wide * 0.5f, y = at.lamps.bottom - 8 * u;
+        const float middle = (first + last) / 2;
+        c.line(first, y - 5 * u, first, y, kMark, u);
+        c.line(last, y - 5 * u, last, y, kMark, u);
+        c.line(first, y, middle - 11 * u, y, kMark, u);
+        c.line(middle + 11 * u, y, last, y, kMark, u);
+        c.text(L"Hz", D2D1::RectF(middle - 11 * u, y - 7 * u, middle + 11 * u, y + 7 * u), 9 * u, kDim);
     }
 
     // 出力が 0dB をちょっとでも超えたら 3 秒点く
@@ -147,51 +148,47 @@ private:
             until_ = now + 3000;
         }
         const bool lit = now < until_;
-        const float x = at.over.left + 6 * u, y = (at.over.top + at.over.bottom) / 2;
-        if (lit) c.circle(x, y, 10 * u, Color{kRed.rgb, 0.2f});
-        c.circle(x, y, 5 * u, lit ? kRed : kDark);
-        c.text(L"OVER", D2D1::RectF(x + 12 * u, at.over.top, at.over.right, at.over.bottom), 11 * u, lit ? kText : kDim, Align::Left);
+        const float x = at.over.left + 10 * u, y = (at.over.top + at.over.bottom) / 2;
+        if (lit) c.circle(x, y, 6 * u, Color{kRed.rgb, 0.2f});
+        c.circle(x, y, 3 * u, lit ? kRed : kDark);
+        c.text(L"OVER", D2D1::RectF(x + 9 * u, at.over.top, at.over.right, at.over.bottom), 9 * u, lit ? kText : kDim, Align::Left);
     }
 
     void drawSlider(Canvas& c, const Layout& at, int i, int id, const wchar_t* name) {
         const float u = at.u;
         const D2D1_RECT_F& r = at.sliders[i];
         const float from = at.knobLeft(i), to = at.knobRight(i), middle = (r.top + r.bottom) / 2;
-        c.text(name, D2D1::RectF(r.left, r.top - 22 * u, r.right, r.top - 4 * u), 11 * u, kText, Align::Left, true);
-        wchar_t value[16];
-        const double v = effect_.value(id);
-        if (id == kBoost)
-            std::swprintf(value, 16, L"+%.1f dB", boostDb(v));
-        else
-            std::swprintf(value, 16, L"%.1f", levelPlain(v));
-        c.text(value, D2D1::RectF(r.left, r.top - 22 * u, r.right, r.top - 4 * u), 11 * u, kDim, Align::Right);
-        for (int m = 0; m <= 10; ++m) {
-            const float x = from + (to - from) * m / 10;
-            const float tall = (m % 5 == 0 ? 17.0f : 13.0f) * u;
-            c.line(x, middle - tall, x, middle - 7 * u, kMark, 1.4f * u);
-            c.line(x, middle + 7 * u, x, middle + tall, kMark, 1.4f * u);
+        c.text(name, D2D1::RectF(r.left, r.top - 20 * u, r.right, r.top - 6 * u), 10 * u, kText);
+        for (int m = 0; m <= 5; ++m) {
+            const float x = from + (to - from) * m / 5;
+            c.line(x, middle - 14 * u, x, middle - 7 * u, kMark, u);
+            c.line(x, middle + 7 * u, x, middle + 14 * u, kMark, u);
+            // 下の目盛りの数字。左の端は書かない
+            wchar_t mark[8];
+            std::swprintf(mark, 8, L"%d", m * 2);
+            const wchar_t* shown = id == kBoost ? (m ? mark : nullptr) : (m == 5 ? L"MAX" : nullptr);
+            if (shown) c.text(shown, D2D1::RectF(x - 16 * u, r.bottom - 1 * u, x + 16 * u, r.bottom + 11 * u), 8.5f * u, kDim);
         }
-        c.fill(D2D1::RectF(r.left, middle - 4 * u, r.right, middle + 4 * u), kSlot, 4 * u);
-        const float x = from + (to - from) * static_cast<float>(v);
-        const D2D1_RECT_F knob = D2D1::RectF(x - 12 * u, middle - 18 * u, x + 12 * u, middle + 19 * u);
-        c.fill(D2D1::RectF(knob.left, knob.top + 4 * u, knob.right, knob.bottom + 5 * u), Color{0x000000, 0.5f}, 5 * u);
-        c.gradient(knob, kKnobTop, kKnob, 5 * u);
-        c.line(x, knob.top + 7 * u, x, knob.bottom - 7 * u, kText, 2.4f * u);
+        c.fill(D2D1::RectF(r.left, middle - 2 * u, r.right, middle + 2 * u), kSlot, 2 * u);
+        const float x = from + (to - from) * static_cast<float>(effect_.value(id));
+        const D2D1_RECT_F knob = D2D1::RectF(x - 6 * u, middle - 13 * u, x + 6 * u, middle + 15 * u);
+        c.fill(D2D1::RectF(knob.left, knob.top + 3 * u, knob.right, knob.bottom + 3 * u), Color{0x000000, 0.5f}, 2 * u);
+        c.gradient(knob, kKnobTop, kKnob, 2 * u);
+        c.line(x, knob.top + 5 * u, x, knob.bottom - 5 * u, kText, 1.2f * u);
     }
 
     void drawBypass(Canvas& c, const Layout& at) {
         const float u = at.u;
         const D2D1_RECT_F& r = at.bypass;
         const bool on = effect_.value(kBypass) >= 0.5;
-        const float sunk = on ? 3 * u : 0.0f;  // 押し込まれた形
-        c.fill(D2D1::RectF(r.left - 4 * u, r.top + 2 * u, r.right + 4 * u, r.bottom + 2 * u), kSlot, 8 * u);
-        const D2D1_RECT_F cap = D2D1::RectF(r.left, r.top + 5 * u + sunk, r.right, r.bottom - 5 * u + sunk * 0.4f);
+        const float sunk = on ? 2 * u : 0.0f;  // 押し込まれた形
+        c.fill(D2D1::RectF(r.left - 2 * u, r.top + u, r.right + 2 * u, r.bottom + u), kSlot, 4 * u);
+        const D2D1_RECT_F cap = D2D1::RectF(r.left, r.top + 3 * u + sunk, r.right, r.bottom - 3 * u + sunk * 0.5f);
         if (on)
-            c.fill(cap, kAmber, 5 * u);
+            c.fill(cap, kAmber, 2 * u);
         else
-            c.gradient(cap, kKnobTop, kKnob, 5 * u);
-        c.text(L"BYPASS", D2D1::RectF(r.left - 8 * u, r.top - 20 * u, r.right + 8 * u, r.top - 2 * u), 11 * u, on ? kAmber : kText,
-               Align::Center, true);
+            c.gradient(cap, kKnobTop, kKnob, 2 * u);
+        c.text(L"BYPASS", D2D1::RectF(r.left - 20 * u, r.top - 17 * u, r.right + 20 * u, r.top - 3 * u), 10 * u, on ? kAmber : kText);
     }
 
     Effect& effect_;
