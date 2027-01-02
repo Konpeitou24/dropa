@@ -1,5 +1,6 @@
 #pragma once
 // テスト用の小さな VST3 音源。押さえている間、強さ×音量の値を左右に出す
+#include <cstdlib>
 #include <cstring>
 
 #include "../src/plugin/Vst3Instrument.h"
@@ -84,6 +85,8 @@ public:
                 Event event{};
                 data.inputEvents->getEvent(at, event);
                 if (event.sampleOffset > sample) break;
+                // 高さ 0 の音は、落ちる音源のまね(子プロセスのテスト用)
+                if (event.type == Event::kNoteOnEvent && event.noteOn.pitch == 0) std::_Exit(3);
                 if (event.type == Event::kNoteOnEvent) held_ = event.noteOn.velocity;
                 if (event.type == Event::kNoteOffEvent) held_ = 0.0f;
             }

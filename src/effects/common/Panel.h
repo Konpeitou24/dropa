@@ -16,6 +16,7 @@ public:
     virtual void press(float x, float y, float width, float height) = 0;
     virtual void drag(float x, float y, float width, float height, bool fine) = 0;
     virtual void release() = 0;
+    virtual void hover(float, float, float, float) {}  // 押さずに動かした
     virtual void menu(float, float, float, float) {}  // 右クリック
     virtual void doubleClick(float x, float y, float width, float height) = 0;
     virtual void wheel(float x, float y, float width, float height, float steps, bool fine) = 0;
