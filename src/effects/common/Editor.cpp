@@ -169,6 +169,12 @@ private:
                 SetCapture(window_);
                 panel_->press(x, y, w, h);
                 return 0;
+            case WM_RBUTTONDOWN:
+                if (GetCapture() == window_) return 0;  // 引いている間は受けない
+                SetFocus(window_);
+                panel_->menu(x, y, w, h);
+                InvalidateRect(window_, nullptr, FALSE);
+                return 0;
             case WM_CHAR: panel_->type(static_cast<wchar_t>(wp)); return 0;
             case WM_GETDLGCODE: return DLGC_WANTALLKEYS;
             case WM_LBUTTONDBLCLK: panel_->doubleClick(x, y, w, h); return 0;
